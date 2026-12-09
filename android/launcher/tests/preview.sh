@@ -48,7 +48,7 @@ trap 'exit 130' INT TERM
 javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') \
 	"$src/TopView.java" "$src/BottomView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
 	"$src/Shapes.java" "$src/Entrance.java" "$src/Systems.java" "$src/GestureView.java" "$src/EdgeGesture.java" "$src/Tray.java" \
-	"$src/Nodes.java" "$src/Covers.java"
+	"$src/Nodes.java" "$src/Covers.java" "$src/Decode.java"
 # the accessibility helper (Nodes) on its own, with a made-up view
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.NodesTest
 # the top screen's node tree in each of its states (TopA11y: docs/gaming-lineage/launcher.md, Accessibility)
@@ -83,6 +83,8 @@ if [ -n "${PREVIEW_A11Y:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.BottomA11y evidence "$PREVIEW_A11Y"
 fi
+# broken and huge picture files, real ones, through the covers' decode (Decode) and drawn by the bottom screen (Pictures)
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Pictures
 # the bottom screen lean (Lean): the drawer's icons held for its window only, the pictures at their drawn sizes, a
 # resting icon's circle a few cubics; LeanTime: onDraw's median and p99 over a film (printed), nothing drawn idle
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Lean

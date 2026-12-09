@@ -44,6 +44,8 @@ final class Art {
      * and a new tile for the same game (the library read again meanwhile) is given it too.
      */
     private static final HashMap<String, ArrayList<Waiting>> pending = new HashMap<>();
+    /** the files that didn't decode (path@width:length:modified; the worker's): not read again until they change */
+    private static final java.util.Set<String> broken = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
     /**
      * the tile's box art from a file, decoded to about w x h; done() on the main thread once it is set. want is asked
@@ -65,21 +67,10 @@ final class Art {
         q.add(new Waiting(tile, want, done));
         pending.put(key, q);
         worker.execute(() -> {
-            Bitmap b = null;
-            try {
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(f.getPath(), o);
-                // (to the size it is drawn at: sampled by a power of two, then scaled while decoding, Covers.decoded)
-                int s = Covers.sample(o.outWidth, o.outHeight, w, h);
-                int[] dens = Covers.density(Math.max(1, o.outWidth / s), Math.max(1, o.outHeight / s), w, h);
-                o = new BitmapFactory.Options();
-                o.inSampleSize = s;
-                if (dens[0] != 0) { o.inScaled = true; o.inDensity = dens[0]; o.inTargetDensity = dens[1]; }
-                o.inPreferredConfig = Bitmap.Config.ARGB_8888;
-                b = BitmapFactory.decodeFile(f.getPath(), o);
-                b = fill(b, w, h);
-            } catch (RuntimeException | OutOfMemoryError e) { b = null; }
+            // (safely, at its drawn size: Decode; a file that failed once isn't decoded again until it changes)
+            String sig = key + ":" + f.length() + ":" + f.lastModified();
+            Bitmap b = broken.contains(sig) ? null : Decode.cover(f.getPath(), w, h);
+            if (b == null) broken.add(sig);
             if (b != null) covers.put(key, b);
             final Bitmap fb = b;
             final int avg = b == null ? 0 : average(b);
@@ -98,19 +89,7 @@ final class Art {
     }
 
     /** the decoded covers let go (the system asks for memory: HomeActivity.trimMemory); cards keep what they hold */
-    static void trim() { covers.evictAll(); }
-    /**
-     * b scaled down to the least that still fills w x h (its shape kept), when the power-of-two sampling left it over
-     * half as large again (up to 4x the bytes a cover needs); else b itself
-     */
-    static Bitmap fill(Bitmap b, int w, int h) {
-        if (b == null || w <= 0 || h <= 0) return b;
-        float k = Math.max(w / (float) b.getWidth(), h / (float) b.getHeight());
-        if (k * k > 1 / 1.5f) return b;
-        Bitmap s = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * k)), Math.max(1, Math.round(b.getHeight() * k)), true);
-        if (s != b) b.recycle();
-        return s;
-    }
+    static void trim() { covers.evictAll(); broken.clear(); }	// (one refused while memory was short is tried again)
 
     interface Got { void got(Bitmap b); }
 

@@ -218,9 +218,11 @@ public final class Preview {
     // <Title>.snap.png beside it a screenshot (a running task's picture). Nothing of it is in the repository.
     static File media;
 
+    /** f decoded to about w x h, or null when it isn't a picture (a broken file in the folder: that game has none) */
     static Bitmap load(File f, int w, int h) {
         try {
             BufferedImage src = javax.imageio.ImageIO.read(f);
+            if (src == null) return null;
             // (as Art.cover: decoded to about the size it is drawn at, never smaller)
             double s = Math.max(w / (double) src.getWidth(), h / (double) src.getHeight());
             int ow = Math.max(1, (int) Math.ceil(src.getWidth() * s)), oh = Math.max(1, (int) Math.ceil(src.getHeight() * s));
@@ -229,7 +231,7 @@ public final class Preview {
             g.drawImage(src.getScaledInstance(ow, oh, java.awt.Image.SCALE_AREA_AVERAGING), 0, 0, null);
             g.dispose();
             return new Bitmap(img);
-        } catch (Exception e) { throw new RuntimeException(f + ": " + e); }
+        } catch (Exception | OutOfMemoryError e) { System.err.println("not a picture: " + f + ": " + e); return null; }
     }
 
     static String[] sorted(File dir, boolean dirs) {
