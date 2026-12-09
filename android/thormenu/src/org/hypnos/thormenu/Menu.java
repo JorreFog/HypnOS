@@ -165,16 +165,18 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         app.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { worker.post(() -> { recorder.stop(); ui.post(Menu.this::recordRow); }); }
         }, new IntentFilter(Recorder.ACTION_STOP), null, ui, Context.RECEIVER_NOT_EXPORTED);
-        // a package installed, updated, changed (an app enabled or disabled) or removed: the launchers are looked up again
+        // a package installed, updated, changed (an app enabled or disabled) or removed: the launchers, the labels and
+        // the icons are looked up again (the launchers at once, here on the worker: open reads them on the main thread)
         IntentFilter pkgs = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
         pkgs.addAction(Intent.ACTION_PACKAGE_REMOVED);
         pkgs.addAction(Intent.ACTION_PACKAGE_CHANGED);
         pkgs.addAction(Intent.ACTION_PACKAGE_REPLACED);
         pkgs.addDataScheme("package");
         app.registerReceiver(new BroadcastReceiver() {
-            @Override public void onReceive(Context c, Intent i) { tasks.forgetHomes(); }
+            @Override public void onReceive(Context c, Intent i) { tasks.packagesChanged(); iconCache.clear(); }
         }, pkgs, null, worker, Context.RECEIVER_NOT_EXPORTED);
         worker.post(deepSleep::unforce); // (a forced idle left by a ThorMenu that died while the screen was off)
+        worker.post(tasks::homePackages); // (the launchers looked up now, not on the main thread at the first open)
         foreground.start();
         hud.start();
         // a theme or wallpaper color change arrives as a configuration change: the open menu takes the new colors
