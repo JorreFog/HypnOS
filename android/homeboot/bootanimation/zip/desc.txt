@@ -1,3 +1,33 @@
 480 480 60
 p 1 0 part0
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
+f 1 0 part1 8
 f 0 0 part1 8

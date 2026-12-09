@@ -23,8 +23,19 @@ frames long at 60 fps: 3.5 s during which input is not dispatched and sys.boot_c
 Cost: 60 frames per second (the pop-in and the morphs at 30 looked stepped on the 60 Hz panel) on a 480x480 canvas
 (44% of the top display's height: at 320 the mark looked lost), 16-colour palette PNGs, about 2 MB in all. Each part
 has a trim.txt (cmds/bootanimation/FORMAT.md), so every frame is stored and uploaded only as large as what it draws:
-BootAnimation keeps a looping part's textures until it ends: about 73 MB for the loop's 195 trimmed frames (180 MB
-untrimmed), freed before Home draws. The launcher's entrance starts its mark where this one is (TopView.BOOT_MARK_*:
+
+Texture memory. BootAnimation (cmds/bootanimation/BootAnimation.cpp playAnimation, initTexture) decodes every frame to
+RGBA_8888 whatever the PNG holds (AImageDecoder's default format for 8-bit images), 4 bytes a pixel, no NPOT padding
+on the Adreno (GL_OES_texture_npot). A part whose count is not 1 gets a texture per frame on its first pass and keeps
+them all until the animation ends: the loop as one endless part held 72.8 MB (195 trimmed frames; 180 MB untrimmed).
+A part played once (count 1) uploads each frame into the same texture and keeps nothing. So the loop is listed
+H_ONCE times as a part played once, then a last time as the endless part: the same frames (each part line maps the
+zip's entries again; no frame is stored twice), the same picture, the same fade on exit, but for the first
+H_ONCE loops (H_ONCE x 3.25 s, past any normal boot) only one frame's texture is held, 0.39 MB at most. Only a boot
+that outlasts them reaches the endless part, which then holds the 72.8 MB as before. The cost is a PNG decode a frame
+(16-colour, 256x375 at most: under a millisecond). One known difference: a played-once part asked to exit in its
+last 7 frames repeats from its first frame to finish the fade, and its frames have no texture of their own then
+(Frame.tid is only made for parts that loop), so that fade may end up to 7 frames (117 ms) early. The launcher's entrance starts its mark where this one is (TopView.BOOT_MARK_*:
 keep the two in step) and flies it to the bar.
 
 The frames are committed (part0, part1, desc.txt), so the build needs no Python: Android.bp zips them with
@@ -58,6 +69,7 @@ H_SHAPES = ("cookie9", "softburst", "pentagon", "sunny", "cookie4")   # the loop
 H_LOOP = int(round(len(H_SHAPES) * H_MORPH_S * H_FPS))               # part1: 3.25 s, 195 frames
 H_LOOP_TURN = 270.0            # the slow turn a loop, on top of a quarter turn a morph: 720 degrees in all
 H_FADE = 8                     # frames the loop fades over when boot completes (133 ms)
+H_ONCE = 30                    # loops played as parts played once, holding one texture (97.5 s), before the endless one
 H_SIZE = 480                   # canvas, square; bootanimation centres it on each display (44% of 1080)
 H_R = 126                      # the shapes' radius, px
 H_CY = 201                     # the mark's centre
@@ -327,7 +339,9 @@ def hypnos(out_dir):
     with open(os.path.join(out_dir, "desc.txt"), "w") as f:
         f.write("%d %d %d\n" % (H_SIZE, H_SIZE, H_FPS))
         f.write("p 1 0 part0\n")                           # once; stops at the next frame on exit
-        f.write("f 0 0 part1 %d\n" % H_FADE)                # looped; fades out over H_FADE frames on exit
+        for _ in range(H_ONCE):                             # played once each, one texture held (see above)
+            f.write("f 1 0 part1 %d\n" % H_FADE)
+        f.write("f 0 0 part1 %d\n" % H_FADE)                # then looped; fades out over H_FADE frames on exit
 
 
 def bar(out_dir, logo):

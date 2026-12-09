@@ -41,8 +41,9 @@ runtime_resource_overlay {
     manifest: "overlay/LineageSettingsProvider/AndroidManifest.xml",
 }
 
-// The boot animation: a "p" part played once, then a looping "f" part that fades out over 4 frames once boot
-// completes (bootanimation/make-bootanimation.py says why). Each part's trim.txt goes in with its frames.
+// The boot animation: a "p" part played once, then the loop as 30 "f" parts played once and an endless "f" part,
+// each fading out over 8 frames once boot completes (bootanimation/make-bootanimation.py says why). Each part's
+// trim.txt goes in with its frames.
 // Stored, not compressed (cmds/bootanimation/FORMAT.md requires it), the same way
 // vendor/lineage/bootanimation/gen-bootanimation.sh zips LineageOS's (soong_zip -L 0).
 genrule {

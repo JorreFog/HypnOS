@@ -369,8 +369,22 @@ stiffness} tokens as the launcher) and the shape morphing of Material 3's loadin
 Both parts stop at the next frame once boot completes (lineage-24.0's `BootAnimation::shouldStopPlayingPart` is
 checked before every frame of a `p` or `f` part, whatever its count); the loop then fades out over 8 frames (133 ms)
 instead of cutting to black. 480x480 at 60 fps, 255 frames, 16-colour palette PNGs, about 2 MB, one read from
-/product. Each part has a `trim.txt`, so each frame is stored and uploaded only as large as what it draws: the loop's
-textures, which BootAnimation keeps until it ends, come to about 73 MB (180 MB untrimmed), freed before Home draws.
+/product. Each part has a `trim.txt`, so each frame is stored and uploaded only as large as what it draws.
+
+Texture memory, 72.8 MB -> 0.39 MB for the first 98 s. BootAnimation decodes every frame to RGBA_8888 (4 bytes a
+pixel, whatever the PNG holds) and, for a part whose count is not 1, keeps a texture per frame until the animation
+ends (`playAnimation`: `glGenTextures` on the first pass when `part.count != 1`, `glDeleteTextures` after the last
+part); a part played once uploads each frame into one texture. Read from AOSP main's `cmds/bootanimation/
+BootAnimation.cpp`; **assumed the same in lineage-24.0**. The loop as one endless part therefore held all 195
+trimmed frames, 72.8 MB (180 MB untrimmed). `desc.txt` now lists `part1` 30 times as an `f 1` part (played once),
+then once more as the endless `f 0` part: the same frames, no frame stored twice (each part line maps the zip's
+entries again), the same picture and the same fade. Until the endless part starts, 1 + 30 x 3.25 = 98.5 s in, only
+one frame's texture is held (0.39 MB at most); a boot longer than that holds the 72.8 MB again from then on. The cost
+is a PNG decode per frame (16 colours, 256x375 at most: 0.74 ms on the build host). Known difference: a played-once
+part asked to exit in its last 7 frames finishes its fade by playing from its first frame again, where its frames have
+no texture of their own (`Frame.tid` is only made for parts that loop), so that fade may end up to 117 ms early.
+`test-homeboot.sh` checks the budget from `desc.txt` and the `trim.txt` sizes: under 1 MB held for at least 90 s.
+**Device:** confirm with `dumpsys meminfo bootanimation` (GL mtrack) during boot.
 The launcher's entrance then brings its own mark in first, where this one was, and flies it to the bar.
 Only this file is in the image: the module overrides LineageOS's `bootanimation.zip` (vendor/lineage/config/common.mk)
 and its `bootanimation-dark.zip` link, so they are not installed (`HYPNOS_BOOTANIMATION=lineage` leaves ours out and

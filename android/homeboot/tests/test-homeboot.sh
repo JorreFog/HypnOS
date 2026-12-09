@@ -58,7 +58,7 @@ tail -n +2 "$z/desc.txt" | while read -r t c p d rest; do
 done && ok "parts stop at once, no play-to-completion part" || fail=1
 set -- $last
 [ "$2" = 0 ] && ok "the last part loops" || bad "the last part loops (count 0)"
-parts=$(tail -n +2 "$z/desc.txt" | awk '{print $4}')
+parts=$(tail -n +2 "$z/desc.txt" | awk '!seen[$4]++ {print $4}')   # a directory may be listed in more than one part
 n=$(cat $(for d in $parts; do echo "$z/$d"/*.png; done) 2>/dev/null | wc -c)
 [ "$n" -gt 0 ] && ok "$(ls $(for d in $parts; do echo "$z/$d"/*.png; done) | wc -l) frames" || bad "frames"
 for d in $parts; do
@@ -68,6 +68,23 @@ for d in $parts; do
     grep -vqE '^[0-9]+x[0-9]+\+[0-9]+\+[0-9]+$' "$z/$d/trim.txt" && bad "$d: trim.txt lines are WxH+X+Y" \
         || ok "$d: trim.txt lines are WxH+X+Y"
 done
+# texture memory (make-bootanimation.py, "Texture memory"): BootAnimation decodes each frame to RGBA_8888 and keeps a
+# texture per frame of a part whose count is not 1; a part played once keeps one. Until the endless part starts only
+# the largest frame is held: under 1 MB, for at least 90 s of loops. The endless part may hold more, but only after.
+tex=$(tail -n +2 "$z/desc.txt" | awk -v z="$z" -v fps="$(awk 'NR==1{print $3}' "$z/desc.txt")" '
+    function frames(d,   f, n, l, a, b) { f = z "/" d "/trim.txt"; n = 0; big[d] = 0; all[d] = 0
+        while ((getline l < f) > 0) { split(l, a, /[x+]/); b = a[1] * a[2] * 4; n++; all[d] += b
+            if (b > big[d]) big[d] = b }
+        close(f); return n }
+    { n = frames($4) }
+    $2 != 0 && $2 != 1 { held += all[$4] }
+    $2 == 1 && !looped { if (big[$4] > once) once = big[$4]; secs += n / fps }
+    $2 == 0 { looped = 1; endless = all[$4] }
+    END { printf "%.2f %.0f %.1f %.1f\n", once / 1e6, secs, endless / 1e6, held / 1e6 }')
+set -- $tex
+awk -v o="$1" -v s="$2" -v h="$4" 'BEGIN { exit !(o < 1 && s >= 90 && h == 0) }' \
+    && ok "textures: $1 MB held for the first $2 s (the endless loop holds $3 MB from its first pass)" \
+    || bad "textures: $1 MB for $2 s, $4 MB in counted loops (want < 1 MB for >= 90 s, none held)"
 if command -v zip >/dev/null && command -v unzip >/dev/null; then
     tmp=$(mktemp -d)
     (cd "$z" && zip -0 -q -r "$tmp/b.zip" desc.txt $parts)
