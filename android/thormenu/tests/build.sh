@@ -46,7 +46,8 @@ javac -nowarn --release 17 -d "$OUT/preview" $(find "$here/tests/preview" -name 
     "$here/src/org/hypnos/thormenu/Options.java" "$here/src/org/hypnos/thormenu/Theme17.java" \
     "$here/src/org/hypnos/thormenu/Shapes.java" "$here/src/org/hypnos/thormenu/Confirm.java" \
     "$here/src/org/hypnos/thormenu/PadArt.java" "$here/src/org/hypnos/thormenu/Guide.java" \
-    "$here/src/org/hypnos/thormenu/Remap.java" "$here/src/org/hypnos/thormenu/HubModel.java" 2>&1 | grep -v '^Note:' || true
+    "$here/src/org/hypnos/thormenu/Remap.java" "$here/src/org/hypnos/thormenu/HubModel.java" \
+    "$here/src/org/hypnos/thormenu/Fit.java" 2>&1 | grep -v '^Note:' || true
 java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Preview alloc
 java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Preview control
 java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Preview motion
@@ -61,6 +62,14 @@ java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.HubPr
 # onDraw allocating nothing with a screen reader on. With NODES_OUT, each screen's tree as text and a picture.
 java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Nodes checks
 java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Nodes alloc
+# Text at any font scale (tests/preview Robust.java): the menu's and the hub's screens at 0.85, 1, 1.3 and 2.0, with
+# everyday names and with long ones (German words with no space to break at): every text inside the view and inside
+# the card, pill or chip it is drawn on, none over another, none cut inside a letter. With ROBUST_OUT, contact sheets.
+java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Robust checks
+if [ -n "${ROBUST_OUT:-}" ]; then
+    java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-}" -Dfont.medium="${FONT_MEDIUM:-}" \
+        -cp "$OUT/preview" org.hypnos.thormenu.Robust render "$ROBUST_OUT"
+fi
 if [ -n "${NODES_OUT:-}" ]; then
     java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-}" -Dfont.medium="${FONT_MEDIUM:-}" \
         -cp "$OUT/preview" org.hypnos.thormenu.Nodes dump "$NODES_OUT"

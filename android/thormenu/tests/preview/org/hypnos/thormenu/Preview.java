@@ -74,7 +74,7 @@ public final class Preview {
         rows[0].add(Row.slider("volume", "Volume", 0.5f, 1f / 15));
         rows[0].add(help(Row.choice("screen", "Screens", Options.screenChoices(false), 0), "Hold the Thor button to turn the bottom screen off or on"));
         rows[0].add(help(Row.action("record", "Screen recording", "Start"), "Video only, saved to Movies/ThorMenu"));
-        for (String[] t : TASKS) {
+        for (String[] t : longNames ? LONG_TASKS : TASKS) {
             Row r = help(Row.action("task", t[0], t[1]), "Go to this app, on the screen it is on");
             r.closable = !t[1].startsWith("Playing"); // (as Menu.loadTasks: the game's row is Close game's)
             r.app = true;
@@ -105,6 +105,13 @@ public final class Preview {
         s.add(section("System", help(Row.action("clean", "Close background apps", ""), "Frees memory; the game keeps running")));
         s.add(help(Row.action("hub", "HypnOS settings", "Open"), "Library, emulators, controller, updates, the button guide"));
         s.add(help(Row.action("settings", "All settings", "Open"), "Language, accounts, storage, updates: Android's Settings"));
+        if (longNames) {
+            // (a German-length label and a help sentence with no space to cut at; a long choice; a long app's row)
+            s.add(0, help(Row.choice("lang", "Bildschirmhelligkeitseinstellungsmöglichkeiten", new String[] { "Automatischeinstellung", "Aus" }, 0),
+                "Displayhelligkeitsautomatikkonfigurationsassistentenbeschreibungstextzeile"));
+            rows[0].get(0).hint = "this game only";
+            rows[0].add(1, help(Row.slider("longslider", "Helligkeit des oberen Bildschirms im Spielmodus", 0.5f, 0.05f), "Brightness"));
+        }
         if (dimmed) {
             // (as Menu.bind with hypnos-hwd answering but no stick lights, and "Only bottom screen": the top panel off)
             for (List<Row> page : rows) for (Row r : page) {
@@ -158,20 +165,30 @@ public final class Preview {
     static MenuView view(List<Row>[] rows, int tab, Drawable[] icons) { return view(rows, tab, icons, new Host()); }
 
     static MenuView view(List<Row>[] rows, int tab, Drawable[] icons, Host host) {
-        MenuView v = new MenuView(new Context(2f), host, Theme17.fallback());
+        MenuView v = new MenuView(new Context(2f, fontScale), host, theme != null ? theme : Theme17.fallback());
         host.v = v;
         v.hostLayout(W, H);
         v.setModel(TABS, rows);
         v.setTab(tab);
         v.setIcons(icons);
         v.setStats(STATS);
-        v.setTitle(noGame ? "No game running" : "Dolphin");
+        v.setTitle(noGame ? "No game running" : longNames ? LONG_GAME : "Dolphin");
         v.setGame(!noGame);
         return v;
     }
 
     /** the next views are a menu opened with no game behind it (from Home) */
     static boolean noGame;
+    /** the next views' font scale (Settings > Display > Font size) and colors (null: the HypnOS violet fallback) */
+    static float fontScale = 1f;
+    static Theme17 theme;
+    /** the next views' game and apps have very long names (Robust's renders and checks) */
+    static boolean longNames;
+    static final String LONG_GAME = "The Legend of Heroes: Trails through Daybreak II Deluxe Edition";
+    static final String[][] LONG_TASKS = {
+        { "The Legend of Heroes: Trails through Daybreak II Deluxe Edition", "Playing · Top screen" },
+        { "Bildschirmaufnahmeeinstellungsverwaltungsprogramm", "Top screen" },
+        { "RetroArch", "Bottom screen" }, { "Chrome", "" }, { "Files", "" } };
 
     static void key(MenuView v, int code, int times) {
         for (int i = 0; i < times; i++) {

@@ -118,6 +118,28 @@ public final class HostTests {
         eq(Arrays.asList("hold"), l.got, "the key handler's press holds through hwd's restart");
     }
 
+    /** where a too-long text is cut before its ellipsis (Fit.safeEnd) */
+    static void fit() {
+        eq(5, Fit.safeEnd("Hello", 9), "fit: room for it all, all of it");
+        eq(0, Fit.safeEnd("Hello", 0), "fit: no room, nothing");
+        // never inside a character: an emoji is two chars, a letter with its accent mark two
+        final String emoji = "Score \uD83C\uDFAE high";
+        eq(5, Fit.safeEnd(emoji, 7), "fit: not between an emoji's halves (nor the space before it left hanging)");
+        final String mark = "Cafe\u0301 au lait";
+        eq(3, Fit.safeEnd(mark, 4), "fit: not between a letter and its accent mark");
+        // a German word with no space to break at is cut at a letter, inside it
+        final String de = "Bildschirmhelligkeitseinstellung";
+        eq(20, Fit.safeEnd(de, 20), "fit: a word with no space cut at a letter");
+        // at the last space when it keeps enough of the cut, without the space hanging before the ellipsis
+        eq(11, Fit.safeEnd("Stick light brightness", 18), "fit: at the last space, the word kept whole");
+        eq(15, Fit.safeEnd("A Bildschirmhelligkeit", 15), "fit: not at a space that keeps too little");
+        eq(6, Fit.safeEnd("Volume \u00b7 50%", 8), "fit: no separator left hanging");
+        for (int e = 1; e < emoji.length(); e++) {
+            final int k = Fit.safeEnd(emoji, e);
+            check(k <= e && !(k > 0 && Character.isHighSurrogate(emoji.charAt(k - 1))), "fit: emoji cut at " + e + " whole");
+        }
+    }
+
     static void options() {
         eq(1, Options.stateAfterHold(Options.STATE_DUAL), "hold from dual: top only");
         eq(0, Options.stateAfterHold(Options.STATE_TOP_ONLY), "hold from top only: dual");
@@ -408,6 +430,7 @@ public final class HostTests {
     public static void main(String[] args) {
         thorKey();
         options();
+        fit();
         displays();
         rows();
         profiles();

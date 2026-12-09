@@ -11,8 +11,9 @@ public class Canvas {
     private final AffineTransform[] xf = new AffineTransform[16];
     private int depth;
     /** (host checks: tests/preview Nodes.java) when set, every rounded rectangle and text drawn on a canvas that draws is
-     *  noted here in the view's coordinates: { "rect", Rectangle2D, Boolean stroke, Integer color } or
-     *  { "text", String, Point2D baseline start, Float size } */
+     *  noted here in the view's coordinates: { "rect", Rectangle2D, Boolean stroke, Integer color, Rectangle2D clip } or
+     *  { "text", String, Point2D baseline start, Float size, Float width, Rectangle2D clip } (clip: the clip's bounds, or
+     *  null) */
     public static java.util.List<Object[]> record;
     public Canvas(Graphics2D g) {
         this.g = g;
@@ -35,8 +36,11 @@ public class Canvas {
         if (!paint(p)) return;
         Shape s = new RoundRectangle2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, 2 * rx, 2 * ry);
         draw(s, p);
-        if (record != null) record.add(new Object[] { "rect", g.getTransform().createTransformedShape(s.getBounds2D()).getBounds2D(),
-            p.style == Paint.Style.STROKE, p.color });
+        if (record != null) {
+            Shape clip = g.getClip();
+            record.add(new Object[] { "rect", g.getTransform().createTransformedShape(s.getBounds2D()).getBounds2D(),
+                p.style == Paint.Style.STROKE, p.color, clip == null ? null : g.getTransform().createTransformedShape(clip).getBounds2D() });
+        }
     }
     public void drawCircle(float cx, float cy, float rad, Paint p) { if (paint(p)) draw(new Ellipse2D.Float(cx - rad, cy - rad, 2 * rad, 2 * rad), p); }
     public void drawLine(float x0, float y0, float x1, float y1, Paint p) { if (paint(p)) g.draw(new Line2D.Float(x0, y0, x1, y1)); }
@@ -46,8 +50,12 @@ public class Canvas {
         if (!paint(p)) return;
         g.setFont(p.font());
         g.drawString(s, x, y);
-        if (record != null) record.add(new Object[] { "text", s, g.getTransform().transform(new Point2D.Float(x, y), null),
-            (float) (p.size * g.getTransform().getScaleY()) });
+        if (record != null) {
+            Shape clip = g.getClip();
+            record.add(new Object[] { "text", s, g.getTransform().transform(new Point2D.Float(x, y), null),
+                (float) (p.size * g.getTransform().getScaleY()), (float) (p.measureText(s) * g.getTransform().getScaleX()),
+                clip == null ? null : g.getTransform().createTransformedShape(clip).getBounds2D() });
+        }
     }
     public int save() {
         if (g != null) { clips[depth] = g.getClip(); xf[depth] = g.getTransform(); }
