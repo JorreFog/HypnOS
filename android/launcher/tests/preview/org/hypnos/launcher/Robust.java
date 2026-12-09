@@ -245,6 +245,31 @@ public final class Robust {
                 }
             }
         }
+        // a two-line label ("Dual Screen Player") at every font scale, 1.5 and 1.7 too: its second line inside its own
+        // cell's plate when it has the focus, and above the plate of the cell under it when that one has
+        for (float fs : new float[] { 0.85f, 1f, 1.15f, 1.3f, 1.5f, 1.7f, 2f }) {
+            for (int below = 0; below < 2; below++) {
+                BottomView v = state("apps", fs, null);
+                int dual = -1;
+                for (int i = 0; i < v.shownCount(); i++) if (v.shownAt(i).title.equals("Dual Screen Player")) dual = i;
+                int cols = 0;
+                for (int i = 0; i < v.shownCount(); i++) if (v.cellTop(i) == v.cellTop(0)) cols++;
+                int target = dual + below * cols;
+                for (int i = 0; i < target / cols; i++) Preview.key(v, KeyEvent.KEYCODE_DPAD_DOWN);
+                for (int i = 0; i < target % cols; i++) Preview.key(v, KeyEvent.KEYCODE_DPAD_RIGHT);
+                Preview.settle(v);
+                BufferedImage img = new BufferedImage(Preview.BOTTOM_W, Preview.BOTTOM_H, BufferedImage.TYPE_INT_RGB);
+                Tile t = v.shownAt(dual);
+                double bottom = -1;
+                for (Canvas.Logged l : draw(v, img)) if (l.text != null && l.text.equals(t.line2) && l.box.getMinY() > v.cellTop(dual)) bottom = Math.max(bottom, l.box.getMaxY());
+                String what = "\"" + t.line1 + "/" + t.line2 + "\" at font scale " + fs;
+                if (below == 0) check(t.line2 != null && bottom > 0 && bottom <= v.cellTop(dual) + v.plateBelow() - Preview.DENSITY,
+                        what + ", focused: its second line (to " + Math.round(bottom - v.cellTop(dual)) + " px) inside its plate (to " + Math.round(v.plateBelow()) + ")");
+                else check(t.line2 != null && bottom > 0 && bottom + 2 * Preview.DENSITY <= v.cellTop(dual) + v.cellHeight() - v.plateAbove(),
+                        what + ", the cell under it focused: its second line (to " + Math.round(bottom - v.cellTop(dual)) + " px) above that cell's plate (from "
+                        + Math.round(v.cellHeight() - v.plateAbove()) + ")");
+            }
+        }
         // the window gestures' tray (GestureView on the bottom screen): seven chips with long names, the pad's selection
         // and its keys' line, at every font scale
         for (float fs : SCALES) {

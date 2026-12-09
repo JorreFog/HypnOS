@@ -266,6 +266,8 @@ public class BottomView extends View {
     /** an app of the grid at index i of shown: where it is drawn now (its centre x, its top y, unscrolled) and how opaque */
     float drawnX(int i) { return nowX(i, cols(), cellW()); }
     Tile shownAt(int i) { return shown.get(i); }
+    /** an item's cell's top on the screen (px): its icon's top, at rest */
+    float cellTop(int i) { return cellY(i, cols()) - scroll.value; }
     int shownCount() { return shown.size(); }
     float drawnY(int i) { return nowY(i, cols()); }
     private float nowX(int i, int cols, float cw) {
@@ -751,8 +753,10 @@ public class BottomView extends View {
         SEARCH_TOP = TABS_TOP + TABS_H + 18;
         SEARCH_H = 52 + 16 * g;
         GRID_TOP = SEARCH_TOP + SEARCH_H + 36;
-        // (an app's cell: its icon, then two lines of its label, 18sp apart)
-        CELL_H = 112 + 36 * g;
+        // (an app's cell: its icon, then two lines of its label, 18sp apart, their descent, a gap, and the room the
+        // focused cell's plate takes above the next row's icon: a two-line label never runs into the row below, nor
+        // out of its own plate, at any font scale; 112 at least, as before)
+        CELL_H = Math.max(112f, ICON + 8 + (32 + LABEL_DESCENT) * fs + 4 + PLATE_TOP);
         NOW_TOP = TABS_TOP + TABS_H + 24;
         NOW_H = NOW_H0 - 40 * g;
         CLEAR_H = 32 + 14 * g;
@@ -764,6 +768,8 @@ public class BottomView extends View {
         FOOT = 44 + 14 * g;
     }
     private static final String[] TAB = { "Apps", "Running" };
+    /** a label's descent under its last baseline (sp: Roboto's 0.264 em at 14sp), and the focused plate's room above its icon (dp) */
+    static final float LABEL_DESCENT = 3.7f, PLATE_TOP = 10;
     /** the most the large card's name grows with the font (its headline: Android's own scaling grows large type less) */
     static final float HERO_FONT_MAX = 1.35f;
 
@@ -950,6 +956,9 @@ public class BottomView extends View {
     /** an app's cell height and its label's second line's baseline under the cell's top (px) */
     float cellHeight() { return CELL_H * d.dp; }
     float labelBaseline2() { return ICON * d.dp + 8 * d.dp + 32 * d.sp; }
+    /** the focused cell's plate, above its icon's top and below it (px) */
+    float plateAbove() { return PLATE_TOP * d.dp; }
+    float plateBelow() { return (CELL_H - PLATE_TOP) * d.dp; }
     /** the foot's words, as "A Resume, X Close, START Close all, SELECT Games" */
     String hintLine() {
         StringBuilder b = new StringBuilder();
@@ -1470,7 +1479,7 @@ public class BottomView extends View {
                 // the focused cell's plate: it glides with the ring, under the icons
                 d.fade = a * in.alpha(itemDelay(index));
                 float cx = ringX.value, y = ringY.value - ringH.value / 2 + scroll.target - scroll.value + in.rise(itemDelay(index)) * ENTER_RISE * dp;
-                d.round(c, cx - cw / 2 + 4 * dp, y - 12 * dp, cx + cw / 2 - 4 * dp, y + (CELL_H - 12) * dp, Tokens.CONTAINER * dp,
+                d.round(c, cx - cw / 2 + 4 * dp, y - PLATE_TOP * dp, cx + cw / 2 - 4 * dp, y + (CELL_H - PLATE_TOP) * dp, Tokens.CONTAINER * dp,
                         Draw.withAlpha(t.surfaceContainerHigh, ringAlpha.value * ringFlow));
             }
             boolean leftHere = prevTab == APPS && prevArea == ITEMS && growOut.value > 0.001f;

@@ -106,7 +106,9 @@ public final class BottomA11y {
         // TalkBack to an app: the pad's focus follows; the pad moves: TalkBack's follows; no ring of its own then
         List<AccessibilityNodeInfo> items = new ArrayList<>();
         for (AccessibilityNodeInfo i : all(v, "Button")) if (i.getCollectionItemInfo() != null) items.add(i);
-        check(items.size() >= 12, "the grid's items in view are nodes (" + items.size() + ")");
+        // (two full rows of five at least: the rows are as tall as a two-line label needs, so the third shows less than
+        // the 48 dp a node needs at font scale 1)
+        check(items.size() >= 10, "the grid's items in view are nodes (" + items.size() + ")");
         AccessibilityNodeInfo third = items.size() > 2 ? items.get(2) : null;
         act(v, third, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
         AccessibilityNodeInfo pad = v.nodes().findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
