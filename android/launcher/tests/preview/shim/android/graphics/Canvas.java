@@ -55,8 +55,19 @@ public class Canvas {
         if (paint(p)) draw(new Arc2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, -start, -sweep, center ? Arc2D.PIE : Arc2D.OPEN), p);
     }
     public void drawPath(Path path, Paint p) { if (paint(p)) draw(path.p, p); }
+    /** s without the bidi isolates (FSI, LRI, RLI, PDI): Android draws them as nothing, Java2D as boxes (it knows the
+     * marks and embeddings, which en-XA and ar-XB use, and draws them as nothing) */
+    static String bidiFree(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= '\u2066' && c <= '\u2069')
+                return s.replaceAll("[\\u2066-\\u2069]", "");
+        }
+        return s;
+    }
     public void drawText(String s, float x, float y, Paint p) {
         if (paint(p)) {
+            s = bidiFree(s);
             g.setFont(p.font());
             if (p.style == Paint.Style.STROKE) {
                 // (text's outline, as a stroke paint draws it: high contrast text's halo; the words are logged by their fill)
@@ -96,8 +107,13 @@ public class Canvas {
         if (log != null && p.shader == null && p.style == Paint.Style.FILL && (p.color >>> 24) == 255)
             log.add(new Logged(null, g.getTransform().createTransformedShape(new Rectangle2D.Float(l, t, r - l, b - t)).getBounds2D(), true, 1f));
     }
+    /** a picture to watch: watchScale, the most it was drawn scaled up (drawn size over its pixels; 0: not drawn) */
+    public Bitmap watch;
+    public float watchScale;
     public void drawBitmap(Bitmap b, Rect src, RectF dst, Paint p) {
         calls++;
+        if (b == watch && b != null) watchScale = Math.max(watchScale, Math.max(Math.abs(dst.right - dst.left) / Math.max(1, src.right - src.left),
+                Math.abs(dst.bottom - dst.top) / Math.max(1, src.bottom - src.top)));
         if (g == null) return;
         Composite old = g.getComposite();
         int a = p == null ? 255 : (p.color >>> 24);
