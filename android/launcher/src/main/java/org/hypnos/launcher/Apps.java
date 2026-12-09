@@ -43,7 +43,7 @@ import java.util.List;
  * Call init(Context) once (App.onCreate) before anything here or in Switcher.
  */
 final class Apps {
-    private static final String TAG = "HypnosApps";
+    private static final String TAG = "HypnosApps";	// (not shown: a name for the system, a log or a check)
     private static final int ICON_CACHE = 160;		// (the drawer's window and the dock, a few pages back)
     /** the icons kept at most, in bytes: 4 MB, 64 drawer icons at 128 px (the bottom screen holds its window, about 49) */
     static final long ICON_BYTES = 4L << 20;
@@ -185,7 +185,7 @@ final class Apps {
     /** the apps, sorted by label, without this launcher. The same List until something changes; do not modify it. */
     static synchronized List<Entry> list() {
         if (entries != null) return entries;
-        if (la == null) throw new IllegalStateException("Apps.init first");
+        if (la == null) throw new IllegalStateException("Apps.init first");	// (not shown: a name for the system, a log or a check)
         ArrayList<Entry> l = new ArrayList<>();
         for (UserHandle u : la.getProfiles()) {
             for (LauncherActivityInfo i : la.getActivityList(null, u)) {

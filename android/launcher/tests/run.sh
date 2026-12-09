@@ -19,6 +19,9 @@ mkdir -p "$out/res"
 javac --release 17 -Xlint:all -Werror -d "$out/res" "$here/preview/shim/android/content/res/HostXml.java" "$here/java/Literals.java"
 java -cp "$out/res" android.content.res.HostXml "$here/../src/main/res" "$out/gen" "$out/res"
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/Lang.java"
+# (the bottom screen, the window gestures and their tray, and their activity's helpers: strings_bottom.xml)
+java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/BottomView.java" "$src/BottomActivity.java" "$src/Apps.java" \
+	"$src/Tray.java" "$src/Switcher.java" "$src/TaskWatch.java" "$src/Decode.java" "$src/GestureView.java" "$src/Gestures.java" "$src/EdgeGesture.java"
 if [ -n "$ANDROID_JAR" ]; then
 	mkdir -p "$out/app"
 	# (R.java: HostXml's, made above from src/main/res)

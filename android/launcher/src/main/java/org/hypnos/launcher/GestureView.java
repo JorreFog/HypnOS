@@ -110,6 +110,7 @@ public final class GestureView extends View {
         headerH = HEADER_H + 16 * g;
         hintH = HINT_H + 14 * g;
         d = new Draw(t, density, fs);
+        words();
         nodes = new Nodes(this, nodeHost);
         a11yRing = new Paint(Paint.ANTI_ALIAS_FLAG);
         a11yRing.setStyle(Paint.Style.STROKE);
@@ -158,11 +159,11 @@ public final class GestureView extends View {
             }
             Tile t = chips[id - 1];
             n.role = Nodes.BUTTON; n.parent = 0; n.row = (id - 1) / 2; n.col = (id - 1) % 2;
-            n.text = t == null ? "" : t.subtitle == null ? t.title : t.title + ", " + t.subtitle;
-            n.clickLabel = "Open here";
+            n.text = t == null ? "" : t.subtitle == null ? t.title : getResources().getString(R.string.bottom_two, t.title, t.subtitle);
+            n.clickLabel = wOpenHere;
             n.flags = Nodes.CLICK | Nodes.FOCUS | Nodes.DISMISS | (id - 1 == selected ? Nodes.SELECTED : 0);
-            n.custom[0] = "Open on the other screen";
-            n.custom[1] = "Close";
+            n.custom[0] = wOpenOther;
+            n.custom[1] = wClose;
         }
 
         @Override public int nodeAt(float x, float y) {
@@ -460,7 +461,7 @@ public final class GestureView extends View {
             } else { chipDX[i].snap(0); chipDY[i].snap(0); }
         }
         for (int i = 0; i < had; i++) before[i] = null;
-        count = Integer.toString(chipCount);
+        count = Lang.number(getContext(), chipCount);
         a11y();
         if (selected >= chipCount) select(chipCount - 1);
         sheetTo();
@@ -759,7 +760,31 @@ public final class GestureView extends View {
         d.label(c, TV, x + (w - tw) / 2, y + h / 2 + 6 * d.sp, Tokens.TITLE_MEDIUM, d.medium, d.t.onPrimary);
         d.fade = 1f;
     }
-    static final String TV = "To the TV", MINIMIZED = "Minimized";
+    // ---- the words (res/values/strings_bottom.xml): when the view is made and on a configuration change, never in onDraw
+    private String TV, MINIMIZED, wOpenHere, wOpenOther, wClose;
+    private final String[] HINT_KEYS = new String[4], HINT_WORDS = new String[4];
+
+    private void words() {
+        android.content.res.Resources r = getResources();
+        TV = r.getString(R.string.bottom_to_tv);
+        MINIMIZED = r.getString(R.string.bottom_tray_title);
+        wOpenHere = r.getString(R.string.bottom_tray_open_here);
+        wOpenOther = r.getString(R.string.bottom_tray_open_other);
+        wClose = r.getString(R.string.action_close);
+        HINT_KEYS[0] = r.getString(R.string.button_r1); HINT_WORDS[0] = r.getString(R.string.bottom_tray_next);
+        HINT_KEYS[1] = r.getString(R.string.button_a); HINT_WORDS[1] = r.getString(R.string.action_open);
+        HINT_KEYS[2] = r.getString(R.string.button_x); HINT_WORDS[2] = wClose;
+        HINT_KEYS[3] = r.getString(R.string.button_b); HINT_WORDS[3] = r.getString(R.string.bottom_tray_keep);
+        count = Lang.number(getContext(), chipCount);
+    }
+
+    /** a new language (or layout direction): the words again (outside onDraw) */
+    @Override protected void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        words();
+        a11y();
+        invalidate();
+    }
 
     private void drawTray(Canvas c, float t) {
         float show = sheet.value;
@@ -812,7 +837,6 @@ public final class GestureView extends View {
         c.restoreToCount(save);
     }
 
-    static final String[] HINT_KEYS = { "R1", "A", "X", "B" }, HINT_WORDS = { "Next", "Open", "Close", "Keep" };
 
     /** how much chip i is the pad's selection (the ring springs between chips: no spring per chip) */
     private float emphasis(int i) {

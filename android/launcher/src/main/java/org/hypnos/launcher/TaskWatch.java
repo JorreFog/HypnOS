@@ -19,7 +19,7 @@ import android.util.Log;
  * tab keeps its poll (TaskRules.pollDelay).
  */
 final class TaskWatch extends Binder {
-    private static final String TAG = "HypnosTaskWatch";
+    private static final String TAG = "HypnosTaskWatch";	// (not shown: a name for the system, a log or a check)
     private static final String DESCRIPTOR = "android.app.ITaskStackListener";	// (not shown: an interface's name)
     /** quiet after the last call before the list is made (ms) */
     static final long SETTLE_MS = 300;

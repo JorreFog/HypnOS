@@ -52,13 +52,13 @@ import java.util.concurrent.Executors;
  * record each, no surface, no frame), a display listener and a receiver. Nothing polls. The IPCs (task list, snapshots, the moves) run on one worker thread.
  */
 final class Gestures {
-    private static final String TAG = "HypnosGestures";
-    static final String ACTION_WINDOW = "org.hypnos.launcher.action.WINDOW", EXTRA_DO = "do";
+    private static final String TAG = "HypnosGestures";	// (not shown: a name for the system)
+    static final String ACTION_WINDOW = "org.hypnos.launcher.action.WINDOW", EXTRA_DO = "do";	// (not shown: a name for the system)
     /**
      * ThorMenu's notes that a Thor press made a chord, and that it was let go: ignored. With ThorMenu installed the
      * launcher never acts on a Thor tap (Keys, Core), and without it there are no chords, so no tap is to be cancelled.
      */
-    static final String THOR_CHORD = "thor_chord", THOR_CHORD_END = "thor_chord_end";
+    static final String THOR_CHORD = "thor_chord", THOR_CHORD_END = "thor_chord_end";	// (not shown: a name for the system)
     /** the tray goes by itself after this long without a touch (touch only: the pad's tray waits for Thor's release) */
     static final long TRAY_IDLE_MS = 4000;
     /** a tray chip dragged this far (dp) towards the hinge restores it on the other screen; away from it, closes it */
@@ -128,7 +128,7 @@ final class Gestures {
                 @Override public void away() { hideTray(); }
             });
             view.setOnTouchListener((v, e) -> trayTouch(this, e));
-            viewLp = params(w, h, 0, 0, false, "hypnos-gestures");
+            viewLp = params(w, h, 0, 0, false, "hypnos-gestures");	// (not shown: a name for the system)
             viewLp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         }
 
@@ -146,15 +146,15 @@ final class Gestures {
     static void start(Context c) {
         app = c.getApplicationContext();
         dm = app.getSystemService(DisplayManager.class);
-        monitor = granted("android.permission.MONITOR_INPUT");
-        trusted = granted("android.permission.INTERNAL_SYSTEM_WINDOW");
+        monitor = granted("android.permission.MONITOR_INPUT");	// (not shown: a name for the system)
+        trusted = granted("android.permission.INTERNAL_SYSTEM_WINDOW");	// (not shown: a name for the system)
         // (a spy window must be a trusted overlay: without INTERNAL_SYSTEM_WINDOW the trusted flag is dropped, so no spy)
         spyOk = monitor && trusted;
         if (!granted(Manifest.permission.SYSTEM_ALERT_WINDOW)) { Log.w(TAG, "no SYSTEM_ALERT_WINDOW: no window gestures"); return; }
         dm.registerDisplayListener(displays, Core.ui);
         IntentFilter f = new IntentFilter(ACTION_WINDOW);
         // (only system_server holds INJECT_EVENTS among the senders that matter: no app can fake a chord)
-        app.registerReceiver(pad, f, "android.permission.INJECT_EVENTS", Core.ui, Context.RECEIVER_EXPORTED);
+        app.registerReceiver(pad, f, "android.permission.INJECT_EVENTS", Core.ui, Context.RECEIVER_EXPORTED);	// (not shown: a name for the system)
         Core.ui.post(Gestures::setUp);
         Log.i(TAG, "window gestures: spy strips " + spyOk + " (MONITOR_INPUT " + monitor + ", INTERNAL_SYSTEM_WINDOW " + trusted + ")");
     }
@@ -176,13 +176,13 @@ final class Gestures {
         Context wc = app.createWindowContext(d, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null);
         Screen s = new Screen(wc, d, hingeSide, sides);
         EdgeGesture g = s.g;
-        s.hinge = strip(s, 0, (int) g.stripTop(), s.w, (int) (EdgeGesture.EDGE * s.dp), "hypnos-gesture-hinge");
+        s.hinge = strip(s, 0, (int) g.stripTop(), s.w, (int) (EdgeGesture.EDGE * s.dp), "hypnos-gesture-hinge");	// (not shown: a name for the system)
         if (sides) {
             int y0 = (int) (hingeSide == EdgeGesture.HINGE_TOP ? g.stripBottom() : s.farInset);
             int y1 = (int) (hingeSide == EdgeGesture.HINGE_TOP ? s.h - s.farInset : g.stripTop());
             int sw = (int) (EdgeGesture.SIDE * s.dp);
-            s.left = strip(s, 0, y0, sw, y1 - y0, "hypnos-gesture-left");
-            s.right = strip(s, s.w - sw, y0, sw, y1 - y0, "hypnos-gesture-right");
+            s.left = strip(s, 0, y0, sw, y1 - y0, "hypnos-gesture-left");	// (not shown: a name for the system)
+            s.right = strip(s, s.w - sw, y0, sw, y1 - y0, "hypnos-gesture-right");	// (not shown: a name for the system)
         }
         overlay(s);	// (after the strips: above them, as when it was added during a gesture; the tray's touches are its)
         return s;
@@ -242,11 +242,11 @@ final class Gestures {
         lp.setFitInsetsTypes(0);
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         lp.setTitle(title);
-        if (trusted) hidden(lp, "setTrustedOverlay");
+        if (trusted) hidden(lp, "setTrustedOverlay");	// (not shown: a name for the system)
         if (spy) {
             try {
                 int feature = WindowManager.LayoutParams.class.getField("INPUT_FEATURE_SPY").getInt(null);
-                java.lang.reflect.Field f = WindowManager.LayoutParams.class.getField("inputFeatures");
+                java.lang.reflect.Field f = WindowManager.LayoutParams.class.getField("inputFeatures");	// (not shown: a name for the system)
                 f.setInt(lp, f.getInt(lp) | feature);
             } catch (Exception e) { Log.w(TAG, "no INPUT_FEATURE_SPY: " + e); }
         }
@@ -258,7 +258,7 @@ final class Gestures {
     }
 
     /** an edge strip: a spy window if allowed, else (or if the system refuses it) an ordinary touchable one */
-    @SuppressLint("ClickableViewAccessibility")
+    @SuppressLint("ClickableViewAccessibility")	// (not shown: a name for the system)
     private static View strip(Screen s, int x, int y, int w, int h, String title) {
         View v = new View(app);
         v.setOnTouchListener((view, e) -> { stripTouch(s, view, e); return true; });
@@ -444,7 +444,7 @@ final class Gestures {
                     });
                 }
                 else work.execute(() -> {
-                    if (!Moves.move(app, a, to.display)) fail(a.label + " can't move to the other screen");
+                    if (!Moves.move(app, a, to.display)) fail(app.getString(R.string.bottom_cant_move_other, Lang.isolate(a.label)));
                     moved(from, to);
                 });
                 Log.i(TAG, (r == EdgeGesture.SWAP ? "swap from " : a + " thrown from ") + from.display);
@@ -458,7 +458,7 @@ final class Gestures {
                 final int screen = tv;
                 final Screen sent = s;
                 work.execute(() -> {
-                    if (!Moves.move(app, a, screen)) fail(a.label + " can't move to the TV");
+                    if (!Moves.move(app, a, screen)) fail(app.getString(R.string.bottom_cant_move_tv, Lang.isolate(a.label)));
                     moved(sent, null);
                 });
                 return;
@@ -486,7 +486,7 @@ final class Gestures {
     }
 
     private static String where(int display) {
-        return display == Display.DEFAULT_DISPLAY ? "Top screen" : display == tv ? "TV" : "Bottom screen";
+        return app.getString(display == Display.DEFAULT_DISPLAY ? R.string.bottom_screen_top : display == tv ? R.string.bottom_screen_tv : R.string.bottom_screen_bottom);
     }
 
     /** the tray's chips from the model, into the tray screen's view (tiles kept per task: no per-frame allocation) */
@@ -542,7 +542,7 @@ final class Gestures {
         }
         if (dm.getDisplay(d) == null) d = Display.DEFAULT_DISPLAY;	// (its TV is gone: the top screen)
         final int to = d;
-        work.execute(() -> { if (!Switcher.resume(app, c.taskId, to)) fail(c.label + " can't be brought back"); });
+        work.execute(() -> { if (!Switcher.resume(app, c.taskId, to)) fail(app.getString(R.string.bottom_cant_restore, Lang.isolate(c.label))); });
     }
 
     private static void close(Tray.Chip c) {
@@ -605,21 +605,21 @@ final class Gestures {
         if (top == null) return;
         Log.i(TAG, "chord " + what);
         switch (what) {
-            case "minimize": padMove(-2); return;
-            case "tray": openTray(0, true); return;
-            case "tray_next": tray.next(); selectionShown(); return;
-            case "tray_prev": tray.prev(); selectionShown(); return;
-            case "tray_pick": case "tray_release": if (trayScreen().view.trayShown()) restore(tray.selection(), false); return;
-            case "tray_close": close(tray.selection()); return;
-            case "tray_cancel": hideTray(); return;
-            case "up": if (bottom != null) padMove(top.display); return;
-            case "down": if (bottom != null) padMove(bottom.display); return;
-            case "swap":
+            case "minimize": padMove(-2); return;	// (not shown: a name for the system)
+            case "tray": openTray(0, true); return;	// (not shown: a name for the system)
+            case "tray_next": tray.next(); selectionShown(); return;	// (not shown: a name for the system)
+            case "tray_prev": tray.prev(); selectionShown(); return;	// (not shown: a name for the system)
+            case "tray_pick": case "tray_release": if (trayScreen().view.trayShown()) restore(tray.selection(), false); return;	// (not shown: a name for the system)
+            case "tray_close": close(tray.selection()); return;	// (not shown: a name for the system)
+            case "tray_cancel": hideTray(); return;	// (not shown: a name for the system)
+            case "up": if (bottom != null) padMove(top.display); return;	// (not shown: a name for the system)
+            case "down": if (bottom != null) padMove(bottom.display); return;	// (not shown: a name for the system)
+            case "swap":	// (not shown: a name for the system)
                 if (bottom == null) return;
                 padSwap();
                 return;
-            case "tv":
-                if (tv < 0) { Toast.makeText(app, "No TV connected", Toast.LENGTH_SHORT).show(); return; }
+            case "tv":	// (not shown: a name for the system)
+                if (tv < 0) { Toast.makeText(app, app.getString(R.string.bottom_no_tv), Toast.LENGTH_SHORT).show(); return; }
                 padMove(tv);
                 return;
             default:
@@ -708,7 +708,7 @@ final class Gestures {
                     // (the app moves as its card goes, as a touch throw's does: the other screen gets it under the card
                     // coming in, never before)
                     work.execute(() -> {
-                        if (!Moves.move(app, a, to)) fail(a.label + " can't be moved");
+                        if (!Moves.move(app, a, to)) fail(app.getString(R.string.bottom_cant_move, Lang.isolate(a.label)));
                         moved(s, d);
                     });
                     if (d != null) d.view.glow(false);

@@ -72,7 +72,7 @@ public class BottomActivity extends Activity {
         root.addView(view);
         search = new EditText(this);
         search.setSingleLine(true);
-        search.setHint("Search games and apps");
+        search.setHint(getString(R.string.bottom_search_placeholder));
         search.setImeOptions(EditorInfo.IME_ACTION_DONE);
         search.setTextColor(Core.tokens.onSurface);
         search.setHintTextColor(Core.tokens.onSurfaceVariant);
@@ -197,11 +197,11 @@ public class BottomActivity extends Activity {
             if (!(t.payload instanceof Apps.Entry)) return;
             Apps.Entry e = (Apps.Entry) t.payload;
             if (!HomeActivity.togglePin(BottomActivity.this, e.pkg)) {
-                Toast.makeText(BottomActivity.this, "The dock is full (" + TaskRules.DOCK_MAX + " apps): take one off first", Toast.LENGTH_SHORT).show();
+                Toast.makeText(BottomActivity.this, getString(R.string.bottom_dock_full, Lang.number(BottomActivity.this, TaskRules.DOCK_MAX)), Toast.LENGTH_SHORT).show();
                 return;
             }
             boolean pinned = HomeActivity.pins(BottomActivity.this).contains(e.pkg);
-            Toast.makeText(BottomActivity.this, e.label + (pinned ? " pinned to the dock" : " taken off the dock"), Toast.LENGTH_SHORT).show();
+            Toast.makeText(BottomActivity.this, getString(pinned ? R.string.bottom_pinned : R.string.bottom_unpinned, Lang.isolate(e.label)), Toast.LENGTH_SHORT).show();
             HomeActivity.refresh();
         }
         @Override public void openGame(Tile t) {
@@ -369,6 +369,12 @@ public class BottomActivity extends Activity {
     private void status() {
         if (view != null) view.setStatus(Status.time, Status.battery, Status.charging, Status.wifi);
         if (tv != null) tv.setStatus(Status.time, Status.day, Status.date, Status.battery, Status.charging, Status.wifi);
+    }
+
+    /** a new language: the field's placeholder (the view takes its own words again itself) */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (search != null) search.setHint(getString(R.string.bottom_search_placeholder));
     }
 
     @Override protected void onStart() {

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The bottom screen's own words (BottomView, BottomActivity: the Apps and Running tabs) and the window gestures' (the
+  tray of minimized apps, the card thrown between the screens: GestureView, Gestures): names prefixed bottom_.
+  strings.xml says how. The bottom screen is 620 dp wide (1240 px at density 2); room is given at font scale 1.
+-->
+<resources>
+    <!-- The bottom screen's second tab: the games and apps that are open. One word, ~12 characters (a pill with a glyph and a count beside it). -->
+    <string name="bottom_tab_running">Running</string>
+    <!-- TalkBack: the name of the row that holds the two tabs (Apps and Running). -->
+    <string name="bottom_tabs">Tabs</string>
+    <!-- TalkBack: said after the Running tab's name, how many games and apps are open ("3 running"). %1$s: the count, already formatted. -->
+    <string name="bottom_running_count">%1$s running</string>
+
+    <!-- The search pill's placeholder, before anything is typed. Cut with an ellipsis past ~40 characters. -->
+    <string name="bottom_search_placeholder">Search games and apps</string>
+    <!-- Hint bar (beside Y) and TalkBack action: opens the search. One word, ~10 characters. -->
+    <string name="bottom_search">Search</string>
+    <!-- TalkBack: the grid's name while a search shows what it found. One word, ~12 characters. -->
+    <string name="bottom_found">Found</string>
+    <!-- The Apps grid empty while the apps are still being read: title. ~30 characters, one line. -->
+    <string name="bottom_apps_loading">Loading apps…</string>
+    <!-- The Apps grid empty while the apps are still being read: the line under the title. ~40 characters. -->
+    <string name="bottom_apps_loading_more">One moment</string>
+    <!-- A search that found nothing: title. ~30 characters, one line. -->
+    <string name="bottom_search_none">Nothing matches</string>
+    <!-- A search that found nothing: what to do, under the title. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_search_none_more">Try another name, or clear the search</string>
+    <!-- The Running tab with nothing open: title. ~30 characters, one line. -->
+    <string name="bottom_running_none">Nothing running</string>
+    <!-- The Running tab with nothing open: what shows up there, under the title. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_running_none_more">Games and apps you open show up here, ready to go back to</string>
+    <!-- TalkBack: an empty state's title and the line under it said together ("Nothing matches. Try another name, or clear the search"). -->
+    <string name="bottom_title_and_more">%1$s. %2$s</string>
+
+    <!-- The large card's badge (drawn in capitals where the script has them) on the game being played. ~16 characters. -->
+    <string name="bottom_now_playing">Now playing</string>
+    <!-- The large card's badge (drawn in capitals where the script has them) on the app used last. ~16 characters. -->
+    <string name="bottom_last_opened">Last opened</string>
+    <!-- TalkBack: the large card, a game being played. %1$s: its name, its system and its play time (bottom_three). -->
+    <string name="bottom_now_playing_said">Now playing: %1$s</string>
+    <!-- TalkBack: the large card, the app used last. %1$s: its name. -->
+    <string name="bottom_last_opened_said">Last opened: %1$s</string>
+    <!-- TalkBack: two parts of what is said about one thing ("Mango Kart, Pocket Dual"): a name and what it is. -->
+    <string name="bottom_two">%1$s, %2$s</string>
+    <!-- TalkBack: three parts of what is said about one thing ("Mango Kart, Pocket Dual, 12 h played"). -->
+    <string name="bottom_three">%1$s, %2$s, %3$s</string>
+    <!-- Over the small cards under the large one: the other open apps. ~24 characters. -->
+    <string name="bottom_also_running">Also running</string>
+    <!-- A pill at the end of "Also running", in the hint bar and TalkBack: closes every open game and app. ~14 characters. -->
+    <string name="bottom_close_all">Close all</string>
+
+    <!-- TalkBack action on a game the search found: it starts on the top screen. -->
+    <string name="bottom_play_on_top">Play on the top screen</string>
+    <!-- TalkBack action (a long press) on an app: adds it to the top screen's dock, or takes it off. -->
+    <string name="bottom_pin_said">Pin to the dock, or take it off</string>
+    <!-- Hint bar beside X on an app: pins it to the dock. ~14 characters. -->
+    <string name="bottom_pin">Pin to dock</string>
+    <!-- A short message (toast): the dock has no room. %1$s: how many apps it holds, already formatted. -->
+    <string name="bottom_dock_full">The dock is full (%1$s apps): take one off first</string>
+    <!-- A short message (toast): an app was added to the dock. %1$s: its name. -->
+    <string name="bottom_pinned">%1$s pinned to the dock</string>
+    <!-- A short message (toast): an app was taken off the dock. %1$s: its name. -->
+    <string name="bottom_unpinned">%1$s taken off the dock</string>
+
+    <!-- TalkBack: the status row ("9:41, battery 82%, charging, Wi-Fi 3 of 4"). %1$s: the percentage, already formatted. -->
+    <string name="bottom_status_battery">battery %1$s</string>
+    <!-- TalkBack: in the status row, the battery is charging. -->
+    <string name="bottom_status_charging">charging</string>
+    <!-- TalkBack: in the status row, Wi-Fi is off or not joined. -->
+    <string name="bottom_status_no_wifi">no Wi-Fi</string>
+    <!-- TalkBack: in the status row, Wi-Fi's signal. %1$s: bars, %2$s: the most (4), both already formatted. -->
+    <string name="bottom_status_wifi">Wi-Fi %1$s of %2$s</string>
+
+    <!-- The tray of minimized apps (a sheet on the bottom screen): its title and TalkBack's name for it. ~20 characters. -->
+    <string name="bottom_tray_title">Minimized</string>
+    <!-- TalkBack action on a chip of the tray: the app opens on the screen the tray is on. -->
+    <string name="bottom_tray_open_here">Open here</string>
+    <!-- TalkBack action on a chip of the tray: the app opens on the other screen. -->
+    <string name="bottom_tray_open_other">Open on the other screen</string>
+    <!-- The tray's key line: R1 moves to the next chip. One word, ~8 characters. -->
+    <string name="bottom_tray_next">Next</string>
+    <!-- The tray's key line: B puts the tray away and keeps the apps minimized. One word, ~8 characters. -->
+    <string name="bottom_tray_keep">Keep</string>
+    <!-- A pill shown while a card is dragged to the screen's side that sends it to a connected TV. ~16 characters. -->
+    <string name="bottom_to_tv">To the TV</string>
+    <!-- A short message (toast): a window could not be moved to the other screen. %1$s: the app's name. -->
+    <string name="bottom_cant_move_other">%1$s can\'t move to the other screen</string>
+    <!-- A short message (toast): a window could not be moved to the TV. %1$s: the app's name. -->
+    <string name="bottom_cant_move_tv">%1$s can\'t move to the TV</string>
+    <!-- A short message (toast): a minimized app could not be brought back. %1$s: the app's name. -->
+    <string name="bottom_cant_restore">%1$s can\'t be brought back</string>
+    <!-- A short message (toast): a window could not be moved. %1$s: the app's name. -->
+    <string name="bottom_cant_move">%1$s can\'t be moved</string>
+    <!-- A short message (toast): the move to a TV was asked for with none connected. -->
+    <string name="bottom_no_tv">No TV connected</string>
+    <!-- A tray chip's second line and TalkBack: the screen the app was minimized from. ~14 characters. -->
+    <string name="bottom_screen_top">Top screen</string>
+    <!-- A tray chip's second line and TalkBack: the screen the app was minimized from. ~14 characters. -->
+    <string name="bottom_screen_bottom">Bottom screen</string>
+    <!-- A tray chip's second line and TalkBack: the app was minimized from a connected TV. ~14 characters. -->
+    <string name="bottom_screen_tv">TV</string>
+</resources>
