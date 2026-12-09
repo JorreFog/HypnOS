@@ -319,6 +319,30 @@ public final class Nodes {
      * An idle minute: the menu and a HypnOS settings page open and at rest, a screen reader on and off. Nothing may ask
      * for a frame, invalidate, post or leave anything posted (the device would wake for each).
      */
+    /** the accessibility ring (tertiary, drawn 2 dp outside its item) against all it can be over, both palettes: 3:1 */
+    static void ringContrast() {
+        final int[][] palettes = { Theme17.FALLBACK, Films.BLUE };
+        final String[] names = { "violet", "blue" };
+        final int[] under = { Theme17.SURFACE_DIM, Theme17.SURFACE_CONTAINER, Theme17.SURFACE_CONTAINER_HIGH, Theme17.SURFACE_CONTAINER_HIGHEST };
+        for (int p = 0; p < palettes.length; p++) {
+            for (int u : under) {
+                final double r = ratio(palettes[p][Theme17.TERTIARY], palettes[p][u]);
+                check(r >= 3, "ring contrast, " + names[p] + ": tertiary on colour " + u + " is " + Math.round(r * 100) / 100.0 + ":1 (3:1 at least)");
+            }
+        }
+    }
+
+    static double lum(int c) {
+        final double[] v = { (c >> 16 & 255) / 255.0, (c >> 8 & 255) / 255.0, (c & 255) / 255.0 };
+        for (int i = 0; i < 3; i++) v[i] = v[i] <= 0.03928 ? v[i] / 12.92 : Math.pow((v[i] + 0.055) / 1.055, 2.4);
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+
+    static double ratio(int a, int b) {
+        final double x = lum(a), y = lum(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
     static void idleChecks() {
         for (boolean on : new boolean[] { false, true }) {
             for (int which = 0; which < 3; which++) {
@@ -582,6 +606,7 @@ public final class Nodes {
         for (Map.Entry<String, Supplier<Shot>> e : screens().entrySet()) screenChecks(e.getKey(), e.getValue().get());
         actionChecks();
         idleChecks();
+        ringContrast();
         touchChecks();
         System.out.println("nodes: " + checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
