@@ -94,4 +94,12 @@ final class TaskRules {
         if (sinceInput >= POLL_IDLE) return -1;
         return Math.min(POLL_MAX, POLL_MIN << Math.min(Math.max(quiet, 0), 4));
     }
+
+    /**
+     * The same, told whether the system tells the launcher its tasks' changes (TaskWatch listening): then no poll at
+     * all, idle or not (an idle hour wakes 0 times, not 13); the poll only where the listener couldn't be had.
+     */
+    static long pollDelay(int quiet, long sinceInput, boolean told) {
+        return told ? -1 : pollDelay(quiet, sinceInput);
+    }
 }

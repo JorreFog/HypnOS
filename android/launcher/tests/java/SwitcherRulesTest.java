@@ -81,6 +81,10 @@ public final class SwitcherRulesTest {
         System.out.println("poll: an idle hour wakes " + wakes + " times, the last at " + t / 1000 + " s (every 3 s: 1200)");
         check(wakes <= 15, "poll an idle hour: at most 15 wakeups (" + wakes + ")");
         check(t <= TaskRules.POLL_IDLE + TaskRules.POLL_MAX, "poll none after the idle time");
+        // the system telling the launcher its tasks changed (TaskWatch): no poll at all, even in the first idle minutes
+        int told = 0;
+        for (long at = 0; at < TaskRules.POLL_IDLE; at += 1000) if (TaskRules.pollDelay(0, at, true) >= 0) told++;
+        check(told == 0 && TaskRules.pollDelay(0, 0, false) == 3000, "poll none while the task stack listener tells (" + told + " polls in the first 5 idle minutes; without it 3 s)");
     }
 
     static void hide() {
