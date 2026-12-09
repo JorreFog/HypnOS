@@ -164,7 +164,7 @@ launcher):
 - The in-game strip is one `TextView`-like node whose text is its words: "60 FPS, 47°C, battery 82%, 14:05", with
   ", low" or ", charging" (`HudView.spoken`).
 
-**Checked** (`tests/build.sh`, `tests/preview/Nodes.java`): 21 screens of the menu and HypnOS settings, 4352 checks:
+**Checked** (`tests/build.sh`, `tests/preview/Nodes.java`): 22 screens of the menu and HypnOS settings, 4652 checks:
 every item has its node, labelled, with its role, state and actions, inside the view at the bounds it is drawn at
 (no two nodes over one another, none for what is off screen); every action does what the pad does; the two focuses
 together, the ring only when they differ; events throttled and none with no service; hover; 48 dp targets; an idle minute asking for no frame and posting nothing; sixty
@@ -451,7 +451,7 @@ Checked without a Thor:
   offering, recording sizes) and 93 `ChordsTest` checks; runs the no-allocation and motion checks of `onDraw`
   (above, and "Motion"; 950 frames, including a row asking and dimmed rows with their reasons, and text measured at
   most once a frame; 43 motion checks, with X asking then closing on an app's row, its 3 s window, and a held
-  button's repeats); 559 `HubTests` checks; the accessibility tree (4352 checks, and 0 bytes per frame with a screen
+  button's repeats); 559 `HubTests` checks; the accessibility tree (4652 checks, and 0 bytes per frame with a screen
   reader on) and the font scales (66791 checks), above; packages a real APK with aapt2, d8, zipalign and apksigner
   (build-tools 37); links both overlays.
 - Every framework call, permission and protection level was read in frameworks/base lineage-24.0; the device

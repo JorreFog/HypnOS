@@ -93,6 +93,30 @@ public final class Nodes {
         return s;
     }
 
+    /**
+     * Sixty apps, the first row given the accessibility focus, then down a row at a time (frames every 16 ms, the
+     * throttle's posts run every 100 ms, as on the device); after each move, each (pad row, a11y node) to the check
+     */
+    static Shot longList(int downs, java.util.function.BiConsumer<Integer, Integer> after) {
+        Preview.manyTasks = 60;
+        try {
+            Shot m = menu(1, 0, 0);
+            check(act(m.v, MenuNodes.ROW, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS), "long list: the first row takes the a11y focus");
+            for (int i = 0; i < downs; i++) {
+                Preview.key(m.v, KeyEvent.KEYCODE_DPAD_DOWN, 1);
+                for (int t = 1; t <= 60; t++) {
+                    SystemClock.now += 16;
+                    m.v.hostDraw(new Canvas(null));
+                    if (t % 6 == 0) m.v.runDelayed();
+                }
+                if (after != null) after.accept(m.v.sel(), m.v.nodes.focus());
+            }
+            return m;
+        } finally {
+            Preview.manyTasks = -1;
+        }
+    }
+
     static Shot hub(int page) {
         HubPreview.Host h = HubPreview.opened(page);
         reader(h.v, true);
@@ -103,6 +127,7 @@ public final class Nodes {
         Map<String, Supplier<Shot>> m = new LinkedHashMap<>();
         m.put("menu-quick", () -> menu(0, 0, 0));
         m.put("menu-apps", () -> menu(1, KeyEvent.KEYCODE_DPAD_DOWN, 1));
+        m.put("menu-apps-sixty", () -> longList(14, null));
         m.put("menu-device", () -> menu(2, 0, 0));
         m.put("menu-device-scrolled", () -> menu(2, KeyEvent.KEYCODE_DPAD_DOWN, 12));
         m.put("menu-device-end", () -> menu(2, KeyEvent.KEYCODE_DPAD_DOWN, 18));
@@ -405,24 +430,8 @@ public final class Nodes {
 
         // down a long list: the pad moving onto a row still scrolling into view, the accessibility focus follows once
         // the row is there (frames every 16 ms, the throttle's posts run every 100 ms, as on the device)
-        Preview.manyTasks = 60;
-        try {
-            Shot m = menu(1, 0, 0);
-            check(act(m.v, MenuNodes.ROW, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS), "long list: the first row takes the a11y focus");
-            for (int i = 0; i < 14; i++) {
-                Preview.key(m.v, KeyEvent.KEYCODE_DPAD_DOWN, 1);
-                for (int t = 1; t <= 60; t++) {
-                    SystemClock.now += 16;
-                    m.v.hostDraw(new Canvas(null));
-                    if (t % 6 == 0) m.v.runDelayed();
-                }
-                check(m.v.nodes.focus() == MenuNodes.ROW + m.v.sel(), "long list, down " + (i + 1) + ": the a11y focus on the pad's row "
-                    + m.v.sel() + " (" + m.v.nodes.focus() + ")");
-            }
-            check(m.v.delayed.isEmpty(), "long list: nothing left posted once it is still");
-        } finally {
-            Preview.manyTasks = -1;
-        }
+        Shot m = longList(14, (sel, focus) -> check(focus == MenuNodes.ROW + sel, "long list: the a11y focus on the pad's row " + sel + " (" + focus + ")"));
+        check(m.v.delayed.isEmpty(), "long list: nothing left posted once it is still");
 
         // throttled: twenty changes in a moment are one "content changed", once the throttle's time is up
         v.events.clear();
