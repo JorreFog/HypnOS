@@ -30,6 +30,9 @@ final class Shapes {
     }
 
     static final float[] CIRCLE = normalised(new double[N]);
+    /** CIRCLE is one radius all round (morph draws it as a true circle) */
+    private static final boolean ROUND = same(CIRCLE);
+    private static boolean same(float[] r) { for (float x : r) if (x != r[0]) return false; return true; }
     /** the HypnOS mark: 9 lobes, a tip straight up (make-logo.py: LOBES 9, SCALLOP 0.11, VALLEY 0.06) */
     static final float[] COOKIE9 = lobes(9, 0.11, 0.06);
     static final float[] COOKIE4 = lobes(4, 0.17, 0.10);
@@ -51,9 +54,15 @@ final class Shapes {
      * centred on (cx, cy), the shapes' largest radius `radius`, turned rot degrees clockwise.
      */
     static void morph(Path out, float[] a, float[] b, float p, float cx, float cy, float radius, float rot) {
+        out.reset();
+        // (a circle, whatever the turn: the system's own circle, four cubics, not 180 points: the drawer's and the
+        // shelf's icons at rest, most of those on screen, each frame)
+        if (a == CIRCLE && (p <= 0f || b == CIRCLE) && ROUND) {
+            out.addCircle(cx, cy, radius * CIRCLE[0], Path.Direction.CW);
+            return;
+        }
         double rad = Math.toRadians(rot);
         float cr = (float) Math.cos(rad), sr = (float) Math.sin(rad);
-        out.reset();
         for (int i = 0; i < N; i++) {
             float r = Math.max(0f, a[i] + (b[i] - a[i]) * p) * radius;
             float x = r * COS[i], y = r * SIN[i];

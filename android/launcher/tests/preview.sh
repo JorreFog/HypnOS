@@ -66,6 +66,11 @@ roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
 # mid-character (with PREVIEW_ROBUST=<dir>: every state as a PNG there)
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Robust checks
+# the bottom screen lean (Lean): the drawer's icons held for its window only, the pictures at their drawn sizes, a
+# resting icon's circle a few cubics; LeanTime: onDraw's median and p99 over a film (printed), nothing drawn idle
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Lean
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.LeanTime
 if [ -n "${PREVIEW_ROBUST:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Robust render "$PREVIEW_ROBUST"

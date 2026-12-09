@@ -9,6 +9,18 @@ public class Path {
     public void moveTo(float x, float y) { p.moveTo(x, y); }
     public void lineTo(float x, float y) { p.lineTo(x, y); }
     public void close() { p.closePath(); }
+    /** how many segments the path holds (the lean check: a circle is a few cubics) */
+    public int hostSegments() { int n = 0; for (java.awt.geom.PathIterator i = p.getPathIterator(null); !i.isDone(); i.next()) n++; return n; }
+    /** a circle in four cubics (the circle's constant, as Skia builds it; no allocation) */
+    public void addCircle(float x, float y, float r, Direction d) {
+        float k = 0.5522848f * r;
+        p.moveTo(x + r, y);
+        p.curveTo(x + r, y + k, x + k, y + r, x, y + r);
+        p.curveTo(x - k, y + r, x - r, y + k, x - r, y);
+        p.curveTo(x - r, y - k, x - k, y - r, x, y - r);
+        p.curveTo(x + k, y - r, x + r, y - k, x + r, y);
+        p.closePath();
+    }
     public void addRoundRect(RectF r, float rx, float ry, Direction d) { round(r, rx, rx, rx, rx); }
     /** radii: x/y pairs for top-left, top-right, bottom-right, bottom-left (circular corners here) */
     public void addRoundRect(RectF r, float[] radii, Direction d) { round(r, radii[0], radii[2], radii[4], radii[6]); }
