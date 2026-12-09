@@ -12,5 +12,6 @@ public class View {
     public void postInvalidateOnAnimation() { animationFrames++; }
     public boolean post(Runnable r) { r.run(); return true; }
     protected void onDraw(android.graphics.Canvas c) { }
+    public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) { info.setClassName("android.view.View"); }
     public void hostDraw(android.graphics.Canvas c) { onDraw(c); }
 }

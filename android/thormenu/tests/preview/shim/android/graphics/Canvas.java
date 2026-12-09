@@ -10,6 +10,10 @@ public class Canvas {
     private final Shape[] clips = new Shape[16];
     private final AffineTransform[] xf = new AffineTransform[16];
     private int depth;
+    /** (host checks: tests/preview Nodes.java) when set, every rounded rectangle and text drawn on a canvas that draws is
+     *  noted here in the view's coordinates: { "rect", Rectangle2D, Boolean stroke, Integer color } or
+     *  { "text", String, Point2D baseline start, Float size } */
+    public static java.util.List<Object[]> record;
     public Canvas(Graphics2D g) {
         this.g = g;
         if (g == null) return;
@@ -28,13 +32,23 @@ public class Canvas {
     private void draw(Shape s, Paint p) { if (p.style == Paint.Style.STROKE) g.draw(s); else g.fill(s); }
     public void drawRect(float l, float t, float r, float b, Paint p) { if (paint(p)) draw(new Rectangle2D.Float(l, t, r - l, b - t), p); }
     public void drawRoundRect(RectF r, float rx, float ry, Paint p) {
-        if (paint(p)) draw(new RoundRectangle2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, 2 * rx, 2 * ry), p);
+        if (!paint(p)) return;
+        Shape s = new RoundRectangle2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, 2 * rx, 2 * ry);
+        draw(s, p);
+        if (record != null) record.add(new Object[] { "rect", g.getTransform().createTransformedShape(s.getBounds2D()).getBounds2D(),
+            p.style == Paint.Style.STROKE, p.color });
     }
     public void drawCircle(float cx, float cy, float rad, Paint p) { if (paint(p)) draw(new Ellipse2D.Float(cx - rad, cy - rad, 2 * rad, 2 * rad), p); }
     public void drawLine(float x0, float y0, float x1, float y1, Paint p) { if (paint(p)) g.draw(new Line2D.Float(x0, y0, x1, y1)); }
     public void drawPath(Path path, Paint p) { if (paint(p)) draw(path.p, p); }
     public void drawText(String s, int start, int end, float x, float y, Paint p) { if (paint(p)) drawText(s.substring(start, end), x, y, p); }
-    public void drawText(String s, float x, float y, Paint p) { if (paint(p)) { g.setFont(p.font()); g.drawString(s, x, y); } }
+    public void drawText(String s, float x, float y, Paint p) {
+        if (!paint(p)) return;
+        g.setFont(p.font());
+        g.drawString(s, x, y);
+        if (record != null) record.add(new Object[] { "text", s, g.getTransform().transform(new Point2D.Float(x, y), null),
+            (float) (p.size * g.getTransform().getScaleY()) });
+    }
     public int save() {
         if (g != null) { clips[depth] = g.getClip(); xf[depth] = g.getTransform(); }
         return ++depth;

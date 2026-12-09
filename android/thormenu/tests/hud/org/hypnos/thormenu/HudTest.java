@@ -55,6 +55,16 @@ public final class HudTest {
     static void checks() {
         HudModel m = full();
         check(m.format(1000) && shown(m).equals("60 FPS | 47°C | 82% | 14:05"), "Full: frame rate, temperature, battery, time (" + shown(m) + ")");
+        // what the strip says to the accessibility services: its fields as words, the battery named, charging or low
+        HudView said = new HudView(new Context(), m, Theme17.fallback(), DP);
+        android.view.accessibility.AccessibilityNodeInfo node = new android.view.accessibility.AccessibilityNodeInfo();
+        said.onInitializeAccessibilityNodeInfo(node);
+        check("60 FPS, 47°C, battery 82%, 14:05".equals(String.valueOf(node.getText())), "accessibility: the strip's words (" + node.getText() + ")");
+        m.battery(9, false); m.format(1001);
+        check(said.spoken().equals("60 FPS, 47°C, battery 9%, low, 14:05"), "accessibility: a low battery is said low (" + said.spoken() + ")");
+        m.battery(9, true); m.format(1002);
+        check(said.spoken().equals("60 FPS, 47°C, battery 9%, charging, 14:05"), "accessibility: charging is said (" + said.spoken() + ")");
+        m.battery(82, false); m.format(1003);
         check(!m.format(1500), "nothing changed: no redraw");
         m.fps(59.4f, 2000);
         check(m.format(2000) && m.field(HudModel.FPS).equals("59 FPS"), "a new frame rate: a redraw");

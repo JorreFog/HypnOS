@@ -8,6 +8,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 /**
  * The in-game strip (docs/gaming-lineage/hud.md): one thin pill at the right of its small window, with HudModel's
@@ -144,6 +145,31 @@ public final class HudView extends View {
             x -= GAP * dp;
         }
         if (moving) postInvalidateOnAnimation();
+    }
+
+    /**
+     * What the strip says to the accessibility services (Select to Speak, TalkBack where the window is reported): its
+     * fields as words ("60 FPS, 41°C, battery 82%, charging, 12:34"). Made only when a service asks (never per tick or
+     * per frame); "" while nothing shows.
+     */
+    public String spoken() {
+        final StringBuilder b = new StringBuilder();
+        for (int i = 0; i < HudModel.FIELDS; i++) {
+            if (m.len[i] == 0) continue;
+            if (b.length() > 0) b.append(", ");
+            if (i == HudModel.BATTERY) b.append("battery ");
+            b.append(m.text, m.start[i], m.len[i]);
+            if (i == HudModel.BATTERY && m.charging) b.append(", charging");
+            else if (i == HudModel.BATTERY && m.low) b.append(", low");
+        }
+        return b.toString();
+    }
+
+    @Override
+    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setClassName("android.widget.TextView");
+        info.setText(spoken());
     }
 
     private void drawField(Canvas c, int i, float x, float base, float cy, float a) {
