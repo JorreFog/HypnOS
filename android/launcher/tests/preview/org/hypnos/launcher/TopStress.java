@@ -28,7 +28,7 @@ public final class TopStress {
         TopView v = new TopView(new Context(), tk, Preview.DENSITY, fontScale);
         v.setOther(true);
         v.setData(rows, dock);
-        v.setOptions(Preview.OPTIONS);
+        v.setOptions(Preview.OPTIONS, Preview.SWITCHES, Preview.SWITCH_NAMES);
         v.setFolder("SD card/roms");
         v.setListener(new TopView.Listener() {
             @Override public void open(Tile t, int row) { }

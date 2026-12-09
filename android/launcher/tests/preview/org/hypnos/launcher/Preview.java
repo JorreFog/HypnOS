@@ -328,6 +328,9 @@ public final class Preview {
     }
 
     static final String[] OPTIONS = { "Rescan games", "Game backdrops: On", "HypnOS settings", "Android settings" };
+    // (which row is a switch, 1 on, and its name: HomeActivity.setOptions gives them so)
+    static final int[] SWITCHES = { -1, 1, -1, -1 };
+    static final String[] SWITCH_NAMES = { null, "Game backdrops", null, null };
     /** what the listener was last told (the checks read it) */
     static Tile opened, favoured, resumed, closed, openedGame;
     static int openedRow = -2, closedAll, rescans, setups, pageActed = -1, perfAt = 2, emuAt;
@@ -365,7 +368,7 @@ public final class Preview {
             rows.add(2, new TopView.Row(Systems.ADDED, true, l));
         }
         v.setData(rows, dock);
-        v.setOptions(OPTIONS);
+        v.setOptions(OPTIONS, SWITCHES, SWITCH_NAMES);
         v.setFolder("SD card/roms");
         // as HomeActivity's listener: what is opened shows the loading indicator until the launcher is hidden
         v.setListener(new TopView.Listener() {
@@ -1598,7 +1601,7 @@ public final class Preview {
         List<TopView.Row> longRows = new ArrayList<>();
         longRows.add(new TopView.Row("Pocket Dual", false, many));
         v.setData(longRows, new ArrayList<>());
-        v.setOptions(OPTIONS);
+        v.setOptions(OPTIONS, SWITCHES, SWITCH_NAMES);
         v.hostLayout(TOP_W, TOP_H);
         key(v, R2);
         int page = v.column();
@@ -1615,7 +1618,7 @@ public final class Preview {
         v.setOther(false);
         v.setOptions(null);
         same("a long row's hints, room for the letter", v.hintLine(), "A Play, X Details, Y Favourite, UP DOWN Letter, L2 R2 Page");
-        v.setOptions(OPTIONS);
+        v.setOptions(OPTIONS, SWITCHES, SWITCH_NAMES);
         v.setOther(true);
         key(v, L2); key(v, L2); key(v, L2);
         for (int i = 0; i < 100; i++) key(v, L2);
@@ -1811,7 +1814,7 @@ public final class Preview {
         check("a move settles without a jump at its end (" + lastMove + " px)", lastMove < 1f);
         // the options sheet slides in and settles without a jump (its spring's settling snap was up to 7 px)
         settle(v);
-        v.setOptions(OPTIONS);
+        v.setOptions(OPTIONS, SWITCHES, SWITCH_NAMES);
         key(v, 108);
         float sl = -1, sheetMove = 0;
         for (int f = 0; f < 240; f++) {

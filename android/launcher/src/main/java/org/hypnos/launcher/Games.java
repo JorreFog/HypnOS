@@ -74,7 +74,8 @@ final class Games {
     private static void answer(Context c, java.util.function.Consumer<String> done, String failed) {
         Core.ui.post(() -> {
             startsPending--;
-            if (failed != null) { if (done == null) fail(c, failed); else Log.w(Core.TAG, failed); }
+            // (the reason in full is logged; a person is told the chip's few words, in their language)
+            if (failed != null) { Log.w(Core.TAG, failed); if (done == null) fail(c, chip != null ? chip : c.getString(R.string.top_error_start)); }
             if (done != null) done.accept(failed);
         });
     }
@@ -87,9 +88,12 @@ final class Games {
     static volatile String chip;
     static volatile Intent setup;
 
-    /** a failed start: its chip and set-up way kept for done, the long reason returned (logged) */
-    private static String fault(String why, String shortWhy, Intent way) {
-        chip = shortWhy;
+    /**
+     * a failed start: its chip (res/values, in the person's language: id with its arguments) and set-up way kept for
+     * done, the long reason returned (logged, in English for whoever reads the log)
+     */
+    private static String fault(Context c, String why, Intent way, int id, Object... args) {
+        chip = c.getString(id, args);
         setup = way;
         return why;
     }
@@ -119,7 +123,7 @@ final class Games {
         starts.execute(() -> {
             String why;
             try { why = start(c, g, displayId, nowPkg, nowRom, t, variant, coreSet, done); }
-            catch (RuntimeException ex) { why = fault("The emulator for " + sys.name + " didn't start: " + ex.getMessage(), "Didn't start", null); }
+            catch (RuntimeException ex) { why = fault(c, "The emulator for " + sys.name + " didn't start: " + ex.getMessage(), null, R.string.top_error_start); }
             if (why != null) answer(c, done, why);
         });
     }
@@ -129,11 +133,11 @@ final class Games {
             String variant, String coreSet, java.util.function.Consumer<String> done) {
         Library.Sys sys = g.sys;
         LaunchTable.Entry e = t.find(sys.id, variant);
-        if (e == null) return fault("No emulator is set up for " + sys.name + " (launch.conf)", "No emulator for " + sys.name, null);
+        if (e == null) return fault(c, "No emulator is set up for " + sys.name + " (launch.conf)", null, R.string.top_error_no_emulator, Lang.isolate(sys.name));
         String romPath = g.file.getPath();
         if (!g.file.isFile()) {
             Core.reload();	// (the card went, or the file was moved: the library is read again)
-            return fault(g.title + ": the game's file isn't there any more (" + romPath + ")", "The game's file is gone", null);
+            return fault(c, g.title + ": the game's file isn't there any more (" + romPath + ")", null, R.string.top_error_file_gone);
         }
         String core = LaunchTable.coreOf(sys.run, coreSet, e.core);
         String p = LaunchTable.expand(e.pkg, romPath, core);
@@ -149,9 +153,9 @@ final class Games {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), on(displayId).toBundle());
                 answer(c, done, null);
                 return null;
-            } catch (Exception ex) { return fault("No web browser: " + ex.getMessage(), "No web browser", null); }
+            } catch (Exception ex) { return fault(c, "No web browser: " + ex.getMessage(), null, R.string.top_error_no_browser); }
         }
-        if (!e.page().isEmpty()) return fault(sys.name + " isn't available on Android yet", sys.name + " isn't on Android yet", null);
+        if (!e.page().isEmpty()) return fault(c, sys.name + " isn't available on Android yet", null, R.string.top_error_not_on_android, Lang.isolate(sys.name));
         Uri romUri = RomProvider.uriFor(c, romPath);
         Intent i = new Intent(e.action);
         if (!e.activity.isEmpty()) {
@@ -185,10 +189,10 @@ final class Games {
         try {
             c.startActivity(i, on(displayId).toBundle());
         } catch (android.content.ActivityNotFoundException ex) {
-            return installed(c, p) ? fault(sys.name + ": " + p + " has no screen that takes this game (launch.conf)", "The emulator can't open it", null)
-                    : fault(sys.name + " needs its emulator, " + p + ", which isn't installed", "No emulator for " + sys.name, store(c, p));
+            return installed(c, p) ? fault(c, sys.name + ": " + p + " has no screen that takes this game (launch.conf)", null, R.string.top_error_cant_open)
+                    : fault(c, sys.name + " needs its emulator, " + p + ", which isn't installed", store(c, p), R.string.top_error_no_emulator, Lang.isolate(sys.name));
         } catch (Exception ex) {
-            return fault("The emulator for " + sys.name + " (" + p + ") didn't start: " + ex.getMessage(), "Didn't start", null);
+            return fault(c, "The emulator for " + sys.name + " (" + p + ") didn't start: " + ex.getMessage(), null, R.string.top_error_start);
         }
         Log.i(Core.TAG, "game on display " + displayId + ": " + i);
         Core.ui.post(() -> started(g, p, romPath));
@@ -311,7 +315,8 @@ final class Games {
                 ok = false;
             }
             // (always answered, so starting() never stays true)
-            answer(c, done, ok ? null : e.label + " didn't start");
+            chip = ok ? null : c.getString(R.string.top_error_app_start, Lang.isolate(e.label));
+            answer(c, done, ok ? null : e.label + " didn't start");	// (not shown: logged; the toast says the chip)
         });
     }
 
@@ -320,7 +325,7 @@ final class Games {
         new Thread(() -> {
             final boolean ok = Switcher.resume(c, t.taskId, displayId);
             Core.ui.post(() -> {
-                if (!ok) fail(c, t.label + " can't be brought back");
+                if (!ok) fail(c, c.getString(R.string.top_error_cant_resume, Lang.isolate(t.label)));
                 else if (t.pkg.equals(pkg)) playing();	// (the game's card: its play goes on being counted)
             });
         }, "hypnos-back").start();

@@ -19,6 +19,10 @@ mkdir -p "$out/res"
 javac --release 17 -Xlint:all -Werror -d "$out/res" "$here/preview/shim/android/content/res/HostXml.java" "$here/java/Literals.java"
 java -cp "$out/res" android.content.res.HostXml "$here/../src/main/res" "$out/gen" "$out/res"
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/Lang.java"
+# (the top screen: TopView, Home, the game page, what they draw and say with, the starts' errors)
+java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/TopView.java" "$src/HomeActivity.java" \
+	"$src/GamePage.java" "$src/Covers.java" "$src/Art.java" "$src/Draw.java" "$src/Tile.java" "$src/Status.java" \
+	"$src/Library.java" "$src/Games.java" "$src/Core.java" "$src/Entrance.java"
 if [ -n "$ANDROID_JAR" ]; then
 	mkdir -p "$out/app"
 	# (R.java: HostXml's, made above from src/main/res)

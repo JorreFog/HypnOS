@@ -42,6 +42,63 @@ final class Draw {
      */
     float fade = 1f;
 
+    /**
+     * Right to left: the view draws its whole frame mirrored (its canvas scaled by -1 about the middle) and sets this;
+     * the text and the pictures drawn through here are then turned back where they land, so the layout runs right
+     * to left while words read as they are written and covers, screenshots and the HypnOS mark are never mirrored.
+     * A transform, not a second layout: nothing allocated, nothing measured but what is drawn (widths are kept).
+     */
+    boolean mirrored;
+
+    /**
+     * The system's "High contrast text" (Lang.highTextContrast): a view sets this, and every word drawn through here is
+     * pure black or white (the nearer to its colour) inside an outline of the other, as the framework draws TextViews'
+     * then (hwui: a stroke of 4 px and 4% of the size under the fill), so it reads over any picture or tone.
+     */
+    boolean highContrast;
+
+    /** s at (x, baseline) with the text paint, unmirrored in its mirrored place when the view is drawn mirrored */
+    private void drawText(Canvas c, String s, float x, float baseline) {
+        if (!mirrored) { ink(c, s, x, baseline); return; }
+        float m = x + measured(s) / 2;
+        int save = c.save();
+        c.translate(m, 0);
+        c.scale(-1, 1);
+        c.translate(-m, 0);
+        ink(c, s, x, baseline);
+        c.restoreToCount(save);
+    }
+
+    /** the words themselves: as the paint says, or (high contrast) black or white in an outline of the other */
+    private void ink(Canvas c, String s, float x, float baseline) {
+        if (!highContrast) { c.drawText(s, x, baseline, text); return; }
+        int color = text.getColor(), a = color >>> 24;
+        boolean dark = luminance(color | 0xFF000000) < 0.5f;
+        text.setStyle(Paint.Style.STROKE);
+        text.setStrokeWidth(4f + 0.04f * text.getTextSize());
+        text.setColor((a << 24) | (dark ? 0xFFFFFF : 0x000000));
+        c.drawText(s, x, baseline, text);
+        text.setStyle(Paint.Style.FILL);
+        text.setColor((a << 24) | (dark ? 0x000000 : 0xFFFFFF));
+        c.drawText(s, x, baseline, text);
+        text.setColor(color);
+    }
+
+    /** high contrast text: the ink a colour becomes (pure black or white, its alpha kept) */
+    static int highContrastInk(int color) { return (color & 0xFF000000) | (luminance(color | 0xFF000000) < 0.5f ? 0x000000 : 0xFFFFFF); }
+
+    /** the picture into r (src of it), unmirrored in its mirrored place when the view is drawn mirrored */
+    private void drawPicture(Canvas c, Bitmap bm) {
+        if (!mirrored) { c.drawBitmap(bm, src, r, image); return; }
+        float m = (r.left + r.right) / 2;
+        int save = c.save();
+        c.translate(m, 0);
+        c.scale(-1, 1);
+        c.translate(-m, 0);
+        c.drawBitmap(bm, src, r, image);
+        c.restoreToCount(save);
+    }
+
     /** a color with the current fade applied */
     int f(int color) { return fade >= 1f ? color : withAlpha(color, fade); }
 
@@ -232,7 +289,7 @@ final class Draw {
         float cx = (l + rt) / 2, cy = (tp + b) / 2;
         src.set(0, 0, bm.getWidth(), bm.getHeight());
         r.set(cx - bw * s / 2, cy - bh * s / 2, cx + bw * s / 2, cy + bh * s / 2);
-        c.drawBitmap(bm, src, r, image);
+        drawPicture(c, bm);
     }
 
     /**
@@ -253,7 +310,7 @@ final class Draw {
         c.clipPath(path);
         r.set(l + (w - iw) / 2, tp + (h - ih) / 2, l + (w + iw) / 2, tp + (h + ih) / 2);
         image.setAlpha(imageAlpha(1f));
-        c.drawBitmap(bm, src, r, image);
+        drawPicture(c, bm);
         image.setAlpha(255);
         c.restoreToCount(save);
     }
@@ -282,7 +339,7 @@ final class Draw {
         text.setTypeface(medium);
         text.setTextSize(size);
         text.setColor(f(fg));
-        c.drawText(tile.initial, cx - text.measureText(tile.initial) / 2, cy + size * 0.36f, text);
+        drawText(c, tile.initial, cx - text.measureText(tile.initial) / 2, cy + size * 0.36f);
     }
 
     // ---- morphing shapes (Shapes) ------------------------------------------------------------------------------------
@@ -306,7 +363,7 @@ final class Draw {
         int save = c.save();
         c.clipPath(shape);
         image.setAlpha(imageAlpha(1f));
-        c.drawBitmap(bm, src, r, image);
+        drawPicture(c, bm);
         image.setAlpha(255);
         c.restoreToCount(save);
     }
@@ -352,7 +409,7 @@ final class Draw {
             tile.cut = cut(tile.title, width);
             tile.cutFor = width;
         }
-        c.drawText(tile.cut, x, baseline, text);
+        drawText(c, tile.cut, x, baseline);
     }
 
     /**
@@ -400,7 +457,7 @@ final class Draw {
         text.setTypeface(tf);
         text.setTextSize(px(size));
         text.setColor(f(color));
-        c.drawText(s, x, baseline, text);
+        drawText(c, s, x, baseline);
     }
 
     float width(String s, float size, Typeface tf) {
@@ -602,7 +659,7 @@ final class Draw {
         float h = 20 * dp, w = measured(code) + 14 * dp;
         round(c, x, tp, x + w, tp + h, 6 * dp, accent);
         text.setColor(f(Tokens.INK));
-        c.drawText(code, x + 7 * dp, tp + 14.3f * dp, text);
+        drawText(c, code, x + 7 * dp, tp + 14.3f * dp);
         return w;
     }
 
@@ -633,7 +690,7 @@ final class Draw {
     void mark(Canvas c, float cx, float cy, float rad) {
         int save = c.save();
         c.translate(cx, cy);
-        c.scale(rad, rad);
+        c.scale(mirrored ? -rad : rad, rad);	// (never mirrored: the mark is the product's)
         fill.setColor(f(t.primary));
         c.drawPath(MARK_COOKIE, fill);
         markLine.setColor(f(t.onPrimary));
@@ -700,7 +757,7 @@ final class Draw {
             text.setTypeface(medium);
             text.setTextSize(size);
             text.setColor(f(t.onPrimaryContainer));
-            c.drawText(initial, cx - text.measureText(initial) / 2, cy + size * 0.36f, text);
+            drawText(c, initial, cx - text.measureText(initial) / 2, cy + size * 0.36f);
         }
         line.setStrokeWidth(2 * dp);
         line.setColor(f(t.primary));
@@ -849,7 +906,7 @@ final class Draw {
             text.setTypeface(medium);
             text.setTextSize(e * 0.5f);
             text.setColor(f(fg));
-            c.drawText(tile.initial, cx - text.measureText(tile.initial) / 2, cy + e * 0.18f, text);
+            drawText(c, tile.initial, cx - text.measureText(tile.initial) / 2, cy + e * 0.18f);
         }
         text.setTypeface(medium);
         // (on a card of a fixed size: the name grows with the font scale to 1.3 at most, its lines apart by its size)
@@ -858,8 +915,8 @@ final class Draw {
         text.setColor(f(fg));
         lines(tile, textW);
         float ty = cy + e / 2 + 22 * dp;
-        c.drawText(tile.line1, cx - measured(tile.line1) / 2, ty, text);
-        if (tile.line2 != null) c.drawText(tile.line2, cx - measured(tile.line2) / 2, ty + Math.max(16 * dp, 1.33f * size), text);
+        drawText(c, tile.line1, cx - measured(tile.line1) / 2, ty);
+        if (tile.line2 != null) drawText(c, tile.line2, cx - measured(tile.line2) / 2, ty + Math.max(16 * dp, 1.33f * size));
     }
 
     /** s on up to two lines of a width, broken between words, the second cut: into out[0] and out[1] (null: one line) */
