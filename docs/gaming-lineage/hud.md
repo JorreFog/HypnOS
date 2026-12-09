@@ -78,15 +78,19 @@ through hypnos-hwd's socket, which `platform_app` may already use (`thormenu.md`
 
 ## Tests and pictures
 
-`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 42 checks of the model and the view
+`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 52 checks of the model and the view
 (each mode's fields, the frame rate hidden without a source and once stale, every field's text at its edges, a
 change told from none, when the strip is on screen, hwd's `STATS` parsed, the clock, the longest text fitting the
-window, Off drawing nothing); 0 bytes allocated over 10800 ticks and 6870 redraws (an hour in each mode, every value
+window, Off drawing nothing, the words a screen reader says, the next tick's time: ten minutes of "Battery and
+time" are 10 wakeups); 0 bytes allocated over 10800 ticks and 6870 redraws (an hour in each mode, every value
 changing), with a control run; "Battery and time" redrawn 10 times in 10 minutes. With `ANDROID_JAR`, all of ThorMenu
 compiles with every warning an error. `PREVIEW_OUT=<dir>` renders `overlay-r3-*.png`: the strip over a made-up game
 frame at the top screen's size, and its states enlarged. Host renders, not device screenshots.
 
 `Hud.java` itself (the window, the listeners) needs a device: it is compiled, not run.
+
+For a screen reader the strip is one node whose text is its words ("60 FPS, 47°C, battery 82%, 14:05", ", low" or
+", charging" after the percent: `HudView.spoken`). It keeps its size at any font scale: a fixed window over the game.
 
 ## Not checked on a device
 

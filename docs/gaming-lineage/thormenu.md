@@ -136,6 +136,80 @@ app's rate (not checked).
   so the game is neither paused nor stopped while the menu is up. On the same screen, the menu is an overlay window:
   the game's activity keeps running; only its window loses key focus (an app that pauses itself on focus loss will).
 
+## Screen reader (TalkBack, Switch Access)
+
+The menu and HypnOS settings are one drawn view each, so they give the accessibility services a tree of virtual
+nodes of their own (`MenuNodes`, the platform's `AccessibilityNodeProvider`; no library, nothing shared with the
+launcher):
+
+- **One node per item on screen**, at the bounds it is drawn at: each tab (`ActionBar$Tab`, selected or not, in a
+  `TabWidget` with collection info), the title, the statistics chip, the list (`ListView`, scrollable, collection info
+  and each row's collection item info, group headings as headings), each row (a slider is a `SeekBar` with range info
+  and its value said, a switch a `Switch` with its checked state, a choice a `Button` with its value as state, a
+  dimmed row disabled with its reason), each of the four buttons, the foot's sentence, and Help's pad drawing (an
+  `ImageView` saying what each button does). A row scrolled half out has a node only while its label is in the panel.
+- **Actions do what the pad does**: click (A), accessibility focus (moves the pad's focus there), scroll forward and
+  back (a page of rows), set progress and scroll on a slider (a step), dismiss (B), and "Close app" on an app's row
+  (X, asked once).
+- **Events**: focused when the pad moves, accessibility-focused, a value or state change on its row, scrolled, one
+  throttled content change (100 ms) for everything else; the pane title is "Thor menu", or HypnOS settings' page.
+  With no service on, nothing is built or sent and nothing is posted (no wakeups).
+- **One focus**: the pad's highlight and the accessibility focus move together (both ways); a ring in the tertiary
+  color is drawn only when they differ (the accessibility focus on a tab, the title, a button the pad is not on). A
+  row still scrolling into view is followed once it is there.
+- **Touch**: explore by touch (hover) enters and leaves the nodes; every target is 48 dp or more (the tabs' touch
+  area is grown to 48 dp; rows are 52 dp, buttons 44 dp plus their gap).
+- **Removed animations** (`ANIMATOR_DURATION_SCALE` 0) are honoured: every spring is at rest at once, the loading
+  indicators stand still.
+- The in-game strip is one `TextView`-like node whose text is its words: "60 FPS, 47°C, battery 82%, 14:05", with
+  ", low" or ", charging" (`HudView.spoken`).
+
+**Checked** (`tests/build.sh`, `tests/preview/Nodes.java`): 21 screens of the menu and HypnOS settings, 4340 checks:
+every item has its node, labelled, with its role, state and actions, inside the view at the bounds it is drawn at
+(no two nodes over one another, none for what is off screen); every action does what the pad does; the two focuses
+together, the ring only when they differ; events throttled and none with no service; hover; 48 dp targets; sixty
+apps scrolled through with frames every 16 ms (the accessibility focus never left behind); and 0 bytes allocated in
+`onDraw` over 280 frames with a screen reader on and the ring drawn. `NODES_OUT=<dir>` writes each screen's tree as
+text and a picture with every node's bounds outlined. Not checked: TalkBack itself on a Thor (what it reads, in
+what order), and whether the strip's untouchable window is among the windows a screen reader sees.
+
+## Font size and long names
+
+Every height grows with the system font size and nothing is cut inside a character: at font scale 1 the menu is
+pixel-identical to before. Tabs, chips, rows (52 dp, or the label and its second line at the scale), buttons, the
+foot line and the pad buttons' badges take the scale (`sp`); a text longer than its room is cut with "…" at a safe
+place (`Fit.safeEnd`: never inside an emoji's surrogate pair or before an accent mark, at the last space when that
+keeps most of it, no separator left hanging; a German word with no space is cut at a letter). A button's label and
+the foot's sentence first shrink a little (to 85 %), then are cut. A row's value takes up to half the row; its label
+never runs under the value, the switch, the track or the question. The tabs share what is left between L1 and R1.
+The pad drawing's labels (Help, Controller) stop growing at 1.15 (the drawing's size is fixed). The cuts are kept in
+a table of 128 (text, paint, size, room), so `onDraw` measures nothing it measured before and still allocates
+nothing.
+
+**Checked** (`tests/preview/Robust.java`): the menu's and HypnOS settings' 20 screens, including no app running and
+sixty apps, at font scales 0.85, 1, 1.3 and 2.0, with everyday names and with long ones (a German label, a help
+sentence with no space, a long game and app name, a long emulator name and folder): every text inside the view and
+inside the card, pill or chip it starts on, none overlapping another, none cut inside a character. 66791 checks, 0
+failed; the code before this: 565 failed. `ROBUST_OUT=<dir>` writes a contact sheet per scale. Battery 0 to 100 %,
+charging, low, and the 12- and 24-hour clock are `HudTest`'s.
+
+## Memory, CPU and wakeups
+
+- **Icons**: the Apps tab's icons are drawn once into a bitmap the size they are drawn at (36 dp: 72 px, 20 KB) and
+  kept in a cache bounded at 0.5 MB (`ByteCache`, least recently used out first); the system's memory call
+  (`onTrimMemory` from `UI_HIDDEN`, `onLowMemory`) and a package change empty it. Before: up to 24 whole app icons (an
+  adaptive icon's layers, 216 px a side at density 2), drawn through their layers each frame.
+- **onDraw**: no text is measured twice: 25 `measureText` calls a frame before, 0.1 now (the fit table above). On
+  the host (`Preview timing`, the 950-frame scenario, Java2D's measuring, five interleaved runs of 38000 frames):
+  median 14.4 to 11.3 µs, 99th percentile 44 to 36 µs. Host numbers, to compare changes, not the device's. The
+  allocation check fails if `onDraw` measures text more than once a frame on average.
+- **Wakeups**: the menu closed asks for nothing (no frame, no tick, no post; the view stops asking for frames once at
+  rest); the statistics tick runs only while it is open. The strip in "Battery and time" wakes once a minute (see
+  `hud.md`).
+- **Opening**: the game's label is kept per package (cleared on a package change) and the launchers are looked up on
+  the worker, so a warm open reads no package manager on the main thread. It still asks the activity manager for the
+  running tasks and the display manager for the displays there: it needs both to choose its window.
+
 ## The look: Material 3 (Android 17), the launcher's tokens
 
 The menu matches the launcher (agent 6), which follows Material 3 Expressive as AOSP Android 17 ships it; nothing
@@ -370,14 +444,16 @@ Checked without a Thor:
 
 - `tests/build.sh`: compiles every source with `javac -Xlint:all -Werror` against the API 37 SDK `android.jar`
   (platform-37.0_r02) plus compile-only stand-ins (`tests/stubs`, copied signatures) for the hidden classes; runs
-  231 host checks (`tests/host`: the motion tokens and shapes, the tap/hold machine with both key sources, their
+  292 host checks (`tests/host`: the motion tokens and shapes, the text cut (`Fit`), the icon cache, the tap/hold machine with both key sources, their
   echoes and hwd's restart mid-press, the backend name tables, hwd replies, rows, a dimmed row's reason and its short
   form, the asked-once question, profile events and the owner's rates recorded "unset", the PROFILE FOREGROUND
   line, the stats line, touch per screen state, the menu's display per state, the panels by address, dock
   offering, recording sizes) and 93 `ChordsTest` checks; runs the no-allocation and motion checks of `onDraw`
-  (above, and "Motion"; 950 frames, including a row asking and dimmed rows with their reasons; 21 motion checks,
-  with X asking then closing on an app's row, its 3 s window, and a held button's repeats); packages a real APK with aapt2, d8, zipalign and
-  apksigner (build-tools 37); links both overlays.
+  (above, and "Motion"; 950 frames, including a row asking and dimmed rows with their reasons, and text measured at
+  most once a frame; 43 motion checks, with X asking then closing on an app's row, its 3 s window, and a held
+  button's repeats); 559 `HubTests` checks; the accessibility tree (4340 checks, and 0 bytes per frame with a screen
+  reader on) and the font scales (66791 checks), above; packages a real APK with aapt2, d8, zipalign and apksigner
+  (build-tools 37); links both overlays.
 - Every framework call, permission and protection level was read in frameworks/base lineage-24.0; the device
   states, keylayout and AynParts in device/ayn and hardware/ayn; hwd's commands in agent 5's and agent 9's code.
 
@@ -394,6 +470,9 @@ Not checked (needs the ROM build and a Thor):
 - Force landscape's rotation choice (the top panel is portrait-native: `ROTATION_90` unless already landscape).
 - The menu's look on the panel itself (host previews only, above), and the system palette's real colors.
 - The time from the key press to the menu's first frame, on either path.
+- TalkBack and Switch Access on the Thor (above), and the system font size's effect on the real panel.
+- The icon cache's real saving (`dumpsys meminfo` with the Apps tab open, before and after) and onDraw's time on
+  the Thor (`gfxinfo`).
 - Dock mode end to end (needs agent 5's state, a TV, and SECONDARY_HOME from the launcher); that
   `startActivityFromRecents` with a launch display moves the task to the TV.
 - Recording: that the auto-mirror display mirrors the game's display (the hidden setter) and the encoder takes the
