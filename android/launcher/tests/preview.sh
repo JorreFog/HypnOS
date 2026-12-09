@@ -69,6 +69,14 @@ roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
 # mid-character (with PREVIEW_ROBUST=<dir>: every state as a PNG there)
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Robust checks
+# the bottom screen, the tray and the first run as TalkBack sees them (BottomA11y; PREVIEW_A11Y=<dir>: each state's
+# node tree as text and a render with the nodes outlined)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.BottomA11y
+if [ -n "${PREVIEW_A11Y:-}" ]; then
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.BottomA11y evidence "$PREVIEW_A11Y"
+fi
 # the bottom screen lean (Lean): the drawer's icons held for its window only, the pictures at their drawn sizes, a
 # resting icon's circle a few cubics; LeanTime: onDraw's median and p99 over a film (printed), nothing drawn idle
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Lean
