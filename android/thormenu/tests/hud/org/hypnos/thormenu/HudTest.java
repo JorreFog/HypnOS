@@ -152,6 +152,20 @@ public final class HudTest {
         check(HudModel.minuteOfDay(0, 3_600_000) == 60 && HudModel.minuteOfDay(0, -3_600_000) == 1380, "east and west of UTC");
         check(HudModel.minuteOfDay(1_780_000_000_000L, 19_800_000) == (int) (((1_780_000_000_000L + 19_800_000) / 60_000) % 1440), "a half-hour zone");
 
+        // the ticks: Full each second; Battery and time when the minute turns (and just after, never just before)
+        check(HudModel.nextTickMs(HudModel.FULL, 1_780_000_030_200L) == HudModel.TICK_MS, "Full: a tick each second");
+        final long at = 1_780_000_020_000L - Math.floorMod(1_780_000_020_000L, 60_000L) + 30_200; // (hh:mm:30.2)
+        check(HudModel.nextTickMs(HudModel.BASIC, at) == 29_800 + HudModel.TICK_SLACK_MS, "Battery and time: the next tick when the minute turns");
+        int wakes = 0, wrong = 0, lastMinute = -1;
+        for (long t = at; t < at + 600_000;) { // (ten minutes of ticks: each one shows the minute that has just begun)
+            t += HudModel.nextTickMs(HudModel.BASIC, t);
+            wakes++;
+            final int mm = HudModel.minuteOfDay(t, 0);
+            if (mm == lastMinute) wrong++;
+            lastMinute = mm;
+        }
+        check(wakes <= 11 && wrong == 0, "Battery and time: ten minutes are " + wakes + " wakeups (600 at a tick a second), each a new minute");
+
         // the view: drawn only with something to show, and its pill fits the window at the longest text
         HudModel big = new HudModel();
         big.mode(HudModel.FULL);

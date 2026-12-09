@@ -22,7 +22,7 @@ It lives in ThorMenu because everything it needs is already there: a persistent 
 | Never move the game's window | it provides no insets (`setFitInsetsTypes(0)`), lays out in the screen and the cutout, has no animations |
 | Cost about nothing while Off | nothing is registered, no window exists, no timer runs (`Hud.stop()`). The only cost is the three classes' code |
 | Cost little while on, with no game in front | one task-stack listener (it runs when a task changes, never on a timer). No window, no tick |
-| Redraw at most once a second | one tick a second (`HudModel.TICK_MS`) while shown and the screen is on; the view is invalidated only if `HudModel.format()` says the text changed. "Battery and time" is redrawn once a minute and when the percent changes |
+| Redraw at most once a second | Full: one tick a second (`HudModel.TICK_MS`) while shown and the screen is on. "Battery and time": one tick when the minute turns (`HudModel.nextTickMs`, 20 ms after it: one wakeup a minute instead of sixty), the battery redrawn when its broadcast comes, the clock read again at once when the time or zone is changed. Either way the view is invalidated only if `HudModel.format()` says the text changed |
 | Allocate nothing per frame | the text is one `char[]` kept by the model, drawn and measured in place (`Canvas.drawText(char[], ...)`); the view never animates and never asks for a frame itself |
 | Allocate nothing per tick | the time is arithmetic on the clock and a kept `TimeZone`; the battery arrives by its sticky broadcast; the frame rate is two volatile fields written by the callback |
 
