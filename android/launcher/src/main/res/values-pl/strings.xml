@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (pl): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">Ekran główny</string>
+    <string name="action_resume">Wznów</string>
+    <string name="action_play">Graj</string>
+    <string name="action_open">Otwórz</string>
+    <string name="action_back">Wstecz</string>
+    <string name="action_select">Wybierz</string>
+    <string name="action_close">Zamknij</string>
+    <string name="action_cancel">Anuluj</string>
+    <string name="action_page">Strona</string>
+    <string name="state_on">Wł.</string>
+    <string name="state_off">Wył.</string>
+    <string name="games">Gry</string>
+    <string name="apps">Aplikacje</string>
+    <plurals name="count_games">
+        <item quantity="one">%1$s gra</item>
+        <item quantity="few">%1$s gry</item>
+        <item quantity="many">%1$s gier</item>
+        <item quantity="other">%1$s gry</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="one">%1$s aplikacja</item>
+        <item quantity="few">%1$s aplikacje</item>
+        <item quantity="many">%1$s aplikacji</item>
+        <item quantity="other">%1$s aplikacji</item>
+    </plurals>
+</resources>

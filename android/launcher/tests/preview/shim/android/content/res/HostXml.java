@@ -34,8 +34,11 @@ public final class HostXml {
     private static final Pattern COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
 
     /** the words of one values folder (values, values-ar, ...): every strings*.xml in it; null if there is none */
-    public static Table read(File dir) {
-        File[] files = dir.listFiles((d, n) -> n.startsWith("strings") && n.endsWith(".xml"));
+    public static Table read(File dir) { return read(dir, null); }
+
+    /** the words of one file of a values folder (strings_top.xml, ...: the translations check); null if it isn't there */
+    public static Table read(File dir, String only) {
+        File[] files = dir.listFiles((d, n) -> n.startsWith("strings") && n.endsWith(".xml") && (only == null || n.equals(only)));
         if (files == null || files.length == 0) return null;
         java.util.Arrays.sort(files);
         Table t = new Table();

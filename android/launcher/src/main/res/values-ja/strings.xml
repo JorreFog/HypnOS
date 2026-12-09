@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (ja): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">ホーム</string>
+    <string name="action_resume">再開</string>
+    <string name="action_play">プレイ</string>
+    <string name="action_open">開く</string>
+    <string name="action_back">戻る</string>
+    <string name="action_select">選択</string>
+    <string name="action_close">閉じる</string>
+    <string name="action_cancel">キャンセル</string>
+    <string name="action_page">ページ</string>
+    <string name="state_on">ON</string>
+    <string name="state_off">OFF</string>
+    <string name="games">ゲーム</string>
+    <string name="apps">アプリ</string>
+    <plurals name="count_games">
+        <item quantity="other">ゲーム %1$s 本</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="other">アプリ %1$s 個</item>
+    </plurals>
+</resources>

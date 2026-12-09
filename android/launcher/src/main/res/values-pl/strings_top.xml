@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_top.xml (pl): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="top_row_recents">Graj dalej</string>
+    <string name="top_row_favourites">Ulubione</string>
+    <string name="top_row_added">Ostatnio dodane</string>
+    <string name="top_row_games">Gry</string>
+    <string name="top_row_dock">Dok</string>
+    <string name="top_tabs">Karty</string>
+    <string name="top_action_setup">Skonfiguruj</string>
+    <string name="top_favourite">Ulubiona</string>
+    <string name="top_unfavourite">Usuń z ulubionych</string>
+    <string name="top_state_favourite">ulubiona</string>
+    <string name="top_pinned">Przypięta do doku</string>
+    <string name="top_badge_app">APL</string>
+    <string name="top_place">%1$s / %2$s</string>
+    <string name="top_place_letter">%1$s  ·  %2$s</string>
+    <string name="top_spoken_name">%1$s, %2$s</string>
+    <string name="top_spoken_place">%1$s z %2$s</string>
+    <string name="top_status_no_wifi">brak Wi-Fi</string>
+    <string name="top_status_wifi">Sygnał Wi-Fi %1$s z %2$s</string>
+    <string name="top_status_battery">bateria %1$s</string>
+    <string name="top_status_charging">ładowanie</string>
+    <plurals name="top_played_hours">
+        <item quantity="one">%1$s godz. gry</item>
+        <item quantity="few">%1$s godz. gry</item>
+        <item quantity="many">%1$s godz. gry</item>
+        <item quantity="other">%1$s godz. gry</item>
+    </plurals>
+    <plurals name="top_played_minutes">
+        <item quantity="one">%1$s min gry</item>
+        <item quantity="few">%1$s min gry</item>
+        <item quantity="many">%1$s min gry</item>
+        <item quantity="other">%1$s min gry</item>
+    </plurals>
+    <plurals name="top_played_times">
+        <item quantity="one">Grano raz</item>
+        <item quantity="few">Grano %1$s razy</item>
+        <item quantity="many">Grano %1$s razy</item>
+        <item quantity="other">Grano %1$s razy</item>
+    </plurals>
+    <string name="top_not_played">Jeszcze nie grano</string>
+    <string name="top_hint_details">Szczegóły</string>
+    <string name="top_hint_options">Opcje</string>
+    <string name="top_hint_system">System</string>
+    <string name="top_hint_letter">Litera</string>
+    <string name="top_hint_pair">%1$s %2$s</string>
+    <string name="top_hint_pair2">%1$s %2$s %3$s</string>
+    <string name="top_hint_updown">GÓRA DÓŁ</string>
+    <string name="top_list_separator">", "</string>
+    <string name="top_empty_title">Nie ma jeszcze gier</string>
+    <string name="top_empty_body">Skopiuj gry do folderu roms na karcie SD lub w pamięci wewnętrznej: jeden folder na każdy system.</string>
+    <string name="top_empty_spoken">%1$s. %2$s</string>
+    <string name="top_rescan">Skanuj</string>
+    <string name="top_games_folder">Folder gier: %1$s</string>
+    <string name="top_storage_card">Karta SD</string>
+    <string name="top_storage_internal">Pamięć wewnętrzna</string>
+    <string name="top_error_start">Nie uruchomiono</string>
+    <string name="top_error_closed">Zamknięta przy starcie</string>
+    <string name="top_error_no_emulator">Brak emulatora dla %1$s</string>
+    <string name="top_error_file_gone">Brak pliku gry</string>
+    <string name="top_error_no_browser">Brak przeglądarki</string>
+    <string name="top_error_cant_open">Emulator nie może jej otworzyć</string>
+    <string name="top_error_not_on_android">%1$s nie ma jeszcze na Androidzie</string>
+    <string name="top_error_app_start">Nie udało się uruchomić %1$s</string>
+    <string name="top_error_cant_resume">Nie można wrócić do %1$s</string>
+    <string name="top_details">Szczegóły</string>
+    <string name="top_performance">Wydajność</string>
+    <string name="top_performance_value">Wydajność · %1$s</string>
+    <string name="top_emulator">Emulator</string>
+    <string name="top_emulator_value">Emulator · %1$s</string>
+    <string name="top_hide">Ukryj</string>
+    <string name="top_last_played">Ostatnio: %1$s</string>
+    <string name="top_never_played">Nigdy nie grano</string>
+    <string name="top_facts">%1$s  ·  %2$s</string>
+    <string name="top_perf_default">Domyślny</string>
+    <string name="top_perf_powersave">Oszczędzanie</string>
+    <string name="top_perf_balanced">Zrównoważony</string>
+    <string name="top_perf_high">Wysoki</string>
+    <string name="top_perf_max">Maks.</string>
+    <string name="top_options">Opcje</string>
+    <string name="top_option_rescan">Skanuj gry ponownie</string>
+    <string name="top_option_backdrops">Tła gier</string>
+    <string name="top_option_state">%1$s: %2$s</string>
+    <plurals name="top_option_show_hidden">
+        <item quantity="one">Pokaż ukryte gry (%1$s)</item>
+        <item quantity="few">Pokaż ukryte gry (%1$s)</item>
+        <item quantity="many">Pokaż ukryte gry (%1$s)</item>
+        <item quantity="other">Pokaż ukryte gry (%1$s)</item>
+    </plurals>
+    <string name="top_option_hub">Ustawienia %1$s</string>
+    <string name="top_option_android">Ustawienia Androida</string>
+</resources>

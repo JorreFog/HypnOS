@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_top.xml (ko): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="top_row_recents">이어서 플레이</string>
+    <string name="top_row_favourites">즐겨찾기</string>
+    <string name="top_row_added">최근 추가됨</string>
+    <string name="top_row_games">게임</string>
+    <string name="top_row_dock">독</string>
+    <string name="top_tabs">탭</string>
+    <string name="top_action_setup">설정</string>
+    <string name="top_favourite">즐겨찾기</string>
+    <string name="top_unfavourite">즐겨찾기 해제</string>
+    <string name="top_state_favourite">즐겨찾기</string>
+    <string name="top_pinned">독에 고정됨</string>
+    <string name="top_badge_app">앱</string>
+    <string name="top_place">%1$s / %2$s</string>
+    <string name="top_place_letter">%1$s  ·  %2$s</string>
+    <string name="top_spoken_name">%1$s, %2$s</string>
+    <string name="top_spoken_place">%2$s개 중 %1$s번째</string>
+    <string name="top_status_no_wifi">Wi-Fi 없음</string>
+    <string name="top_status_wifi">Wi-Fi 신호 %2$s칸 중 %1$s칸</string>
+    <string name="top_status_battery">배터리 %1$s</string>
+    <string name="top_status_charging">충전 중</string>
+    <plurals name="top_played_hours">
+        <item quantity="other">%1$s시간 플레이</item>
+    </plurals>
+    <plurals name="top_played_minutes">
+        <item quantity="other">%1$s분 플레이</item>
+    </plurals>
+    <plurals name="top_played_times">
+        <item quantity="other">%1$s회 플레이</item>
+    </plurals>
+    <string name="top_not_played">아직 플레이 안 함</string>
+    <string name="top_hint_details">세부정보</string>
+    <string name="top_hint_options">옵션</string>
+    <string name="top_hint_system">시스템</string>
+    <string name="top_hint_letter">첫 글자</string>
+    <string name="top_hint_pair">%1$s %2$s</string>
+    <string name="top_hint_pair2">%1$s %2$s %3$s</string>
+    <string name="top_hint_updown">위 아래</string>
+    <string name="top_list_separator">", "</string>
+    <string name="top_empty_title">아직 게임이 없습니다</string>
+    <string name="top_empty_body">SD 카드나 내부 저장공간의 roms 폴더에 게임을 복사하세요. 시스템마다 폴더를 하나씩 만드세요.</string>
+    <string name="top_empty_spoken">%1$s. %2$s</string>
+    <string name="top_rescan">다시 검색</string>
+    <string name="top_games_folder">게임 폴더: %1$s</string>
+    <string name="top_storage_card">SD 카드</string>
+    <string name="top_storage_internal">내부 저장공간</string>
+    <string name="top_error_start">시작하지 못했습니다</string>
+    <string name="top_error_closed">시작하자마자 종료됨</string>
+    <string name="top_error_no_emulator">%1$s용 에뮬레이터가 없습니다</string>
+    <string name="top_error_file_gone">게임 파일이 없습니다</string>
+    <string name="top_error_no_browser">웹 브라우저가 없습니다</string>
+    <string name="top_error_cant_open">에뮬레이터에서 열 수 없습니다</string>
+    <string name="top_error_not_on_android">%1$s은(는) 아직 Android에 없습니다</string>
+    <string name="top_error_app_start">%1$s을(를) 시작하지 못했습니다</string>
+    <string name="top_error_cant_resume">%1$s(으)로 돌아갈 수 없습니다</string>
+    <string name="top_details">세부정보</string>
+    <string name="top_performance">성능</string>
+    <string name="top_performance_value">성능 · %1$s</string>
+    <string name="top_emulator">에뮬레이터</string>
+    <string name="top_emulator_value">에뮬레이터 · %1$s</string>
+    <string name="top_hide">숨기기</string>
+    <string name="top_last_played">마지막 플레이: %1$s</string>
+    <string name="top_never_played">플레이한 적 없음</string>
+    <string name="top_facts">%1$s  ·  %2$s</string>
+    <string name="top_perf_default">기본</string>
+    <string name="top_perf_powersave">절전</string>
+    <string name="top_perf_balanced">균형</string>
+    <string name="top_perf_high">높음</string>
+    <string name="top_perf_max">최대</string>
+    <string name="top_options">옵션</string>
+    <string name="top_option_rescan">게임 다시 검색</string>
+    <string name="top_option_backdrops">게임 배경</string>
+    <string name="top_option_state">%1$s: %2$s</string>
+    <plurals name="top_option_show_hidden">
+        <item quantity="other">숨긴 게임 표시(%1$s)</item>
+    </plurals>
+    <string name="top_option_hub">%1$s 설정</string>
+    <string name="top_option_android">Android 설정</string>
+</resources>

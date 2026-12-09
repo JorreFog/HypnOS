@@ -1,0 +1,34 @@
+# Translations (tests/java/Translations.java): a translation word for word the English, allowed. lang:name or *:name,
+# one per line; # starts a comment. Only words the language really says the same way (taken from English, or the
+# same word), never an untranslated string.
+# the apps: "Apps" in German and Brazilian Portuguese Android
+de:apps
+pt-rBR:apps
+de:count_apps
+it:count_apps
+pt-rBR:count_apps
+# the dock: the word the languages take from English
+de:top_row_dock
+es:top_row_dock
+fr:top_row_dock
+it:top_row_dock
+pt-rBR:top_row_dock
+tr:top_row_dock
+# the app badge's three letters, where a game shows its system's short code
+*:top_badge_app
+# Home is "Home" in Italian Android
+it:app_label
+# the same word in the language
+de:top_hint_details
+de:top_details
+de:top_hint_system
+pl:top_hint_system
+de:top_emulator
+de:top_emulator_value
+pl:top_emulator
+pl:top_emulator_value
+fr:action_page
+fr:top_hint_options
+fr:top_options
+de:top_perf_max
+fr:top_perf_max

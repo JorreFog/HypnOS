@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (ar): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">الشاشة الرئيسية</string>
+    <string name="action_resume">استئناف</string>
+    <string name="action_play">العب</string>
+    <string name="action_open">فتح</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_select">اختيار</string>
+    <string name="action_close">إغلاق</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_page">صفحة</string>
+    <string name="state_on">تشغيل</string>
+    <string name="state_off">إيقاف</string>
+    <string name="games">الألعاب</string>
+    <string name="apps">التطبيقات</string>
+    <plurals name="count_games">
+        <item quantity="zero">لا ألعاب</item>
+        <item quantity="one">لعبة واحدة</item>
+        <item quantity="two">لعبتان</item>
+        <item quantity="few">%1$s ألعاب</item>
+        <item quantity="many">%1$s لعبة</item>
+        <item quantity="other">%1$s لعبة</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="zero">لا تطبيقات</item>
+        <item quantity="one">تطبيق واحد</item>
+        <item quantity="two">تطبيقان</item>
+        <item quantity="few">%1$s تطبيقات</item>
+        <item quantity="many">%1$s تطبيقًا</item>
+        <item quantity="other">%1$s تطبيق</item>
+    </plurals>
+</resources>

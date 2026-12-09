@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (zh-rCN): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">主屏幕</string>
+    <string name="action_resume">继续</string>
+    <string name="action_play">开始</string>
+    <string name="action_open">打开</string>
+    <string name="action_back">返回</string>
+    <string name="action_select">选择</string>
+    <string name="action_close">关闭</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_page">翻页</string>
+    <string name="state_on">开启</string>
+    <string name="state_off">关闭</string>
+    <string name="games">游戏</string>
+    <string name="apps">应用</string>
+    <plurals name="count_games">
+        <item quantity="other">%1$s 款游戏</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="other">%1$s 个应用</item>
+    </plurals>
+</resources>

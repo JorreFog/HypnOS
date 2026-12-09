@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (fr): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">Accueil</string>
+    <string name="action_resume">Reprendre</string>
+    <string name="action_play">Jouer</string>
+    <string name="action_open">Ouvrir</string>
+    <string name="action_back">Retour</string>
+    <string name="action_select">Choisir</string>
+    <string name="action_close">Fermer</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_page">Page</string>
+    <string name="state_on">Oui</string>
+    <string name="state_off">Non</string>
+    <string name="games">Jeux</string>
+    <string name="apps">Applis</string>
+    <plurals name="count_games">
+        <item quantity="one">%1$s jeu</item>
+        <item quantity="many">%1$s de jeux</item>
+        <item quantity="other">%1$s jeux</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="one">%1$s appli</item>
+        <item quantity="many">%1$s d\'applis</item>
+        <item quantity="other">%1$s applis</item>
+    </plurals>
+</resources>
