@@ -41,7 +41,7 @@ public class HomeActivity extends Activity {
         super.onCreate(b);
         Core.start(this);
         Core.paletteAgain(this);
-        view = new TopView(this, Core.tokens, getResources().getDisplayMetrics().density);
+        view = new TopView(this, Core.tokens, getResources().getDisplayMetrics().density, getResources().getConfiguration().fontScale);
         view.setListener(listener(this, view));
         view.setOptions(options(this));
         setContentView(view);

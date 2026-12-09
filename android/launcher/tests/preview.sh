@@ -51,6 +51,8 @@ javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') \
 	"$src/Nodes.java"
 # the accessibility helper (Nodes) on its own, with a made-up view
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.NodesTest
+# the top screen's node tree in each of its states (TopA11y: docs/gaming-lineage/launcher.md, Accessibility)
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopA11y checks
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview checks
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview alloc
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview control
@@ -75,6 +77,11 @@ if [ -n "${PREVIEW_FILM_TOP:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" \
 		-cp "$out" org.hypnos.launcher.TopFilm "$PREVIEW_FILM_TOP" "${PREVIEW_MEDIA:-}" "${PREVIEW_FILM_TOP_SCRIPT:-nav}"
+fi
+# PREVIEW_A11Y=<dir>: the top screen's node trees as text and renders with each node outlined (a11y-<state>.txt/.png)
+if [ -n "${PREVIEW_A11Y:-}" ]; then
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopA11y evidence "$PREVIEW_A11Y"
 fi
 # PREVIEW_FILM_GESTURES=<dir>: a throw from the bottom screen to the top one at 60 fps (frame-NNNN.png), both screens
 if [ -n "${PREVIEW_FILM_GESTURES:-}" ]; then
