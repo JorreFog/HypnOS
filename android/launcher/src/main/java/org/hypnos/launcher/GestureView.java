@@ -81,7 +81,7 @@ public final class GestureView extends View {
     static final float[] FILL_SLOW = { 1f, Tokens.SPATIAL_SLOW[1] };
     private final Spring sheet = new Spring(0, Tokens.SPATIAL_DEFAULT), slotOpen = new Spring(0, Tokens.SPATIAL_DEFAULT),
             ringX = new Spring(0, Tokens.SPATIAL_FAST), ringY = new Spring(0, Tokens.SPATIAL_FAST),
-            ringIn = new Spring(0, Tokens.EFFECTS_DEFAULT), sheetH = new Spring(0, SETTLE), trayScrim = new Spring(0, Tokens.EFFECTS_SLOW);
+            ringIn = new Spring(0, Tokens.EFFECTS_DEFAULT), sheetH = new Spring(0, SETTLE), trayScrim = new Spring(0, Tokens.EFFECTS_SLOW).precision(GestureView.TRAY_EDGE);
     // each chip's way from where it was drawn to its slot when the list changes (one closed, restored, added): an
     // offset from its slot, springing to 0; the chips before, to find each one's old place
     private final Spring[] chipDX = new Spring[MAX_CHIPS], chipDY = new Spring[MAX_CHIPS];
@@ -638,7 +638,20 @@ public final class GestureView extends View {
 
     /** the scrim behind the tray sheet: M3 modal sheet scrim, 32% at rest, on the slow effects spring as the sheet comes */
     static final float TRAY_SCRIM = 0.32f;
-    float trayScrimShown() { return TRAY_SCRIM * Math.max(0f, Math.min(1f, trayScrim.value)); }
+    /**
+     * the spring's last 3% at each end isn't drawn: the drawn scrim reaches its rest while the spring still crawls in
+     * (a slow effects spring's last frames move the 32% scrim by one 8-bit level or none, a tail of 1, 1, 0, 1 the eye
+     * reads as a stutter, then the settling snap's 2). Within TRAY_BAND of either end the drawn value moves a third
+     * faster than the spring (continuous: the same value where the two meet), so it arrives a few frames sooner at
+     * about the pace it had, then holds: no snap, no stall; elsewhere it is the spring's own. The spring settles there
+     * too (its precision), so no frame is drawn for nothing.
+     */
+    static final float TRAY_EDGE = 0.03f, TRAY_BAND = 0.12f;
+    float trayScrimShown() {
+        float v = trayScrim.value, e = TRAY_EDGE, b = TRAY_BAND, k = b / (b - e);
+        float m = v < b ? (v - e) * k : v > 1 - b ? 1 - (1 - v - e) * k : v;
+        return TRAY_SCRIM * Math.max(0f, Math.min(1f, m));
+    }
 
     /** a scrim over what is under the tray (a modal sheet: a tap above it puts it away): the grid's labels the sheet
      *  cuts through read as behind it, not as cut */

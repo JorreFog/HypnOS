@@ -903,8 +903,39 @@ public final class GesturePreview {
             + lastTop + " of " + BOT_H + ")");
         settle(s);
         check(B.trayScrimShown() < 0.001f, "...and goes with it");
+        // the scrim's 8-bit level frame by frame, coming and going: no tail of 1-level steps with a still frame inside
+        // it (a stutter) and no last step larger than the one before (the settling snap)
+        for (int way = 0; way < 2; way++) {
+            if (way == 0) B.showTray(0); else B.hideTray();
+            int[] lv = new int[121];
+            lv[0] = Math.round(B.trayScrimShown() * 255);
+            for (int i = 1; i < lv.length; i++) { SystemClock.now += FRAME60; s.frame(NONE, NONE); lv[i] = Math.round(B.trayScrimShown() * 255); }
+            check(smoothEnd(lv) == null, "the tray's scrim " + (way == 0 ? "coming" : "going") + ": ends without a stutter or a snap"
+                    + (smoothEnd(lv) == null ? " (its last steps " + lastTail + ")" : " (" + smoothEnd(lv) + ")"));
+            System.out.println("tray scrim " + (way == 0 ? "coming" : "going") + ", its last steps in 8-bit levels: " + lastTail);
+            settle(s);
+        }
         System.out.println("GestureView: " + run + " checks, " + failed + " failed");
         if (failed != 0) System.exit(1);
+    }
+
+    /** a fade's levels frame by frame: null if it ends smoothly, else what is wrong and the last steps */
+    static String lastTail = "";
+    static String smoothEnd(int[] lv) {
+        int first = -1, last = -1;
+        for (int i = 1; i < lv.length; i++) if (lv[i] != lv[i - 1]) { if (first < 0) first = i; last = i; }
+        if (first < 0) return "no motion";
+        StringBuilder tail = new StringBuilder();
+        for (int i = Math.max(first, last - 7); i <= last; i++) tail.append(lv[i] - lv[i - 1]).append(i < last ? "," : "");
+        int stalls = 0, ones = 0;
+        for (int i = first; i <= last; i++) if (lv[i] == lv[i - 1]) stalls++;
+        for (int i = last; i >= first && Math.abs(lv[i] - lv[i - 1]) == 1; i--) ones++;
+        int prev = 0;
+        for (int i = last - 1; i >= first; i--) if (lv[i] != lv[i - 1]) { prev = Math.abs(lv[i] - lv[i - 1]); break; }
+        boolean snap = Math.abs(lv[last] - lv[last - 1]) > Math.max(prev, 1);
+        lastTail = tail.toString();
+        if (stalls == 0 && !snap && ones <= 2) return null;
+        return stalls + " still frames inside it, " + ones + " 1-level steps at its end" + (snap ? ", a snap" : "") + ": steps " + tail;
     }
 
     static void settle(Scene s) {
