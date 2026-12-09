@@ -371,18 +371,38 @@ checked before every frame of a `p` or `f` part, whatever its count); the loop t
 instead of cutting to black. 480x480 at 60 fps, 255 frames, 16-colour palette PNGs, about 2 MB, one read from
 /product. Each part has a `trim.txt`, so each frame is stored and uploaded only as large as what it draws.
 
-Texture memory, 72.8 MB -> 0.39 MB for the first 98 s. BootAnimation decodes every frame to RGBA_8888 (4 bytes a
-pixel, whatever the PNG holds) and, for a part whose count is not 1, keeps a texture per frame until the animation
-ends (`playAnimation`: `glGenTextures` on the first pass when `part.count != 1`, `glDeleteTextures` after the last
-part); a part played once uploads each frame into one texture. Read from AOSP main's `cmds/bootanimation/
-BootAnimation.cpp`; **assumed the same in lineage-24.0**. The loop as one endless part therefore held all 195
-trimmed frames, 72.8 MB (180 MB untrimmed). `desc.txt` now lists `part1` 30 times as an `f 1` part (played once),
-then once more as the endless `f 0` part: the same frames, no frame stored twice (each part line maps the zip's
-entries again), the same picture and the same fade. Until the endless part starts, 1 + 30 x 3.25 = 98.5 s in, only
-one frame's texture is held (0.39 MB at most); a boot longer than that holds the 72.8 MB again from then on. The cost
-is a PNG decode per frame (16 colours, 256x375 at most: 0.74 ms on the build host). Known difference: a played-once
-part asked to exit in its last 7 frames finishes its fade by playing from its first frame again, where its frames have
-no texture of their own (`Frame.tid` is only made for parts that loop), so that fade may end up to 117 ms early.
+Texture memory, 72.8 MB -> 0.20 MB for the first 98 s, 36.4 MB after. BootAnimation decodes every frame to RGBA_8888
+(4 bytes a pixel) and, for a part whose count is not 1, keeps a texture per frame until the animation ends
+(`playAnimation`: `glGenTextures` on the first pass when `part.count != 1`, `glDeleteTextures` after the last part); a
+part played once uploads each frame into one texture (texture 0). Read from lineage-24.0's `cmds/bootanimation/
+BootAnimation.cpp` (`a50a09ec`). The loop as one endless part therefore held all 195 trimmed frames, 72.8 MB (180 MB
+untrimmed). `desc.txt` lists `part1` 30 times as an `f 1` part (played once), then once more as the endless `f 0`
+part: the same frames, no frame stored twice (each part line maps the zip's entries again), the same picture and the
+same fade. Until the endless part starts, 1 + 30 x 3.25 = 98.5 s in, only one frame's texture is held.
+
+Round 4 halves what is held: lineage-24.0 decodes an opaque frame to RGB_565 (2 bytes a pixel) when
+`persist.sys.bootanim.decode.rgb565` is set (`decodeImage`, read once in `movie()`). Our frames are opaque palette
+PNGs (no alpha, no `tRNS`: `test-homeboot.sh` checks), so `home-boot.mk` sets it in the product `build.prop` (read
+before /data is up), and `sepolicy/private/property_contexts` labels it `bootanim_config_prop`, which bootanim reads
+(as `persist.sys.*` it would be `system_prop`, which bootanim may not read: it would stay off with a denial). One
+frame: 0.20 MB at most; a boot longer than 98.5 s: 36.4 MB from then on.
+
+No `desc.txt` keeps that small for any boot length (checked against `BootAnimation.cpp`): a part whose count is 0 (the
+only endless kind) or above 1 keeps a texture for each of its frames; only parts played once keep none, and they end.
+More played-once lines would carry it further, but each line maps every frame of its directory at load (one mmap per
+zip entry per part, `createEntryFileMap`): 30 lines are 5,900 maps; 10 minutes (185 lines) would be 36,000, near
+`vm.max_map_count`'s default of 65,530, and their FileMaps and VMAs cost more than the textures they save in a normal
+boot. A shorter endless loop (a single morph, 39 frames: 7.3 MB) would change the picture after 98 s; not done. The
+cost of a part played once is a PNG decode per frame (16 colours, 256x375 at most: 0.74 ms on the build host).
+
+The fade after a played-once part's end: asked to exit in its last 7 frames, the part goes on fading from its first
+frame, binding `Frame.tid`, which is never made (nor initialised) for a part played once, so the rest of the fade
+draws an undefined texture: it may end up to 7 frames (117 ms) early. No `desc.txt` avoids it (the fade continues
+inside the same part, and only a part that loops has a texture per frame). Optional fix:
+`android/patches/frameworks_base/0002-bootanimation-hold-last-frame-while-fading.patch` holds the part's last
+frame (still in texture 0, at its own trim) until the fade is done; it applies cleanly to lineage-24.0 `a50a09ec`
+(checked with `patch` on the fetched file), **not built**. Apply: `cd frameworks/base && git am
+<HypnOS>/android/patches/frameworks_base/0002-bootanimation-hold-last-frame-while-fading.patch`.
 `test-homeboot.sh` checks the budget from `desc.txt` and the `trim.txt` sizes: under 1 MB held for at least 90 s.
 **Device:** confirm with `dumpsys meminfo bootanimation` (GL mtrack) during boot.
 The launcher's entrance then brings its own mark in first, where this one was, and flies it to the bar.

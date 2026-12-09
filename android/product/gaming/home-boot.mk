@@ -57,8 +57,12 @@ ifeq ($(HYPNOS_BOOTANIMATION),short)
 PRODUCT_PACKAGES += \
     hypnos-bootanimation.zip
 # /product/media/ + this name (frameworks/base cmds/bootanimation/BootAnimation.cpp findBootAnimationFile)
+# decode.rgb565: LineageOS's BootAnimation decodes an opaque frame to RGB_565 (2 bytes a pixel, not 4) when it is set
+# (decodeImage, DECODE_RGB565_PROP_NAME, read once in movie()): ours are opaque 16-colour PNGs, so every texture it
+# holds is half the size (the endless part's 72.8 MB -> 36.4 MB). Read before /data is up: the build.prop default.
 PRODUCT_PRODUCT_PROPERTIES += \
-    ro.product.bootanim.file=hypnos-bootanimation.zip
+    ro.product.bootanim.file=hypnos-bootanimation.zip \
+    persist.sys.bootanim.decode.rgb565=true
 endif
 ifeq ($(HYPNOS_BOOTANIMATION),none)
 # No animation at all: bootanimation exits at once (cmds/bootanimation/BootAnimationUtil.cpp bootAnimationDisabled).

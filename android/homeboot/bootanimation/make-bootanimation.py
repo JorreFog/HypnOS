@@ -31,11 +31,14 @@ them all until the animation ends: the loop as one endless part held 72.8 MB (19
 A part played once (count 1) uploads each frame into the same texture and keeps nothing. So the loop is listed
 H_ONCE times as a part played once, then a last time as the endless part: the same frames (each part line maps the
 zip's entries again; no frame is stored twice), the same picture, the same fade on exit, but for the first
-H_ONCE loops (H_ONCE x 3.25 s, past any normal boot) only one frame's texture is held, 0.39 MB at most. Only a boot
-that outlasts them reaches the endless part, which then holds the 72.8 MB as before. The cost is a PNG decode a frame
-(16-colour, 256x375 at most: under a millisecond). One known difference: a played-once part asked to exit in its
-last 7 frames repeats from its first frame to finish the fade, and its frames have no texture of their own then
-(Frame.tid is only made for parts that loop), so that fade may end up to 7 frames (117 ms) early. The launcher's entrance starts its mark where this one is (TopView.BOOT_MARK_*:
+H_ONCE loops (H_ONCE x 3.25 s, past any normal boot) only one frame's texture is held. Only a boot that outlasts
+them reaches the endless part, which then holds them all (no desc.txt avoids that: an endless part keeps a texture a
+frame; more played-once lines cost an mmap a frame each at load). The frames are opaque (no alpha, no tRNS: keep them
+so), so with persist.sys.bootanim.decode.rgb565 (home-boot.mk) they are decoded to RGB_565: 0.20 MB at most, 36.4 MB
+for the endless part. The cost is a PNG decode a frame (16-colour, 256x375 at most: under a millisecond). One known
+difference: a played-once part asked to exit in its last 7 frames repeats from its first frame to finish the fade,
+and its frames have no texture of their own then (Frame.tid is only made for parts that loop), so that fade may end
+up to 7 frames (117 ms) early; android/patches/frameworks_base/0002 holds the last frame instead (optional). The launcher's entrance starts its mark where this one is (TopView.BOOT_MARK_*:
 keep the two in step) and flies it to the bar.
 
 The frames are committed (part0, part1, desc.txt), so the build needs no Python: Android.bp zips them with
