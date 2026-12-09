@@ -31,7 +31,7 @@ import java.util.function.Supplier;
  * en-XA's and ar-XB's own text checks (inside the view, its card, no overlap, at every font scale) are Robust's.
  */
 public final class Locales {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     static final int W = Preview.W, H = Preview.H;
     static int checks, failed;
 

@@ -19,7 +19,7 @@ import java.util.List;
  *   film <dir>        a walk through it at 60 fps as numbered PNGs (ffmpeg makes the clip)
  */
 public final class HubPreview {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     static final int W = Preview.W, H = Preview.H;
     static final int UP = KeyEvent.KEYCODE_DPAD_UP, DOWN = KeyEvent.KEYCODE_DPAD_DOWN, LEFT = KeyEvent.KEYCODE_DPAD_LEFT,
         RIGHT = KeyEvent.KEYCODE_DPAD_RIGHT, A = KeyEvent.KEYCODE_BUTTON_A, B = KeyEvent.KEYCODE_BUTTON_B,

@@ -34,7 +34,11 @@ public final class HostStr implements Str.Source {
     }
 
     /** Str's words in this mode (en, en-XA, ar-XB, rtl) from now on */
-    public static void use(String mode) { Str.use(new HostStr(mode)); }
+    public static void use(String mode) { Str.use(new HostStr(mode)); used = true; }
+    private static boolean used;
+
+    /** a test class's start: English unless words were chosen already (a class loaded after a test picked en-XA keeps it) */
+    public static void init() { if (!used) en(); }
 
     /** a Source in this mode, not yet used (a test wraps it: another locale for the numbers) */
     public static Str.Source make(String mode) { return new HostStr(mode); }

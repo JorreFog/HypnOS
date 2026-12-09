@@ -13,7 +13,7 @@ import java.util.Map;
  * nothing here calls into it). No test framework: a failed check prints and exits 1.
  */
 public final class HostTests {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     private static int checks, failed;
 
     static void check(boolean ok, String what) {

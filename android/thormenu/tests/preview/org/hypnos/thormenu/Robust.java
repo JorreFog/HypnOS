@@ -29,7 +29,7 @@ import java.util.function.Supplier;
  *   render <dir> [blue] a contact sheet per font scale (robust-<palette>-<scale>.png), the long names' too
  */
 public final class Robust {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     static final int W = Preview.W, H = Preview.H;
     static final float[] SCALES = { 0.85f, 1f, 1.3f, 2f };
     static int checks, failed;

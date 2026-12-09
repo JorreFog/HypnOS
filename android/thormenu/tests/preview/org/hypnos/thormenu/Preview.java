@@ -29,7 +29,7 @@ import java.util.List;
  * The rows are built as Menu.buildRows/bind and loadTasks build them.
  */
 public final class Preview {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     static final int W = 1240, H = 1080;
 
     /** a stand-in app icon (the device's comes from PackageManager): a circle with the label's initial */

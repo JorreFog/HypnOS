@@ -27,7 +27,7 @@ import java.lang.management.ManagementFactory;
  * Host renders with made-up values and a made-up picture: not device screenshots.
  */
 public final class HudTest {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     static final float DP = 2f;
     static final int W = 1920, H = 1080;
     static int run, failed;

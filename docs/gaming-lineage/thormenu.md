@@ -182,16 +182,70 @@ place (`Fit.safeEnd`: never inside an emoji's surrogate pair or before an accent
 keeps most of it, no separator left hanging; a German word with no space is cut at a letter). A button's label and
 the foot's sentence first shrink a little (to 85 %), then are cut. A row's value takes up to half the row; its label
 never runs under the value, the switch, the track or the question. The tabs share what is left between L1 and R1.
-The pad drawing's labels (Help, Controller) stop growing at 1.15 (the drawing's size is fixed). The cuts are kept in
+Help's labels take the full scale: the drawing is made smaller to give them room (down to 120 dp), and where
+they still don't fit (1.3 and above in English) Help lists them as rows beside the drawing (see `settings.md`). The cuts are kept in
 a table of 128 (text, paint, size, room), so `onDraw` measures nothing it measured before and still allocates
 nothing.
 
 **Checked** (`tests/preview/Robust.java`): the menu's and HypnOS settings' 20 screens, including no app running and
 sixty apps, at font scales 0.85, 1, 1.3 and 2.0, with everyday names and with long ones (a German label, a help
 sentence with no space, a long game and app name, a long emulator name and folder): every text inside the view and
-inside the card, pill or chip it starts on, none overlapping another, none cut inside a character. 66791 checks, 0
-failed; the code before this: 565 failed. `ROBUST_OUT=<dir>` writes a contact sheet per scale. Battery 0 to 100 %,
+inside the card, pill or chip it starts on, none overlapping another, none cut inside a character; and the same in
+en-XA and ar-XB (below). 128016 checks, 0 failed (the code before the font-scale fixes: 565 failed in English alone). `ROBUST_OUT=<dir>` writes a contact sheet per scale. Battery 0 to 100 %,
 charging, low, and the 12- and 24-hour clock are `HudTest`'s.
+
+## Languages, right to left, high contrast text
+
+**Words.** Every word ThorMenu shows or says (drawn text, TalkBack's labels and announcements, the recording's
+notification, the Performance tile, the manifest's labels) is a string resource in
+`android/thormenu/res/values/strings.xml`: 375 strings and 5 plurals, each with a translator comment saying where it
+shows and how much room it has. The pad's button names (A, L1, Select...), HypnOS, Thor and Android's own names are
+`translatable="false"`. Placeholders are numbered (`%1$s`), counts go through `<plurals>`, numbers through the
+locale's `NumberFormat` (`Str.num`: "1.234 MB freed" in German, a decimal comma in the statistics chip), the
+recording's time is `1:05` with the locale's digits, a name from outside (a game, an app, a folder) is put into a
+sentence isolated (`Str.iso`, U+2068...U+2069, as `BidiFormatter.unicodeWrap` does) so a Latin name reads right in an
+Arabic sentence.
+
+`Str` is the pure-Java facade (`t`, `f`, `q`, `num`); on the device `Lang` reads the configuration's `Resources` and
+layout direction, on the host `tests/strings/HostStr` reads the same XML (`tests/strings/GenR` makes the `R` ids for
+the host builds; the ROM's come from aapt2). Words are resolved when rows are made (`MenuRows` for the Thor menu,
+`HubModel` for HypnOS settings, `Guide` for Help) and kept until the configuration changes: Menu's
+`onConfigurationChanged` applies the new language and makes the rows again with their values (`Menu.relang`), the
+views take their own words once per change (`MenuView.words`, checked against `Str.generation()`), never per frame.
+
+**Right to left** (Arabic, Hebrew, Persian; the host's `ar-XB`): the menu and the hub are drawn mirrored as M3
+asks: tabs and rows run right to left, labels start at the right, values and switches at the left, sliders fill
+from the right, the foot's hint groups swap, chevrons and progress follow. What is not mirrored: each text (drawn
+the right way round inside its mirrored box; a cut English line keeps its ellipsis at its end), icons, covers and
+the pad drawing (its L1 stays on its left). The pad keeps its meaning on the screen: left on the d-pad moves left,
+the L1 badge stays at the left of the tabs; touch and the accessibility nodes' bounds are mirrored with the drawing.
+
+**High contrast text** (Settings > Accessibility > High contrast text): `Lang.highTextContrast` asks
+`AccessibilityManager.isHighTextContrastEnabled` (hidden: by reflection), else `Settings.Secure
+high_text_contrast_enabled`, and an observer follows it while ThorMenu runs. Every text is then drawn pure white (a
+light text) or pure black (a dark one) over an outline of the other color 0.16 of the text size wide, as Android's
+own text views do; a text read at two thirds of its opacity or more is drawn opaque; a dimmed row stays dimmed.
+
+**Checked** (host):
+
+- `tests/host/Words.java`: no shown or spoken literal left in the Java (a scan of every string literal, an
+  allowlist of names with their reasons: 375 found in round 3's sources, 0 now, a control proves the scan sees a
+  sentence, a label, a count and a unit); every string has its comment, numbered placeholders, `%%` for a percent
+  sign, plurals with one and other, and is used; German and Arabic numbers; en-XA about 40% longer and accented,
+  ar-XB right to left.
+- `Robust.java` runs every screen in en-XA and ar-XB at 0.85, 1, 1.3 and 2.0 too: nothing outside its card, over
+  another text, or cut inside a character (128016 checks in all).
+- `Locales.java`: right to left is left to right reflected item by item within 1 px (837 texts and cards; 160
+  inside the pad's drawing kept as drawn in its mirrored box), no text drawn backwards in rtl or ar-XB; with high
+  contrast every text is 7:1 or more against what is drawn behind it in both palettes (1862 texts, lowest 8.1:1;
+  30 faded or dimmed texts left out); the same screens without it have 6 texts under 7:1 (the control).
+- `onDraw` allocates nothing in ar-XB with high contrast on (`Preview alloc`, `HubPreview alloc` with
+  `-Dstr.mode=ar-XB -Dhct=true`).
+- `LOCALES_OUT=<dir>`: contact sheets of en-XA and ar-XB at font scales 1 and 1.3 in both palettes, and of high
+  contrast. The host's Roboto has no Arabic-Indic digits: where ar-XB's locale writes them the renders show boxes.
+
+Not checked: a real translation (none is shipped yet: only the pseudo-locales), Arabic shaping on the panel, the
+framework's own high-contrast outline next to ours.
 
 ## Memory, CPU and wakeups
 
@@ -207,8 +261,14 @@ charging, low, and the 12- and 24-hour clock are `HudTest`'s.
   rest); the statistics tick runs only while it is open. The strip in "Battery and time" wakes once a minute (see
   `hud.md`).
 - **Opening**: the game's label is kept per package (cleared on a package change) and the launchers are looked up on
-  the worker, so a warm open reads no package manager on the main thread. It still asks the activity manager for the
-  running tasks and the display manager for the displays there: it needs both to choose its window.
+  the worker, so a warm open reads no package manager on the main thread. The game in front (the activity manager's
+  running tasks) and the display the menu goes on (the display manager's displays) are kept by `Front`: marked
+  stale by the task stack callbacks (moved to front, removed, stack changed, display changed), a display added,
+  removed or changed and the device state, and looked up again on the worker; `open()` takes them as they are. Only
+  a tap within a moment of a change (before the worker has looked) looks up on the main thread, as before, so a
+  stale game is never used. On the host (`HostTests.front`, a stand-in costing 3 ms a call): round 3 made 80
+  lookups on the main thread for 40 opens, 6.6 ms an open; now 0, 0.002 ms an open. The first frame waits on
+  nothing new: the values are there before the key is pressed.
 
 ## The look: Material 3 (Android 17), the launcher's tokens
 
@@ -444,15 +504,16 @@ Checked without a Thor:
 
 - `tests/build.sh`: compiles every source with `javac -Xlint:all -Werror` against the API 37 SDK `android.jar`
   (platform-37.0_r02) plus compile-only stand-ins (`tests/stubs`, copied signatures) for the hidden classes; runs
-  292 host checks (`tests/host`: the motion tokens and shapes, the text cut (`Fit`), the icon cache, the tap/hold machine with both key sources, their
+  298 host checks (`tests/host`: the motion tokens and shapes, the text cut (`Fit`), the icon cache, the tap/hold machine with both key sources, their
   echoes and hwd's restart mid-press, the backend name tables, hwd replies, rows, a dimmed row's reason and its short
   form, the asked-once question, profile events and the owner's rates recorded "unset", the PROFILE FOREGROUND
-  line, the stats line, touch per screen state, the menu's display per state, the panels by address, dock
+  line, the stats line, the open path (`Front`), touch per screen state, the menu's display per state, the panels by address, dock
   offering, recording sizes) and 93 `ChordsTest` checks; runs the no-allocation and motion checks of `onDraw`
   (above, and "Motion"; 950 frames, including a row asking and dimmed rows with their reasons, and text measured at
   most once a frame; 43 motion checks, with X asking then closing on an app's row, its 3 s window, and a held
-  button's repeats); 559 `HubTests` checks; the accessibility tree (4660 checks, and 0 bytes per frame with a screen
-  reader on) and the font scales (66791 checks), above; packages a real APK with aapt2, d8, zipalign and apksigner
+  button's repeats); 559 `HubTests` checks; 1170 `Words` checks; the accessibility tree (4664 checks, and 0 bytes per
+  frame with a screen reader on), the font scales and pseudo-locales (128016 checks) and `Locales` (2969 checks),
+  above; packages a real APK with aapt2, d8, zipalign and apksigner
   (build-tools 37); links both overlays.
 - Every framework call, permission and protection level was read in frameworks/base lineage-24.0; the device
   states, keylayout and AynParts in device/ayn and hardware/ayn; hwd's commands in agent 5's and agent 9's code.
@@ -469,7 +530,10 @@ Not checked (needs the ROM build and a Thor):
   older LineageOS).
 - Force landscape's rotation choice (the top panel is portrait-native: `ROTATION_90` unless already landscape).
 - The menu's look on the panel itself (host previews only, above), and the system palette's real colors.
-- The time from the key press to the menu's first frame, on either path.
+- The time from the key press to the menu's first frame, on either path (the binder calls `Front` keeps off it are
+  measured on the host only).
+- A language change while the menu is open, and `ACTION_LOCALE_CHANGED` reaching the strip; real translations;
+  high contrast text's look on the panel.
 - TalkBack and Switch Access on the Thor (above), and the system font size's effect on the real panel.
 - The icon cache's real saving (`dumpsys meminfo` with the Apps tab open, before and after) and onDraw's time on
   the Thor (`gfxinfo`).

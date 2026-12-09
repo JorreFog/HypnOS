@@ -76,13 +76,26 @@ Two more in ThorMenu's manifest, both granted by the platform signature:
 No SELinux rule was added: the frame rate and the window are binder calls to system_server; the temperature goes
 through hypnos-hwd's socket, which `platform_app` may already use (`thormenu.md`, "Permissions and SELinux").
 
+## Languages
+
+The words round each number come from the string resources (`hud_fps` "%1$s FPS", `hud_temp` "%1$s°C",
+`hud_battery` "%1$s%%"), the clock's shape from the locale (`DateFormat.getBestDateTimePattern` for "Hm" and "hm",
+the AM/PM marker and the space beside it left out as the status bar's clock does: "9.05" in Finnish, "9:05" in
+Korean's "a h:mm"), the digits and minus sign from `DecimalFormatSymbols` (Arabic-Indic where the locale has them).
+`Hud.words()` makes them into char arrays (`HudModel.Words`) when the strip is shown and on `ACTION_LOCALE_CHANGED`;
+each tick copies them, so a tick still allocates nothing. Right to left the window sits at the top left
+(`Gravity.END`) and the strip is mirrored, the time first, each field's text and the battery glyph drawn as they
+are. "High contrast text": each field white over a black outline. Spoken: "battery 82%, charging" from the
+resources too.
+
 ## Tests and pictures
 
-`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 52 checks of the model and the view
+`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 62 checks of the model and the view
 (each mode's fields, the frame rate hidden without a source and once stale, every field's text at its edges, a
 change told from none, when the strip is on screen, hwd's `STATS` parsed, the clock, the longest text fitting the
 window, Off drawing nothing, the words a screen reader says, the next tick's time: ten minutes of "Battery and
-time" are 10 wakeups); 0 bytes allocated over 10800 ticks and 6870 redraws (an hour in each mode, every value
+time" are 10 wakeups; German, Finnish, Korean and Arabic-Indic forms, en-XA's words, the strip mirrored with no text
+backwards, outlined text); 0 bytes allocated, also right to left in Arabic digits with high contrast on, over 10800 ticks and 6870 redraws (an hour in each mode, every value
 changing), with a control run; "Battery and time" redrawn 10 times in 10 minutes. With `ANDROID_JAR`, all of ThorMenu
 compiles with every warning an error. `PREVIEW_OUT=<dir>` renders `overlay-r3-*.png`: the strip over a made-up game
 frame at the top screen's size, and its states enlarged. Host renders, not device screenshots.

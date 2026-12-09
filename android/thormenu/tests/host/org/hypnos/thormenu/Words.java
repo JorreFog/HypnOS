@@ -30,7 +30,7 @@ import org.w3c.dom.NodeList;
  *   - the pseudo-locales made as aapt2 makes them: en-XA about 40% longer and accented, ar-XB right to left.
  */
 public final class Words {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     static int checks, failed;
 
     static void check(boolean ok, String what) {

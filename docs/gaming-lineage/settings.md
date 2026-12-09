@@ -125,6 +125,16 @@ carry their letter instead). L1 and R1 page through **At Home**, **In a game** a
 are structure.md 3.2's. A button with no job in a place has no label there. The chip under the tabs says what is not
 on the drawing (Power and the lid; that HypnOS never takes Start or Select in a game).
 
+Every label is drawn at the full font scale (round 3 capped them at 1.15). The drawing is made smaller to leave the
+labels their room (`PadArt.guideScale`, down to 120 dp wide); where even that is not enough (in English from font
+scale 1.3, sooner in a longer language) Help lists the labels as rows ("L2: Page back", its second line as the
+value) beside the drawing, the focused row's button lit on it, the same three tabs. `HubModel` asks the view
+(`MenuView.guideFits`) when the page opens and again when the window's size changes. Checked by
+`Robust.helpScale`: at 1.3 and 2.0 each label is drawn at 1.3 and 2 times its size at 1.0 (round 3's cap fails it:
+1.15 / 1.3). Right to left the drawing is not mirrored (its L1 is on its left), its box is.
+
+Every word on these pages is a string resource (`thormenu.md`, "Languages, right to left, high contrast text").
+
 The drawing is a diagram: the controls' places are schematic, not measured on a Thor. If the real layout differs
 (which side of the screen the d-pad is on, where Select and Start sit), `PadArt.CX` / `CY` are the only numbers to
 change.

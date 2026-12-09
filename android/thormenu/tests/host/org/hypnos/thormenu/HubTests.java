@@ -12,7 +12,7 @@ import java.util.List;
  * and the contrast of every text color pair the hub adds.
  */
 public final class HubTests {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     static int checks, failed;
 
     static void check(boolean ok, String what) {

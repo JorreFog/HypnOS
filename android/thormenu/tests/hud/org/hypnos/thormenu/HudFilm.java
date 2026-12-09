@@ -28,7 +28,7 @@ import java.util.List;
  * frame is drawn, as the device's choreographer does.
  */
 public final class HudFilm {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     static final int W = HudTest.W, H = HudTest.H, CROP_W = 800, CROP_H = 140;
     static final long SETTLE_MS = 250;
 

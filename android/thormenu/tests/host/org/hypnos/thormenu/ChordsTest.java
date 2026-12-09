@@ -10,7 +10,7 @@ import java.util.List;
  * a failed check prints and exits 1.
  */
 public final class ChordsTest {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     private static int checks, failed;
 
     static void check(boolean ok, String what) {

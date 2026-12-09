@@ -30,7 +30,7 @@ import java.util.List;
  * Host renders through tests/preview's Java2D stand-ins: previews, not device screenshots.
  */
 public final class Films {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     static final int W = Preview.W, H = Preview.H;
     static final int UP = KeyEvent.KEYCODE_DPAD_UP, DOWN = KeyEvent.KEYCODE_DPAD_DOWN, LEFT = KeyEvent.KEYCODE_DPAD_LEFT,
         RIGHT = KeyEvent.KEYCODE_DPAD_RIGHT, A = KeyEvent.KEYCODE_BUTTON_A, B = KeyEvent.KEYCODE_BUTTON_B,

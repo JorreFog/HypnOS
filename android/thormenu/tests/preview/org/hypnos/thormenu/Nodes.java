@@ -40,7 +40,7 @@ import java.util.function.Supplier;
  *                 labelled (<screen>.png)
  */
 public final class Nodes {
-    static { HostStr.en(); }
+    static { HostStr.init(); }
     static final int W = Preview.W, H = Preview.H;
     static final float DP = 2f;
     static int checks, failed;
