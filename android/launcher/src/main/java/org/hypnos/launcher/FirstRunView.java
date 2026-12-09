@@ -22,6 +22,15 @@ import android.view.View;
  */
 public final class FirstRunView extends View {
     static final float MARGIN = 48, LEFT_W = 352, ROW_H = 56, ROW_GAP = 4, PAD = 12, FOOT = 72, PILL_H = 40, SHAPE_R = 164;
+    /** the most the page's title grows with the font (a display size: Android's own scaling grows large type less) */
+    static final float HERO_FONT_MAX = 1.35f;
+    /**
+     * The font scale (the system's, 0.85 to 2.0) and what it lays out (dp): at 1 the constants above; a larger font
+     * grows the rows, the foot and Skip's pill with their words, widens the left column (the list gives it room: its
+     * rows are short) and starts the page's words higher, so a page's words still fit above the foot at 2.0
+     */
+    final float fs;
+    private final float rowH, foot, leftW, pillH, wordsTop;
 
     /**
      * The focused erase row: Material's error container and its ink (dark scheme; the error palette is the same
@@ -45,7 +54,7 @@ public final class FirstRunView extends View {
     private boolean dangerShown;
     private final String[] body = new String[MAX_LINES];
     private int bodyLines;
-    private String skip = "", step = "";
+    private String skip = "", step = "", title = "";
     private float skipW;
 
     // motion
@@ -117,9 +126,19 @@ public final class FirstRunView extends View {
     // the hit boxes of the foot's two buttons (px), set while drawing
     private float skipL, skipR, backL, backR;
 
-    public FirstRunView(Context c, Tokens t, float density, FirstRun model) {
+    public FirstRunView(Context c, Tokens t, float density, FirstRun model) { this(c, t, density, 1f, model); }
+
+    /** fontScale: the system's (Configuration.fontScale) */
+    public FirstRunView(Context c, Tokens t, float density, float fontScale, FirstRun model) {
         super(c);
-        d = new Draw(t, density, 1f);
+        fs = Math.max(0.5f, fontScale);
+        float g = Math.max(0f, Math.min(1f, fs - 1f));
+        rowH = ROW_H + 16 * g;
+        foot = FOOT + 16 * g;
+        leftW = LEFT_W + 128 * g;
+        pillH = PILL_H + 16 * g;
+        wordsTop = 168 - 48 * g;
+        d = new Draw(t, density, fs);
         m = model;
         edge = Draw.gradient(0, 1, new int[] { Draw.withAlpha(t.surfaceContainerLow, 0f), t.surfaceContainerLow }, new float[] { 0f, 1f });
         for (int i = 0; i < dot.length; i++) dot[i] = new Spring(i == m.page() ? 1 : 0, Tokens.SPATIAL_DEFAULT);
@@ -137,11 +156,23 @@ public final class FirstRunView extends View {
     private static float shapeAt(int page) { return (page + 0.999f) * Tokens.MORPH_MS / 1000f; }
 
     // ---- layout (px) ------------------------------------------------------------------------------------------------
-    private float listL() { return (MARGIN + LEFT_W + 32) * d.dp; }
+    private float listL() { return (MARGIN + leftW + 32) * d.dp; }
     private float listR() { return getWidth() - MARGIN * d.dp; }
     private float listT() { return MARGIN * d.dp; }
-    private float listB() { return getHeight() - (FOOT + 16) * d.dp; }
-    private float rowPitch() { return (ROW_H + ROW_GAP) * d.dp; }
+    private float listB() { return getHeight() - (foot + 16) * d.dp; }
+    private float rowPitch() { return (rowH + ROW_GAP) * d.dp; }
+    /** the page's words (px): the title's baseline, the body's first, the body's line pitch, the steps' dots' top */
+    private float titleBase() { return (wordsTop + 16 + 36 * Math.min(fs, HERO_FONT_MAX)) * d.dp; }
+    private float bodyBase() { return titleBase() + 16 * d.dp + 24 * d.sp; }
+    private float bodyPitch() { return (8 + 16 * fs) * d.dp; }
+    private float dotsTop() { return bodyBase() + bodyMax() * bodyPitch(); }
+    /** how many lines of the body fit above the steps' dots and the foot (MAX_LINES at most) */
+    private int bodyMax() {
+        int n = (int) ((getHeight() - (foot + 24) * d.dp - bodyBase()) / bodyPitch());
+        return Math.max(1, Math.min(MAX_LINES, n));
+    }
+    /** the title's size, for Draw.label (which scales by the font): DISPLAY_SMALL grown at most HERO_FONT_MAX */
+    private float titleSize() { return Tokens.DISPLAY_SMALL * Math.min(fs, HERO_FONT_MAX) / fs; }
     private float content() { return m.rows() * rowPitch() - ROW_GAP * d.dp + 2 * PAD * d.dp; }
     private float maxScroll() { return Math.max(0, content() - (listB() - listT())); }
     /** how many rows a screenful is (L1/R1) */
@@ -236,10 +267,22 @@ public final class FirstRunView extends View {
             FirstRun.Row r = m.row(i);
             d.text.setTypeface(d.medium);
             d.text.setTextSize(Tokens.LABEL_LARGE * d.sp);
-            value[i] = d.cut(r.value, w * 0.45f);
+            // (the name comes first: the value gives way to it, down to a quarter of the row, so a long network's
+            // name stays readable at a large font instead of both being cut to a letter)
+            float room = w - 56 * d.dp - (r.level >= 0 ? 36 * d.dp : 0), vMax = w * 0.45f;
+            if (r.value != null && !r.value.isEmpty()) {
+                d.text.setTextSize(Tokens.TITLE_MEDIUM * d.sp);
+                float lw = d.text.measureText(r.label == null ? "" : r.label);
+                d.text.setTextSize(Tokens.LABEL_LARGE * d.sp);
+                vMax = Math.min(vMax, Math.max(room * 0.25f, room - lw - 16 * d.dp));
+            }
+            value[i] = d.cut(r.value, vMax);
+            // (a value cut to a letter or two says nothing: it goes, and its room is the name's; the row's end, a
+            // tick or a busy mark, still shows its state, and the node read aloud has the value whole)
+            if (value[i].endsWith("…") && value[i].length() < 5) value[i] = "";
             float vw = value[i].isEmpty() ? 0 : d.text.measureText(value[i]) + 16 * d.dp;
             d.text.setTextSize(Tokens.TITLE_MEDIUM * d.sp);
-            label[i] = d.cut(r.label, w - vw - 56 * d.dp - (r.level >= 0 ? 36 * d.dp : 0));
+            label[i] = d.cut(r.label, room - vw);
             levels[i] = r.level;
             trail[i] = trailOf(r);
         }
@@ -268,7 +311,10 @@ public final class FirstRunView extends View {
             for (int i = 0; i < n; i++) swapping[i] = false;
             swap.snap(1);
         }
-        wrap(m.body(), LEFT_W * d.dp);
+        wrap(m.body(), leftW * d.dp);
+        d.text.setTypeface(d.medium);
+        d.text.setTextSize(titleSize() * d.sp);
+        title = d.cut(m.title(), leftW * d.dp);
         skip = m.skipLabel();
         skipW = d.width(skip, Tokens.LABEL_LARGE, d.medium);
         step = m.page() < FirstRun.DONE ? "Step " + (m.page() + 1) + " of " + FirstRun.DONE : "Done";
@@ -342,7 +388,7 @@ public final class FirstRunView extends View {
         if (oldGoing.length < rowsShown) oldGoing = new boolean[rowsShown + 8];
         for (int i = 0; i < rowsShown; i++) oldGoing[i] = true;
         oldStep = step;
-        oldTitle = FirstRun.TITLES[seenPage];
+        oldTitle = title;
         oldLines = bodyLines;
         System.arraycopy(body, 0, oldBody, 0, MAX_LINES);
         int n = Math.min(label.length, rowsShown);
@@ -365,7 +411,7 @@ public final class FirstRunView extends View {
         float view = listB() - listT(), s = scroll.target;
         float lead = rowPitch();        // (a row beyond the focus stays in view, so the list reads as longer)
         if (y - lead < s) s = y - lead;
-        if (y + ROW_H * d.dp + lead > s + view) s = y + ROW_H * d.dp + lead - view;
+        if (y + rowH * d.dp + lead > s + view) s = y + rowH * d.dp + lead - view;
         s = Math.max(0, Math.min(maxScroll(), s));
         if (jump) { focusY.snap(y); scroll.snap(s); } else { focusY.to(y); scroll.to(s); }
     }
@@ -375,12 +421,13 @@ public final class FirstRunView extends View {
         d.text.setTextSize(Tokens.BODY_LARGE * d.sp);
         bodyLines = 0;
         String rest = s;
-        while (!rest.isEmpty() && bodyLines < MAX_LINES) {
+        int max = bodyMax();
+        while (!rest.isEmpty() && bodyLines < max) {
             if (d.text.measureText(rest) <= width) { body[bodyLines++] = rest; break; }
             int n = Math.max(1, d.text.breakText(rest, true, width, null));
             int space = rest.lastIndexOf(' ', n);
             int at = space > 0 ? space : n;
-            boolean last = bodyLines == MAX_LINES - 1;
+            boolean last = bodyLines == max - 1;
             body[bodyLines++] = last ? d.cut(rest, width) : rest.substring(0, at).trim();
             rest = rest.substring(at).trim();
         }
@@ -450,8 +497,8 @@ public final class FirstRunView extends View {
                 if (downInList) {
                     float in = y - listT() + scroll.value - PAD * d.dp;
                     int i = (int) Math.floor(in / rowPitch());
-                    if (in >= 0 && i < m.rows() && in - i * rowPitch() <= ROW_H * d.dp && m.tap(i)) squeeze();
-                } else if (y >= getHeight() - FOOT * d.dp) {
+                    if (in >= 0 && i < m.rows() && in - i * rowPitch() <= rowH * d.dp && m.tap(i)) squeeze();
+                } else if (y >= getHeight() - foot * d.dp) {
                     if (x >= skipL && x <= skipR) m.skip();
                     else if (x >= backL && x <= backR) m.back();
                 }
@@ -489,7 +536,7 @@ public final class FirstRunView extends View {
 
         // the shape: one per page, morphing on (Material's loading shapes, held still at each page's)
         // (whole above the foot: its lobes never reach the hints or the screen's edge)
-        float sx = (MARGIN + 200) * dp, sy = h - (FOOT + 24 + SHAPE_R) * dp;
+        float sx = (MARGIN + 200) * dp, sy = h - (foot + 24 + SHAPE_R) * dp, sp = d.sp;
         d.loading(c, shapeT.value, sx, sy, SHAPE_R * dp, Draw.mix(t.surface, t.primaryContainer, 0.55f));
 
         // the mark and the name
@@ -502,24 +549,24 @@ public final class FirstRunView extends View {
         if (g > 0.004f && oldWords) {
             float o = (oldOff - oldDir * (1f - gone)) * 40 * dp;
             d.fade = e * g;
-            float ty = 168 * dp;
+            float ty = wordsTop * dp;
             d.label(c, oldStep, MARGIN * dp + o, ty, Tokens.LABEL_LARGE, d.medium, t.primary);
-            d.label(c, oldTitle, MARGIN * dp + o, ty + 52 * dp, Tokens.DISPLAY_SMALL, d.medium, t.onSurface);
+            d.label(c, oldTitle, MARGIN * dp + o, titleBase(), titleSize(), d.medium, t.onSurface);
             for (int i = 0; i < oldLines; i++)
-                d.label(c, oldBody[i], MARGIN * dp + o, ty + 92 * dp + i * 24 * dp, Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
+                d.label(c, oldBody[i], MARGIN * dp + o, bodyBase() + i * bodyPitch(), Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
         }
         // the page's words slide in with the page
         float off = slide.value * 40 * dp;
         d.fade = e * come;
-        float ty = 168 * dp;
+        float ty = wordsTop * dp;
         d.label(c, step, MARGIN * dp + off, ty, Tokens.LABEL_LARGE, d.medium, t.primary);
-        d.label(c, m.title(), MARGIN * dp + off, ty + 52 * dp, Tokens.DISPLAY_SMALL, d.medium, t.onSurface);
+        d.label(c, title, MARGIN * dp + off, titleBase(), titleSize(), d.medium, t.onSurface);
         for (int i = 0; i < bodyLines; i++)
-            d.label(c, body[i], MARGIN * dp + off, ty + 92 * dp + i * 24 * dp, Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
+            d.label(c, body[i], MARGIN * dp + off, bodyBase() + i * bodyPitch(), Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
         d.fade = e;
 
         // the steps: a pill for the page, dots for the others (four: "You're set" is not a step, all four done there)
-        float dx = MARGIN * dp, dy = ty + 92 * dp + MAX_LINES * 24 * dp;
+        float dx = MARGIN * dp, dy = dotsTop();
         for (int i = 0; i < FirstRun.DONE; i++) {
             float dw = (8 + 24 * dot[i].value) * dp;
             d.round(c, dx, dy, dx + Math.max(8 * dp, dw), dy + 8 * dp, Tokens.PILL,
@@ -539,20 +586,20 @@ public final class FirstRunView extends View {
             float ob = top - oldScroll + (oldOff - oldDir * (1f - gone)) * 40 * dp * 0.6f;
             d.fade = e * g;
             if (oldFocus >= 0 && oldWords)
-                d.round(c, l + PAD * dp, ob + oldFocusY, r - PAD * dp, ob + oldFocusY + ROW_H * dp, Tokens.CORNER_LARGE_INCREASED * dp,
+                d.round(c, l + PAD * dp, ob + oldFocusY, r - PAD * dp, ob + oldFocusY + rowH * dp, Tokens.CORNER_LARGE_INCREASED * dp,
                     oldDanger ? dangerFill(t) : t.primaryContainer);
             for (int i = 0; i < oldRows; i++) {
                 if (!oldGoing[i]) continue;
                 float ry = ob + PAD * dp + i * rowPitch();
-                if (ry > bottom || ry + ROW_H * dp < top) continue;
+                if (ry > bottom || ry + rowH * dp < top) continue;
                 boolean foc = i == oldFocus;
-                float cy = ry + ROW_H * dp / 2, x = l + PAD * dp + 20 * dp, rx = r - PAD * dp - 20 * dp;
+                float cy = ry + rowH * dp / 2, x = l + PAD * dp + 20 * dp, rx = r - PAD * dp - 20 * dp;
                 int fi = oldDanger ? ON_ERROR_CONTAINER : t.onPrimaryContainer;
                 int ink = foc ? fi : t.onSurface, soft = foc ? fi : t.onSurfaceVariant;
                 if (oldLevel[i] >= 0) { d.wifi(c, x + 11 * dp, cy + 9 * dp, 22 * dp, Math.min(3, oldLevel[i]), ink); x += 36 * dp; }
-                d.label(c, oldLabel[i], x, cy + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium, ink);
+                d.label(c, oldLabel[i], x, cy + 5.5f * sp, Tokens.TITLE_MEDIUM, d.medium, ink);
                 if (!oldValue[i].isEmpty())
-                    d.label(c, oldValue[i], rx - 36 * dp - d.width(oldValue[i], Tokens.LABEL_LARGE, d.medium), cy + 5 * dp, Tokens.LABEL_LARGE, d.medium, soft);
+                    d.label(c, oldValue[i], rx - 36 * dp - d.width(oldValue[i], Tokens.LABEL_LARGE, d.medium), cy + 5 * sp, Tokens.LABEL_LARGE, d.medium, soft);
             }
         }
         float base = top - scroll.value + off * 0.6f;
@@ -575,7 +622,7 @@ public final class FirstRunView extends View {
                 float sq = press.value * (1 - Tokens.PRESS_SCALE) * (r - l) / 2;
                 float fy = pillDrawnY;
                 d.fade = e * come;
-                d.round(c, l + PAD * dp + sq, fy + sq * 0.2f, r - PAD * dp - sq, fy + ROW_H * dp - sq * 0.2f, Tokens.CORNER_LARGE_INCREASED * dp,
+                d.round(c, l + PAD * dp + sq, fy + sq * 0.2f, r - PAD * dp - sq, fy + rowH * dp - sq * 0.2f, Tokens.CORNER_LARGE_INCREASED * dp,
                     Draw.mix(t.primaryContainer, dangerFill(t), danger.value));
             }
             float ry = base + PAD * dp + i * rowPitch(), rowA = 1f;
@@ -586,7 +633,7 @@ public final class FirstRunView extends View {
                 ry += (1f - rowA) * 12 * dp;
             }
             if (i == f) rowDrawnY = ry;
-            if (ry > bottom || ry + ROW_H * dp < top || rowA <= 0.004f) continue;
+            if (ry > bottom || ry + rowH * dp < top || rowA <= 0.004f) continue;
             float a = e * come * rowA;
             d.fade = a;
             FirstRun.Row row = m.row(i);
@@ -597,7 +644,7 @@ public final class FirstRunView extends View {
             int focInk = Draw.mix(t.onPrimaryContainer, ON_ERROR_CONTAINER, this.danger.value);
             int ink = !row.enabled ? Draw.withAlpha(t.onSurface, 0.38f) : Draw.mix(danger ? t.error : t.onSurface, focInk, cover);
             int soft = !row.enabled ? Draw.withAlpha(t.onSurface, 0.38f) : Draw.mix(row.failed ? t.error : t.onSurfaceVariant, focInk, cover);
-            float cy = ry + ROW_H * dp / 2, x = l + PAD * dp + 20 * dp, rx = r - PAD * dp - 20 * dp;
+            float cy = ry + rowH * dp / 2, x = l + PAD * dp + 20 * dp, rx = r - PAD * dp - 20 * dp;
             if (row.level >= 0) {
                 d.wifi(c, x + 11 * dp, cy + 9 * dp, 22 * dp, Math.min(3, row.level), ink);
                 x += 36 * dp;
@@ -608,16 +655,16 @@ public final class FirstRunView extends View {
             boolean labelSw = sw && !label[i].equals(swapLabel[i]), valueSw = sw && !value[i].equals(swapValue[i]);
             boolean thumb = sw && (trail[i] == TRAIL_ON || trail[i] == TRAIL_OFF) && (swapTrail[i] == TRAIL_ON || swapTrail[i] == TRAIL_OFF);
             boolean trailSw = sw && !thumb && trail[i] != swapTrail[i];
-            if (labelSw && outA > 0.004f) { d.fade = a * outA; d.label(c, swapLabel[i], x, cy + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium, ink); }
+            if (labelSw && outA > 0.004f) { d.fade = a * outA; d.label(c, swapLabel[i], x, cy + 5.5f * sp, Tokens.TITLE_MEDIUM, d.medium, ink); }
             d.fade = a * (labelSw ? inA : 1f);
-            d.label(c, label[i], x, cy + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium, ink);
+            d.label(c, label[i], x, cy + 5.5f * sp, Tokens.TITLE_MEDIUM, d.medium, ink);
             float vx = rx;
             if (trailSw && outA > 0.004f) {
                 d.fade = a * outA;
                 float ox = rx - trailW(swapTrail[i]);
                 trail(c, swapTrail[i], 1f, rx, cy, ink, soft, cover);
                 if (valueSw) {
-                    d.label(c, swapValue[i], ox - d.width(swapValue[i], Tokens.LABEL_LARGE, d.medium), cy + 5 * dp, Tokens.LABEL_LARGE, d.medium, soft);
+                    d.label(c, swapValue[i], ox - d.width(swapValue[i], Tokens.LABEL_LARGE, d.medium), cy + 5 * sp, Tokens.LABEL_LARGE, d.medium, soft);
                 }
             }
             d.fade = a * (trailSw ? inA : 1f);
@@ -626,11 +673,11 @@ public final class FirstRunView extends View {
             vx = rx - trailW(trail[i]);
             if (valueSw && !trailSw && outA > 0.004f) {
                 d.fade = a * outA;
-                d.label(c, swapValue[i], vx - d.width(swapValue[i], Tokens.LABEL_LARGE, d.medium), cy + 5 * dp, Tokens.LABEL_LARGE, d.medium, soft);
+                d.label(c, swapValue[i], vx - d.width(swapValue[i], Tokens.LABEL_LARGE, d.medium), cy + 5 * sp, Tokens.LABEL_LARGE, d.medium, soft);
             }
             d.fade = a * (valueSw ? inA : 1f);
             if (!value[i].isEmpty())
-                d.label(c, value[i], vx - d.width(value[i], Tokens.LABEL_LARGE, d.medium), cy + 5 * dp, Tokens.LABEL_LARGE, d.medium, soft);
+                d.label(c, value[i], vx - d.width(value[i], Tokens.LABEL_LARGE, d.medium), cy + 5 * sp, Tokens.LABEL_LARGE, d.medium, soft);
         }
         d.fade = e;
         if (longer) {
@@ -653,33 +700,33 @@ public final class FirstRunView extends View {
         }
 
         // the foot: what the pad does, and the Skip button every page has
-        float fy = h - FOOT * dp / 2 - 4 * dp, hx = MARGIN * dp;
+        float fy = h - foot * dp / 2 - 4 * dp, hx = MARGIN * dp;
         hx += d.updown(c, "Choose", hx, fy) + 24 * dp;
         // (A on a row that is working or dimmed does nothing: its disc goes grey; B takes an erase question back)
         // (A's disc goes grey on a row it can't act on, and B's word between Back and Cancel, each on an effects
         // spring: never a colour or a word cut in a frame)
-        float aw = d.button(c, "A", hx, fy, 24 * dp, Draw.mix(t.surfaceContainerHighest, t.primary, aTone.value),
+        float aw = d.button(c, "A", hx, fy, 24 * sp, Draw.mix(t.surfaceContainerHighest, t.primary, aTone.value),
             Draw.mix(t.onSurface, t.onPrimary, aTone.value));
-        d.label(c, "Select", hx + aw + 8 * dp, fy + 5 * dp, Tokens.LABEL_LARGE, d.medium, t.onSurface);
+        d.label(c, "Select", hx + aw + 8 * dp, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface);
         hx += aw + 8 * dp + d.width("Select", Tokens.LABEL_LARGE, d.medium) + 24 * dp;
         if (m.page() > 0 || m.asking()) {
             backL = hx - 12 * dp;
-            float bw = d.button(c, "B", hx, fy, 24 * dp, t.surfaceContainerHighest, t.onSurface), k = cancelT.value;
+            float bw = d.button(c, "B", hx, fy, 24 * sp, t.surfaceContainerHighest, t.onSurface), k = cancelT.value;
             float wx = hx + bw + 8 * dp;
-            if (k < 0.999f) { d.fade = e * Math.max(0f, 1f - k / SWAP_OUT); d.label(c, "Back", wx, fy + 5 * dp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
-            if (k > 0.001f) { d.fade = e * Math.max(0f, Math.min(1f, (k - SWAP_IN) / (1f - SWAP_IN))); d.label(c, "Cancel", wx, fy + 5 * dp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
+            if (k < 0.999f) { d.fade = e * Math.max(0f, 1f - k / SWAP_OUT); d.label(c, "Back", wx, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
+            if (k > 0.001f) { d.fade = e * Math.max(0f, Math.min(1f, (k - SWAP_IN) / (1f - SWAP_IN))); d.label(c, "Cancel", wx, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
             d.fade = e;
             hx += bw + 8 * dp + d.width(k > 0.5f ? "Cancel" : "Back", Tokens.LABEL_LARGE, d.medium) + 24 * dp;
             backR = hx - 12 * dp;
         } else backL = backR = -1;
-        float bw = skipW + 24 * dp + 8 * dp + 2 * 20 * dp;
+        float bw = skipW + 24 * sp + 8 * dp + 2 * 20 * dp;
         skipR = r;
         skipL = r - bw;
         float tone = skipTone.value;
-        d.round(c, skipL, fy - PILL_H * dp / 2, skipR, fy + PILL_H * dp / 2, Tokens.PILL, Draw.mix(t.secondaryContainer, t.primary, tone));
+        d.round(c, skipL, fy - pillH * dp / 2, skipR, fy + pillH * dp / 2, Tokens.PILL, Draw.mix(t.secondaryContainer, t.primary, tone));
         int on = Draw.mix(t.onSecondaryContainer, t.onPrimary, tone);
-        d.button(c, "Y", skipL + 20 * dp, fy, 24 * dp, Draw.withAlpha(on, 0.16f), on);
-        d.label(c, skip, skipL + 20 * dp + 24 * dp + 8 * dp, fy + 5 * dp, Tokens.LABEL_LARGE, d.medium, on);
+        d.button(c, "Y", skipL + 20 * dp, fy, 24 * sp, Draw.withAlpha(on, 0.16f), on);
+        d.label(c, skip, skipL + 20 * dp + 24 * sp + 8 * dp, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, on);
         d.fade = 1f;
 
         if (busy) time += dt / Math.max(0.01f, Spring.durationScale <= 0 ? 1f : Spring.durationScale);

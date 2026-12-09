@@ -116,6 +116,24 @@ public final class Robust {
         return v;
     }
 
+    /** the bottom screen's tray of minimized apps, seven chips with long names, the pad's selection on the first, settled */
+    static GestureView tray(float fs, int[] palette) {
+        GestureView g = new GestureView(new Context(), Preview.tokens(palette), Preview.DENSITY, fs, EdgeGesture.HINGE_TOP);
+        g.hostLayout(Preview.BOTTOM_W, Preview.BOTTOM_H);
+        g.insets(0, 48 * Preview.DENSITY);
+        String[] names = { LONG_GAME, LONG_APP, GERMAN, EMOJI, "Files", "Browser", "Mango Kart Turbo" };
+        Tile[] chips = new Tile[names.length];
+        for (int i = 0; i < names.length; i++) {
+            chips[i] = new Tile(names[i], i % 2 == 0 ? "Top screen" : "Bottom screen", null);
+            chips[i].image = Preview.art(names[i], 96, 96);
+        }
+        g.chips(chips, chips.length);
+        g.showTray(0);
+        g.select(0);
+        Preview.settle(g);
+        return g;
+    }
+
     /** the view drawn once with every text, opaque fill and picture logged */
     static List<Canvas.Logged> draw(BottomView v, BufferedImage img) {
         Graphics2D g = img.createGraphics();
@@ -160,8 +178,8 @@ public final class Robust {
             Canvas.Logged l = log.get(i);
             if (l.text == null) continue;
             boolean side = l.box.getMinY() >= rowT && l.box.getMaxY() <= rowB;
-            // (words past the screen's top or foot are a list scrolled under its ends: only what shows is looked at)
-            if ((side || l.box.getMinX() >= -1 && l.box.getMaxX() <= w + 1) && (l.box.getMinY() < 0 || l.box.getMaxY() > h || side)) {
+            // (words past the foot are a list scrolled under it: only what shows is looked at; words cut by the top are not)
+            if ((side || l.box.getMinX() >= -1 && l.box.getMaxX() <= w + 1) && (l.box.getMaxY() < 0 || l.box.getMaxY() > h || side)) {
                 Rectangle2D in = l.box.createIntersection(new Rectangle2D.Double(-1, 0, w + 2, h));
                 if (in.isEmpty()) continue;
                 l = new Canvas.Logged(l.text, in, false, l.alpha);
@@ -227,6 +245,19 @@ public final class Robust {
                 }
             }
         }
+        // the window gestures' tray (GestureView on the bottom screen): seven chips with long names, the pad's selection
+        // and its keys' line, at every font scale
+        for (float fs : SCALES) {
+            GestureView g = tray(fs, null);
+            BufferedImage img = new BufferedImage(Preview.BOTTOM_W, Preview.BOTTOM_H, BufferedImage.TYPE_INT_RGB);
+            Graphics2D gr = img.createGraphics();
+            Canvas c = new Canvas(gr, img.getWidth(), img.getHeight());
+            c.log = new ArrayList<>();
+            SystemClock.now += Preview.FRAME;
+            g.hostDraw(c);
+            gr.dispose();
+            words("the tray at font scale " + fs, c.log, Preview.BOTTOM_W, Preview.BOTTOM_H, false);
+        }
         // the system's font scale is honoured: the tab's word is drawn twice as tall at 2.0 as at 1.0
         double[] tall = new double[2];
         for (int i = 0; i < 2; i++) {
@@ -264,6 +295,16 @@ public final class Robust {
                     File f = new File(dir, "bottom-" + s + "-" + fs + (pal == 1 ? "-blue" : "") + ".png");
                     javax.imageio.ImageIO.write(img, "png", f);
                 }
+        for (float fs : SCALES) {
+            BufferedImage img = new BufferedImage(Preview.BOTTOM_W, Preview.BOTTOM_H, BufferedImage.TYPE_INT_RGB);
+            Graphics2D gr = img.createGraphics();
+            gr.setColor(new java.awt.Color(Preview.tokens(null).surfaceContainerLowest));
+            gr.fillRect(0, 0, img.getWidth(), img.getHeight());
+            SystemClock.now += Preview.FRAME;
+            tray(fs, null).hostDraw(new Canvas(gr, img.getWidth(), img.getHeight()));
+            gr.dispose();
+            javax.imageio.ImageIO.write(img, "png", new File(dir, "tray-" + fs + ".png"));
+        }
         System.out.println("rendered to " + dir);
     }
 

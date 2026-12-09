@@ -83,7 +83,9 @@ public final class FirstRunPreview {
         final FirstRun m;
         final FirstRunView v;
         Scene(Tokens tk) { this(tk, 0); }
-        Scene(Tokens tk, int page) {
+        Scene(Tokens tk, int page) { this(tk, page, 1f); }
+        /** fs: the system's font scale the view lays out for */
+        Scene(Tokens tk, int page, float fs) {
             m = new FirstRun(host, page);
             host.m = m;
             String[] tags = { "ca-ES", "cs-CZ", "da-DK", "de-DE", "en-AU", "en-GB", "en-US", "es-ES", "es-US", "fr-CA", "fr-FR", "it-IT",
@@ -109,7 +111,7 @@ public final class FirstRunPreview {
             m.wifi(false, "");
             m.card(FirstRun.CARD_PLAIN, "SD card", "128 GB", "", true);
             m.guideAvailable(true);
-            v = new FirstRunView(new Context(), tk, DP, m);
+            v = new FirstRunView(new Context(), tk, DP, fs, m);
             v.hostLayout(W, H);
             v.changed();
         }
@@ -568,6 +570,85 @@ public final class FirstRunPreview {
         System.out.println(frameNo + " frames in " + dir);
     }
 
+    // ---- robustness: the system's font scale, long names --------------------------------------------------------------
+    static final float[] SCALES = { 0.85f, 1f, 1.3f, 2f };
+    static final String LONG_SSID = "The-Neighbours-Extremely-Long-Wi-Fi-Name", GERMAN_SSID = "Donaudampfschifffahrtsgesellschaft",
+            EMOJI_SSID = "\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C home";
+
+    /** a page (Wi-Fi with long names, one of them joined; the card with a long name) at a font scale, drawn with every word logged */
+    static List<Canvas.Logged> page(int page, float fs, String dir) throws Exception {
+        Scene s = new Scene(tokens(null), page, fs);
+        if (page == FirstRun.WIFI) {
+            s.host.wifiOn = true;
+            s.m.wifi(true, LONG_SSID);
+            s.m.networks(new String[] { LONG_SSID, GERMAN_SSID, EMOJI_SSID, "Canopy 5G" }, new String[] { "psk", "psk", "open", "sae" }, new int[] { 4, 3, 2, 1 });
+            s.v.changed();
+        }
+        if (page == FirstRun.STORAGE) { s.m.card(FirstRun.CARD_READY, "A card with a very long name for its volume label", "1 TB", "A card with a very long name > roms", true); s.v.changed(); }
+        s.settle();
+        BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        Canvas c = new Canvas(g, W, H);
+        c.log = new ArrayList<>();
+        s.frame(c);
+        g.dispose();
+        if (dir != null) javax.imageio.ImageIO.write(img, "png", new File(dir, "firstrun-" + page + "-" + fs + ".png"));
+        return c.log;
+    }
+
+    static boolean whole(String t) {
+        for (int i = 0; i < t.length(); i++) {
+            char ch = t.charAt(i);
+            if (Character.isHighSurrogate(ch) && (i + 1 >= t.length() || !Character.isLowSurrogate(t.charAt(i + 1)))) return false;
+            if (Character.isLowSurrogate(ch) && (i == 0 || !Character.isHighSurrogate(t.charAt(i - 1)))) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Every page at 0.85, 1, 1.3 and 2.0 with long network and card names: no words over words, all on the screen and
+     * of whole characters, the page's words left of the rows' container; dir: each as a PNG there too
+     */
+    static void robust(String dir) throws Exception {
+        if (dir != null) new File(dir).mkdirs();
+        for (float fs : SCALES)
+            for (int p = 0; p <= FirstRun.DONE; p++) {
+                List<Canvas.Logged> log = page(p, fs, dir);
+                List<Canvas.Logged> words = new ArrayList<>();
+                float g = Math.max(0f, Math.min(1f, fs - 1f)), listL = (FirstRunView.MARGIN + FirstRunView.LEFT_W + 128 * g + 32) * DP;
+                int over = 0, off = 0, cut = 0, across = 0;
+                String first = null;
+                for (Canvas.Logged l : log) {
+                    if (l.text == null || l.alpha < 0.3f) continue;
+                    // (rows scrolled out of the container are clipped there: only words whose ink is in it)
+                    if (l.box.getMinX() >= listL && (l.box.getMaxY() < FirstRunView.MARGIN * DP || l.box.getMinY() > H - (FirstRunView.FOOT + 16 + 16 * g) * DP)) continue;
+                    words.add(l);
+                }
+                for (int i = 0; i < words.size(); i++) {
+                    java.awt.geom.Rectangle2D b = words.get(i).box;
+                    String t = words.get(i).text;
+                    if (b.getMinX() < 0 || b.getMaxX() > W || b.getMinY() < 0 || b.getMaxY() > H) { off++; if (first == null) first = "off: " + t; }
+                    if (!whole(t)) { cut++; if (first == null) first = "cut: " + t; }
+                    if (b.getMinX() < listL - 32 * DP && b.getMaxX() > listL) { across++; if (first == null) first = "into the rows: " + t; }
+                    for (int k = i + 1; k < words.size(); k++) {
+                        java.awt.geom.Rectangle2D o = words.get(k).box;
+                        if (b.getMaxX() - 1.5 > o.getMinX() && o.getMaxX() - 1.5 > b.getMinX() && b.getMaxY() - 1.5 > o.getMinY() && o.getMaxY() - 1.5 > b.getMinY()) {
+                            over++;
+                            if (first == null) first = "\"" + t + "\" over \"" + words.get(k).text + "\"";
+                        }
+                    }
+                }
+                check(over + off + cut + across == 0, "first run page " + p + " at font scale " + fs + ": " + words.size() + " words, " + over + " over others, "
+                        + off + " off the screen, " + cut + " cut mid-character, " + across + " into the rows" + (first != null ? " (" + first + ")" : ""));
+            }
+        // the system's font scale is honoured: the foot's words are twice as tall at 2.0
+        double[] tall = new double[2];
+        for (int i = 0; i < 2; i++) for (Canvas.Logged l : page(0, i == 0 ? 1f : 2f, null)) if ("Choose".equals(l.text)) tall[i] = l.box.getHeight();
+        check(tall[0] > 0 && tall[1] > 1.8 * tall[0], "font scale 2.0: the foot's words " + Math.round(tall[1]) + " px tall, at 1.0 " + Math.round(tall[0]));
+        System.out.println("first run robustness: " + run + " checks, " + failed + " failed");
+        if (failed > 0) System.exit(1);
+    }
+
     public static void main(String[] a) throws Exception {
         String mode = a.length > 0 ? a[0] : "checks";
         if (mode.equals("checks")) checks();
@@ -575,6 +656,7 @@ public final class FirstRunPreview {
         else if (mode.equals("render")) render(a[1]);
         else if (mode.equals("film")) film(a[1]);
         else if (mode.equals("film-states")) filmStates(a[1]);
+        else if (mode.equals("robust")) robust(a.length > 1 ? a[1] : null);
         else alloc(mode.equals("control"));
     }
 }

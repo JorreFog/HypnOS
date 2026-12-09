@@ -115,7 +115,7 @@ final class Gestures {
             g.hingeInset = hingeInset;
             g.farInset = farInset;
             g.sides = sides;
-            view = new GestureView(wc, Core.tokens, dp, hingeSide);
+            view = new GestureView(wc, Core.tokens, dp, wc.getResources().getConfiguration().fontScale, hingeSide);
             view.insets(hingeInset, farInset);
             // (laid out at once: a gesture asks for the view's size before its window has had a layout pass)
             view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));

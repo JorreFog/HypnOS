@@ -500,7 +500,7 @@ final class Draw {
      * word; returns its width
      */
     float updown(Canvas c, String what, float x, float cy) {
-        float h = 24 * dp, mx = x + h / 2, a = 4.5f * dp, gap = 2.5f * dp;
+        float h = 24 * sp, mx = x + h / 2, a = 4.5f * sp, gap = 2.5f * sp;
         round(c, x, cy - h / 2, x + h, cy + h / 2, Tokens.PILL, t.surfaceContainerHighest);
         line.setColor(f(t.onSurface));
         line.setStrokeWidth(1.8f * dp);
@@ -508,11 +508,11 @@ final class Draw {
         c.drawLine(mx, cy - gap - a, mx + a, cy - gap, line);
         c.drawLine(mx - a, cy + gap, mx, cy + gap + a, line);
         c.drawLine(mx, cy + gap + a, mx + a, cy + gap, line);
-        label(c, what, x + h + 8 * dp, cy + 5 * dp, Tokens.LABEL_LARGE, medium, t.onSurface);
+        label(c, what, x + h + 8 * dp, cy + 5 * sp, Tokens.LABEL_LARGE, medium, t.onSurface);
         return updownWidth(what);
     }
 
-    float updownWidth(String what) { return 24 * dp + 8 * dp + width(what, Tokens.LABEL_LARGE, medium); }
+    float updownWidth(String what) { return 24 * sp + 8 * dp + width(what, Tokens.LABEL_LARGE, medium); }
 
     float hintWidth(String name, String what) {
         float w = name.length() > 1 ? width(name, Tokens.LABEL_MEDIUM, medium) + 14 * dp : 24 * sp;

@@ -28,6 +28,10 @@ public final class GestureView extends View {
             HEADER_H = 52, HINT_H = 36, CHIP_ICON = 44, CARD_CORNER = Tokens.CORNER_EXTRA_LARGE, RISE = 12, STAGGER_MS = 35;
 
     final Draw d;
+    final float fs;
+    private final float chipWant, headerH, hintH;
+    /** a chip's height (dp): chipWant, less if a full tray would not fit under the screen's top at a large font */
+    private float chipH;
     final int hinge;				// EdgeGesture.HINGE_TOP or HINGE_BOTTOM: this screen's edge that faces the other
     private Listener listener;
     private float hingeInset, farInset;
@@ -81,9 +85,20 @@ public final class GestureView extends View {
     private final Path handle = new Path();
     private final Runnable tellIdle = this::tellIdle;
 
-    public GestureView(Context c, Tokens t, float density, int hingeSide) {
+    public GestureView(Context c, Tokens t, float density, int hingeSide) { this(c, t, density, 1f, hingeSide); }
+
+    /**
+     * fontScale: the system's (Configuration.fontScale): the tray's words grow with it, and its chips, header and
+     * hints' line with them (at 1: CHIP_H, HEADER_H, HINT_H)
+     */
+    public GestureView(Context c, Tokens t, float density, float fontScale, int hingeSide) {
         super(c);
-        d = new Draw(t, density, 1f);
+        fs = Math.max(0.5f, fontScale);
+        float g = Math.max(0f, Math.min(1f, fs - 1f));
+        chipWant = chipH = CHIP_H + 24 * g;
+        headerH = HEADER_H + 16 * g;
+        hintH = HINT_H + 14 * g;
+        d = new Draw(t, density, fs);
         hinge = hingeSide;
         glowPaint = Draw.gradient(0, 1, new int[] { Draw.withAlpha(t.primary, 0.55f), Draw.withAlpha(t.primary, 0.16f), Draw.withAlpha(t.primary, 0f) },
                 new float[] { 0f, 0.35f, 1f });
@@ -95,7 +110,21 @@ public final class GestureView extends View {
     public void setListener(Listener l) { listener = l; }
 
     /** system bars: on the hinge side (the strip is inside it) and on the far side (the tray sits above it) */
-    public void insets(float hingeSide, float farSide) { hingeInset = hingeSide; farInset = farSide; invalidate(); }
+    public void insets(float hingeSide, float farSide) { hingeInset = hingeSide; farInset = farSide; fitChips(); invalidate(); }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) { fitChips(); }
+
+    /**
+     * A full tray (MAX_CHIPS, the pad's keys under them) fits between the far inset and 24dp under the screen's other
+     * edge: at a large font the chips give back height (never below CHIP_H), not the header
+     */
+    private void fitChips() {
+        if (getHeight() <= 0) return;
+        int rows = (MAX_CHIPS + 1) / 2;
+        float room = (getHeight() - farInset) / d.dp - 24 - headerH - SHEET_MARGIN - hintH;
+        chipH = Math.max(Math.min(chipWant, CHIP_H), Math.min(chipWant, room / rows - CHIP_GAP));
+    }
 
     private float hingeY() { return hinge == EdgeGesture.HINGE_TOP ? hingeInset : getHeight() - hingeInset; }
     /** +1: away from the hinge is down the screen (the bottom screen); -1: up (the top screen) */
@@ -419,12 +448,12 @@ public final class GestureView extends View {
     private float sheetHeight() {
         float dp = d.dp;
         // (the pad's keys have a line under the chips while it holds the tray; a touch's tray has none: no empty band)
-        return (HEADER_H + rows() * (CHIP_H + CHIP_GAP) + SHEET_MARGIN + (selected >= 0 ? HINT_H : 0)) * dp;
+        return (headerH + rows() * (chipH + CHIP_GAP) + SHEET_MARGIN + (selected >= 0 ? hintH : 0)) * dp;
     }
 
     /** slot i's left edge and top in the sheet (px from the screen's left, from the sheet's top) */
     private float slotX(int i) { float m = SHEET_MARGIN * d.dp; return m + (i % 2) * ((getWidth() - 3 * m) / 2 + m); }
-    private float slotY(int i) { return (HEADER_H + (i / 2) * (CHIP_H + CHIP_GAP)) * d.dp; }
+    private float slotY(int i) { return (headerH + (i / 2) * (chipH + CHIP_GAP)) * d.dp; }
 
     /**
      * chip i's rectangle into slot[] (l, t, r, b): at rest, or where it is drawn while the sheet and the chips move
@@ -440,7 +469,7 @@ public final class GestureView extends View {
             ay += (top + slotY(i + 1) - ay) * shift;
         }
         if (drawn && i < MAX_CHIPS) { ax += chipDX[i].value; ay += chipDY[i].value; }
-        slot[0] = ax; slot[1] = ay; slot[2] = ax + colW; slot[3] = ay + CHIP_H * dp;
+        slot[0] = ax; slot[1] = ay; slot[2] = ax + colW; slot[3] = ay + chipH * dp;
     }
 
     // ---- drawing -------------------------------------------------------------------------------------------------------
@@ -631,7 +660,7 @@ public final class GestureView extends View {
         d.fade = a;
         d.round(c, x, y, x + w, y + h, Tokens.PILL, d.t.primary);
         float tw = d.width(TV, Tokens.TITLE_MEDIUM, d.medium);
-        d.label(c, TV, x + (w - tw) / 2, y + h / 2 + 6 * dp, Tokens.TITLE_MEDIUM, d.medium, d.t.onPrimary);
+        d.label(c, TV, x + (w - tw) / 2, y + h / 2 + 6 * d.sp, Tokens.TITLE_MEDIUM, d.medium, d.t.onPrimary);
         d.fade = 1f;
     }
     static final String TV = "To the TV", MINIMIZED = "Minimized";
@@ -647,9 +676,9 @@ public final class GestureView extends View {
         // the sheet: corners extra large on top, surface container
         float m = 8 * dp;
         d.round(c, m, top, w - m, bottom + 40 * dp, CARD_CORNER * dp, d.t.surfaceContainer);
-        d.label(c, MINIMIZED, SHEET_MARGIN * dp + 8 * dp, top + 34 * dp, Tokens.TITLE_MEDIUM, d.medium, d.t.onSurface);
+        d.label(c, MINIMIZED, SHEET_MARGIN * dp + 8 * dp, top + (34 + 8 * (fs - 1)) * dp, Tokens.TITLE_MEDIUM, d.medium, d.t.onSurface);
         float cw = d.width(count, Tokens.LABEL_LARGE, d.medium);
-        d.label(c, count, w - SHEET_MARGIN * dp - 8 * dp - cw, top + 34 * dp, Tokens.LABEL_LARGE, d.medium, d.t.onSurfaceVariant);
+        d.label(c, count, w - SHEET_MARGIN * dp - 8 * dp - cw, top + (34 + 8 * (fs - 1)) * dp, Tokens.LABEL_LARGE, d.medium, d.t.onSurfaceVariant);
         float keep = d.fade, open = Math.max(0f, slotOpen.value);
         if (open > 0.01f) {
             // a slot opening for the app on its way in
@@ -676,10 +705,10 @@ public final class GestureView extends View {
         // the pad's keys while it holds the tray (Thor + R1): drawn where they apply, as the launcher's tabs are
         if (selected >= 0 && ringIn.value > 0.01f) {
             d.fade = keep * Math.min(1f, ringIn.value);
-            float x = SHEET_MARGIN * dp + 8 * dp, y = bottom - 26 * dp, bh = 24 * dp;
+            float x = SHEET_MARGIN * dp + 8 * dp, y = bottom - 26 * dp - 7 * (d.sp - dp), bh = 24 * d.sp;
             for (int i = 0; i < HINT_KEYS.length; i++) {
                 x += d.button(c, HINT_KEYS[i], x, y, bh, d.t.surfaceContainerHighest, d.t.onSurface) + 8 * dp;
-                d.label(c, HINT_WORDS[i], x, y + 5 * dp, Tokens.LABEL_LARGE, d.regular, d.t.onSurfaceVariant);
+                d.label(c, HINT_WORDS[i], x, y + 5 * d.sp, Tokens.LABEL_LARGE, d.regular, d.t.onSurfaceVariant);
                 x += d.width(HINT_WORDS[i], Tokens.LABEL_LARGE, d.regular) + 20 * dp;
             }
         }
@@ -716,7 +745,7 @@ public final class GestureView extends View {
         d.text.setTypeface(d.medium);
         d.text.setTextSize(Tokens.LABEL_LARGE * d.sp);
         d.text.setColor(d.f(fg));
-        d.textIn(c, tile, tx, icy - 2 * dp, tw);
-        if (tile.subtitle != null) d.label(c, tile.subtitle, tx, icy + 16 * dp, Tokens.LABEL_MEDIUM, d.regular, fg2);
+        d.textIn(c, tile, tx, icy - 2 * d.sp, tw);
+        if (tile.subtitle != null) d.label(c, tile.subtitle, tx, icy + 16 * d.sp, Tokens.LABEL_MEDIUM, d.regular, fg2);
     }
 }

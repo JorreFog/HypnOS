@@ -103,7 +103,8 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         worker = new Handler(thread.getLooper());
         Core.paletteAgain(this);
         model = new FirstRun(this, b != null ? b.getInt("page", 0) : 0);
-        view = new FirstRunView(this, Core.tokens != null ? Core.tokens : Tokens.fallback(), getResources().getDisplayMetrics().density, model);
+        view = new FirstRunView(this, Core.tokens != null ? Core.tokens : Tokens.fallback(), getResources().getDisplayMetrics().density,
+                getResources().getConfiguration().fontScale, model);
         setContentView(view);
         view.requestFocus();
         HomeActivity.immersive(this);
