@@ -59,6 +59,8 @@ public final class FirstRunView extends View {
     private final String[] body = new String[MAX_LINES];
     private int bodyLines;
     private String skip = "", step = "", title = "";
+    /** the role TalkBack reads for a choice among several */
+    private static final String RADIO = "android.widget.RadioButton";
     private float skipW;
 
     // motion
@@ -143,6 +145,7 @@ public final class FirstRunView extends View {
         pillH = PILL_H + 16 * g;
         wordsTop = 168 - 48 * g;
         d = new Draw(t, density, fs);
+        words();
         nodes = new Nodes(this, nodeHost);
         a11yRing = new Paint(Paint.ANTI_ALIAS_FLAG);
         a11yRing.setStyle(Paint.Style.STROKE);
@@ -156,6 +159,54 @@ public final class FirstRunView extends View {
         setFocusable(true);
         setFocusableInTouchMode(true);
         sync();
+    }
+
+    // ---- the words (strings_firstrun.xml, strings.xml): when the view is made and on a configuration change (never in
+    // onDraw); the buttons' names are the hardware's
+    private String wProduct, wChoose, wSelect, wBack, wCancel, wDone, bA, bB, bY;
+
+    /**
+     * The system's High contrast text (Draw.say): read with the words and whenever the window has the focus again (the
+     * setting is changed on another screen, and changing it is no configuration change).
+     */
+    private void highText() {
+        boolean h = Lang.highTextContrast(getContext());
+        if (h != d.highContrast) { d.highContrast = h; invalidate(); }
+    }
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has) highText();
+    }
+
+
+    /** right to left (Lang.rtl; with the words): the page drawn mirrored (Draw.mirror), touches with it */
+    private boolean rtl;
+
+    private void words() {
+        android.content.res.Resources r = getResources();
+        highText();
+        rtl = Lang.rtl(getContext());
+        wProduct = r.getString(R.string.product_name);
+        wChoose = r.getString(R.string.firstrun_choose);
+        wSelect = r.getString(R.string.action_select);
+        wBack = r.getString(R.string.action_back);
+        wCancel = r.getString(R.string.action_cancel);
+        wDone = r.getString(R.string.firstrun_step_done);
+        bA = r.getString(R.string.button_a); bB = r.getString(R.string.button_b); bY = r.getString(R.string.button_y);
+    }
+
+    /** "Step 2 of 4", the locale's numbers */
+    private String stepWords(int page, int of) {
+        return getResources().getString(R.string.firstrun_step, Lang.number(getContext(), page), Lang.number(getContext(), of));
+    }
+
+    /** a new language (or layout direction): the words again, the model's rows too, laid out again (outside onDraw) */
+    @Override protected void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        words();
+        m.relabel();
+        changed();
     }
 
     /** the model changed (the activity's reports): the text is laid out again and a frame drawn */
@@ -183,6 +234,12 @@ public final class FirstRunView extends View {
         @Override public int nodeCount() { return getWidth() == 0 || m.finished() ? 0 : nSkip() + 1; }
 
         @Override public void bounds(int id, Rect r) {
+            where(id, r);
+            // (right to left: the box as drawn, mirrored about the middle)
+            if (rtl) { int w = getWidth(), l = r.left; r.left = w - r.right; r.right = w - l; }
+        }
+
+        private void where(int id, Rect r) {
             float dp = d.dp, l = MARGIN * dp, lw = leftW * dp, h = getHeight();
             if (id == N_TITLE) r.set(Math.round(l), Math.round(titleBase() - titleSize() * d.sp * 1.1f), Math.round(l + lw), Math.round(titleBase() + 10 * dp));
             else if (id == N_BODY) r.set(Math.round(l), Math.round(bodyBase() - bodyPitch()), Math.round(l + lw), Math.round(Math.min(h - foot * dp, dotsTop())));
@@ -203,26 +260,30 @@ public final class FirstRunView extends View {
 
         @Override public void node(int id, Nodes.Node n) {
             bounds(id, n.r);
-            if (id == N_TITLE) { n.text = m.title(); n.state = "Step " + (m.page() + 1) + " of " + FirstRun.PAGES; n.flags = Nodes.HEADING; }
+            if (id == N_TITLE) { n.text = m.title(); n.state = stepWords(m.page() + 1, FirstRun.PAGES); n.flags = Nodes.HEADING; }
             else if (id == N_BODY) n.text = m.body();
             else if (id == N_LIST) {
                 n.role = Nodes.LIST; n.text = m.title(); n.rows = m.rows(); n.cols = 1;
                 if (scroll.target < maxScroll() - 1) n.flags |= Nodes.SCROLL_FORWARD;
                 if (scroll.target > 1) n.flags |= Nodes.SCROLL_BACKWARD;
-            } else if (id == nBack()) { n.role = Nodes.BUTTON; n.text = m.asking() ? "Cancel" : "Back"; n.flags = Nodes.CLICK; }
+            } else if (id == nBack()) { n.role = Nodes.BUTTON; n.text = m.asking() ? wCancel : wBack; n.flags = Nodes.CLICK; }
             else if (id == nSkip()) { n.role = Nodes.BUTTON; n.text = m.skipLabel(); n.flags = Nodes.CLICK; }
             else {
                 int i = rowFirst() + id - N_ROWS;
                 FirstRun.Row r = m.row(i);
                 n.parent = N_LIST; n.row = i; n.col = 0;
                 n.text = r.label;
-                String v = r.busy ? (r.value.isEmpty() ? "Working" : r.value) : r.value;
+                android.content.res.Resources res = getResources();
+                String v = r.busy ? (r.value.isEmpty() ? res.getString(R.string.firstrun_working) : r.value) : r.value;
                 n.state = v == null || v.isEmpty() ? null : v;
-                if (r.level >= 0) n.state = (n.state == null ? "" : n.state + ", ") + "signal " + r.level + " of 4";
+                if (r.level >= 0) {
+                    String sig = res.getString(R.string.firstrun_signal, Lang.number(getContext(), r.level), Lang.number(getContext(), 4));
+                    n.state = n.state == null ? sig : res.getString(R.string.firstrun_state_and_signal, n.state, sig);
+                }
                 n.flags = Nodes.FOCUS | (i == m.focus() ? Nodes.SELECTED : 0) | (r.enabled ? 0 : Nodes.DISABLED);
                 switch (r.kind) {
                     case FirstRun.TOGGLE: n.role = Nodes.SWITCH; n.flags |= Nodes.CLICK | Nodes.CHECKABLE | (r.checked ? Nodes.CHECKED : 0); break;
-                    case FirstRun.PICK: n.role = "android.widget.RadioButton"; n.flags |= Nodes.CLICK | Nodes.CHECKABLE | (r.checked ? Nodes.CHECKED : 0); break;
+                    case FirstRun.PICK: n.role = RADIO; n.flags |= Nodes.CLICK | Nodes.CHECKABLE | (r.checked ? Nodes.CHECKED : 0); break;
                     case FirstRun.INFO: n.role = Nodes.TEXT; break;
                     default: n.role = Nodes.BUTTON; n.flags |= Nodes.CLICK;
                 }
@@ -430,7 +491,7 @@ public final class FirstRunView extends View {
         title = d.cut(m.title(), leftW * d.dp);
         skip = m.skipLabel();
         skipW = d.width(skip, Tokens.LABEL_LARGE, d.medium);
-        step = m.page() < FirstRun.DONE ? "Step " + (m.page() + 1) + " of " + FirstRun.DONE : "Done";
+        step = m.page() < FirstRun.DONE ? stepWords(m.page() + 1, FirstRun.DONE) : wDone;
         if (pageChanged) {
             boolean first = seenPage < 0;
             seenPage = m.page();
@@ -590,7 +651,7 @@ public final class FirstRunView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        float x = e.getX(), y = e.getY();
+        float x = rtl ? getWidth() - e.getX() : e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = x; downY = y; downScroll = scroll.target; dragging = false;
@@ -625,6 +686,17 @@ public final class FirstRunView extends View {
     // ---- drawing -----------------------------------------------------------------------------------------------------
     @Override
     protected void onDraw(Canvas c) {
+        if (!rtl) { paint(c); return; }
+        // right to left: the page mirrored about the middle, its words the right way round (Draw.mirror)
+        int save = c.save();
+        c.scale(-1f, 1f, getWidth() / 2f, 0f);
+        d.mirrored = true;
+        paint(c);
+        d.mirrored = false;
+        c.restoreToCount(save);
+    }
+
+    private void paint(Canvas c) {
         dirty = false;
         long now = SystemClock.elapsedRealtimeNanos();
         float dt = lastFrame == 0 ? 0 : (now - lastFrame) / 1e9f;
@@ -654,7 +726,7 @@ public final class FirstRunView extends View {
 
         // the mark and the name
         d.mark(c, (MARGIN + 16) * dp, (MARGIN + 16) * dp, 16 * dp);
-        d.label(c, "HypnOS", (MARGIN + 44) * dp, (MARGIN + 23) * dp, Tokens.TITLE_LARGE, d.medium, t.onSurface);
+        d.label(c, wProduct, (MARGIN + 44) * dp, (MARGIN + 23) * dp, Tokens.TITLE_LARGE, d.medium, t.onSurface);
 
         // the page going: its words fade out fast, sliding away the other way; the new one's come in as they go (a fade
         // through: the new page waits for the old to be mostly gone, so text never sits over text at like strength)
@@ -814,22 +886,22 @@ public final class FirstRunView extends View {
 
         // the foot: what the pad does, and the Skip button every page has
         float fy = h - foot * dp / 2 - 4 * dp, hx = MARGIN * dp;
-        hx += d.updown(c, "Choose", hx, fy) + 24 * dp;
+        hx += d.updown(c, wChoose, hx, fy) + 24 * dp;
         // (A on a row that is working or dimmed does nothing: its disc goes grey; B takes an erase question back)
         // (A's disc goes grey on a row it can't act on, and B's word between Back and Cancel, each on an effects
         // spring: never a colour or a word cut in a frame)
-        float aw = d.button(c, "A", hx, fy, 24 * sp, Draw.mix(t.surfaceContainerHighest, t.primary, aTone.value),
+        float aw = d.button(c, bA, hx, fy, 24 * sp, Draw.mix(t.surfaceContainerHighest, t.primary, aTone.value),
             Draw.mix(t.onSurface, t.onPrimary, aTone.value));
-        d.label(c, "Select", hx + aw + 8 * dp, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface);
-        hx += aw + 8 * dp + d.width("Select", Tokens.LABEL_LARGE, d.medium) + 24 * dp;
+        d.label(c, wSelect, hx + aw + 8 * dp, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface);
+        hx += aw + 8 * dp + d.width(wSelect, Tokens.LABEL_LARGE, d.medium) + 24 * dp;
         if (m.page() > 0 || m.asking()) {
             backL = hx - 12 * dp;
-            float bw = d.button(c, "B", hx, fy, 24 * sp, t.surfaceContainerHighest, t.onSurface), k = cancelT.value;
+            float bw = d.button(c, bB, hx, fy, 24 * sp, t.surfaceContainerHighest, t.onSurface), k = cancelT.value;
             float wx = hx + bw + 8 * dp;
-            if (k < 0.999f) { d.fade = e * Math.max(0f, 1f - k / SWAP_OUT); d.label(c, "Back", wx, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
-            if (k > 0.001f) { d.fade = e * Math.max(0f, Math.min(1f, (k - SWAP_IN) / (1f - SWAP_IN))); d.label(c, "Cancel", wx, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
+            if (k < 0.999f) { d.fade = e * Math.max(0f, 1f - k / SWAP_OUT); d.label(c, wBack, wx, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
+            if (k > 0.001f) { d.fade = e * Math.max(0f, Math.min(1f, (k - SWAP_IN) / (1f - SWAP_IN))); d.label(c, wCancel, wx, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
             d.fade = e;
-            hx += bw + 8 * dp + d.width(k > 0.5f ? "Cancel" : "Back", Tokens.LABEL_LARGE, d.medium) + 24 * dp;
+            hx += bw + 8 * dp + d.width(k > 0.5f ? wCancel : wBack, Tokens.LABEL_LARGE, d.medium) + 24 * dp;
             backR = hx - 12 * dp;
         } else backL = backR = -1;
         float bw = skipW + 24 * sp + 8 * dp + 2 * 20 * dp;
@@ -838,13 +910,18 @@ public final class FirstRunView extends View {
         float tone = skipTone.value;
         d.round(c, skipL, fy - pillH * dp / 2, skipR, fy + pillH * dp / 2, Tokens.PILL, Draw.mix(t.secondaryContainer, t.primary, tone));
         int on = Draw.mix(t.onSecondaryContainer, t.onPrimary, tone);
-        d.button(c, "Y", skipL + 20 * dp, fy, 24 * sp, Draw.withAlpha(on, 0.16f), on);
+        // (with High contrast text the key's disc stays nearer the pill's tone: its letter keeps 7:1)
+        d.button(c, bY, skipL + 20 * dp, fy, 24 * sp, Draw.withAlpha(on, d.highContrast ? Tokens.HIGH_TEXT_DISC : 0.16f), on);
         d.label(c, skip, skipL + 20 * dp + 24 * sp + 8 * dp, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, on);
         d.fade = 1f;
 
         if (busy) time += dt / Math.max(0.01f, Spring.durationScale <= 0 ? 1f : Spring.durationScale);
         // TalkBack's focus where the pad's is not (the title, the words, Back, Skip): its own ring
+        // (its boxes are the screen's, mirrored already: drawn in the screen's terms)
+        int unflip = c.save();
+        if (rtl) c.scale(-1f, 1f, getWidth() / 2f, 0f);
         nodes.drawRing(c, a11yRing, 4 * d.dp, Tokens.CORNER_LARGE * d.dp);
+        c.restoreToCount(unflip);
         if (moving || busy) postInvalidateOnAnimation(); else lastFrame = 0;
     }
 
@@ -905,13 +982,15 @@ public final class FirstRunView extends View {
                 break;
             }
             case TRAIL_TICK:
-                // a tick in a disc
+                // a tick in a disc (the right way round right to left: Draw.straight)
+                int k = d.straight(c, rx - 12 * dp);
                 d.fill.setColor(d.f(t.primary));
                 c.drawCircle(rx - 12 * dp, cy, 12 * dp, d.fill);
                 d.line.setStrokeWidth(2.2f * dp);
                 d.line.setColor(d.f(t.onPrimary));
                 c.drawLine(rx - 17.5f * dp, cy + 0.5f * dp, rx - 13.5f * dp, cy + 4.5f * dp, d.line);
                 c.drawLine(rx - 13.5f * dp, cy + 4.5f * dp, rx - 6.5f * dp, cy - 4 * dp, d.line);
+                d.unstraight(c, k);
                 break;
             case TRAIL_CHEVRON:
                 // a chevron: the row goes somewhere

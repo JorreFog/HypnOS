@@ -38,7 +38,7 @@ import java.util.List;
  * Needs Apps.init(Context) first (its Context).
  */
 final class Switcher {
-    private static final String TAG = "HypnosSwitcher";
+    private static final String TAG = "HypnosSwitcher";	// (not shown: a name for the system, a log or a check)
     private static final int RESOLUTION_LOW = 2;		// TaskSnapshotManager.RESOLUTION_LOW
     private static final int LOOKUP = 64;			// (how far back resume() looks for a task)
 
@@ -75,7 +75,7 @@ final class Switcher {
             return s;
         }
 
-        @Override public String toString() { return "#" + taskId + " " + pkg + " d" + displayId + " " + label; }
+        @Override public String toString() { return "#" + taskId + " " + pkg + " d" + displayId + " " + label; }	// (not shown: a name for the system, a log or a check)
     }
 
     // ---- the list
@@ -102,9 +102,9 @@ final class Switcher {
             ComponentName cn = base.getComponent() != null ? base.getComponent() : r.baseActivity;
             String pkg = cn != null ? cn.getPackageName() : base.getPackage();
             String cls = cn != null ? cn.getClassName() : null;
-            if (TaskRules.hide(pkg, cls, home, intField(r, "topActivityType", TaskRules.TYPE_UNDEFINED))) continue;
-            out.add(new Task(r.taskId, intField(r, "displayId", 0), label(c, r, cn, pkg), pkg,
-                    longField(r, "lastActiveTime", 0), boolField(r, "isRunning", true)));
+            if (TaskRules.hide(pkg, cls, home, intField(r, "topActivityType", TaskRules.TYPE_UNDEFINED))) continue;	// (not shown: a name for the system, a log or a check)
+            out.add(new Task(r.taskId, intField(r, "displayId", 0), label(c, r, cn, pkg), pkg,	// (not shown: a name for the system, a log or a check)
+                    longField(r, "lastActiveTime", 0), boolField(r, "isRunning", true)));	// (not shown: a name for the system, a log or a check)
         }
         out.sort((a, b) -> TaskRules.newestFirst(a.lastActive, b.lastActive));
         while (out.size() > max) out.remove(out.size() - 1);
@@ -121,7 +121,7 @@ final class Switcher {
      */
     static boolean resume(Context c, int taskId, int displayId) {
         Bundle opts = options(displayId);
-        Method m = hidden("startActivityFromRecents", int.class, Bundle.class);
+        Method m = hidden("startActivityFromRecents", int.class, Bundle.class);	// (not shown: a name for the system, a log or a check)
         if (m != null) {
             try {
                 int r = (Integer) m.invoke(service, taskId, opts);
@@ -152,7 +152,7 @@ final class Switcher {
 
     /** closes the task (removeTask: its activities finish, its process may be killed); false if the system refused */
     static boolean close(int taskId) {
-        Method m = hidden("removeTask", int.class);
+        Method m = hidden("removeTask", int.class);	// (not shown: a name for the system, a log or a check)
         if (m == null) return false;
         try { return (Boolean) m.invoke(service, taskId); }
         catch (Exception e) { Log.w(TAG, "removeTask #" + taskId + ": " + cause(e)); return false; }
@@ -167,7 +167,7 @@ final class Switcher {
     // ---- inside
 
     private static Context context() {
-        if (Apps.app == null) throw new IllegalStateException("Apps.init first");
+        if (Apps.app == null) throw new IllegalStateException("Apps.init first");	// (not shown: a name for the system, a log or a check)
         return Apps.app;
     }
 
@@ -300,7 +300,7 @@ final class Switcher {
 
     private static final Lru<String, Field> fields = new Lru<>(8);
     private static final Field NONE;
-    static { Field n = null; try { n = Switcher.class.getDeclaredField("TAG"); } catch (Exception ignored) { } NONE = n; }
+    static { Field n = null; try { n = Switcher.class.getDeclaredField("TAG"); } catch (Exception ignored) { } NONE = n; }	// (not shown: a name for the system, a log or a check)
 
     private static Field field(Object o, String name) {
         Field f = fields.get(name);

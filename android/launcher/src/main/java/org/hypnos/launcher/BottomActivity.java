@@ -35,6 +35,8 @@ public class BottomActivity extends Activity {
     private EditText search;
     private final Runnable statusChanged = this::status, libraryChanged = this::libraryChanged;
     private final Runnable poll = () -> { this.quiet++; tasksChanged(false); pollTasks(); };
+    // the system's word that its tasks changed (TaskWatch: no poll while it listens); while this screen is started
+    private final TaskWatch watch = new TaskWatch(this::tasksTold);
     private boolean resumed, started;
     // the poll's backoff (TaskRules.pollDelay): polls in a row that found the same tasks; the last input (uptime ms)
     private int quiet;
@@ -70,7 +72,7 @@ public class BottomActivity extends Activity {
         root.addView(view);
         search = new EditText(this);
         search.setSingleLine(true);
-        search.setHint("Search games and apps");
+        search.setHint(getString(R.string.bottom_search_placeholder));
         search.setImeOptions(EditorInfo.IME_ACTION_DONE);
         search.setTextColor(Core.tokens.onSurface);
         search.setHintTextColor(Core.tokens.onSurfaceVariant);
@@ -195,11 +197,11 @@ public class BottomActivity extends Activity {
             if (!(t.payload instanceof Apps.Entry)) return;
             Apps.Entry e = (Apps.Entry) t.payload;
             if (!HomeActivity.togglePin(BottomActivity.this, e.pkg)) {
-                Toast.makeText(BottomActivity.this, "The dock is full (" + TaskRules.DOCK_MAX + " apps): take one off first", Toast.LENGTH_SHORT).show();
+                Toast.makeText(BottomActivity.this, getString(R.string.bottom_dock_full, Lang.number(BottomActivity.this, TaskRules.DOCK_MAX)), Toast.LENGTH_SHORT).show();
                 return;
             }
             boolean pinned = HomeActivity.pins(BottomActivity.this).contains(e.pkg);
-            Toast.makeText(BottomActivity.this, e.label + (pinned ? " pinned to the dock" : " taken off the dock"), Toast.LENGTH_SHORT).show();
+            Toast.makeText(BottomActivity.this, getString(pinned ? R.string.bottom_pinned : R.string.bottom_unpinned, Lang.isolate(e.label)), Toast.LENGTH_SHORT).show();
             HomeActivity.refresh();
         }
         @Override public void openGame(Tile t) {
@@ -323,14 +325,20 @@ public class BottomActivity extends Activity {
 
     /**
      * While the Running tab shows and this screen is up (a game on the top screen too: both displays' activities are
-     * resumed): the list again in 3 s, then less often while it comes back the same (6, 12, 24, 30 s), and not at all
-     * 5 minutes after the last input (TaskRules.pollDelay: an idle hour wakes 13 times, not 1200). Otherwise no poll.
+     * resumed) and the system won't say when its tasks change (TaskWatch not listening): the list again in 3 s, then
+     * less often while it comes back the same (6, 12, 24, 30 s), and not at all 5 minutes after the last input
+     * (TaskRules.pollDelay: an idle hour wakes 13 times, not 1200). Otherwise no poll: with TaskWatch, none at all.
      */
     private void pollTasks() {
         Core.ui.removeCallbacks(poll);
         if (!resumed || view == null || view.tab() != BottomView.RUNNING) return;
-        long d = TaskRules.pollDelay(quiet, android.os.SystemClock.uptimeMillis() - inputAt);
+        long d = TaskRules.pollDelay(quiet, android.os.SystemClock.uptimeMillis() - inputAt, watch.listening());
         if (d >= 0) Core.ui.postDelayed(poll, d);
+    }
+
+    /** the system said its tasks changed (TaskWatch, a burst settled): the list again, if the Running tab shows */
+    private void tasksTold() {
+        if (resumed && view != null && view.tab() == BottomView.RUNNING) tasksChanged(false);
     }
 
     /** a key or a touch: the poll back to its quickest if it had slowed or stopped */
@@ -349,6 +357,8 @@ public class BottomActivity extends Activity {
      */
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        // (docked: the TV's covers are Home's kind, given back with them, even when the top screen's Home is gone)
+        if (tv != null) HomeActivity.trimMemory(level);
         if (level < TRIM_MEMORY_UI_HIDDEN || view == null) return;
         for (Tile t : appTiles) t.image = null;
         for (Tile t : taskTiles.values()) t.image = null;
@@ -361,7 +371,22 @@ public class BottomActivity extends Activity {
         if (tv != null) tv.setStatus(Status.time, Status.day, Status.date, Status.battery, Status.charging, Status.wifi);
     }
 
-    @Override protected void onStart() { super.onStart(); started = true; Status.listen(this, statusChanged); }
+    /** a new language: the field's placeholder (the view takes its own words again itself) */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (search != null) search.setHint(getString(R.string.bottom_search_placeholder));
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        started = true;
+        Status.listen(this, statusChanged);
+        if (tv == null) watch.start();
+        // docked, the TV shown again: the covers near its focus (and the backdrop) asked for again at once, as the top
+        // screen's Home does, not only once the focus moves (memory given back while it was hidden took them; one
+        // still held isn't decoded again)
+        else tv.reportAgain();
+    }
     @Override protected void onResume() {
         super.onResume();
         HomeActivity.motionScale();
@@ -381,6 +406,7 @@ public class BottomActivity extends Activity {
         super.onStop();
         started = false;
         Status.unlisten(this, statusChanged);
+        watch.stop();
         if (tv != null) { tv.loaded(false); Games.launcherLeft(this, BottomActivity::tvShown); }
     }
 

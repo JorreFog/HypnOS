@@ -153,6 +153,13 @@ All springs from `Tokens`; the drawing allocates nothing per frame (checked on t
 - **The tray**: chips come out from the side the swipe came from, each 35ms after the one before, rising 12dp and
   fading in (standard spatial default + effects default, as the launcher's entrance). The selected chip (pad) is
   the focus style: 1.06x, secondaryContainer fill, a 3dp primary ring 3dp out.
+- Round 4: the tray's scrim comes and goes without a tail of 1-level steps: its spring settles at 0.03 and the
+  scrim reaches its end over the last 12% of the way (`GestureView.TRAY_EDGE`, `TRAY_BAND`), continuous, so its
+  last 8-bit steps are 23, 25, 16, 9, 6, 3 both ways (were 2, 1, 2 for nine frames; `GesturePreview` checks).
+- Right to left the tray is mirrored (the title and count swap sides, the chips run right to left, a chip's icon
+  is on its right); the chips' words and pictures read the right way round. R1 and right go to the chip drawn on
+  the right (`Gestures`: next and previous swapped), the hint names L1 as "Next". The carried card and its
+  feedback follow the finger and the screen's edges and are not mirrored.
 - Animator duration scale divides every spring's time; at 0 nothing moves (the moves happen at once).
 
 ## The window moves (Moves.java)
@@ -212,6 +219,8 @@ frameworks/base `core/res/AndroidManifest.xml` at the pinned revision. No SELinu
   away) and its chips (name and screen; a click restores one here, actions open it on the other screen or close
   it, as a tap, a drag to the hinge and a drag away do), the pad's selection the focus. `BottomA11y` (preview.sh)
   checks the tree at font scale 1 and 2 and the actions; `Robust` checks the tray's words at each scale.
+- Round 4: the tray's words are string resources (`strings_bottom.xml`); `Locales` checks it in en-XA and ar-XB and
+  mirrored item by item, `HighText` with High contrast text on (launcher.md).
 
 - `android/launcher/tests/java/run.sh` also runs `GestureTest`: the edge recogniser (zones, the grab distance, which
   way a release goes by position and velocity, two fingers, side swipes, a tap that stays the game's, a slow drag

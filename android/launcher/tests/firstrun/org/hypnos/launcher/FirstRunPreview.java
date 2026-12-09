@@ -72,6 +72,7 @@ public final class FirstRunPreview {
         @Override public void guide() { calls.add("guide"); }
         @Override public void finish() { calls.add("finish"); }
         @Override public void page(int page) { }
+        @Override public String word(int id, Object... args) { return android.content.res.Resources.HOST.getString(id, args); }
         void nets() {
             m.networks(new String[] { "Bananenrepublik", "Canopy 5G", "Cafe Mango (guests)", "Peel-Net", "Starfruit", "printer-setup" },
                 new String[] { "sae", "psk", "open", "psk", "psk", "open" }, new int[] { 4, 4, 3, 2, 2, 1 });
@@ -105,7 +106,7 @@ public final class FirstRunPreview {
                 return a != b ? Integer.compare(a, b) : x.substring(x.lastIndexOf('/') + 1).compareTo(y.substring(y.lastIndexOf('/') + 1));
             });
             String[] z = ids.toArray(new String[0]), zl = new String[z.length];
-            for (int i = 0; i < z.length; i++) zl[i] = FirstRun.zoneLabel(z[i], java.util.TimeZone.getTimeZone(z[i]).getOffset(now) / 60000);
+            for (int i = 0; i < z.length; i++) zl[i] = FirstRun.zoneLabel(z[i], java.util.TimeZone.getTimeZone(z[i]).getOffset(now) / 60000, "GMT%1$s");
             m.zones(z, zl, "Europe/Berlin");
             m.autoTime(true);
             m.wifi(false, "");
@@ -576,8 +577,13 @@ public final class FirstRunPreview {
             EMOJI_SSID = "\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C home";
 
     /** a page (Wi-Fi with long names, one of them joined; the card with a long name) at a font scale, drawn with every word logged */
-    static List<Canvas.Logged> page(int page, float fs, String dir) throws Exception {
-        Scene s = new Scene(tokens(null), page, fs);
+    /** the view page() drew last (its TalkBack boxes) */
+    static FirstRunView lastView;
+
+    static List<Canvas.Logged> page(int page, float fs, String dir) throws Exception { return page(page, fs, dir, null, null, "firstrun-"); }
+
+    static List<Canvas.Logged> page(int page, float fs, String dir, int[] palette, BufferedImage[] drawn, String prefix) throws Exception {
+        Scene s = new Scene(tokens(palette), page, fs);
         if (page == FirstRun.WIFI) {
             s.host.wifiOn = true;
             s.m.wifi(true, LONG_SSID);
@@ -592,8 +598,35 @@ public final class FirstRunPreview {
         c.log = new ArrayList<>();
         s.frame(c);
         g.dispose();
-        if (dir != null) javax.imageio.ImageIO.write(img, "png", new File(dir, "firstrun-" + page + "-" + fs + ".png"));
+        if (dir != null) javax.imageio.ImageIO.write(img, "png", new File(dir, prefix + page + "-" + fs + (palette == null ? "" : "-blue") + ".png"));
+        if (drawn != null) drawn[0] = img;
+        lastView = s.v;
         return c.log;
+    }
+
+    /**
+     * Every page with the system's High contrast text on, both palettes, font scale 1 and 1.3 (HighTextCheck: every word
+     * pure white or black, outlined, 7:1 from the surface around it); the setting off as the control. dir: each as a PNG.
+     */
+    static void hightext(String dir) throws Exception {
+        if (dir != null) new File(dir).mkdirs();
+        HighTextCheck k = new HighTextCheck();
+        BufferedImage[] img = new BufferedImage[1];
+        android.view.accessibility.AccessibilityManager.highTextContrast = false;
+        for (int p = 0; p <= FirstRun.DONE; p++) { List<Canvas.Logged> log = page(p, 1f, null, null, img, ""); k.check("control " + p, log, img[0], DP); }
+        boolean control = k.sees();
+        System.out.println("first run High contrast text, control (setting off): " + k.pure + " of " + k.words + " words pure: the check sees it: " + control);
+        k.reset();
+        android.view.accessibility.AccessibilityManager.highTextContrast = true;
+        int frames = 0;
+        for (int[] pal : new int[][] { null, BLUE }) for (float fs : new float[] { 1f, 1.3f }) for (int p = 0; p <= FirstRun.DONE; p++) {
+            List<Canvas.Logged> log = page(p, fs, dir, pal, img, "hightext-firstrun-");
+            k.check("page " + p + " " + fs + (pal == null ? "" : " blue"), log, img[0], DP);
+            frames++;
+        }
+        android.view.accessibility.AccessibilityManager.highTextContrast = false;
+        System.out.println("first run High contrast text: " + frames + " frames, " + k.summary());
+        if (!control || !k.ok()) { System.out.println("first run High contrast text: FAILED"); System.exit(1); }
     }
 
     static boolean whole(String t) {
@@ -606,6 +639,99 @@ public final class FirstRunPreview {
     }
 
     /**
+     * a drawn page's words: none over another, off the screen, cut mid-character or across into the rows' container;
+     * rtl: the page mirrored (the rows on the left)
+     */
+    static void words(String what, List<Canvas.Logged> log, float fs, boolean rtl) {
+        List<Canvas.Logged> words = new ArrayList<>();
+        float g = Math.max(0f, Math.min(1f, fs - 1f)), listL = (FirstRunView.MARGIN + FirstRunView.LEFT_W + 128 * g + 32) * DP;
+        int over = 0, off = 0, cut = 0, across = 0;
+        String first = null;
+        for (Canvas.Logged l : log) {
+            if (l.text == null || l.alpha < 0.3f) continue;
+            // (rows scrolled out of the container are clipped there: only words whose ink is in it)
+            boolean inRows = rtl ? l.box.getMaxX() <= W - listL : l.box.getMinX() >= listL;
+            if (inRows && (l.box.getMaxY() < FirstRunView.MARGIN * DP || l.box.getMinY() > H - (FirstRunView.FOOT + 16 + 16 * g) * DP)) continue;
+            words.add(l);
+        }
+        for (int i = 0; i < words.size(); i++) {
+            java.awt.geom.Rectangle2D b = words.get(i).box;
+            String t = words.get(i).text;
+            if (b.getMinX() < 0 || b.getMaxX() > W || b.getMinY() < 0 || b.getMaxY() > H) { off++; if (first == null) first = "off: " + t; }
+            if (!whole(t)) { cut++; if (first == null) first = "cut: " + t; }
+            // (the page's words, above the foot: the foot's keys run the screen's width, under the rows)
+            boolean into = b.getMinY() < H - (FirstRunView.FOOT + 16 + 16 * g) * DP
+                    && (rtl ? b.getMaxX() > W - listL + 32 * DP && b.getMinX() < W - listL : b.getMinX() < listL - 32 * DP && b.getMaxX() > listL);
+            if (into) { across++; if (first == null) first = "into the rows: " + t; }
+            for (int k = i + 1; k < words.size(); k++) {
+                java.awt.geom.Rectangle2D o = words.get(k).box;
+                if (b.getMaxX() - 1.5 > o.getMinX() && o.getMaxX() - 1.5 > b.getMinX() && b.getMaxY() - 1.5 > o.getMinY() && o.getMaxY() - 1.5 > b.getMinY()) {
+                    over++;
+                    if (first == null) first = "\"" + t + "\" over \"" + words.get(k).text + "\"";
+                }
+            }
+        }
+        check(over + off + cut + across == 0, what + ": " + words.size() + " words, " + over + " over others, "
+                + off + " off the screen, " + cut + " cut mid-character, " + across + " into the rows" + (first != null ? " (" + first + ")" : ""));
+    }
+
+    /** a page drawn in a locale ("en-rtl": the en words right to left, Force RTL layout direction): its words, picture and TalkBack's boxes */
+    static final class Frame {
+        final BufferedImage[] img = new BufferedImage[1];
+        final List<Canvas.Logged> log;
+        final List<android.graphics.Rect> nodes = new ArrayList<>();
+        Frame(String locale, int page, float fs, int[] pal, String dir) throws Exception {
+            android.content.res.Resources.hostLocale(locale.equals("en-rtl") ? "en" : locale);
+            if (locale.equals("en-rtl")) android.content.res.Resources.hostForceRtl(true);
+            log = page(page, fs, dir, pal, img, "firstrun-" + locale + "-");
+            for (android.view.accessibility.AccessibilityNodeInfo i : NodeCheck.tree(lastView)) {
+                if (i.hostVirtualId == -1 || !i.isVisibleToUser()) continue;
+                android.graphics.Rect r = new android.graphics.Rect();
+                i.getBoundsInParent(r);
+                nodes.add(r);
+            }
+            android.content.res.Resources.hostLocale("en");
+        }
+    }
+
+    /**
+     * The pseudo-locales: every page in en-XA (accented, ~40% longer) and ar-XB (right to left) at font scale 1 and 1.3,
+     * their words checked (words()); mirrored: each page with the en words right to left is the en page reflected item
+     * by item (MirrorCheck: within 1 px, TalkBack's boxes too, the words the right way round), both palettes; a control
+     * (the en page against itself) fails it. dir: en-XA and ar-XB as PNGs, both palettes.
+     */
+    static void locales(String dir) throws Exception {
+        if (dir != null) new File(dir).mkdirs();
+        int before = failed, words = 0;
+        for (String loc : new String[] { "en-XA", "ar-XB" })
+            for (float fs : new float[] { 1f, 1.3f })
+                for (int[] pal : new int[][] { null, BLUE })
+                    for (int p = 0; p <= FirstRun.DONE; p++) {
+                        Frame f = new Frame(loc, p, fs, pal, dir);
+                        if (pal != null) continue;
+                        words(loc + " first run page " + p + " at font scale " + fs, f.log, fs, loc.startsWith("ar"));
+                        words++;
+                    }
+        MirrorCheck m = new MirrorCheck();
+        int frames = 0;
+        for (float fs : new float[] { 1f, 1.3f })
+            for (int[] pal : new int[][] { null, BLUE })
+                for (int p = 0; p <= FirstRun.DONE; p++) {
+                    Frame a = new Frame("en", p, fs, pal, null), b = new Frame("en-rtl", p, fs, pal, null);
+                    List<String> d = m.mirrored(a.log, a.img[0], a.nodes, b.log, b.img[0], b.nodes, W, H);
+                    frames++;
+                    check(d.isEmpty(), "first run page " + p + " right to left at font scale " + fs + (pal == null ? "" : " blue") + ": the en page mirrored"
+                            + (d.isEmpty() ? "" : ": " + d.size() + " differences, " + d.subList(0, Math.min(4, d.size()))));
+                }
+        Frame a = new Frame("en", FirstRun.WIFI, 1f, null, null), b = new Frame("en", FirstRun.WIFI, 1f, null, null);
+        boolean control = !new MirrorCheck().mirrored(a.log, a.img[0], a.nodes, b.log, b.img[0], b.nodes, W, H).isEmpty();
+        check(control, "control: an unmirrored page fails the mirror check");
+        System.out.println("first run locales: " + words + " pages' words in en-XA and ar-XB; " + frames + " right-to-left pages the en ones mirrored: "
+                + m.summary() + "; control seen: " + control + "; " + (failed - before) + " failed");
+        if (failed > before) System.exit(1);
+    }
+
+    /**
      * Every page at 0.85, 1, 1.3 and 2.0 with long network and card names: no words over words, all on the screen and
      * of whole characters, the page's words left of the rows' container; dir: each as a PNG there too
      */
@@ -614,32 +740,7 @@ public final class FirstRunPreview {
         for (float fs : SCALES)
             for (int p = 0; p <= FirstRun.DONE; p++) {
                 List<Canvas.Logged> log = page(p, fs, dir);
-                List<Canvas.Logged> words = new ArrayList<>();
-                float g = Math.max(0f, Math.min(1f, fs - 1f)), listL = (FirstRunView.MARGIN + FirstRunView.LEFT_W + 128 * g + 32) * DP;
-                int over = 0, off = 0, cut = 0, across = 0;
-                String first = null;
-                for (Canvas.Logged l : log) {
-                    if (l.text == null || l.alpha < 0.3f) continue;
-                    // (rows scrolled out of the container are clipped there: only words whose ink is in it)
-                    if (l.box.getMinX() >= listL && (l.box.getMaxY() < FirstRunView.MARGIN * DP || l.box.getMinY() > H - (FirstRunView.FOOT + 16 + 16 * g) * DP)) continue;
-                    words.add(l);
-                }
-                for (int i = 0; i < words.size(); i++) {
-                    java.awt.geom.Rectangle2D b = words.get(i).box;
-                    String t = words.get(i).text;
-                    if (b.getMinX() < 0 || b.getMaxX() > W || b.getMinY() < 0 || b.getMaxY() > H) { off++; if (first == null) first = "off: " + t; }
-                    if (!whole(t)) { cut++; if (first == null) first = "cut: " + t; }
-                    if (b.getMinX() < listL - 32 * DP && b.getMaxX() > listL) { across++; if (first == null) first = "into the rows: " + t; }
-                    for (int k = i + 1; k < words.size(); k++) {
-                        java.awt.geom.Rectangle2D o = words.get(k).box;
-                        if (b.getMaxX() - 1.5 > o.getMinX() && o.getMaxX() - 1.5 > b.getMinX() && b.getMaxY() - 1.5 > o.getMinY() && o.getMaxY() - 1.5 > b.getMinY()) {
-                            over++;
-                            if (first == null) first = "\"" + t + "\" over \"" + words.get(k).text + "\"";
-                        }
-                    }
-                }
-                check(over + off + cut + across == 0, "first run page " + p + " at font scale " + fs + ": " + words.size() + " words, " + over + " over others, "
-                        + off + " off the screen, " + cut + " cut mid-character, " + across + " into the rows" + (first != null ? " (" + first + ")" : ""));
+                words("first run page " + p + " at font scale " + fs, log, fs, false);
             }
         // the system's font scale is honoured: the foot's words are twice as tall at 2.0
         double[] tall = new double[2];
@@ -722,6 +823,8 @@ public final class FirstRunPreview {
         else if (mode.equals("film")) film(a[1]);
         else if (mode.equals("film-states")) filmStates(a[1]);
         else if (mode.equals("robust")) robust(a.length > 1 ? a[1] : null);
+        else if (mode.equals("hightext")) hightext(a.length > 1 ? a[1] : null);
+        else if (mode.equals("locales")) locales(a.length > 1 ? a[1] : null);
         else if (mode.equals("a11y")) { a11y(a.length > 1 ? a[1] : null); if (failed > 0) System.exit(1); }
         else alloc(mode.equals("control"));
     }

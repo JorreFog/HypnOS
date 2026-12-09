@@ -229,7 +229,10 @@ The launcher's words are string resources (round 4), not Java literals:
   display it was on; X closes the focused one; START closes all. The list is polled while the tab is visible: 3 s
   after a change or an input, then 6, 12, 24 and 30 s while it comes back the same, and not at all 5 minutes after
   the last input (`TaskRules.pollDelay`: an idle hour wakes 13 times, not 1200; the next key, touch, resume or the
-  tab opened polls again). With nothing running, a glyph and two lines say so. A card closed (X, its close button, or gone
+  tab opened polls again). Round 4: while the system tells the launcher of task changes (`TaskWatch`, an
+  `ITaskStackListener` registered by reflection with `MANAGE_ACTIVITY_TASKS`; a burst of calls read once, 300 ms
+  after the last) the list is read when told and never polled, the first 5 idle minutes included (0 wakes; checked
+  in `SwitcherRulesTest`); where registering fails, the poll above stays. With nothing running, a glyph and two lines say so. A card closed (X, its close button, or gone
   by the next poll) shrinks and fades where it was while the cards after it slide into its place; a task new to
   the list fades and grows in.
 - The foot names the buttons: A Open, X Pin to dock, Y Search on Apps (A Play on a game the search found), L2 R2
@@ -260,7 +263,41 @@ The launcher's words are string resources (round 4), not Java literals:
   sort) is made off the main thread. A status broadcast with nothing changed draws nothing.
 - On a TV (display aspect above 1.5) BottomActivity shows the top screen's layout instead, with the same options
   sheet (START) and avatar, and the pad's Home pressed again there takes the player back to the game, as on the
-  top screen (`BottomActivity.onNewIntent`).
+  top screen (`BottomActivity.onNewIntent`). Round 4: its covers, let go at `onTrimMemory`, are asked for again when
+  the screen is shown again (`onStart`: `TopView.reportAgain`), not only when the focus moves.
+- Round 4, the grid's rows have the room for a two-line label at every font scale: a row is the icon, two lines of
+  the label, their descent, a gap and the focused cell's plate above the next icon (`CELL_H`); "Dual Screen
+  Player" at 1.3 no longer runs into the focused cell below (`Robust`: the second line inside its own plate and
+  above the plate of the cell under it, at 0.85 to 2.0).
+- Pictures from files (covers, scraped art) are decoded through `Decode`: the bounds read first, a file over 64
+  megapixels or more than 8:1 refused, the rest sampled to the size drawn; a file that fails is remembered by its
+  name, length and time and not decoded again until it changes or memory is trimmed. `Pictures` (preview.sh) feeds
+  real files: empty, noise, text, a PNG cut in its header and half way, a 60000 x 60000 header, 4000 x 4000 PNG and
+  JPEG, 20:1 strips; each is drawn or refused without a crash and at its drawn size (16 checks).
+
+#### Words, languages, right to left and High contrast text (round 4)
+
+- Every word the bottom screen, the tray and the first run show or say is a string resource (`strings_bottom.xml`,
+  45; `strings_firstrun.xml`, 52; the shared `strings.xml`), read when the view is made and again on a configuration
+  change (`words()`), never per frame. Numbers and percentages are the locale's (`Lang.number`, `Lang.percent`),
+  names put into a sentence are isolated (`Lang.isolate`). `tests/run.sh` fails on a literal a person would see in
+  `BottomView`, `BottomActivity`, `Apps`, `Tray`, `Switcher`, `TaskWatch`, `Decode`, `GestureView`, `Gestures`,
+  `EdgeGesture` and the first run's three files (`Literals`).
+- Right to left (Arabic, Hebrew, Persian, Urdu, ar-XB, Force RTL layout direction) the views draw their layout
+  mirrored about the middle (`Draw.mirror`): the tabs, the grid's rows, the cards and the hint bar run right to
+  left, text is start-aligned on the right, chevrons and switches mirror. Words and pictures are flipped back about
+  their own middle and read the right way round; so are the things that do not mirror: the HypnOS mark, the
+  battery, the magnifier, a tick, the systems' glyphs (`Draw.straight`). TalkBack's boxes and touches follow. The
+  pad's sides keep their place on the screen: left and L1 go to what is drawn on the left, and the names drawn for
+  L1 and R1 are swapped to match. Only the tray mirrors in `GestureView`; the carried card follows the finger.
+- `Locales` (preview.sh) draws every state in en-XA and ar-XB at font scale 1 and 1.3 and checks their words (none
+  over another, off the screen, cut); with the en words right to left, each of 48 frames is the left-to-right one
+  reflected item by item within 1 px (1524 items, 576 TalkBack boxes; pictures and names the right way round), the
+  shoulder keys' names the only allowed difference. A control (a frame against itself) fails it.
+- High contrast text (Settings, Accessibility): read with the words and when the window has the focus again
+  (`Lang.highTextContrast`), every word is drawn pure white or black, as its colour is light or dark, over an
+  outline of the other (`Draw.say`). `HighText` (preview.sh) checks 600 words in both palettes at font scale 1 and
+  1.3: all pure and outlined, 7:1 or more from the surface around them (the lowest 8.1:1).
 
 ## Visual design
 
@@ -513,6 +550,11 @@ gestures.md, "APIs and permissions".
   games screen, for both). Time spent in another app opened over the game (Settings from the Thor menu) counts as
   play until Home comes back. Never checked against a device's own task events.
 - The first run (`FirstRunActivity`, `firstrun.md`) is written and tested on a PC; it has not run on a device.
+- Round 4, never run on a device: `TaskWatch`'s registration (`IActivityTaskManager.registerTaskStackListener` by
+  reflection from a platform-signed app holding `MANAGE_ACTIVITY_TASKS`; if it is refused the poll stays), the TV
+  screen's covers asked for again at `onStart`, `Decode` against the real `BitmapFactory` (a partly written file,
+  `inSampleSize` on a JPEG), High contrast text's setting read by reflection, and an Arabic font's digits (the PC's
+  font has none: the pseudo-locale's numbers show as boxes in the host renders).
 - The screenshots below are not from a device. See the next section.
 - The spotlight look has not been seen on a Thor: the scrims' gradients on the real panels (banding), the sizes at
   arm's length and on a TV, and frame times with a full-screen picture and three full-width gradient passes are

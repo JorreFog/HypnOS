@@ -65,6 +65,9 @@ public class Canvas {
         }
         return s;
     }
+    private String strokeS;
+    private float strokeX, strokeY;
+    private int strokeColor;
     public void drawText(String s, float x, float y, Paint p) {
         if (paint(p)) {
             s = bidiFree(s);
@@ -72,6 +75,8 @@ public class Canvas {
             if (p.style == Paint.Style.STROKE) {
                 // (text's outline, as a stroke paint draws it: high contrast text's halo; the words are logged by their fill)
                 if (!s.isEmpty()) g.draw(new java.awt.font.TextLayout(s, p.font(), Paint.FRC).getOutline(AffineTransform.getTranslateInstance(x, y)));
+                // (kept for the fill drawn next at the same place: its outline's color, HighTextCheck)
+                strokeS = s; strokeX = x; strokeY = y; strokeColor = p.color;
                 return;
             }
             g.drawString(s, x, y);
@@ -83,6 +88,7 @@ public class Canvas {
                 Rectangle2D adv = p.font().getStringBounds(s, Paint.FRC);
                 adv.setRect(x, adv.getY() + y, adv.getWidth(), adv.getHeight());
                 l.advance = g.getTransform().createTransformedShape(adv).getBounds2D();
+                if (s.equals(strokeS) && x == strokeX && y == strokeY) l.outline = strokeColor;
                 log.add(l);
             }
         }
@@ -98,6 +104,8 @@ public class Canvas {
         public final int color;
         /** text: its advance box (from the pen's start by its width, ascent to descent) on the screen; else box */
         public Rectangle2D advance;
+        /** text: its outline's colour (a stroke of the same words at the same place just before it), 0: none */
+        public int outline;
         public Logged(String t, Rectangle2D b, boolean c, float a) { this(t, b, c, a, false, 0); }
         public Logged(String t, Rectangle2D b, boolean c, float a, boolean f, int color) { text = t; box = b; cover = c; alpha = a; flipped = f; this.color = color; }
     }
@@ -138,6 +146,7 @@ public class Canvas {
     public void restoreToCount(int count) { while (depth >= count) restore(); }
     public void translate(float dx, float dy) { if (g != null) g.translate(dx, dy); }
     public void scale(float sx, float sy) { if (g != null) g.scale(sx, sy); }
+    public final void scale(float sx, float sy, float px, float py) { if (g != null) { g.translate(px, py); g.scale(sx, sy); g.translate(-px, -py); } }
     public boolean clipPath(Path path) { if (g != null) g.clip(path.p); return true; }
     public boolean clipRect(float l, float t, float r, float b) { if (g != null) g.clip(new Rectangle2D.Float(l, t, r - l, b - t)); return true; }
 }

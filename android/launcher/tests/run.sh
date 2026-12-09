@@ -23,6 +23,11 @@ java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$s
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/TopView.java" "$src/HomeActivity.java" \
 	"$src/GamePage.java" "$src/Covers.java" "$src/Art.java" "$src/Draw.java" "$src/Tile.java" "$src/Status.java" \
 	"$src/Library.java" "$src/Games.java" "$src/Core.java" "$src/Entrance.java"
+# (the bottom screen, the window gestures and their tray, and their activity's helpers: strings_bottom.xml)
+java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/BottomView.java" "$src/BottomActivity.java" "$src/Apps.java" \
+	"$src/Tray.java" "$src/Switcher.java" "$src/TaskWatch.java" "$src/Decode.java" "$src/GestureView.java" "$src/Gestures.java" "$src/EdgeGesture.java"
+# (the first run: strings_firstrun.xml)
+java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/FirstRun.java" "$src/FirstRunView.java" "$src/FirstRunActivity.java"
 if [ -n "$ANDROID_JAR" ]; then
 	mkdir -p "$out/app"
 	# (R.java: HostXml's, made above from src/main/res)

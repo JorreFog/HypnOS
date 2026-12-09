@@ -33,6 +33,8 @@ public final class FirstRunTest {
         @Override public void guide() { calls.add("guide"); }
         @Override public void finish() { finishes++; calls.add("finish"); }
         @Override public void page(int page) { calls.add("page " + page); }
+        // (the words from the real XML, through the host stand-in: res/values, in the host's locale)
+        @Override public String word(int id, Object... args) { return android.content.res.Resources.HOST.getString(id, args); }
         String last() { return calls.get(calls.size() - 1); }
         boolean has(String s) { return calls.contains(s); }
     }
@@ -212,7 +214,7 @@ public final class FirstRunTest {
         m.card(FirstRun.CARD_NONE, "the card", "", "", false);
         check(m.rows() == 1 && m.body().startsWith("No card") && !m.done(), "no card: said so, one row");
         m.card(FirstRun.CARD_PLAIN, "SanDisk SD card", "128 GB", "", false);
-        check(m.rows() == 2 && m.row(0).label.equals("Use SanDisk SD card for games") && m.row(0).value.equals("128 GB") && m.focus() == 0,
+        check(m.rows() == 2 && plain(m.row(0).label).equals("Use SanDisk SD card for games") && m.row(0).value.equals("128 GB") && m.focus() == 0,
             "a card without a games folder: offered, with its name and size");
         check(m.press() && h.has("useCard") && m.page() == FirstRun.STORAGE, "A makes the folder; the page waits for it");
         m.card(FirstRun.CARD_READY, "SanDisk SD card", "128 GB", "SanDisk SD card > roms", false);
@@ -263,17 +265,23 @@ public final class FirstRunTest {
         check(b.back() && b.page() == FirstRun.STORAGE && h3.finishes == 0, "B on the last page goes back, it does not end");
     }
 
+    static final String GMT = "GMT%1$s";
+
+    /** a label without the isolates around the names in it (they are invisible: a card's name keeps its direction) */
+    static String plain(String s) { return s.replace("\u2068", "").replace("\u2069", ""); }
+
     static void helpers() {
-        check(FirstRun.zoneLabel("Europe/Berlin", 60).equals("Berlin  ·  GMT+1"), "zone label");
-        check(FirstRun.zoneLabel("America/Argentina/Buenos_Aires", -180).equals("Buenos Aires  ·  GMT-3"), "zone label: nested, underscores");
-        check(FirstRun.zoneLabel("Asia/Kolkata", 330).equals("Kolkata  ·  GMT+5:30"), "zone label: half hours");
-        check(FirstRun.zoneLabel("Asia/Kathmandu", 345).equals("Kathmandu  ·  GMT+5:45") && FirstRun.zoneLabel("Europe/London", 0).equals("London  ·  GMT+0"), "zone label: quarter hours, zero");
-        check(FirstRun.zoneLabel("Pacific/Marquesas", -570).equals("Marquesas  ·  GMT-9:30"), "zone label: negative half hours");
+        check(FirstRun.zoneLabel("Europe/Berlin", 60, GMT).equals("Berlin  ·  GMT+1"), "zone label");
+        check(FirstRun.zoneLabel("America/Argentina/Buenos_Aires", -180, GMT).equals("Buenos Aires  ·  GMT-3"), "zone label: nested, underscores");
+        check(FirstRun.zoneLabel("Asia/Kolkata", 330, GMT).equals("Kolkata  ·  GMT+5:30"), "zone label: half hours");
+        check(FirstRun.zoneLabel("Asia/Kathmandu", 345, GMT).equals("Kathmandu  ·  GMT+5:45") && FirstRun.zoneLabel("Europe/London", 0, GMT).equals("London  ·  GMT+0"), "zone label: quarter hours, zero");
+        check(FirstRun.zoneLabel("Pacific/Marquesas", -570, GMT).equals("Marquesas  ·  GMT-9:30"), "zone label: negative half hours");
         check(FirstRun.zoneListed("Europe/Berlin") && FirstRun.zoneListed("Pacific/Auckland"), "places are listed");
         check(!FirstRun.zoneListed("UTC") && !FirstRun.zoneListed("Etc/GMT+5") && !FirstRun.zoneListed("US/Pacific") && !FirstRun.zoneListed("SystemV/EST5"), "aliases and bare offsets are not");
         check(FirstRun.sameLanguage("de-DE", "de-DE") && FirstRun.sameLanguage("de", "de-DE") && FirstRun.sameLanguage("sr-Latn-RS", "sr-RS"), "same language");
         check(!FirstRun.sameLanguage("en-US", "en-GB") && !FirstRun.sameLanguage("de-DE", "fr-FR") && !FirstRun.sameLanguage("", "de") && !FirstRun.sameLanguage(null, "de"), "different languages");
-        check(FirstRun.size(128_000_000_000L).equals("128 GB") && FirstRun.size(512_000_000L).equals("512 MB") && FirstRun.size(0).isEmpty(), "sizes");
+        check(FirstRun.size(128_000_000_000L, "%1$s GB", "%1$s MB").equals("128 GB") && FirstRun.size(512_000_000L, "%1$s GB", "%1$s MB").equals("512 MB")
+            && FirstRun.size(0, "%1$s GB", "%1$s MB").isEmpty(), "sizes");
         check(FirstRun.shouldOffer(false, 0) && FirstRun.shouldOffer(false, FirstRun.MAX_OFFERS - 1), "offered until finished");
         check(!FirstRun.shouldOffer(true, 0) && !FirstRun.shouldOffer(false, FirstRun.MAX_OFFERS), "never after it was finished, nor a fourth time unfinished");
     }

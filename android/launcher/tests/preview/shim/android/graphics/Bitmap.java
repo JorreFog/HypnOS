@@ -13,4 +13,14 @@ public class Bitmap {
     public int getAllocationByteCount() { return img.getWidth() * img.getHeight() * 4; }
     public boolean recycled;
     public void recycle() { recycled = true; }
+    /** (Decode: scaled with Java2D's area averaging) */
+    public static Bitmap createScaledBitmap(Bitmap b, int w, int h, boolean filter) {
+        if (w == b.getWidth() && h == b.getHeight()) return b;
+        BufferedImage o = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = o.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(b.img, 0, 0, w, h, null);
+        g.dispose();
+        return new Bitmap(o);
+    }
 }

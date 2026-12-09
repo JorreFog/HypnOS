@@ -333,7 +333,8 @@ final class Draw {
     /** a plate's emblem: a disc a tone lighter and the title's first letter */
     private void emblem(Canvas c, Tile tile, float cx, float cy, float emblem) {
         int fg = onContainer(tile);
-        fill.setColor(f(withAlpha(fg, 0.12f)));
+        // (with high contrast text the disc stays nearer the plate's tone: the letter on it keeps 7:1)
+        fill.setColor(f(withAlpha(fg, highContrast ? Tokens.HIGH_TEXT_DISC : 0.12f)));
         c.drawCircle(cx, cy, emblem / 2, fill);
         float size = emblem * 0.5f;
         text.setTypeface(medium);
@@ -511,6 +512,12 @@ final class Draw {
 
     /** battery: a rounded body with the level filled, a tip; charging: the level quieter and a bolt over it */
     void battery(Canvas c, float x, float cy, float h, int percent, boolean charging, int color) {
+        int k = straight(c, x + h * 0.95f);
+        batteryDrawn(c, x, cy, h, percent, charging, color);
+        unstraight(c, k);
+    }
+
+    private void batteryDrawn(Canvas c, float x, float cy, float h, int percent, boolean charging, int color) {
         float w = h * 1.9f;
         line.setStrokeWidth(Math.max(1f, 1.4f * dp));
         line.setColor(f(color));
@@ -525,6 +532,12 @@ final class Draw {
 
     /** a lightning bolt (charging) centred on cx, cy, h tall */
     void bolt(Canvas c, float cx, float cy, float h, int color) {
+        int k = straight(c, cx);
+        boltDrawn(c, cx, cy, h, color);
+        unstraight(c, k);
+    }
+
+    private void boltDrawn(Canvas c, float cx, float cy, float h, int color) {
         float u = h / 14f;
         path.reset();
         path.moveTo(cx + 1.5f * u, cy - 7 * u);
@@ -552,8 +565,37 @@ final class Draw {
         }
     }
 
+    /**
+     * Right to left (mirrored), what is drawn between straight(c, cx) and unstraight(c, k) is the right way round about
+     * cx: the things that are not mirrored, as the words, the pictures and the mark are not (the battery, the
+     * magnifier, a tick, the systems' glyphs, a star). Nested calls turn it once.
+     */
+    int straight(Canvas c, float cx) {
+        int save = c.save();
+        if (!mirrored) return save;
+        c.scale(-1f, 1f, cx, 0f);
+        mirrored = false;
+        return save | STRAIGHTENED;
+    }
+
+    void unstraight(Canvas c, int k) {
+        c.restoreToCount(k & ~STRAIGHTENED);
+        if ((k & STRAIGHTENED) != 0) mirrored = true;
+    }
+
+    private static final int STRAIGHTENED = 1 << 30;
+
+    /** s at (x, baseline) with the text paint as it is set: the right way round when mirrored, high contrast's ink */
+    void words(Canvas c, String s, float x, float baseline) { drawText(c, s, x, baseline); }
+
     /** a magnifier: ring and handle */
     void search(Canvas c, float cx, float cy, float size, int color) {
+        int k = straight(c, cx);
+        searchDrawn(c, cx, cy, size, color);
+        unstraight(c, k);
+    }
+
+    private void searchDrawn(Canvas c, float cx, float cy, float size, int color) {
         line.setColor(f(color));
         line.setStrokeWidth(2 * dp);
         float rad = size * 0.32f;
@@ -777,6 +819,12 @@ final class Draw {
     }
 
     void star(Canvas c, float cx, float cy, float rad, int color) {
+        int k = straight(c, cx);
+        starDrawn(c, cx, cy, rad, color);
+        unstraight(c, k);
+    }
+
+    private void starDrawn(Canvas c, float cx, float cy, float rad, int color) {
         Shapes.morph(shape, Shapes.STAR, Shapes.STAR, 0f, cx, cy, rad, 0f);
         fill.setColor(f(color));
         c.drawPath(shape, fill);
@@ -788,6 +836,12 @@ final class Draw {
      * (running), a cog-like ring (settings), a star (favourites), a stick (arcade), a monitor (computers).
      */
     void sys(Canvas c, int kind, float cx, float cy, float s, int color) {
+        int k = straight(c, cx);
+        sysDrawn(c, kind, cx, cy, s, color);
+        unstraight(c, k);
+    }
+
+    private void sysDrawn(Canvas c, int kind, float cx, float cy, float s, int color) {
         float sw = Math.max(1.5f * dp, s * 0.09f);
         line.setStrokeWidth(sw);
         line.setColor(f(color));
@@ -899,7 +953,7 @@ final class Draw {
         system(tile);
         int fg = onContainer(tile);
         float cx = (l + rt) / 2, h = b - tp, e = Math.min(56 * dp, h * 0.36f), cy = tp + h * 0.36f;
-        fill.setColor(f(withAlpha(fg, 0.12f)));
+        fill.setColor(f(withAlpha(fg, highContrast ? Tokens.HIGH_TEXT_DISC : 0.12f)));
         c.drawCircle(cx, cy, e / 2, fill);
         if (tile.subtitle != null) sys(c, tile.kind, cx, cy, e * 0.52f, fg);
         else {

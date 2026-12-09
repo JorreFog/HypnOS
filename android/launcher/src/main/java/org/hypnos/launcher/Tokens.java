@@ -139,4 +139,7 @@ public final class Tokens {
     public static final int MORPH_MS = 650, TURN_MS = 4666;
     /** a pressed card or icon squeezes to this scale on SPATIAL_FAST and springs back */
     public static final float PRESS_SCALE = 0.94f;
+
+    /** high contrast text: a plate's emblem disc (its color over the plate; 0.12 otherwise) */
+    static final float HIGH_TEXT_DISC = 0.06f;
 }

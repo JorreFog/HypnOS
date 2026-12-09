@@ -44,12 +44,12 @@ import java.util.Locale;
  * does not change. Nothing here is on Home's path.
  */
 public final class FirstRunActivity extends Activity implements FirstRun.Host {
-    private static final String TAG = "HypnosFirstRun";
+    private static final String TAG = "HypnosFirstRun";	// (not shown: a name for the system, a log or a check)
     /** the button guide's intent: the Thor menu's Help page answers it (docs/gaming-lineage/firstrun.md, "The guide") */
-    public static final String ACTION_GUIDE = "org.hypnos.action.BUTTON_GUIDE";
-    public static final String EXTRA_FROM = "org.hypnos.extra.FROM";
+    public static final String ACTION_GUIDE = "org.hypnos.action.BUTTON_GUIDE";	// (not shown: a name for the system, a log or a check)
+    public static final String EXTRA_FROM = "org.hypnos.extra.FROM";	// (not shown: a name for the system, a log or a check)
     private static final Uri HELPER = Uri.parse("content://org.hypnos.firstrun");
-    private static final String PREFS = "firstrun", KEY_DONE = "done", KEY_OFFERS = "offers";
+    private static final String PREFS = "firstrun", KEY_DONE = "done", KEY_OFFERS = "offers";	// (not shown: a name for the system, a log or a check)
     private static final long OFFER_DELAY_MS = 1500, POLL_MS = 1500;
 
     // ---- the hook ---------------------------------------------------------------------------------------------------
@@ -98,7 +98,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        thread = new HandlerThread("firstrun");
+        thread = new HandlerThread("firstrun");	// (not shown: a name for the system, a log or a check)
         thread.start();
         worker = new Handler(thread.getLooper());
         Core.paletteAgain(this);
@@ -187,7 +187,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
 
     // ---- what the pages show (worker) --------------------------------------------------------------------------------
     private void load() {
-        helper = call("state", null, null) != null;
+        helper = call("state", null, null) != null;	// (not shown: a name for the system, a log or a check)
         Log.i(TAG, helper ? "with HypnosFirstRun" : "no HypnosFirstRun in this image: Settings' screens for language, Wi-Fi and time");
         loadLocales();
         loadZones();
@@ -195,8 +195,8 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
     }
 
     private void loadLocales() {
-        Bundle b = helper ? call("locales", null, null) : null;
-        String[] tags = b != null ? b.getStringArray("locales") : null;
+        Bundle b = helper ? call("locales", null, null) : null;	// (not shown: a name for the system, a log or a check)
+        String[] tags = b != null ? b.getStringArray("locales") : null;	// (not shown: a name for the system, a log or a check)
         if (tags == null) tags = new String[0];
         final String current = b != null && b.getString("current") != null ? b.getString("current") : Locale.getDefault().toLanguageTag();
         // each language under its own name, in that name's order
@@ -227,7 +227,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
             return a != c ? Integer.compare(a, c) : x.substring(x.lastIndexOf('/') + 1).compareTo(y.substring(y.lastIndexOf('/') + 1));
         });
         final String[] i = ids.toArray(new String[0]), l = new String[i.length];
-        for (int k = 0; k < i.length; k++) l[k] = FirstRun.zoneLabel(i[k], java.util.TimeZone.getTimeZone(i[k]).getOffset(now) / 60000);
+        for (int k = 0; k < i.length; k++) l[k] = FirstRun.zoneLabel(i[k], java.util.TimeZone.getTimeZone(i[k]).getOffset(now) / 60000, getString(R.string.firstrun_gmt));
         String cur = java.util.TimeZone.getDefault().getID();
         String canon = android.icu.util.TimeZone.getCanonicalID(cur);
         final String current = canon != null ? canon : cur;
@@ -255,7 +255,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
     private void readWifi(boolean scan) {
         boolean on;
         String ssid = "";
-        Bundle s = helper ? call("wifiState", null, null) : null;
+        Bundle s = helper ? call("wifiState", null, null) : null;	// (not shown: a name for the system, a log or a check)
         if (s != null) {
             on = s.getBoolean("enabled");
             ssid = s.getString("ssid", "");
@@ -265,16 +265,16 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
             // (the network's name needs a permission the launcher does not hold: connected is all that is known)
             ConnectivityManager cm = getSystemService(ConnectivityManager.class);
             NetworkCapabilities nc = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
-            if (on && nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) ssid = "Wi-Fi network";
+            if (on && nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) ssid = getString(R.string.firstrun_some_network);
         }
         final boolean o = on;
         final String id = ssid;
         tell(() -> model.wifi(o, id));
         if (!scan || !on || !helper) return;
-        Bundle n = call("wifiScan", null, null);
+        Bundle n = call("wifiScan", null, null);	// (not shown: a name for the system, a log or a check)
         if (n == null) return;
-        final String[] names = n.getStringArray("ssid"), sec = n.getStringArray("security");
-        final int[] level = n.getIntArray("level");
+        final String[] names = n.getStringArray("ssid"), sec = n.getStringArray("security");	// (not shown: a name for the system, a log or a check)
+        final int[] level = n.getIntArray("level");	// (not shown: a name for the system, a log or a check)
         if (names == null || sec == null || level == null) return;
         // strongest first; one row per name (the strongest of a name's entries)
         Integer[] order = new Integer[names.length];
@@ -294,10 +294,10 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
 
     private void readCard() {
         int state = FirstRun.CARD_NONE;
-        String name = "the card", path = null, id = null;
+        String name = getString(R.string.firstrun_the_card), path = null, id = null;
         long size = 0;
         boolean format = false;
-        Bundle b = helper ? call("card", null, null) : null;
+        Bundle b = helper ? call("card", null, null) : null;	// (not shown: a name for the system, a log or a check)
         if (b != null) {
             String s = b.getString("state", "none");
             id = b.getString("diskId");
@@ -306,9 +306,9 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
             size = b.getLong("size", 0);
             switch (s) {
                 case "mounted": path = b.getString("path"); state = FirstRun.CARD_PLAIN; break;
-                case "checking": state = FirstRun.CARD_CHECKING; break;
-                case "formatting": state = FirstRun.CARD_FORMATTING; break;
-                case "unmountable": case "unsupported": state = FirstRun.CARD_UNREADABLE; format = id != null; break;
+                case "checking": state = FirstRun.CARD_CHECKING; break;	// (not shown: a name for the system, a log or a check)
+                case "formatting": state = FirstRun.CARD_FORMATTING; break;	// (not shown: a name for the system, a log or a check)
+                case "unmountable": case "unsupported": state = FirstRun.CARD_UNREADABLE; format = id != null; break;	// (not shown: a name for the system, a log or a check)
                 default: state = FirstRun.CARD_NONE;
             }
         } else {
@@ -335,19 +335,21 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
             if (new File(dir, "roms").isDirectory()) { state = FirstRun.CARD_READY; games = name + " > roms"; }
         }
         final int st = state;
-        final String n = name, sz = FirstRun.size(size), g = games, p = path, disk = id;
+        final String n = name, sz = FirstRun.size(size, getString(R.string.firstrun_size_gb), getString(R.string.firstrun_size_mb)), g = games, p = path, disk = id;
         final boolean f = format;
         tell(() -> { cardPath = p; diskId = disk; model.card(st, n, sz, g, f); });
     }
 
     // ---- FirstRun.Host (main thread) ---------------------------------------------------------------------------------
+    @Override public String word(int id, Object... args) { return args.length == 0 ? getString(id) : getString(id, args); }
+
     @Override public void page(int p) {
         page = p;
         polls = 0;
         if (resumed) { ui.removeCallbacks(poll); ui.post(poll); }
     }
 
-    @Override public void setLocale(String tag) { work(() -> call("setLocale", tag, null)); }
+    @Override public void setLocale(String tag) { work(() -> call("setLocale", tag, null)); }	// (not shown: a name for the system, a log or a check)
 
     @Override public void localeSettings() { open(new Intent(Settings.ACTION_LOCALE_SETTINGS), null); }
 
@@ -355,7 +357,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
 
     @Override public void setWifi(boolean on) {
         if (!helper) { wifiPanel(); return; }
-        work(() -> { call("setWifiEnabled", Boolean.toString(on), null); readWifi(false); });
+        work(() -> { call("setWifiEnabled", Boolean.toString(on), null); readWifi(false); });	// (not shown: a name for the system, a log or a check)
     }
 
     @Override public void connect(String ssid) {
@@ -363,14 +365,14 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         x.putString("ssid", ssid);
         x.putString("security", "open");
         // (refused: the row says it could not connect and A tries again; "Other network" is the panel)
-        work(() -> { if (call("wifiConnect", null, x) == null) tell(() -> model.joinFailed(ssid)); });
+        work(() -> { if (call("wifiConnect", null, x) == null) tell(() -> model.joinFailed(ssid)); });	// (not shown: a name for the system, a log or a check)
     }
 
     @Override public void wifiPanel() { open(new Intent(Settings.Panel.ACTION_WIFI), new Intent(Settings.ACTION_WIFI_SETTINGS)); }
 
-    @Override public void setTimeZone(String id) { work(() -> call("setTimeZone", id, null)); }
+    @Override public void setTimeZone(String id) { work(() -> call("setTimeZone", id, null)); }	// (not shown: a name for the system, a log or a check)
 
-    @Override public void setAutoTime(boolean on) { work(() -> call("setAutoTime", Boolean.toString(on), null)); }
+    @Override public void setAutoTime(boolean on) { work(() -> call("setAutoTime", Boolean.toString(on), null)); }	// (not shown: a name for the system, a log or a check)
 
     @Override public void useCard() {
         final String p = cardPath;
@@ -389,7 +391,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         Bundle x = new Bundle();
         x.putString("diskId", id);
         x.putBoolean("confirm", true); // (FirstRun asked twice on the row that names the card)
-        work(() -> { call("formatCard", null, x); readCard(); });
+        work(() -> { call("formatCard", null, x); readCard(); });	// (not shown: a name for the system, a log or a check)
     }
 
     @Override public void guide() {
@@ -407,7 +409,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
             // (the helper's own record, for whoever else asks it; on a thread that outlives the activity's)
             if (helper) new Thread(() -> {
                 try { app.getContentResolver().call(HELPER, "finish", null, null); } catch (Throwable e) { Log.i(TAG, "finish: " + e); }
-            }, "firstrun-finish").start();
+            }, "firstrun-finish").start();	// (not shown: a name for the system, a log or a check)
         }
         super.finish();
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
