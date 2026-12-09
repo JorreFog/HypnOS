@@ -42,6 +42,28 @@ final class Draw {
      */
     float fade = 1f;
 
+    /**
+     * The system's High contrast text (Lang.highTextContrast; the view keeps it): every text pure white or black, as its
+     * color is light or dark, with an outline of the other around each letter, as the framework draws a TextView then.
+     */
+    boolean highText;
+
+    /** s at (x, baseline) with the text paint as it is set; with highText, the outline and then the pure color */
+    void say(Canvas c, String s, float x, float baseline) {
+        if (!highText) { c.drawText(s, x, baseline, text); return; }
+        int color = text.getColor(), a = color & 0xFF000000;
+        boolean light = contrast(color | 0xFF000000, 0xFF000000) > contrast(color | 0xFF000000, 0xFFFFFFFF);
+        text.setStyle(Paint.Style.STROKE);
+        text.setStrokeJoin(Paint.Join.ROUND);
+        text.setStrokeWidth(Math.max(1.5f * dp, text.getTextSize() * Tokens.HIGH_TEXT_OUTLINE));
+        text.setColor(a | (light ? 0x000000 : 0xFFFFFF));
+        c.drawText(s, x, baseline, text);
+        text.setStyle(Paint.Style.FILL);
+        text.setColor(a | (light ? 0xFFFFFF : 0x000000));
+        c.drawText(s, x, baseline, text);
+        text.setColor(color);
+    }
+
     /** a color with the current fade applied */
     int f(int color) { return fade >= 1f ? color : withAlpha(color, fade); }
 
@@ -276,13 +298,14 @@ final class Draw {
     /** a plate's emblem: a disc a tone lighter and the title's first letter */
     private void emblem(Canvas c, Tile tile, float cx, float cy, float emblem) {
         int fg = onContainer(tile);
-        fill.setColor(f(withAlpha(fg, 0.12f)));
+        // (with High contrast text the disc stays nearer the plate's tone: the letter on it keeps 7:1)
+        fill.setColor(f(withAlpha(fg, highText ? Tokens.HIGH_TEXT_DISC : 0.12f)));
         c.drawCircle(cx, cy, emblem / 2, fill);
         float size = emblem * 0.5f;
         text.setTypeface(medium);
         text.setTextSize(size);
         text.setColor(f(fg));
-        c.drawText(tile.initial, cx - text.measureText(tile.initial) / 2, cy + size * 0.36f, text);
+        say(c, tile.initial, cx - text.measureText(tile.initial) / 2, cy + size * 0.36f);
     }
 
     // ---- morphing shapes (Shapes) ------------------------------------------------------------------------------------
@@ -352,7 +375,7 @@ final class Draw {
             tile.cut = cut(tile.title, width);
             tile.cutFor = width;
         }
-        c.drawText(tile.cut, x, baseline, text);
+        say(c, tile.cut, x, baseline);
     }
 
     /**
@@ -400,7 +423,7 @@ final class Draw {
         text.setTypeface(tf);
         text.setTextSize(px(size));
         text.setColor(f(color));
-        c.drawText(s, x, baseline, text);
+        say(c, s, x, baseline);
     }
 
     float width(String s, float size, Typeface tf) {
@@ -602,7 +625,7 @@ final class Draw {
         float h = 20 * dp, w = measured(code) + 14 * dp;
         round(c, x, tp, x + w, tp + h, 6 * dp, accent);
         text.setColor(f(Tokens.INK));
-        c.drawText(code, x + 7 * dp, tp + 14.3f * dp, text);
+        say(c, code, x + 7 * dp, tp + 14.3f * dp);
         return w;
     }
 
@@ -700,7 +723,7 @@ final class Draw {
             text.setTypeface(medium);
             text.setTextSize(size);
             text.setColor(f(t.onPrimaryContainer));
-            c.drawText(initial, cx - text.measureText(initial) / 2, cy + size * 0.36f, text);
+            say(c, initial, cx - text.measureText(initial) / 2, cy + size * 0.36f);
         }
         line.setStrokeWidth(2 * dp);
         line.setColor(f(t.primary));
@@ -842,14 +865,14 @@ final class Draw {
         system(tile);
         int fg = onContainer(tile);
         float cx = (l + rt) / 2, h = b - tp, e = Math.min(56 * dp, h * 0.36f), cy = tp + h * 0.36f;
-        fill.setColor(f(withAlpha(fg, 0.12f)));
+        fill.setColor(f(withAlpha(fg, highText ? Tokens.HIGH_TEXT_DISC : 0.12f)));
         c.drawCircle(cx, cy, e / 2, fill);
         if (tile.subtitle != null) sys(c, tile.kind, cx, cy, e * 0.52f, fg);
         else {
             text.setTypeface(medium);
             text.setTextSize(e * 0.5f);
             text.setColor(f(fg));
-            c.drawText(tile.initial, cx - text.measureText(tile.initial) / 2, cy + e * 0.18f, text);
+            say(c, tile.initial, cx - text.measureText(tile.initial) / 2, cy + e * 0.18f);
         }
         text.setTypeface(medium);
         // (on a card of a fixed size: the name grows with the font scale to 1.3 at most, its lines apart by its size)
@@ -858,8 +881,8 @@ final class Draw {
         text.setColor(f(fg));
         lines(tile, textW);
         float ty = cy + e / 2 + 22 * dp;
-        c.drawText(tile.line1, cx - measured(tile.line1) / 2, ty, text);
-        if (tile.line2 != null) c.drawText(tile.line2, cx - measured(tile.line2) / 2, ty + Math.max(16 * dp, 1.33f * size), text);
+        say(c, tile.line1, cx - measured(tile.line1) / 2, ty);
+        if (tile.line2 != null) say(c, tile.line2, cx - measured(tile.line2) / 2, ty + Math.max(16 * dp, 1.33f * size));
     }
 
     /** s on up to two lines of a width, broken between words, the second cut: into out[0] and out[1] (null: one line) */

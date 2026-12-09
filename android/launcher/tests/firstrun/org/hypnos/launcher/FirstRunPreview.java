@@ -577,8 +577,10 @@ public final class FirstRunPreview {
             EMOJI_SSID = "\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C home";
 
     /** a page (Wi-Fi with long names, one of them joined; the card with a long name) at a font scale, drawn with every word logged */
-    static List<Canvas.Logged> page(int page, float fs, String dir) throws Exception {
-        Scene s = new Scene(tokens(null), page, fs);
+    static List<Canvas.Logged> page(int page, float fs, String dir) throws Exception { return page(page, fs, dir, null, null, "firstrun-"); }
+
+    static List<Canvas.Logged> page(int page, float fs, String dir, int[] palette, BufferedImage[] drawn, String prefix) throws Exception {
+        Scene s = new Scene(tokens(palette), page, fs);
         if (page == FirstRun.WIFI) {
             s.host.wifiOn = true;
             s.m.wifi(true, LONG_SSID);
@@ -593,8 +595,34 @@ public final class FirstRunPreview {
         c.log = new ArrayList<>();
         s.frame(c);
         g.dispose();
-        if (dir != null) javax.imageio.ImageIO.write(img, "png", new File(dir, "firstrun-" + page + "-" + fs + ".png"));
+        if (dir != null) javax.imageio.ImageIO.write(img, "png", new File(dir, prefix + page + "-" + fs + (palette == null ? "" : "-blue") + ".png"));
+        if (drawn != null) drawn[0] = img;
         return c.log;
+    }
+
+    /**
+     * Every page with the system's High contrast text on, both palettes, font scale 1 and 1.3 (HighTextCheck: every word
+     * pure white or black, outlined, 7:1 from the surface around it); the setting off as the control. dir: each as a PNG.
+     */
+    static void hightext(String dir) throws Exception {
+        if (dir != null) new File(dir).mkdirs();
+        HighTextCheck k = new HighTextCheck();
+        BufferedImage[] img = new BufferedImage[1];
+        android.view.accessibility.AccessibilityManager.highTextContrast = false;
+        for (int p = 0; p <= FirstRun.DONE; p++) { List<Canvas.Logged> log = page(p, 1f, null, null, img, ""); k.check("control " + p, log, img[0], DP); }
+        boolean control = k.sees();
+        System.out.println("first run High contrast text, control (setting off): " + k.pure + " of " + k.words + " words pure: the check sees it: " + control);
+        k.reset();
+        android.view.accessibility.AccessibilityManager.highTextContrast = true;
+        int frames = 0;
+        for (int[] pal : new int[][] { null, BLUE }) for (float fs : new float[] { 1f, 1.3f }) for (int p = 0; p <= FirstRun.DONE; p++) {
+            List<Canvas.Logged> log = page(p, fs, dir, pal, img, "hightext-firstrun-");
+            k.check("page " + p + " " + fs + (pal == null ? "" : " blue"), log, img[0], DP);
+            frames++;
+        }
+        android.view.accessibility.AccessibilityManager.highTextContrast = false;
+        System.out.println("first run High contrast text: " + frames + " frames, " + k.summary());
+        if (!control || !k.ok()) { System.out.println("first run High contrast text: FAILED"); System.exit(1); }
     }
 
     static boolean whole(String t) {
@@ -723,6 +751,7 @@ public final class FirstRunPreview {
         else if (mode.equals("film")) film(a[1]);
         else if (mode.equals("film-states")) filmStates(a[1]);
         else if (mode.equals("robust")) robust(a.length > 1 ? a[1] : null);
+        else if (mode.equals("hightext")) hightext(a.length > 1 ? a[1] : null);
         else if (mode.equals("a11y")) { a11y(a.length > 1 ? a[1] : null); if (failed > 0) System.exit(1); }
         else alloc(mode.equals("control"));
     }

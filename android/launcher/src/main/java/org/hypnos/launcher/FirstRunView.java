@@ -165,8 +165,24 @@ public final class FirstRunView extends View {
     // onDraw); the buttons' names are the hardware's
     private String wProduct, wChoose, wSelect, wBack, wCancel, wDone, bA, bB, bY;
 
+    /**
+     * The system's High contrast text (Draw.say): read with the words and whenever the window has the focus again (the
+     * setting is changed on another screen, and changing it is no configuration change).
+     */
+    private void highText() {
+        boolean h = Lang.highTextContrast(getContext());
+        if (h != d.highText) { d.highText = h; invalidate(); }
+    }
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has) highText();
+    }
+
+
     private void words() {
         android.content.res.Resources r = getResources();
+        highText();
         wProduct = r.getString(R.string.product_name);
         wChoose = r.getString(R.string.firstrun_choose);
         wSelect = r.getString(R.string.action_select);
@@ -873,7 +889,8 @@ public final class FirstRunView extends View {
         float tone = skipTone.value;
         d.round(c, skipL, fy - pillH * dp / 2, skipR, fy + pillH * dp / 2, Tokens.PILL, Draw.mix(t.secondaryContainer, t.primary, tone));
         int on = Draw.mix(t.onSecondaryContainer, t.onPrimary, tone);
-        d.button(c, bY, skipL + 20 * dp, fy, 24 * sp, Draw.withAlpha(on, 0.16f), on);
+        // (with High contrast text the key's disc stays nearer the pill's tone: its letter keeps 7:1)
+        d.button(c, bY, skipL + 20 * dp, fy, 24 * sp, Draw.withAlpha(on, d.highText ? Tokens.HIGH_TEXT_DISC : 0.16f), on);
         d.label(c, skip, skipL + 20 * dp + 24 * sp + 8 * dp, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, on);
         d.fade = 1f;
 

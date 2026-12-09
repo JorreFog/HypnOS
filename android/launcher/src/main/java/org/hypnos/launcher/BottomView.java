@@ -771,8 +771,9 @@ public class BottomView extends View {
         NOW_TOP = TABS_TOP + TABS_H + 24;
         NOW_H = NOW_H0 - 40 * g;
         CLEAR_H = 32 + 14 * g;
-        ALSO_BASE = NOW_TOP + NOW_H + 34 + 4 * g;
-        RUN_TOP = ALSO_BASE + 14 + 12 * g;
+        // ("Also running" 3 dp further up from the cards than it was: its descenders clear the focused card's ring)
+        ALSO_BASE = NOW_TOP + NOW_H + 31 + 4 * g;
+        RUN_TOP = ALSO_BASE + 17 + 12 * g;
         RUN_THUMB = 76 - 20 * g;
         RUN_FOOT = 38 + 18 * g;
         RUN_H = 8 + RUN_THUMB + RUN_FOOT;
@@ -787,8 +788,18 @@ public class BottomView extends View {
             wNowPlaying, wLastOpened, wAlso, wCloseAll, wPlay, wOpen, wPin, wResume, wClose, wPage, wGames, wTabs,
             wPlayTop, wPinSaid, bA, bX, bY, bL1, bR1, bL2, bR2, bSelect, bStart;
 
+    /**
+     * The system's High contrast text (Draw.say): read with the words and whenever the window has the focus again (the
+     * setting is changed on another screen, and changing it is no configuration change).
+     */
+    private void highText() {
+        boolean h = Lang.highTextContrast(getContext());
+        if (h != d.highText) { d.highText = h; invalidate(); }
+    }
+
     private void words() {
         android.content.res.Resources r = getResources();
+        highText();
         TAB[APPS] = r.getString(R.string.apps);
         TAB[RUNNING] = r.getString(R.string.bottom_tab_running);
         wPlaceholder = r.getString(R.string.bottom_search_placeholder);
@@ -1270,6 +1281,7 @@ public class BottomView extends View {
     public void onWindowFocusChanged(boolean has) {
         super.onWindowFocusChanged(has);
         ringDim.to(has ? 1f : RING_AWAY);
+        if (has) highText();
         invalidate();
     }
 
@@ -1505,8 +1517,8 @@ public class BottomView extends View {
         }
         if (on <= 0.5f) d.text.setTypeface(d.regular);
         d.text.setColor(d.f(Draw.mix(t.onSurfaceVariant, t.onSurface, on)));
-        c.drawText(tile.line1, cx - d.text.measureText(tile.line1) / 2, y + s + 8 * dp + 14 * d.sp, d.text);
-        if (tile.line2 != null) c.drawText(tile.line2, cx - d.text.measureText(tile.line2) / 2, y + s + 8 * dp + 32 * d.sp, d.text);
+        d.say(c, tile.line1, cx - d.text.measureText(tile.line1) / 2, y + s + 8 * dp + 14 * d.sp);
+        if (tile.line2 != null) d.say(c, tile.line2, cx - d.text.measureText(tile.line2) / 2, y + s + 8 * dp + 32 * d.sp);
     }
     /** the Apps tab: the grid, its edges, the search pill. current: the tab shown (the focus is in it); a: its opacity */
     private void drawApps(Canvas c, boolean current, float a) {

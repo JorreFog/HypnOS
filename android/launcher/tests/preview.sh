@@ -88,6 +88,10 @@ if [ -n "${PREVIEW_A11Y:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.BottomA11y evidence "$PREVIEW_A11Y"
 fi
+# High contrast text (the system's setting) on the bottom screen and the tray: every word pure white or black with an
+# outline, 7:1 from what is around it, both palettes, font scale 1 and 1.3 (HighText; PREVIEW_HIGHTEXT=<dir>: the PNGs)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.HighText ${PREVIEW_HIGHTEXT:+render "$PREVIEW_HIGHTEXT"}
 # broken and huge picture files, real ones, through the covers' decode (Decode) and drawn by the bottom screen (Pictures)
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Pictures
 # the bottom screen lean (Lean): the drawer's icons held for its window only, the pictures at their drawn sizes, a

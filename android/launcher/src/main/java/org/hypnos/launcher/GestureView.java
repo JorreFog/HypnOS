@@ -764,8 +764,24 @@ public final class GestureView extends View {
     private String TV, MINIMIZED, wOpenHere, wOpenOther, wClose;
     private final String[] HINT_KEYS = new String[4], HINT_WORDS = new String[4];
 
+    /**
+     * The system's High contrast text (Draw.say): read with the words and whenever the window has the focus again (the
+     * setting is changed on another screen, and changing it is no configuration change).
+     */
+    private void highText() {
+        boolean h = Lang.highTextContrast(getContext());
+        if (h != d.highText) { d.highText = h; invalidate(); }
+    }
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has) highText();
+    }
+
+
     private void words() {
         android.content.res.Resources r = getResources();
+        highText();
         TV = r.getString(R.string.bottom_to_tv);
         MINIMIZED = r.getString(R.string.bottom_tray_title);
         wOpenHere = r.getString(R.string.bottom_tray_open_here);

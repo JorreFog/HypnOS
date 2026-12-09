@@ -58,12 +58,16 @@ public class Canvas {
     public void drawText(String s, float x, float y, Paint p) {
         if (paint(p)) {
             g.setFont(p.font());
-            g.drawString(s, x, y);
+            // (an outline: High contrast text's, round at the corners)
+            if (p.style == Paint.Style.STROKE) {
+                g.setStroke(new BasicStroke(p.strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(p.font().createGlyphVector(Paint.FRC, s).getOutline(x, y));
+            } else g.drawString(s, x, y);
             if (log != null && (p.color >>> 24) > 8 && !s.isEmpty()) {
                 // (the ink's own bounds, on the screen: the robustness checks look for words over words or off it)
                 Rectangle2D b = p.font().createGlyphVector(Paint.FRC, s).getVisualBounds();
                 b.setRect(b.getX() + x, b.getY() + y, b.getWidth(), b.getHeight());
-                log.add(new Logged(s, g.getTransform().createTransformedShape(b).getBounds2D(), false, (p.color >>> 24) / 255f));
+                log.add(new Logged(s, g.getTransform().createTransformedShape(b).getBounds2D(), false, (p.color >>> 24) / 255f, p.color));
             }
         }
     }
@@ -72,7 +76,10 @@ public class Canvas {
     /** one text drawn (its ink's bounds on the screen) or an opaque rectangle over what was drawn before */
     public static final class Logged {
         public final String text; public final Rectangle2D box; public final boolean cover; public final float alpha;
-        public Logged(String t, Rectangle2D b, boolean c, float a) { text = t; box = b; cover = c; alpha = a; }
+        /** a text's color (its paint's, alpha included) */
+        public final int color;
+        public Logged(String t, Rectangle2D b, boolean c, float a) { this(t, b, c, a, 0); }
+        public Logged(String t, Rectangle2D b, boolean c, float a, int color) { text = t; box = b; cover = c; alpha = a; this.color = color; }
     }
     /** non-null: every text and opaque fill drawn is added (drawn with a Graphics2D only) */
     public java.util.List<Logged> log;

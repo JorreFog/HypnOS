@@ -7,6 +7,7 @@ public class Paint {
     public static final int ANTI_ALIAS_FLAG = 1, FILTER_BITMAP_FLAG = 2;
     public enum Style { FILL, STROKE }
     public enum Cap { BUTT, ROUND }
+    public enum Join { MITER, ROUND, BEVEL }
     /** false: text widths estimated without Java2D (the allocation check: Java2D's own measuring allocates) */
     public static boolean realMetrics = true;
     static final FontRenderContext FRC = new FontRenderContext(null, true, true);
@@ -15,6 +16,8 @@ public class Paint {
     public Paint() { }
     public Paint(int flags) { }
     public void setColor(int c) { color = c; }
+    public int getColor() { return color; }
+    public void setStrokeJoin(Join j) { }
     public void setAlpha(int a) { color = (a << 24) | (color & 0xffffff); }
     public void setStyle(Style s) { style = s; }
     public void setStrokeWidth(float w) { strokeWidth = w; }
