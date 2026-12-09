@@ -201,12 +201,52 @@ public final class TopLean {
         check(most <= 4, "while the row moves, a frame measures at most 4 strings (" + most + ")");
     }
 
+    /**
+     * The game page's cover (260 dp, larger than the 184 dp card): decoded for the page when it opens (Listener.pageCover),
+     * drawn from that and never scaled up once it is there; let go when the page has closed
+     */
+    static void pageCover() {
+        TopView v = TopStress.top(Preview.tokens(null), 1f, Preview.rows(false, true), TopStress.dock(false));
+        int[] asked = new int[3];
+        v.setListener(new TopView.Listener() {
+            @Override public void open(Tile t, int row) { }
+            @Override public void focused(Tile t) { }
+            @Override public TopView.Page page(Tile t) { return Preview.facts(); }
+            @Override public void pageCover(Tile t, int w, int h) { asked[0]++; asked[1] = w; asked[2] = h; }
+        });
+        Preview.settle(v);
+        Tile f = v.focusedTile();
+        int card = (int) (Tokens.TILE_FOCUSED * Preview.DENSITY);
+        int[] cd = Covers.decoded(1500, 2000, card, card);
+        f.image = picture(cd[0], cd[1]);	// (Art's decode for the card)
+        TopStress.key(v, KeyEvent.KEYCODE_BUTTON_X);
+        int ch = Math.round(260 * Preview.DENSITY);
+        check(v.pageOpen() && asked[0] == 1 && asked[2] == ch && Math.abs(asked[1] - ch * 1500f / 2000f) <= 1.5f,
+                "the page asks for its cover at its own size, once (" + asked[0] + ": " + asked[1] + "x" + asked[2] + " for " + ch + " px high)");
+        Canvas none = new Canvas(null, 0, 0);
+        SystemClock.now += Preview.FRAME;
+        v.hostDraw(none);
+        float before = ch / (float) cd[1];	// (the card's picture on the page: the page's height over its own)
+        int[] pd = Covers.decoded(1500, 2000, asked[1], asked[2]);
+        v.setPageCover(f, picture(pd[0], pd[1]));
+        none = new Canvas(null, 0, 0);
+        none.watch = f.pageImage;
+        SystemClock.now += Preview.FRAME;
+        v.hostDraw(none);
+        float after = none.watchScale;
+        System.out.println(String.format("the game page's cover: the card's %dx%d would be drawn %.3fx; the page's own %dx%d drawn %.3fx", cd[0], cd[1], before, pd[0], pd[1], after));
+        check(after > 0.5f && after <= 1.001f, "the page's cover is never drawn scaled up once its own decode is there (" + after + "x; the card's: " + before + "x)");
+        TopStress.key(v, KeyEvent.KEYCODE_BUTTON_B);
+        check(!v.pageOpen() && f.pageImage == null, "the page's cover let go once the page has closed");
+    }
+
     public static void main(String[] a) {
         SystemClock.now = 1_000_000_000L;
         decoding();
         holding();
         idle();
         text();
+        pageCover();
         System.out.println("top lean: " + passed + " checks passed" + (fails > 0 ? ", " + fails + " failed" : ""));
         if (fails > 0) System.exit(1);
     }

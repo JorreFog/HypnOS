@@ -65,21 +65,7 @@ final class Art {
         q.add(new Waiting(tile, want, done));
         pending.put(key, q);
         worker.execute(() -> {
-            Bitmap b = null;
-            try {
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(f.getPath(), o);
-                // (to the size it is drawn at: sampled by a power of two, then scaled while decoding, Covers.decoded)
-                int s = Covers.sample(o.outWidth, o.outHeight, w, h);
-                int[] dens = Covers.density(Math.max(1, o.outWidth / s), Math.max(1, o.outHeight / s), w, h);
-                o = new BitmapFactory.Options();
-                o.inSampleSize = s;
-                if (dens[0] != 0) { o.inScaled = true; o.inDensity = dens[0]; o.inTargetDensity = dens[1]; }
-                o.inPreferredConfig = Bitmap.Config.ARGB_8888;
-                b = BitmapFactory.decodeFile(f.getPath(), o);
-                b = fill(b, w, h);
-            } catch (RuntimeException | OutOfMemoryError e) { b = null; }
+            Bitmap b = decode(f, w, h);
             if (b != null) covers.put(key, b);
             final Bitmap fb = b;
             final int avg = b == null ? 0 : average(b);
@@ -94,6 +80,42 @@ final class Art {
                     x.done.done();
                 }
             });
+        });
+    }
+
+    /**
+     * box art decoded to the size it is drawn at (on the worker): sampled by a power of two, then scaled while decoding
+     * (Covers.decoded); null when it doesn't decode
+     */
+    private static Bitmap decode(File f, int w, int h) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getPath(), o);
+            int s = Covers.sample(o.outWidth, o.outHeight, w, h);
+            int[] dens = Covers.density(Math.max(1, o.outWidth / s), Math.max(1, o.outHeight / s), w, h);
+            o = new BitmapFactory.Options();
+            o.inSampleSize = s;
+            if (dens[0] != 0) { o.inScaled = true; o.inDensity = dens[0]; o.inTargetDensity = dens[1]; }
+            o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            return fill(BitmapFactory.decodeFile(f.getPath(), o), w, h);
+        } catch (RuntimeException | OutOfMemoryError e) { return null; }
+    }
+
+    /**
+     * The game page's cover, decoded for the page's size (w x h, larger than a card's: a card's picture would be drawn
+     * scaled up) when the page opens; got() on the main thread, null when it doesn't decode. In the same cache as the
+     * cards' (by size), so X again on the same game finds it.
+     */
+    static void page(File f, int w, int h, Got got) {
+        if (f == null || w <= 0 || h <= 0) return;
+        String key = f.getPath() + "@" + w + "x" + h;	// (not shown: the cache's key)
+        Bitmap hit = covers.get(key);
+        if (hit != null) { got.got(hit); return; }
+        worker.execute(() -> {
+            Bitmap b = decode(f, w, h);
+            if (b != null) covers.put(key, b);
+            Core.ui.post(() -> got.got(b));
         });
     }
 

@@ -209,6 +209,10 @@ public final class TopFilm {
         File out = new File(dir);
         out.mkdirs();
         for (File f : out.listFiles()) if (f.getName().matches("frame-\\d+\\.png")) f.delete();
+        // (-Dfilm.lang=ar-XB, en-XA, ...: the film in that language; -Dfilm.hc=1: with high contrast text)
+        String lang = System.getProperty("film.lang", "");
+        if (!lang.isEmpty()) android.content.res.Resources.hostLocale(lang);
+        android.view.accessibility.AccessibilityManager.highTextContrast = "1".equals(System.getProperty("film.hc", ""));
         TopView v = build(script);
         script(script);
         if (script.equals("empty")) {
@@ -272,7 +276,7 @@ public final class TopFilm {
                 Graphics2D g = img.createGraphics();
                 g.drawImage(top.img, 0, 0, null);
                 g.dispose();
-                final File file = new File(out, String.format("frame-%04d.png", f));
+                final File file = new File(out, String.format(java.util.Locale.ROOT, "frame-%04d.png", f));
                 queued.acquire();
                 png.execute(() -> {
                     try { javax.imageio.ImageIO.write(img, "png", file); } catch (Exception e) { e.printStackTrace(); }
@@ -285,7 +289,7 @@ public final class TopFilm {
             long[] t = java.util.Arrays.copyOf(took, drawn), m = java.util.Arrays.copyOf(measured, drawn);
             java.util.Arrays.sort(t);
             java.util.Arrays.sort(m);
-            String line = String.format("%s %s: %d frames, %d drawn, %d skipped; onDraw median %d us, p90 %d us, p99 %d us, max %d us; text measured per frame median %d, p99 %d, max %d",
+            String line = String.format(java.util.Locale.ROOT, "%s %s: %d frames, %d drawn, %d skipped; onDraw median %d us, p90 %d us, p99 %d us, max %d us; text measured per frame median %d, p99 %d, max %d",
                     script, mode, frames, drawn, frames - drawn, t[drawn / 2] / 1000, t[drawn * 9 / 10] / 1000,
                     t[Math.min(drawn - 1, drawn * 99 / 100)] / 1000, t[drawn - 1] / 1000,
                     m[drawn / 2], m[Math.min(drawn - 1, drawn * 99 / 100)], m[drawn - 1]);

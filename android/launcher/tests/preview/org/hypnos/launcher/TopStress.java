@@ -206,6 +206,15 @@ public final class TopStress {
             // the game page of the longest name: its facts above its pills
             TopView l = top(tk, fs, rows(LONG_TITLE, LONG_SYSTEM), dock(false));
             key(l, KeyEvent.KEYCODE_BUTTON_R1); key(l, KeyEvent.KEYCODE_BUTTON_R1);
+            // the hero's name of 64 characters whole: two lines, the size stepped down the M3 way (headline large,
+            // medium, small), three lines at font scale 2; never cut with an ellipsis, each line inside the hero's half
+            Preview.drawn(l);
+            Tile ht = l.focusedTile();
+            String hl = ht.hero + (ht.hero2 != null ? " " + ht.hero2 : "") + (ht.hero3 != null ? " " + ht.hero3 : "");
+            float hw = Math.max(l.textWidth(ht.hero, ht.heroSize), Math.max(ht.hero2 == null ? 0f : l.textWidth(ht.hero2, ht.heroSize),
+                    ht.hero3 == null ? 0f : l.textWidth(ht.hero3, ht.heroSize)));
+            check(hl.equals(LONG_TITLE) && hw <= l.getWidth() * Tokens.SCENE_TEXT - 48 * Preview.DENSITY + 0.5f,
+                    "a 64-character name whole on the hero" + at + " (" + ht.hero + " / " + ht.hero2 + (ht.hero3 != null ? " / " + ht.hero3 : "") + " at " + ht.heroSize + " sp, " + hw + " px)");
             key(l, KeyEvent.KEYCODE_BUTTON_X);
             check(l.pageOpen() && l.pageRoom() >= 0.25f * l.textPx(Tokens.BODY_LARGE) + 4 * Preview.DENSITY, "a long name's page: its facts above its pills" + at + " (" + l.pageRoom() + ")");
             Preview.drawn(l);

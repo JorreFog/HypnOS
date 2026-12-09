@@ -215,6 +215,9 @@ public class HomeActivity extends Activity {
                 catch (RuntimeException e) { Log.w(Core.TAG, "set-up page", e); }
             }
             @Override public TopView.Page page(Tile t) { return t.payload instanceof Library.Game ? GamePage.facts(a, v, (Library.Game) t.payload) : null; }
+            @Override public void pageCover(Tile t, int w, int h) {
+                if (t.payload instanceof Library.Game) Art.page(((Library.Game) t.payload).cover, w, h, b -> v.setPageCover(t, b));
+            }
             @Override public void pageAction(Tile t, int pill) {
                 if (!(t.payload instanceof Library.Game)) return;
                 Library.Game g = (Library.Game) t.payload;

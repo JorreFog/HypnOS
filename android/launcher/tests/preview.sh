@@ -113,10 +113,12 @@ if [ -n "${PREVIEW_FILM:-}" ]; then
 		-Dfilm.script="${PREVIEW_FILM_SCRIPT:-}" -Dfilm.palette="${PREVIEW_FILM_PALETTE:-}" -cp "$out" org.hypnos.launcher.Preview film "$PREVIEW_FILM" "${PREVIEW_MEDIA:-}"
 fi
 # PREVIEW_FILM_TOP=<dir>: the top screen alone (1920x1080, 60 fps, frame-NNNN.png, cues.csv, state.csv), driven by
-# PREVIEW_FILM_TOP_SCRIPT (TopFilm: nav, letters, page, misc, empty, blue, strip); PREVIEW_MEDIA's covers if set
+# PREVIEW_FILM_TOP_SCRIPT (TopFilm: nav, letters, page, misc, empty, blue, strip); PREVIEW_MEDIA's covers if set;
+# PREVIEW_FILM_TOP_LANG (en-XA, ar-XB, ...) and PREVIEW_FILM_TOP_HC=1 (high contrast text)
 if [ -n "${PREVIEW_FILM_TOP:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" \
+		-Dfilm.lang="${PREVIEW_FILM_TOP_LANG:-}" -Dfilm.hc="${PREVIEW_FILM_TOP_HC:-}" \
 		-cp "$out" org.hypnos.launcher.TopFilm "$PREVIEW_FILM_TOP" "${PREVIEW_MEDIA:-}" "${PREVIEW_FILM_TOP_SCRIPT:-nav}"
 fi
 # PREVIEW_STRESS=<dir>: the top screen under stress, one PNG per case (font scales, long names, data, covers, status)

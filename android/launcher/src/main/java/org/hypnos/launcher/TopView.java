@@ -66,6 +66,11 @@ public class TopView extends View {
          * setPage), PILL_HIDE hides the game (the listener stores it and gives the rows again without it)
          */
         default void pageAction(Tile t, int pill) { }
+        /**
+         * The game page opened on t: its cover is drawn w x h px (larger than a card): the listener decodes it for that
+         * size and gives it with setPageCover, or not (the card's picture is drawn instead, scaled up)
+         */
+        default void pageCover(Tile t, int w, int h) { }
     }
 
     /** the game page's pills, in their order; Play and Favourite are the view's own */
@@ -499,7 +504,11 @@ public class TopView extends View {
             // the page's game after a refill (a favourite marked: a new tile, the same game); gone (hidden): closed
             Tile still = null;
             for (int i = 0; r != null && i < r.tiles.size(); i++) if (same(r.tiles.get(i), pageTile)) { still = r.tiles.get(i); break; }
-            if (still != null) { pageTile = still; if (page) pageRows(); }
+            if (still != null) {
+                if (still != pageTile && still.pageImage == null) { still.pageImage = pageTile.pageImage; pageTile.pageImage = null; }	// (its page's cover with it)
+                pageTile = still;
+                if (page) pageRows();
+            }
             else if (page) { pageGone = true; closePage(); }
         }
         hints();
@@ -569,6 +578,10 @@ public class TopView extends View {
         pill = 0;
         pillSel.snap(0);
         pageFacts = listener != null ? listener.page(f) : null;
+        if (listener != null && f.image != null && f.pageImage == null) {
+            int ch = Math.round(PAGE_COVER_H * d.dp);
+            listener.pageCover(f, Math.round(ch * coverAspect(f)), ch);
+        }
         pageRows();
         pageIn.retarget(PAGE_SPAN);
         pageFade.retarget(1);
@@ -587,6 +600,13 @@ public class TopView extends View {
         pageRise.to(1);
         hints();
         a11y();
+        invalidate();
+    }
+
+    /** the game page's cover decoded for its size (Listener.pageCover); kept while the page shows t, let go after */
+    public void setPageCover(Tile t, Bitmap b) {
+        if (t == null || b == null || t != pageTile) return;
+        t.pageImage = b;
         invalidate();
     }
 
@@ -925,7 +945,7 @@ public class TopView extends View {
             heroRise.snap(fade ? 1 : 0);
             heroRise.to(0);
         }
-        float lift = now != null && now.hero2 != null ? 1f : 0f;
+        float lift = sysLiftFor(now);
         if ((animate || fadeHero) && !quick) sysLift.to(lift); else sysLift.snap(lift);
         hints();
         art(now, r != null && r.apps, (animate || fadeHero) && !quick);
@@ -1032,7 +1052,7 @@ public class TopView extends View {
         if (f.heroFor == avail && f.hero != null) return;
         String s = f.title == null ? "" : f.title;
         f.heroFor = avail;
-        f.hero2 = null;
+        f.hero2 = f.hero3 = null;
         d.text.setTypeface(d.medium);
         for (float size : HERO_SIZES) {
             d.text.setTextSize(d.px(size));
@@ -1041,22 +1061,63 @@ public class TopView extends View {
             f.heroSize = size;
             return;
         }
-        f.heroSize = Tokens.HEADLINE_LARGE;
-        d.text.setTextSize(d.px(f.heroSize));
-        balance(s, avail, two);
+        // two lines: the headline sizes, largest first (the M3 way: a step down the type scale, not a squeeze), the
+        // first that holds the whole name; at the smallest, broken as it must be
+        boolean whole = false;
+        for (float size : HERO_SIZES_TWO) {
+            d.text.setTextSize(d.px(size));
+            f.heroSize = size;
+            if (whole = balance(s, avail, two)) break;
+        }
+        // (at the largest font scales the headline sizes come close together and two lines of the smallest may not
+        // hold a long name: three lines then, of headline small or title large, the system line lifted further, before
+        // any cut)
+        if (!whole) for (float size : HERO_SIZES_THREE) {
+            d.text.setTextSize(d.px(size));
+            if (three(s, avail, f)) { f.heroSize = size; return; }
+        }
         f.hero = two[0];
         f.hero2 = two[1];
     }
+
+    /** a name on three lines of the current size, each inside avail, the longest as short as can be; false: none fits */
+    private boolean three(String s, float avail, Tile f) {
+        float score = Float.MAX_VALUE;
+        int bi = -1, bj = -1;
+        for (int i = s.indexOf(' '); i > 0; i = s.indexOf(' ', i + 1)) {
+            float a = d.text.measureText(s, 0, i);
+            if (a > avail) break;
+            for (int j = s.indexOf(' ', i + 1); j > 0; j = s.indexOf(' ', j + 1)) {
+                float b = d.text.measureText(s, i + 1, j), c = d.text.measureText(s, j + 1, s.length());
+                if (b > avail) break;
+                if (c > avail) continue;
+                float sc = Math.max(a, Math.max(b, c));
+                if (sc < score) { score = sc; bi = i; bj = j; }
+            }
+        }
+        if (bi < 0) return false;
+        f.hero = s.substring(0, bi);
+        f.hero2 = s.substring(bi + 1, bj);
+        f.hero3 = s.substring(bj + 1);
+        return true;
+    }
+
+    /** the system line's lift over the hero's name, in 32 dp: two lines 1, three lines (56 dp: clear of the tabs) more */
+    private static float sysLiftFor(Tile f) { return f == null || f.hero2 == null ? 0f : f.hero3 == null ? 1f : 56f / 32f; }
+
+    private static final float[] HERO_SIZES_TWO = { Tokens.HEADLINE_LARGE, Tokens.HEADLINE_MEDIUM, Tokens.HEADLINE_SMALL };
+    private static final float[] HERO_SIZES_THREE = { Tokens.HEADLINE_SMALL, Tokens.TITLE_LARGE };
 
     private final String[] two = new String[2];
 
     /**
      * A name on two lines of about the same length (d.text's size), broken between words, a break after a colon or
      * a dash preferred ("The Legend of Zelda: / The Minish Cap"); a name no break fits is split as Draw.split does.
+     * Returns whether the name is whole (false: split as Draw.split does, cut or broken).
      */
-    private void balance(String s, float avail, String[] out) {
+    private boolean balance(String s, float avail, String[] out) {
         out[1] = null;
-        if (d.text.measureText(s) <= avail) { out[0] = s; return; }	// (one line of the headline size fits)
+        if (d.text.measureText(s) <= avail) { out[0] = s; return true; }	// (one line of the headline size fits)
         int best = -1;
         float score = Float.MAX_VALUE;
         for (int i = s.indexOf(' '); i > 0; i = s.indexOf(' ', i + 1)) {
@@ -1066,9 +1127,10 @@ public class TopView extends View {
             float sc = Math.max(a, b) * (end == ':' || end == '-' ? 0.85f : 1f);
             if (sc < score) { score = sc; best = i; }
         }
-        if (best < 0) { d.split(s, avail, out); return; }
+        if (best < 0) { d.split(s, avail, out); return false; }
         out[0] = s.substring(0, best);
         out[1] = s.substring(best + 1);
+        return true;
     }
 
     /** the dock's hero art follows the focus (see ART): a new app's shape, colour and icon; shown only in the dock */
@@ -1715,7 +1777,8 @@ public class TopView extends View {
                 addNode(N_RESCAN, 0, Nodes.HOST);
             } else {
                 if (f.hero == null) heroLayout(f);
-                heroRight = SIDE * dp + Math.max(d.width(f.hero, f.heroSize, d.medium), f.hero2 == null ? 0f : d.width(f.hero2, f.heroSize, d.medium));
+                heroRight = SIDE * dp + Math.max(d.width(f.hero, f.heroSize, d.medium), Math.max(f.hero2 == null ? 0f : d.width(f.hero2, f.heroSize, d.medium),
+                        f.hero3 == null ? 0f : d.width(f.hero3, f.heroSize, d.medium)));
                 String sys = f.subtitle != null ? f.subtitle : r.apps ? w.pinned : "";
                 heroRight = Math.max(heroRight, SIDE * dp + d.width(sys, Tokens.TITLE_MEDIUM, d.medium) + 60 * dp);
                 addNode(N_HERO, 0, Nodes.HOST);
@@ -2011,6 +2074,8 @@ public class TopView extends View {
     float pageRoom() { return (PAGE_PANEL_H - 24 - PAGE_PILL_H) * d.dp + pageTaller - pageFactsY; }
     /** the empty panel's sentence as laid out (null: not drawn yet) and the room it had */
     String[] emptyLines() { return emptyLines; }
+    /** a word's width at a size (sp) in the medium face, as the hero draws it */
+    float textWidth(String s, float sp) { return d.width(s, sp, d.medium); }
     float emptyRoom() { return emptyFor; }
     /** a text size at this view's font scale (px) */
     float textPx(float sp) { return d.px(sp); }
@@ -2126,7 +2191,7 @@ public class TopView extends View {
         land();
         moving |= flat.step(dt) | held;
         if (error != null && errorIn.target == 0 && !errorIn.moving()) error = null;
-        if (!page && pageTile != null && !pageIn.moving() && !pageFade.moving()) { pageTile = null; pageGone = false; }
+        if (!page && pageTile != null && !pageIn.moving() && !pageFade.moving()) { pageTile.pageImage = null; pageTile = null; pageGone = false; }
         if (loadTile != null) {
             // the loading indicator: a function of the time since it came (it moves for as long as it shows)
             if (loadStart == 0) loadStart = now;
@@ -2482,6 +2547,12 @@ public class TopView extends View {
     private void heroName(Canvas c, Tile f, float x) {
         float dp = d.dp;
         if (f.hero2 == null) { d.label(c, f.hero, x, TITLE_BASE * dp, f.heroSize, d.medium, d.t.onSurface); return; }
+        if (f.hero3 != null) {
+            d.label(c, f.hero, x, (TITLE_BASE - 80) * dp, f.heroSize, d.medium, d.t.onSurface);
+            d.label(c, f.hero2, x, (TITLE_BASE - 40) * dp, f.heroSize, d.medium, d.t.onSurface);
+            d.label(c, f.hero3, x, TITLE_BASE * dp, f.heroSize, d.medium, d.t.onSurface);
+            return;
+        }
         d.label(c, f.hero, x, (TITLE_BASE - 40) * dp, f.heroSize, d.medium, d.t.onSurface);
         d.label(c, f.hero2, x, TITLE_BASE * dp, f.heroSize, d.medium, d.t.onSurface);
     }
@@ -2767,7 +2838,13 @@ public class TopView extends View {
         if (coverHome() && !pageGone) { d.fade = 1f; return; }	// (back in the row: the tile is drawn there)
         d.fade = pageGone ? e : 1f;
         d.lift(c, L, T, R, B, rad, 1f);
-        if (f.image != null) d.cover(c, f, L, T, R, B, rad);
+        if (f.image != null) {
+            // (the page's own decode once it is there: Draw.cover draws the tile's image, so it stands in for it)
+            Bitmap card = f.image;
+            if (f.pageImage != null) f.image = f.pageImage;
+            d.cover(c, f, L, T, R, B, rad);
+            f.image = card;
+        }
         else d.plate(c, f, L, T, R, B, rad, (L + R) / 2, (T + B) / 2, Math.min(R - L, B - T) * 0.3f);
         if (f == loadTile && loadIn.value > 0.01f) {
             // (Play on the page: the indicator is on the cover as it flies home, as it will be on the tile)
