@@ -45,10 +45,15 @@ src=$here/../src/main/java/org/hypnos/launcher
 out=$(mktemp -d "${TMPDIR:-/tmp}/hypnos-launcher-preview.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 trap 'exit 130' INT TERM
-javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') \
+# (the words: R.java made from src/main/res as aapt2 would, and the stand-in Resources reading the same XML: HostXml)
+javac --release 17 -nowarn -d "$out" "$here/preview/shim/android/content/res/HostXml.java"
+java -cp "$out" android.content.res.HostXml "$here/../src/main/res" "$out/gen" "$out"
+javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') "$out/gen/org/hypnos/launcher/R.java" \
 	"$src/TopView.java" "$src/BottomView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
 	"$src/Shapes.java" "$src/Entrance.java" "$src/Systems.java" "$src/GestureView.java" "$src/EdgeGesture.java" "$src/Tray.java" \
-	"$src/Nodes.java" "$src/Covers.java" "$src/Decode.java"
+	"$src/Nodes.java" "$src/Covers.java" "$src/Decode.java" "$src/Lang.java"
+# the words' host support on its own: the real XML, the locale switch, en-XA and ar-XB, plurals (StringsTest)
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.StringsTest
 # the accessibility helper (Nodes) on its own, with a made-up view
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.NodesTest
 # the top screen's node tree in each of its states (TopA11y: docs/gaming-lineage/launcher.md, Accessibility)

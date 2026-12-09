@@ -41,7 +41,8 @@
 
     <application
         android:name=".App"
-        android:label="Home"
+        android:label="@string/app_label"
+        android:supportsRtl="true"
         android:icon="@drawable/icon"
         android:theme="@style/Hypnos"
         android:persistent="true"

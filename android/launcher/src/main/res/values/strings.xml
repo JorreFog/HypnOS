@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HypnosLauncher's words both screens say (docs/gaming-lineage/launcher.md, Languages). Each screen keeps its own in a
+  file of its own, names prefixed with it: strings_top.xml (top_), strings_bottom.xml (bottom_), strings_firstrun.xml
+  (firstrun_). Code resolves them when a view is made and on a configuration change (never in onDraw), and Lang puts
+  them together the locale's way.
+
+  For translators: the launcher is read from a sofa on a 1080p handheld; room is given per string in dp at font
+  scale 1 (it grows with the font scale, and long words are cut with an ellipsis or wrapped where the comment says so).
+  Button names (A, B, L1, SELECT ...) and product names (HypnOS, Thor) are the hardware's and the product's: not
+  translated. Placeholders: %1$s a name, %1$d a count.
+-->
+<resources>
+    <!-- The launcher's name in Settings > Apps and the home app chooser. ~20 characters. -->
+    <string name="app_label">Home</string>
+    <string name="product_name" translatable="false">HypnOS</string>
+    <string name="device_name" translatable="false">Thor</string>
+
+    <!-- The pad's buttons, as printed on the Thor: drawn inside the round button glyphs of the hint bars. -->
+    <string name="button_a" translatable="false">A</string>
+    <string name="button_b" translatable="false">B</string>
+    <string name="button_x" translatable="false">X</string>
+    <string name="button_y" translatable="false">Y</string>
+    <string name="button_l1" translatable="false">L1</string>
+    <string name="button_r1" translatable="false">R1</string>
+    <string name="button_l2" translatable="false">L2</string>
+    <string name="button_r2" translatable="false">R2</string>
+    <string name="button_select" translatable="false">SELECT</string>
+    <string name="button_start" translatable="false">START</string>
+
+    <!-- Hint bar and TalkBack action: what A does on a game or an app that is running (brings it back). One word, ~10 characters. -->
+    <string name="action_resume">Resume</string>
+    <!-- Hint bar and TalkBack action: what A does on a game that isn't running. One word, ~10 characters. -->
+    <string name="action_play">Play</string>
+    <!-- Hint bar and TalkBack action: what A does on an app. One word, ~10 characters. -->
+    <string name="action_open">Open</string>
+    <!-- Hint bar: what B does (goes back a step or closes a sheet). One word, ~10 characters. -->
+    <string name="action_back">Back</string>
+    <!-- Hint bar: what A does in a list of options (picks the focused one). One word, ~10 characters. -->
+    <string name="action_select">Select</string>
+    <!-- Hint bar and buttons: closes a running game or app, or a sheet. One word, ~10 characters. -->
+    <string name="action_close">Close</string>
+    <!-- Buttons: takes a question back without doing anything. One word, ~10 characters. -->
+    <string name="action_cancel">Cancel</string>
+    <!-- Hint bar: what R2 / L2 do (a page of the row or grid further). One word, ~8 characters. -->
+    <string name="action_page">Page</string>
+
+    <!-- A switch's state, said after its name ("Game backdrops, On"). ~6 characters. -->
+    <string name="state_on">On</string>
+    <!-- A switch's state, said after its name ("Game backdrops, Off"). ~6 characters. -->
+    <string name="state_off">Off</string>
+
+    <!-- What the launcher holds: the games tab or the games in a search. One word, ~12 characters. -->
+    <string name="games">Games</string>
+    <!-- The apps: the bottom screen's tab, the hint for SELECT. One word, ~12 characters. -->
+    <string name="apps">Apps</string>
+
+    <!-- TalkBack: how many games a tab or a list holds ("8 games"). -->
+    <plurals name="count_games">
+        <item quantity="one">%1$s game</item>
+        <item quantity="other">%1$s games</item>
+    </plurals>
+    <!-- TalkBack: how many apps a tab or a list holds ("8 apps"). -->
+    <plurals name="count_apps">
+        <item quantity="one">%1$s app</item>
+        <item quantity="other">%1$s apps</item>
+    </plurals>
+</resources>
