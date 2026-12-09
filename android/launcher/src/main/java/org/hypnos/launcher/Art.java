@@ -78,6 +78,7 @@ final class Art {
                 if (dens[0] != 0) { o.inScaled = true; o.inDensity = dens[0]; o.inTargetDensity = dens[1]; }
                 o.inPreferredConfig = Bitmap.Config.ARGB_8888;
                 b = BitmapFactory.decodeFile(f.getPath(), o);
+                b = fill(b, w, h);
             } catch (RuntimeException | OutOfMemoryError e) { b = null; }
             if (b != null) covers.put(key, b);
             final Bitmap fb = b;
@@ -98,6 +99,18 @@ final class Art {
 
     /** the decoded covers let go (the system asks for memory: HomeActivity.trimMemory); cards keep what they hold */
     static void trim() { covers.evictAll(); }
+    /**
+     * b scaled down to the least that still fills w x h (its shape kept), when the power-of-two sampling left it over
+     * half as large again (up to 4x the bytes a cover needs); else b itself
+     */
+    static Bitmap fill(Bitmap b, int w, int h) {
+        if (b == null || w <= 0 || h <= 0) return b;
+        float k = Math.max(w / (float) b.getWidth(), h / (float) b.getHeight());
+        if (k * k > 1 / 1.5f) return b;
+        Bitmap s = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * k)), Math.max(1, Math.round(b.getHeight() * k)), true);
+        if (s != b) b.recycle();
+        return s;
+    }
 
     interface Got { void got(Bitmap b); }
 

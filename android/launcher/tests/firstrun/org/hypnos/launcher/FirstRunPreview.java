@@ -83,7 +83,9 @@ public final class FirstRunPreview {
         final FirstRun m;
         final FirstRunView v;
         Scene(Tokens tk) { this(tk, 0); }
-        Scene(Tokens tk, int page) {
+        Scene(Tokens tk, int page) { this(tk, page, 1f); }
+        /** fs: the system's font scale the view lays out for */
+        Scene(Tokens tk, int page, float fs) {
             m = new FirstRun(host, page);
             host.m = m;
             String[] tags = { "ca-ES", "cs-CZ", "da-DK", "de-DE", "en-AU", "en-GB", "en-US", "es-ES", "es-US", "fr-CA", "fr-FR", "it-IT",
@@ -109,7 +111,7 @@ public final class FirstRunPreview {
             m.wifi(false, "");
             m.card(FirstRun.CARD_PLAIN, "SD card", "128 GB", "", true);
             m.guideAvailable(true);
-            v = new FirstRunView(new Context(), tk, DP, m);
+            v = new FirstRunView(new Context(), tk, DP, fs, m);
             v.hostLayout(W, H);
             v.changed();
         }
@@ -568,6 +570,150 @@ public final class FirstRunPreview {
         System.out.println(frameNo + " frames in " + dir);
     }
 
+    // ---- robustness: the system's font scale, long names --------------------------------------------------------------
+    static final float[] SCALES = { 0.85f, 1f, 1.3f, 2f };
+    static final String LONG_SSID = "The-Neighbours-Extremely-Long-Wi-Fi-Name", GERMAN_SSID = "Donaudampfschifffahrtsgesellschaft",
+            EMOJI_SSID = "\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C\uD83C\uDF4C home";
+
+    /** a page (Wi-Fi with long names, one of them joined; the card with a long name) at a font scale, drawn with every word logged */
+    static List<Canvas.Logged> page(int page, float fs, String dir) throws Exception {
+        Scene s = new Scene(tokens(null), page, fs);
+        if (page == FirstRun.WIFI) {
+            s.host.wifiOn = true;
+            s.m.wifi(true, LONG_SSID);
+            s.m.networks(new String[] { LONG_SSID, GERMAN_SSID, EMOJI_SSID, "Canopy 5G" }, new String[] { "psk", "psk", "open", "sae" }, new int[] { 4, 3, 2, 1 });
+            s.v.changed();
+        }
+        if (page == FirstRun.STORAGE) { s.m.card(FirstRun.CARD_READY, "A card with a very long name for its volume label", "1 TB", "A card with a very long name > roms", true); s.v.changed(); }
+        s.settle();
+        BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        Canvas c = new Canvas(g, W, H);
+        c.log = new ArrayList<>();
+        s.frame(c);
+        g.dispose();
+        if (dir != null) javax.imageio.ImageIO.write(img, "png", new File(dir, "firstrun-" + page + "-" + fs + ".png"));
+        return c.log;
+    }
+
+    static boolean whole(String t) {
+        for (int i = 0; i < t.length(); i++) {
+            char ch = t.charAt(i);
+            if (Character.isHighSurrogate(ch) && (i + 1 >= t.length() || !Character.isLowSurrogate(t.charAt(i + 1)))) return false;
+            if (Character.isLowSurrogate(ch) && (i == 0 || !Character.isHighSurrogate(t.charAt(i - 1)))) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Every page at 0.85, 1, 1.3 and 2.0 with long network and card names: no words over words, all on the screen and
+     * of whole characters, the page's words left of the rows' container; dir: each as a PNG there too
+     */
+    static void robust(String dir) throws Exception {
+        if (dir != null) new File(dir).mkdirs();
+        for (float fs : SCALES)
+            for (int p = 0; p <= FirstRun.DONE; p++) {
+                List<Canvas.Logged> log = page(p, fs, dir);
+                List<Canvas.Logged> words = new ArrayList<>();
+                float g = Math.max(0f, Math.min(1f, fs - 1f)), listL = (FirstRunView.MARGIN + FirstRunView.LEFT_W + 128 * g + 32) * DP;
+                int over = 0, off = 0, cut = 0, across = 0;
+                String first = null;
+                for (Canvas.Logged l : log) {
+                    if (l.text == null || l.alpha < 0.3f) continue;
+                    // (rows scrolled out of the container are clipped there: only words whose ink is in it)
+                    if (l.box.getMinX() >= listL && (l.box.getMaxY() < FirstRunView.MARGIN * DP || l.box.getMinY() > H - (FirstRunView.FOOT + 16 + 16 * g) * DP)) continue;
+                    words.add(l);
+                }
+                for (int i = 0; i < words.size(); i++) {
+                    java.awt.geom.Rectangle2D b = words.get(i).box;
+                    String t = words.get(i).text;
+                    if (b.getMinX() < 0 || b.getMaxX() > W || b.getMinY() < 0 || b.getMaxY() > H) { off++; if (first == null) first = "off: " + t; }
+                    if (!whole(t)) { cut++; if (first == null) first = "cut: " + t; }
+                    if (b.getMinX() < listL - 32 * DP && b.getMaxX() > listL) { across++; if (first == null) first = "into the rows: " + t; }
+                    for (int k = i + 1; k < words.size(); k++) {
+                        java.awt.geom.Rectangle2D o = words.get(k).box;
+                        if (b.getMaxX() - 1.5 > o.getMinX() && o.getMaxX() - 1.5 > b.getMinX() && b.getMaxY() - 1.5 > o.getMinY() && o.getMaxY() - 1.5 > b.getMinY()) {
+                            over++;
+                            if (first == null) first = "\"" + t + "\" over \"" + words.get(k).text + "\"";
+                        }
+                    }
+                }
+                check(over + off + cut + across == 0, "first run page " + p + " at font scale " + fs + ": " + words.size() + " words, " + over + " over others, "
+                        + off + " off the screen, " + cut + " cut mid-character, " + across + " into the rows" + (first != null ? " (" + first + ")" : ""));
+            }
+        // the system's font scale is honoured: the foot's words are twice as tall at 2.0
+        double[] tall = new double[2];
+        for (int i = 0; i < 2; i++) for (Canvas.Logged l : page(0, i == 0 ? 1f : 2f, null)) if ("Choose".equals(l.text)) tall[i] = l.box.getHeight();
+        check(tall[0] > 0 && tall[1] > 1.8 * tall[0], "font scale 2.0: the foot's words " + Math.round(tall[1]) + " px tall, at 1.0 " + Math.round(tall[0]));
+        System.out.println("first run robustness: " + run + " checks, " + failed + " failed");
+        if (failed > 0) System.exit(1);
+    }
+
+    /**
+     * The first run as TalkBack sees it: each page's node tree at font scale 1 and 2 (NodeCheck: roles, words, parents,
+     * bounds, 48 dp targets), the rows' roles and states (a switch, a choice), TalkBack's focus and the pad's in step,
+     * a click doing what A does, Skip and Back. dir: each page's tree as text and a render with the nodes outlined.
+     */
+    static void a11y(String dir) throws Exception {
+        android.view.accessibility.AccessibilityManager.enabled = true;
+        android.view.accessibility.AccessibilityManager.touchExploration = true;
+        int before = failed;
+        for (float fs : new float[] { 1f, 2f })
+            for (int p = 0; p <= FirstRun.DONE; p++) {
+                Scene sc = new Scene(tokens(null), p, fs);
+                sc.settle();
+                sc.frame(new Canvas(null, 0, 0));
+                for (String b : NodeCheck.problems("first run page " + p + " @" + fs, sc.v)) check(false, b);
+                for (String b : NodeCheck.small("first run page " + p + " @" + fs, sc.v, (int) (48 * DP))) check(false, b);
+                if (dir != null && fs == 1f) {
+                    new File(dir).mkdirs();
+                    java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(W, H, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                    java.awt.Graphics2D g = img.createGraphics();
+                    SystemClock.now += 8_333_333L;
+                    sc.v.hostDraw(new Canvas(g, W, H));
+                    g.dispose();
+                    NodeCheck.outline(img, sc.v, 0, 0);
+                    javax.imageio.ImageIO.write(img, "png", new File(dir, "a11y-firstrun-" + p + ".png"));
+                    java.nio.file.Files.writeString(new File(dir, "a11y-firstrun-" + p + ".txt").toPath(), NodeCheck.dump(sc.v));
+                }
+            }
+        // the Wi-Fi page: its switch says on or off; a click on it does what A does there
+        Scene sc = new Scene(tokens(null), FirstRun.WIFI, 1f);
+        sc.settle();
+        sc.frame(new Canvas(null, 0, 0));
+        android.view.accessibility.AccessibilityNodeInfo sw = null, title = null, skip = null;
+        for (android.view.accessibility.AccessibilityNodeInfo i : NodeCheck.tree(sc.v)) {
+            if (i.hostVirtualId < 0) continue;
+            if (sw == null && "Switch".equals(NodeCheck.role(i))) sw = i;
+            if (title == null && i.isHeading()) title = i;
+            if ("Skip".equals(NodeCheck.label(i))) skip = i;
+        }
+        check(sw != null && sw.isCheckable() && !sw.isChecked(), "first run a11y: Wi-Fi's switch, off");
+        check(title != null && "Wi-Fi".equals(NodeCheck.label(title)) && String.valueOf(title.getStateDescription()).startsWith("Step 2 of"), "first run a11y: the title a heading, with its step");
+        boolean clicked = sw != null && sc.v.nodes().performAction(sw.hostVirtualId, android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null);
+        check(clicked && sc.host.wifiOn, "first run a11y: a click on the switch turns Wi-Fi on");
+        // TalkBack to the time zone page's sixth row: the pad's focus follows; the pad moves: TalkBack's goes with it
+        sc = new Scene(tokens(null), FirstRun.TIMEZONE, 1f);
+        sc.settle();
+        sc.frame(new Canvas(null, 0, 0));
+        int row = -1, want = sc.m.focus() - 2;
+        for (android.view.accessibility.AccessibilityNodeInfo i : NodeCheck.tree(sc.v))
+            if (i.isVisibleToUser() && i.getCollectionItemInfo() != null && i.getCollectionItemInfo().getRowIndex() == want) row = i.hostVirtualId;
+        sc.v.nodes().performAction(row, android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        check(row >= 0 && sc.m.focus() == want, "first run a11y: TalkBack on a row moves the pad's focus there (" + sc.m.focus() + ")");
+        sc.key(KeyEvent.KEYCODE_DPAD_DOWN);
+        android.view.accessibility.AccessibilityNodeInfo a = sc.v.nodes().findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+        check(a != null && a.getCollectionItemInfo() != null && a.getCollectionItemInfo().getRowIndex() == want + 1, "first run a11y: the pad moves, TalkBack's focus goes with it");
+        int page = sc.m.page();
+        if (skip == null) check(false, "first run a11y: Skip is a node");
+        for (android.view.accessibility.AccessibilityNodeInfo i : NodeCheck.tree(sc.v))
+            if ("Skip".equals(NodeCheck.label(i))) sc.v.nodes().performAction(i.hostVirtualId, android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null);
+        check(sc.m.page() == page + 1, "first run a11y: Skip's click goes on");
+        android.view.accessibility.AccessibilityManager.enabled = false;
+        android.view.accessibility.AccessibilityManager.touchExploration = false;
+        System.out.println("first run a11y: " + (failed == before ? "all passed" : (failed - before) + " failed"));
+    }
+
     public static void main(String[] a) throws Exception {
         String mode = a.length > 0 ? a[0] : "checks";
         if (mode.equals("checks")) checks();
@@ -575,6 +721,8 @@ public final class FirstRunPreview {
         else if (mode.equals("render")) render(a[1]);
         else if (mode.equals("film")) film(a[1]);
         else if (mode.equals("film-states")) filmStates(a[1]);
+        else if (mode.equals("robust")) robust(a.length > 1 ? a[1] : null);
+        else if (mode.equals("a11y")) { a11y(a.length > 1 ? a[1] : null); if (failed > 0) System.exit(1); }
         else alloc(mode.equals("control"));
     }
 }

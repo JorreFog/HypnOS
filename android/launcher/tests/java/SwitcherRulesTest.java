@@ -20,6 +20,8 @@ public final class SwitcherRulesTest {
     public static void main(String[] a) {
         Locale.setDefault(Locale.US);
         lru();
+        lruBytes();
+        poll();
         hide();
         order();
         started();
@@ -48,6 +50,37 @@ public final class SwitcherRulesTest {
         boolean threw = false;
         try { new Lru<String, String>(0); } catch (IllegalArgumentException e) { threw = true; }
         check(threw, "lru max < 1 refused");
+    }
+
+    static void lruBytes() {
+        Lru<String, byte[]> l = new Lru<>(100, 1000, b -> b.length);
+        l.put("a", new byte[400]); l.put("b", new byte[400]);
+        check(l.weight() == 800 && l.size() == 2, "lru weighs its values");
+        l.put("c", new byte[400]);
+        check(l.get("a") == null && l.weight() == 800, "lru drops the eldest past its weight");
+        l.put("b", new byte[100]);
+        check(l.weight() == 500, "lru a value replaced is weighed again");
+        l.put("huge", new byte[5000]);
+        check(l.size() == 1 && l.get("huge") != null, "lru keeps one entry heavier than the bound");
+        l.remove("huge");
+        check(l.weight() == 0, "lru remove unweighs");
+    }
+
+    /** the Running tab's poll left alone for an hour: a few wakeups, then none (it was every 3 s: 1200) */
+    static void poll() {
+        check(TaskRules.pollDelay(0, 0) == 3000, "poll 3 s after a change");
+        check(TaskRules.pollDelay(1, 0) == 6000 && TaskRules.pollDelay(3, 0) == 24000, "poll doubles while nothing changes");
+        check(TaskRules.pollDelay(9, 0) == 30000 && TaskRules.pollDelay(400, 0) == 30000, "poll 30 s at most");
+        check(TaskRules.pollDelay(0, TaskRules.POLL_IDLE) == -1, "no poll 5 minutes after the last input");
+        long t = 0; int wakes = 0, quiet = 0;
+        for (;;) {
+            long d = TaskRules.pollDelay(quiet, t);
+            if (d < 0 || t + d > 3600_000) break;
+            t += d; wakes++; quiet++;
+        }
+        System.out.println("poll: an idle hour wakes " + wakes + " times, the last at " + t / 1000 + " s (every 3 s: 1200)");
+        check(wakes <= 15, "poll an idle hour: at most 15 wakeups (" + wakes + ")");
+        check(t <= TaskRules.POLL_IDLE + TaskRules.POLL_MAX, "poll none after the idle time");
     }
 
     static void hide() {

@@ -96,6 +96,16 @@ app compiled against the SDK. `PREVIEW_OUT=<dir>` renders each page and state (`
 the pages walked through at 60 fps. Host renders of the real `onDraw` with made-up networks and a made-up card; not
 device screenshots.
 
+Round 3: the pages honour the system's font scale (the rows, the foot and the left column grow; the title at most
+1.35x; a long network or card name gives way to the row's label, a value cut to a few letters is dropped);
+`FirstRunPreview robust` checks every page at 0.85, 1, 1.3 and 2 with long names (21 checks). Each page is an
+`AccessibilityNodeProvider`: its title (a heading, "Step n of 5"), its words, the list of its rows in view
+(switches, choices and actions, their values as state; a time zone list of 489 is the dozen rows in view, not 489
+nodes), Back and Skip; the pad's focus and TalkBack's in step and a ring of its own where they differ.
+`FirstRunPreview a11y` checks the trees at font scale 1 and 2, 48 dp targets, the switch's click, the focus, Skip;
+`PREVIEW_A11Y=<dir>` writes each page's tree and an outlined render. The Wi-Fi and storage pages poll every 1.5 s
+while they are in front (Wi-Fi's networks, the card); the other pages do not poll.
+
 ## Not checked on a device
 
 Everything here was compiled against the public SDK and run on a PC; none of it has run on a Thor.

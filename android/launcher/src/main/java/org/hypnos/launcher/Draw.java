@@ -20,6 +20,8 @@ import android.graphics.Typeface;
 final class Draw {
     final Tokens t;
     final float dp, sp;
+    /** a button glyph's dp in the hints (24 of them high): grows with the font scale (sp) unless a view fixes it */
+    float glyph;
     private final float density, fontScale;
     final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
             text = new Paint(Paint.ANTI_ALIAS_FLAG), image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -50,6 +52,7 @@ final class Draw {
         this.t = t;
         dp = density;
         sp = density * fontScale;
+        glyph = sp;
         this.density = density;
         this.fontScale = fontScale;
         line.setStyle(Paint.Style.STROKE);
@@ -369,17 +372,28 @@ final class Draw {
 
     private final String[] twoLines = new String[2];
 
-    /** n moved back off the middle of a character (a surrogate pair: an emoji, a rare CJK character) */
+    /** n moved back off the middle of a character (Draw.whole: surrogate pairs, joiners, combining marks) */
     static int safe(String s, int n) {
-        if (n > 0 && n < s.length() && Character.isLowSurrogate(s.charAt(n)) && Character.isHighSurrogate(s.charAt(n - 1))) return n - 1;
-        return n;
+        return whole(s, n);
     }
 
     String cut(String s, float width) {
         if (s == null) return "";
         if (text.measureText(s) <= width) return s;
-        int n = safe(s, text.breakText(s, true, width - text.measureText("…"), null));
+        int n = whole(s, text.breakText(s, true, width - text.measureText("…"), null));
         return s.substring(0, Math.max(0, n)).trim() + "…";
+    }
+
+    /**
+     * n, or less, so that s cut at n ends on a whole character: never between the two halves of a surrogate pair
+     * (an emoji, a CJK extension character) or before a combining mark (an accent typed as its own code point)
+     */
+    static int whole(String s, int n) {
+        n = Math.max(0, Math.min(n, s.length()));
+        while (n > 0 && n < s.length() && (Character.isLowSurrogate(s.charAt(n)) || Character.getType(s.charAt(n)) == Character.NON_SPACING_MARK
+                || s.charAt(n) == '\u200D' || Character.getType(s.charAt(n)) == Character.ENCLOSING_MARK
+                || (s.charAt(n) >= '\uFE00' && s.charAt(n) <= '\uFE0F'))) n--;
+        return n;
     }
 
     void label(Canvas c, String s, float x, float baseline, float size, Typeface tf, int color) {
@@ -434,7 +448,7 @@ final class Draw {
         float tw = width(name, Tokens.LABEL_MEDIUM, medium);
         float w = name.length() > 1 ? tw + 14 * dp : h;
         round(c, x, cy - h / 2, x + w, cy + h / 2, Tokens.PILL, bg);
-        label(c, name, x + (w - tw) / 2, cy + 4.3f * dp, Tokens.LABEL_MEDIUM, medium, fg);
+        label(c, name, x + (w - tw) / 2, cy + 4.3f * sp, Tokens.LABEL_MEDIUM, medium, fg);
         return w;
     }
 
@@ -549,9 +563,9 @@ final class Draw {
 
     /** a button hint: the button's glyph (in primary for what A does) and what it does; returns its width */
     float hint(Canvas c, String name, String what, float x, float cy, boolean primary) {
-        float w = button(c, name, x, cy, 24 * dp, primary ? t.primary : t.surfaceContainerHighest, primary ? t.onPrimary : t.onSurface);
+        float w = button(c, name, x, cy, 24 * glyph, primary ? t.primary : t.surfaceContainerHighest, primary ? t.onPrimary : t.onSurface);
         if (what.isEmpty()) return w;
-        label(c, what, x + w + 8 * dp, cy + 5 * dp, Tokens.LABEL_LARGE, medium, t.onSurface);
+        label(c, what, x + w + 8 * dp, cy + 5 * sp, Tokens.LABEL_LARGE, medium, t.onSurface);
         return w + 8 * dp + width(what, Tokens.LABEL_LARGE, medium);
     }
 
@@ -560,7 +574,7 @@ final class Draw {
      * word; returns its width
      */
     float updown(Canvas c, String what, float x, float cy) {
-        float h = 24 * dp, mx = x + h / 2, a = 4.5f * dp, gap = 2.5f * dp;
+        float h = 24 * glyph, mx = x + h / 2, a = 4.5f * glyph, gap = 2.5f * glyph;
         round(c, x, cy - h / 2, x + h, cy + h / 2, Tokens.PILL, t.surfaceContainerHighest);
         line.setColor(f(t.onSurface));
         line.setStrokeWidth(1.8f * dp);
@@ -568,14 +582,14 @@ final class Draw {
         c.drawLine(mx, cy - gap - a, mx + a, cy - gap, line);
         c.drawLine(mx - a, cy + gap, mx, cy + gap + a, line);
         c.drawLine(mx, cy + gap + a, mx + a, cy + gap, line);
-        label(c, what, x + h + 8 * dp, cy + 5 * dp, Tokens.LABEL_LARGE, medium, t.onSurface);
+        label(c, what, x + h + 8 * dp, cy + 5 * sp, Tokens.LABEL_LARGE, medium, t.onSurface);
         return updownWidth(what);
     }
 
-    float updownWidth(String what) { return 24 * dp + 8 * dp + width(what, Tokens.LABEL_LARGE, medium); }
+    float updownWidth(String what) { return 24 * glyph + 8 * dp + width(what, Tokens.LABEL_LARGE, medium); }
 
     float hintWidth(String name, String what) {
-        float w = name.length() > 1 ? width(name, Tokens.LABEL_MEDIUM, medium) + 14 * dp : 24 * dp;
+        float w = name.length() > 1 ? width(name, Tokens.LABEL_MEDIUM, medium) + 14 * dp : 24 * glyph;
         return what.isEmpty() ? w : w + 8 * dp + width(what, Tokens.LABEL_LARGE, medium);
     }
 
@@ -853,7 +867,7 @@ final class Draw {
         out[1] = null;
         if (s == null) s = "";
         if (text.measureText(s) <= width) { out[0] = s; return; }
-        int n = Math.max(1, text.breakText(s, true, width, null));
+        int n = Math.max(Character.charCount(s.codePointAt(0)), whole(s, text.breakText(s, true, width, null)));
         int space = s.lastIndexOf(' ', n);
         if (space > 0) {
             out[0] = s.substring(0, space).trim();
@@ -861,9 +875,9 @@ final class Draw {
             return;
         }
         // (a word longer than the line: broken with a hyphen, never in the middle of a character)
-        int at = safe(s, Math.max(1, text.breakText(s, true, width - text.measureText("-"), null)));
-        out[0] = s.substring(0, Math.max(1, at)) + "-";
-        out[1] = cut(s.substring(Math.max(1, at)), width);
+        int at = Math.max(Character.charCount(s.codePointAt(0)), safe(s, text.breakText(s, true, width - text.measureText("-"), null)));
+        out[0] = s.substring(0, at) + "-";
+        out[1] = cut(s.substring(at), width);
     }
 
     static int withAlpha(int color, float a) {

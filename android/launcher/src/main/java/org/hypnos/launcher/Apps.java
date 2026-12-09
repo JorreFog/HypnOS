@@ -44,7 +44,9 @@ import java.util.List;
  */
 final class Apps {
     private static final String TAG = "HypnosApps";
-    private static final int ICON_CACHE = 160;		// (the drawer's pages and the dock; ~160 x 192^2 x 4 B ~ 23 MB worst case)
+    private static final int ICON_CACHE = 160;		// (the drawer's window and the dock, a few pages back)
+    /** the icons kept at most, in bytes: 4 MB, 64 drawer icons at 128 px (the bottom screen holds its window, about 49) */
+    static final long ICON_BYTES = 4L << 20;
     /** a legacy (non-adaptive) icon sits this far inside the 108-unit foreground layer on each side (fits the 66-unit safe zone) */
     private static final float LEGACY_INSET = 0.2f;
 
@@ -55,7 +57,7 @@ final class Apps {
     private static List<Entry> entries;			// (null: rebuild at the next list())
     private static List<Entry> last;			// (the list before it was dropped: shown until the new one is made)
     private static boolean warming;
-    private static final Lru<String, Icon> icons = new Lru<>(ICON_CACHE);
+    private static final Lru<String, Icon> icons = new Lru<>(ICON_CACHE, ICON_BYTES, i -> i.bitmap.getByteCount());
     /**
      * bumped (holding icons) each time icons are dropped: a render begun before is returned but not kept, since it may
      * be the icon of the app as it was before an update

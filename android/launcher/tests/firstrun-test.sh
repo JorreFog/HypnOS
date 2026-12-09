@@ -5,6 +5,7 @@
 #   - FirstRunView, compiled as it is against the Java2D stand-ins (tests/preview/shim) and driven with the pad and by
 #     touch (FirstRunPreview checks); onDraw allocates 0 bytes per frame and asks for no frame once settled (alloc,
 #     under -Xint, with a control run that proves the count isn't blind); every text and surface pair 4.5:1 or more;
+#   - FirstRunPreview robust: the pages at font scale 0.85 to 2.0 with long names, no words over words or off the screen;
 #   - with ANDROID_JAR=<platforms/android-NN/android.jar>: FirstRunActivity and what it uses compile against that SDK;
 #   - with PREVIEW_OUT=<dir>: firstrun-r3-*.png there, at the top screen's size (FONT_REGULAR, FONT_MEDIUM name the
 #     fonts; default Roboto from Debian's fonts-roboto-unhinted if installed);
@@ -30,6 +31,15 @@ java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPrevie
 java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview alloc
 java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview control
 java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview contrast
+roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
+[ -f "$roboto/Roboto-Regular.ttf" ] || roboto=
+# every page at font scale 0.85, 1, 1.3 and 2.0 with long network and card names: no words over words, off the screen,
+# cut mid-character or into the rows (PREVIEW_ROBUST=<dir>: each as a PNG there)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview robust ${PREVIEW_ROBUST:-}
+# the pages as TalkBack sees them (FirstRunPreview a11y; PREVIEW_A11Y=<dir>: each page's tree and outlined render)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview a11y ${PREVIEW_A11Y:-}
 if [ -n "${ANDROID_JAR:-}" ]; then
 	mkdir -p "$out/app" "$out/gen/org/hypnos/launcher"
 	printf 'package org.hypnos.launcher;\npublic final class R { public static final class drawable { public static final int icon = 0; } public static final class style { public static final int Hypnos = 0; } }\n' \

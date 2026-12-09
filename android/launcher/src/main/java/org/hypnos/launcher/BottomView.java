@@ -3,10 +3,13 @@ package org.hypnos.launcher;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeProvider;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +38,11 @@ public class BottomView extends View {
         void tabChanged(int tab);
         /** A (or a tap) on a game the search found: it starts on the top screen */
         default void openGame(Tile t) { }
+        /**
+         * the Apps grid's window moved: shownApps() from first, count of them, are on screen or about to be (the grid's
+         * scroll target, a row before and after). Called from onDraw: post any work.
+         */
+        default void appsShown(int first, int count) { }
     }
 
     public static final int APPS = 0, RUNNING = 1;
@@ -131,9 +139,19 @@ public class BottomView extends View {
     /** a new or going item's size at the reflow's start: it grows from (or shrinks to) this */
     private static final float REFLOW_SCALE = 0.8f;
 
-    public BottomView(Context c, Tokens t, float density) {
+    public BottomView(Context c, Tokens t, float density) { this(c, t, density, 1f); }
+
+    /** fontScale: the system's (Configuration.fontScale): the words grow with it, and the rows that hold them */
+    public BottomView(Context c, Tokens t, float density, float fontScale) {
         super(c);
-        d = new Draw(t, density, 1f);
+        fs = Math.max(0.5f, fontScale);
+        metrics();
+        d = new Draw(t, density, fs);
+        nodes = new Nodes(this, nodeHost);
+        a11yRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+        a11yRing.setStyle(Paint.Style.STROKE);
+        a11yRing.setStrokeWidth(Tokens.FOCUS_OUTLINE * density);
+        a11yRing.setColor(t.onSurface);
         fade = Draw.gradient(0, 1, new int[] { Draw.withAlpha(t.surfaceContainerLowest, 0f), t.surfaceContainerLowest }, new float[] { 0f, 1f });
         setFocusable(true);
         setFocusableInTouchMode(true);
@@ -287,8 +305,12 @@ public class BottomView extends View {
     float gridBottom() { return GRID_TOP * d.dp + gridView(); }
 
     public void setStatus(String time, int battery, boolean charging, int wifi) {
+        // (the battery's broadcast comes for its voltage and temperature too: nothing drawn changed, no frame)
+        if (battery == this.battery && charging == this.charging && wifi == this.wifi && java.util.Objects.equals(time, this.time)) return;
         this.time = time; this.battery = battery; this.charging = charging; this.wifi = wifi;
         pct = battery >= 0 ? battery + "%" : "";
+        status = null;
+        nodes.changed();
         invalidate();
     }
 
@@ -327,6 +349,7 @@ public class BottomView extends View {
 
     /** the apps the search keeps; animate: the ones that stay move, the rest fade (a search typed, not a reload) */
     private void filter(Tile was, boolean animate) {
+        windowFirst = -1;
         String q = query.trim().toLowerCase(Locale.ROOT);
         animate &= tab == APPS && ringPlaced && getWidth() > 0;
         int cols = getWidth() > 0 ? cols() : 1;
@@ -441,19 +464,315 @@ public class BottomView extends View {
     // ---- geometry (dp) -------------------------------------------------------------------------------------------
     // (on the 8dp grid. Running: the large card, the "Also running" line with Close all at its end, then the small
     // cards: 8 around a picture, the picture, a foot with the name and the close button)
-    private static final float SIDE = 24, TABS_TOP = 54, TABS_H = 40, SEARCH_TOP = 112, SEARCH_H = 52,
-            GRID_TOP = 200, CELL_H = 112, ICON = 64, GAME_W = 48, NOW_TOP = 118, NOW_H = 204, ALSO_BASE = 356, RUN_TOP = 370,
+    private static final float SIDE = 24, TABS_TOP = 54, ICON = 64, GAME_W = 48, NOW_H0 = 204,
             // (a small card: three and a part of the fourth across the screen, so the row reads as one that goes on)
-            RUN_W = 164,
-            RUN_THUMB = 76, RUN_FOOT = 38, RUN_H = 8 + RUN_THUMB + RUN_FOOT, CLEAR_H = 32, NOW_SCALE = 1.02f,
-            FOOT = 44;	// (FOOT: the line of button hints at the bottom)
+            RUN_W = 164, NOW_SCALE = 1.02f;
+
+
+    // ---- accessibility: what TalkBack, Switch Access and Select to Speak see (Nodes) -------------------------------
+    // The screen as virtual nodes, worked out from what it shows (no list kept): the tabs (a tab strip), the status;
+    // the Apps tab's search field, its grid (a grid: rows and columns of everything it holds, scrolled by L2 and R2)
+    // and the items in its view (a game the search found, an app), or why it is empty; the Running tab's large card,
+    // "Also running" (a row of the small cards in view) and Close all, or "Nothing running"; then the foot's words.
+    // Ids by position: the grid's and the row's items from the first in view (the scroll's target: they hold still
+    // while it moves). Bounds as drawn (the scroll as it is now), at least 48 dp. The pad's focus is the item, tab,
+    // field or button it is on; TalkBack's follows it, and the reverse.
+    private final Nodes nodes;
+    private final Paint a11yRing;
+    private static final int N_STRIP = 0, N_TAB_APPS = 1, N_TAB_RUNNING = 2, N_STATUS = 3, N_FIRST = 4;
+    private final Rect nodeR = new Rect();
+    private String status;
+    private final Runnable a11yLater = this::a11y;
+
+    @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() { return nodes; }
+
+    @Override public boolean dispatchHoverEvent(MotionEvent e) { return nodes.hover(e) || super.dispatchHoverEvent(e); }
+
+    /** the accessibility helper (the checks read the tree through it) */
+    Nodes nodes() { return nodes; }
+
+    /** what the screen shows or where the focus is changed: told (outside onDraw) */
+    private void a11y() {
+        nodes.padMoved();
+        nodes.changed();
+        nodes.pane(tab == APPS ? "Apps" : "Running");
+    }
+
+    /** the Apps grid's items in view: the first (an index into shown) and how many (by the scroll's target) */
+    private int gridFirst() { return Math.max(0, (int) (scroll.target / (CELL_H * d.dp))) * cols(); }
+    private int gridCount() {
+        int rows = (int) Math.ceil(gridView() / (CELL_H * d.dp)) + 1;
+        return Math.max(0, Math.min(shown.size() - gridFirst(), rows * cols()));
+    }
+    /** the small cards in view: the first (an index into running, 1 or more) and how many */
+    private int rowFirst() { return 1 + Math.max(0, (int) (runScroll.target / ((RUN_W + 16) * d.dp))); }
+    private int rowCount() {
+        float pitch = (RUN_W + 16) * d.dp;
+        int last = 1 + (int) ((runScroll.target + getWidth() - 2 * SIDE * d.dp) / pitch);
+        return Math.max(0, Math.min(running.size() - 1, last) - rowFirst() + 1);
+    }
+
+    // the nodes after N_FIRST, by tab: Apps: the field, the grid (or the empty words), its items, the foot; Running:
+    // the large card, the row and its cards, Close all (or the empty words), the foot
+    private int nSearch() { return tab == APPS ? N_FIRST : -1; }
+    private int nGrid() { return tab == APPS ? N_FIRST + 1 : -1; }
+    private int nLarge() { return tab == RUNNING && !running.isEmpty() ? N_FIRST : -1; }
+    private int nRow() { return tab == RUNNING && running.size() > 1 ? N_FIRST + 1 : -1; }
+    private int nItems() { return tab == APPS ? N_FIRST + 2 : N_FIRST + 2; }
+    private int itemsCount() { return tab == APPS ? (shown.isEmpty() ? 0 : gridCount()) : running.size() > 1 ? rowCount() : 0; }
+    private int nClear() { return tab == RUNNING && !running.isEmpty() ? nItems() + itemsCount() : -1; }
+    private int nEmpty() { return (tab == APPS && shown.isEmpty()) ? N_FIRST + 1 : (tab == RUNNING && running.isEmpty()) ? N_FIRST : -1; }
+    private int nFoot() {
+        if (tab == APPS) return nItems() + itemsCount();
+        return running.isEmpty() ? N_FIRST + 1 : nClear() + 1;
+    }
+
+    /** item id's index in its list (shown or running), or -1 */
+    private int itemOf(int id) {
+        int k = id - nItems();
+        if (k < 0 || k >= itemsCount() || (tab == RUNNING && running.size() < 2)) return -1;
+        return tab == APPS ? gridFirst() + k : rowFirst() + k;
+    }
+
+    private String statusWords() {
+        if (status != null) return status;
+        StringBuilder b = new StringBuilder(time == null ? "" : time);
+        if (battery >= 0) b.append(", battery ").append(battery).append('%').append(charging ? ", charging" : "");
+        if (wifi == 0) b.append(", no Wi-Fi"); else if (wifi > 0) b.append(", Wi-Fi ").append(wifi).append(" of 4");
+        return status = b.toString();
+    }
+
+    private String footWords() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < hintCount; i++) b.append(i > 0 ? ", " : "").append(hintButton[i]).append(' ').append(hintWord[i]);
+        if (pageHint) b.append(", L2 R2 Page");
+        return b.append(hintCount > 0 ? ", " : "").append("SELECT Games").toString();
+    }
+
+    private void nodeBounds(int id, Rect r) {
+        float dp = d.dp, W = getWidth();
+        int min = Math.round(48 * dp);
+        if (id == N_STRIP) r.set(Math.round(tabX(0)), Math.round(TABS_TOP * dp), Math.round(tabX(1) + tabW(1)), Math.round((TABS_TOP + TABS_H) * dp));
+        else if (id == N_TAB_APPS || id == N_TAB_RUNNING) {
+            float x = tabX(id - N_TAB_APPS);
+            r.set(Math.round(x), Math.round(TABS_TOP * dp), Math.round(x + tabW(id - N_TAB_APPS)), Math.round((TABS_TOP + TABS_H) * dp));
+        } else if (id == N_STATUS) r.set(Math.round(SIDE * dp), Math.round(8 * dp), Math.round(W - SIDE * dp), Math.round(TABS_TOP * dp - 2 * dp));
+        else if (id == nSearch()) r.set(Math.round(SIDE * dp), Math.round(SEARCH_TOP * dp), Math.round(W - SIDE * dp), Math.round((SEARCH_TOP + SEARCH_H) * dp));
+        else if (id == nGrid()) r.set(0, Math.round(GRID_TOP * dp), Math.round(W), Math.round(gridBottom()));
+        else if (id == nEmpty()) {
+            float top = tab == APPS ? GRID_TOP * dp : NOW_TOP * dp;
+            r.set(Math.round(SIDE * dp), Math.round(top), Math.round(W - SIDE * dp), Math.round(top + 200 * dp));
+        } else if (id == nLarge()) r.set(Math.round(SIDE * dp), Math.round(NOW_TOP * dp), Math.round(W - SIDE * dp), Math.round((NOW_TOP + NOW_H) * dp));
+        else if (id == nRow()) r.set(0, Math.round(RUN_TOP * dp), Math.round(W), Math.round((RUN_TOP + RUN_H) * dp));
+        else if (id == nClear()) {
+            float w = clearW(), x = W - SIDE * dp - w, y = clearTop();
+            r.set(Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + CLEAR_H * dp));
+        } else if (id == nFoot()) r.set(0, Math.round(footTop()), Math.round(W), getHeight());
+        else {
+            int i = itemOf(id);
+            if (i < 0) { r.set(0, 0, 0, 0); return; }
+            if (tab == APPS) {
+                int c = i % cols(), row = i / cols();
+                float cw = cellW(), x = SIDE * dp + c * cw, y = GRID_TOP * dp + row * CELL_H * dp - scroll.value;
+                // (the icon and its label; clipped where the grid is: under the search field and over the foot)
+                r.set(Math.round(x), Math.round(Math.max(y, GRID_TOP * dp)), Math.round(x + cw), Math.round(Math.min(y + CELL_H * dp - 8 * dp, gridBottom())));
+                if (r.bottom - r.top < 48 * dp) r.set(0, 0, 0, 0);	// (cut to under 48 dp by the grid's edges: not shown)
+                return;
+            }
+            float x = SIDE * dp + (i - 1) * (RUN_W + 16) * dp - runScroll.value;
+            r.set(Math.round(Math.max(0, x)), Math.round(RUN_TOP * dp), Math.round(Math.min(W, x + RUN_W * dp)), Math.round((RUN_TOP + RUN_H) * dp));
+            if (r.right - r.left < 48 * dp) r.set(0, 0, 0, 0);
+            return;
+        }
+        if (id != nGrid() && id != nRow() && id != N_STRIP && id != nEmpty() && id != nFoot() && id != N_STATUS) Nodes.atLeast(r, min);
+    }
+
+    private final Nodes.Host nodeHost = new Nodes.Host() {
+        @Override public int nodeCount() { return getWidth() == 0 ? 0 : nFoot() + 1; }
+
+        @Override public void bounds(int id, Rect r) { nodeBounds(id, r); }
+
+        @Override public void node(int id, Nodes.Node n) {
+            nodeBounds(id, n.r);
+            if (id == N_STRIP) { n.role = Nodes.TABS; n.text = "Tabs"; n.rows = 1; n.cols = 2; }
+            else if (id == N_TAB_APPS || id == N_TAB_RUNNING) {
+                int k = id - N_TAB_APPS;
+                n.role = Nodes.TAB; n.text = TAB[k]; n.parent = N_STRIP; n.row = 0; n.col = k;
+                if (k == RUNNING && runCount != null) n.state = runCount + " running";
+                n.flags = Nodes.CLICK | Nodes.FOCUS | (k == tab ? Nodes.SELECTED : 0);
+            } else if (id == N_STATUS) { n.text = statusWords(); }
+            else if (id == nSearch()) {
+                n.role = Nodes.FIELD; n.text = query.isEmpty() ? PLACEHOLDER : query; n.hint = query.isEmpty() ? null : PLACEHOLDER;
+                n.flags = Nodes.CLICK | Nodes.FOCUS; n.clickLabel = "Search";
+            } else if (id == nGrid()) {
+                int cols = cols();
+                n.role = Nodes.GRID; n.text = query.trim().isEmpty() ? "Apps" : "Found";
+                n.rows = (shown.size() + cols - 1) / cols; n.cols = cols;
+                if (scroll.target < maxScroll() - 1) n.flags |= Nodes.SCROLL_FORWARD;
+                if (scroll.target > 1) n.flags |= Nodes.SCROLL_BACKWARD;
+            } else if (id == nEmpty()) {
+                n.text = tab == RUNNING ? "Nothing running. Games and apps you open show up here, ready to go back to"
+                        : apps.isEmpty() ? "Loading apps" : "Nothing matches. Try another name, or clear the search";
+            } else if (id == nLarge()) {
+                Tile t = running.get(0);
+                n.role = Nodes.BUTTON;
+                n.text = (t.subtitle != null ? "Now playing: " : "Last opened: ") + t.title + (t.subtitle != null ? ", " + t.subtitle : "") + (t.meta != null ? ", " + t.meta : "");
+                n.clickLabel = "Resume";
+                n.flags = Nodes.CLICK | Nodes.FOCUS | Nodes.DISMISS | (padOn(0) ? Nodes.SELECTED : 0);
+                n.custom[0] = "Close";
+            } else if (id == nRow()) {
+                n.role = Nodes.ROW; n.text = "Also running"; n.rows = 1; n.cols = running.size() - 1;
+                if (runScroll.target < maxRunScroll() - 1) n.flags |= Nodes.SCROLL_FORWARD;
+                if (runScroll.target > 1) n.flags |= Nodes.SCROLL_BACKWARD;
+            } else if (id == nClear()) {
+                n.role = Nodes.BUTTON; n.text = "Close all"; n.flags = Nodes.CLICK | Nodes.FOCUS | (area == CLEAR ? Nodes.SELECTED : 0);
+            } else if (id == nFoot()) { n.text = footWords(); }
+            else {
+                int i = itemOf(id);
+                if (i < 0) { n.flags = Nodes.HIDDEN; return; }
+                n.role = Nodes.BUTTON;
+                n.flags = Nodes.CLICK | Nodes.FOCUS | (padOn(i) ? Nodes.SELECTED : 0);
+                if (tab == APPS) {
+                    Tile t = shown.get(i);
+                    n.parent = nGrid(); n.row = i / cols(); n.col = i % cols();
+                    n.text = t.game ? t.title + ", " + t.subtitle : t.title;
+                    n.clickLabel = t.game ? "Play on the top screen" : "Open";
+                    if (!t.game) { n.flags |= Nodes.LONG_CLICK; n.longLabel = "Pin to the dock, or take it off"; n.custom[0] = "Pin to the dock, or take it off"; }
+                } else {
+                    Tile t = running.get(i);
+                    n.parent = nRow(); n.row = 0; n.col = i - 1;
+                    n.text = t.title; n.clickLabel = "Resume";
+                    n.flags |= Nodes.DISMISS;
+                    n.custom[0] = "Close";
+                }
+            }
+        }
+
+        @Override public int nodeAt(float x, float y) {
+            int found = Nodes.HOST;
+            for (int id = nodeCount() - 1; id >= 0; id--) {
+                nodeBounds(id, nodeR);
+                if (id == N_STRIP || id == nGrid() || id == nRow()) continue;
+                if (x >= nodeR.left && x < nodeR.right && y >= nodeR.top && y < nodeR.bottom) { found = id; break; }
+            }
+            return found;
+        }
+
+        @Override public int padFocus() {
+            if (getWidth() == 0) return Nodes.HOST;
+            if (area == TABS) return N_TAB_APPS + index;
+            if (area == SEARCH) return nSearch() < 0 ? Nodes.HOST : nSearch();
+            if (area == CLEAR) return nClear() < 0 ? Nodes.HOST : nClear();
+            if (tab == RUNNING && index == 0) return nLarge() < 0 ? Nodes.HOST : nLarge();
+            int k = index - (tab == APPS ? gridFirst() : rowFirst());
+            return k >= 0 && k < itemsCount() ? nItems() + k : Nodes.HOST;
+        }
+
+        @Override public boolean act(int id, int action, float value) {
+            boolean click = action == AccessibilityNodeInfo.ACTION_CLICK, focus = action == AccessibilityNodeInfo.ACTION_FOCUS;
+            if (id == N_TAB_APPS || id == N_TAB_RUNNING) {
+                if (!click && !focus) return false;
+                int k = id - N_TAB_APPS;
+                if (k != tab) setTab(k, true); else { area = TABS; index = k; focusChanged(true); }
+                invalidate();
+                return true;
+            }
+            if (id == nSearch() || id == nClear()) {
+                if (!click && !focus) return false;
+                area = id == nSearch() ? SEARCH : CLEAR; index = 0;
+                focusChanged(true);
+                if (click) press();
+                invalidate();
+                return true;
+            }
+            if (id == nGrid() || id == nRow()) {
+                boolean fwd = action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
+                if (!fwd && action != AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) return false;
+                // (a page: the focus to the first item past the ones in view, or before them)
+                int first = id == nGrid() ? gridFirst() : rowFirst(), count = itemsCount(), n = id == nGrid() ? shown.size() : running.size();
+                int to = fwd ? first + count : first - Math.max(1, count - (id == nGrid() ? cols() : 1));
+                area = ITEMS; index = Math.max(id == nGrid() ? 0 : 1, Math.min(n - 1, to));
+                focusChanged(true);
+                invalidate();
+                return true;
+            }
+            int i = id == nLarge() ? 0 : itemOf(id);
+            if (i < 0) return false;
+            List<Tile> l = tab == APPS ? shown : running;
+            Tile t = l.get(i);
+            boolean close = tab == RUNNING && (action == AccessibilityNodeInfo.ACTION_DISMISS || action == Nodes.CUSTOM);
+            boolean pin = tab == APPS && !t.game && (action == AccessibilityNodeInfo.ACTION_LONG_CLICK || action == Nodes.CUSTOM);
+            if (!click && !focus && !close && !pin) return false;
+            if (index != i || area != ITEMS) { area = ITEMS; index = i; focusChanged(true); }
+            if (click) press();
+            else if (close && listener != null) listener.close(t);
+            else if (pin && listener != null) listener.pin(t);
+            invalidate();
+            return true;
+        }
+    };
+
+    /** the pad's focus is on item i of the tab's list */
+    private boolean padOn(int i) { return area == ITEMS && index == i; }
+
+    /** the size a found game's cover is decoded at (px): its card as large as the focus draws it */
+    static int coverW(float dp) { return (int) Math.ceil(GAME_W * Tokens.FOCUS_SCALE * dp); }
+    static int coverH(float dp) { return (int) Math.ceil(ICON * Tokens.FOCUS_SCALE * dp); }
+    /**
+     * the widest a Running card's picture is drawn (px): the large card across the screen (width px) at its focus's
+     * growth, a small one at its; a picture kept wider than that is memory drawn away
+     */
+    static int thumbW(boolean large, float width, float dp) {
+        return (int) Math.ceil(large ? (width - 2 * SIDE * dp) * NOW_SCALE : RUN_W * Tokens.FOCUS_SCALE * dp);
+    }
+
+    /** the apps the grid shows now, in order (the activity gives icons to the ones in its window) */
+    List<Tile> shownApps() { return shown; }
+    /** the window told again at the next frame (the activity let its icons go) */
+    void windowAgain() { windowFirst = -1; invalidate(); }
+    // the window last told (appsShown), -1: none yet or the list changed
+    private int windowFirst = -1, windowCount;
+    /**
+     * The rows that hold words (dp): at font scale 1 the 8dp grid's values (tabs 40, search 52 at 112, the grid at
+     * 200, cells 112, the large card 204 at 118, "Also running" at 356, the small cards at 370, 76 + 38, Close all 32,
+     * the foot 44). A larger font grows each row that holds words (the M3 way: the row grows, its words are never cut
+     * by it), and on Running the pictures give back what the words take, so the small cards still end above the foot
+     * at Android 17's largest scale (2.0). Set once (metrics()); FOOT: the line of button hints at the bottom.
+     */
+    private float TABS_H, SEARCH_TOP, SEARCH_H, GRID_TOP, CELL_H, NOW_TOP, NOW_H, ALSO_BASE, RUN_TOP, RUN_THUMB, RUN_FOOT,
+            RUN_H, CLEAR_H, FOOT;
+
+    /** the font scale the words are drawn at and the rows laid out for (the system's: 0.85 to 2.0) */
+    final float fs;
+
+    private void metrics() {
+        float g = Math.max(0f, Math.min(1f, fs - 1f));
+        TABS_H = 40 + 16 * g;
+        SEARCH_TOP = TABS_TOP + TABS_H + 18;
+        SEARCH_H = 52 + 16 * g;
+        GRID_TOP = SEARCH_TOP + SEARCH_H + 36;
+        // (an app's cell: its icon, then two lines of its label, 18sp apart)
+        CELL_H = 112 + 36 * g;
+        NOW_TOP = TABS_TOP + TABS_H + 24;
+        NOW_H = NOW_H0 - 40 * g;
+        CLEAR_H = 32 + 14 * g;
+        ALSO_BASE = NOW_TOP + NOW_H + 34 + 4 * g;
+        RUN_TOP = ALSO_BASE + 14 + 12 * g;
+        RUN_THUMB = 76 - 20 * g;
+        RUN_FOOT = 38 + 18 * g;
+        RUN_H = 8 + RUN_THUMB + RUN_FOOT;
+        FOOT = 44 + 14 * g;
+    }
     private static final String[] TAB = { "Apps", "Running" };
+    /** the most the large card's name grows with the font (its headline: Android's own scaling grows large type less) */
+    static final float HERO_FONT_MAX = 1.35f;
 
     private int cols() { return Math.max(3, (int) ((getWidth() / d.dp - 2 * SIDE) / 112)); }
     private float cellW() { return (getWidth() - 2 * SIDE * d.dp) / cols(); }
     /** a tab's pill: its glyph, its name and, on Running, the badge with how many */
     private float tabW(int i) {
-        return (14 + 20 + 8) * d.dp + d.width(TAB[i], Tokens.LABEL_LARGE, d.medium) + (i == RUNNING && runCount != null ? 8 + 22 + 12 : 18) * d.dp;
+        float badge = i == RUNNING && runCount != null ? 20 * d.dp + Math.max(22 * d.sp, d.width(runCount, Tokens.LABEL_MEDIUM, d.medium) + 10 * d.dp) : 18 * d.dp;
+        return (14 + 20 + 8) * d.dp + d.width(TAB[i], Tokens.LABEL_LARGE, d.medium) + badge;
     }
     private float tabX(int i) {
         float left = (getWidth() - tabW(0) - tabW(1) - 8 * d.dp) / 2f;
@@ -465,10 +784,12 @@ public class BottomView extends View {
      * check asks)
      */
     static float nowScrim() {
-        float at = 1f - 70f / NOW_H;
+        float at = 1f - 70f / NOW_H0;
         return Tokens.ART_SCRIM * (0.55f + 0.45f * (at - 0.45f) / 0.55f);
     }
     private float clearW() { return d.width("Close all", Tokens.LABEL_LARGE, d.medium) + 32 * d.dp; }
+    /** Close all's pill's top (px): its middle on the middle of "Also running"'s capitals */
+    private float clearTop() { return ALSO_BASE * d.dp - 5 * d.sp - CLEAR_H * d.dp / 2; }
 
     private int count() {
         if (area == TABS) return 2;
@@ -500,7 +821,7 @@ public class BottomView extends View {
                 set(SIDE * dp, SEARCH_TOP * dp, getWidth() - SIDE * dp, (SEARCH_TOP + SEARCH_H) * dp, SEARCH_H * dp / 2);
                 return true;
             case CLEAR: {
-                float w = clearW(), x = getWidth() - SIDE * dp - w, y = (ALSO_BASE - 21) * dp;
+                float w = clearW(), x = getWidth() - SIDE * dp - w, y = clearTop();
                 set(x, y, x + w, y + CLEAR_H * dp, CLEAR_H * dp / 2);
                 return true;
             }
@@ -527,6 +848,7 @@ public class BottomView extends View {
 
     private void focusChanged(boolean animate) {
         clampFocus();
+        a11y();
         float dp = d.dp;
         if (area == ITEMS && tab == APPS && count() > 0) {
             float rowTop = (index / cols()) * CELL_H * dp, view = gridView();
@@ -591,6 +913,13 @@ public class BottomView extends View {
             else if (area == CLEAR) hint("A", "Close all");
             if (area != CLEAR) hint("START", "Close all");
         }
+        // (a large font: the hints that do not fit before Select's go, the last first; A's is kept, it says what
+        // the focus does; never two drawn over each other)
+        if (getWidth() > 0) {
+            float dp = d.dp, room = getWidth() - 2 * SIDE * dp - d.hintWidth("SELECT", "Games") - 16 * dp;
+            for (int i = 0; i < hintCount; i++) room -= d.hintWidth(hintButton[i], hintWord[i]) + 28 * dp;
+            while (hintCount > 1 && room < 0) { hintCount--; room += d.hintWidth(hintButton[hintCount], hintWord[hintCount]) + 28 * dp; }
+        }
     }
 
     private void hint(String button, String word) { hintButton[hintCount] = button; hintWord[hintCount++] = word; }
@@ -605,7 +934,22 @@ public class BottomView extends View {
     /** the grid's rows a screen holds (a page: what L2 and R2 move by, in rows) */
     private int rowsPerScreen() { return Math.max(1, (int) ((getHeight() - (GRID_TOP + FOOT) * d.dp) / (CELL_H * d.dp))); }
 
+    /**
+     * where the search field goes over the pill (px: its top, its height, its left, its right margin): the words
+     * between the glyph and Y's disc, as tall as the pill is at this font scale (BottomActivity's EditText)
+     */
+    float searchTop() { return SEARCH_TOP * d.dp; }
+    float searchHeight() { return SEARCH_H * d.dp; }
+    float searchLeft() { return (SIDE + 56) * d.dp; }
+    float searchRightMargin() { return (SIDE + 16) * d.dp + 24 * d.sp; }
+
     // ---- what the checks ask (tests/preview) -------------------------------------------------------------------------
+    /** the small cards' foot and the hints' line's top (px): the one above the other at every font scale */
+    float runBottom() { return (RUN_TOP + RUN_H) * d.dp; }
+    float footTop() { return getHeight() - FOOT * d.dp; }
+    /** an app's cell height and its label's second line's baseline under the cell's top (px) */
+    float cellHeight() { return CELL_H * d.dp; }
+    float labelBaseline2() { return ICON * d.dp + 8 * d.dp + 32 * d.sp; }
     /** the foot's words, as "A Resume, X Close, START Close all, SELECT Games" */
     String hintLine() {
         StringBuilder b = new StringBuilder();
@@ -775,6 +1119,7 @@ public class BottomView extends View {
             return true;
         }
         if (action != MotionEvent.ACTION_UP) return true;
+        post(a11yLater);
         if (dragging) {
             // let go: on at the finger's speed, to where that speed carries it (within the ends), on the spring
             dragging = false;
@@ -801,7 +1146,9 @@ public class BottomView extends View {
             invalidate();
             return true;
         }
-        if (y >= TABS_TOP * dp && y <= (TABS_TOP + TABS_H) * dp) {
+        // (touch targets of 48 dp: the tabs' reach past their pills as their nodes' bounds do)
+        float tabPad = Math.max(0f, (48 - TABS_H) / 2) * dp;
+        if (y >= TABS_TOP * dp - tabPad && y <= (TABS_TOP + TABS_H) * dp + tabPad) {
             if (x >= tabX(0) && x < tabX(0) + tabW(0) + 4 * dp) setTab(APPS);
             else if (x >= tabX(1) - 4 * dp && x < tabX(1) + tabW(1)) setTab(RUNNING);
             return true;
@@ -833,7 +1180,7 @@ public class BottomView extends View {
             else listener.resume(running.get(i));
             return true;
         }
-        float cy = (ALSO_BASE - 21) * dp;
+        float cy = clearTop();
         if (x >= getWidth() - SIDE * dp - clearW() - 8 * dp && y >= cy - 8 * dp && y <= cy + (CLEAR_H + 8) * dp) listener.closeAll();
         return true;
     }
@@ -975,6 +1322,8 @@ public class BottomView extends View {
             d.focusRing(c, l, cy - h / 2 + sy + lift, r, cy + h / 2 + sy + lift, rad, alpha);
             d.fade = 1f;
         }
+        // TalkBack's focus, where it is not on the pad's (that one has the ring above)
+        nodes.drawRing(c, a11yRing, (Tokens.FOCUS_GAP + Tokens.FOCUS_OUTLINE / 2) * dp, Tokens.CORNER_LARGE * dp);
         // (a finger dragging the list keeps the frame clock: its lift starts the fling that very frame, never one late)
         if (moving) postInvalidateOnAnimation(); else if (!dragging) lastFrame = 0;
     }
@@ -1001,18 +1350,38 @@ public class BottomView extends View {
             int ink = Draw.mix(t.onSurfaceVariant, t.onSecondaryContainer, on);
             d.round(c, bx, y, bx + w, y + h, Tokens.PILL, Draw.mix(t.surfaceContainerHigh, t.secondaryContainer, on));
             d.sys(c, i == APPS ? Systems.APPS : Systems.RUNNING, bx + 24 * dp, cy, 18 * dp, ink);
-            d.label(c, TAB[i], bx + 42 * dp, cy + 5 * dp, Tokens.LABEL_LARGE, d.medium, ink);
+            d.label(c, TAB[i], bx + 42 * dp, cy + 5 * d.sp, Tokens.LABEL_LARGE, d.medium, ink);
             String n = i == RUNNING ? runCount : null;
             if (n != null) {
-                float nw = d.width(n, Tokens.LABEL_MEDIUM, d.medium), x = bx + w - 34 * dp;
-                d.round(c, x, cy - 10 * dp, x + 22 * dp, cy + 10 * dp, Tokens.PILL, Draw.mix(t.surfaceContainerHighest, t.primary, on));
-                d.label(c, n, x + 11 * dp - nw / 2, cy + 4.3f * dp, Tokens.LABEL_MEDIUM, d.medium, Draw.mix(t.onSurface, t.onPrimary, on));
+                float sp = d.sp, nw = d.width(n, Tokens.LABEL_MEDIUM, d.medium), bw = Math.max(22 * sp, nw + 10 * dp), x = bx + w - 12 * dp - bw;
+                d.round(c, x, cy - 10 * sp, x + bw, cy + 10 * sp, Tokens.PILL, Draw.mix(t.surfaceContainerHighest, t.primary, on));
+                d.label(c, n, x + bw / 2 - nw / 2, cy + 4.3f * sp, Tokens.LABEL_MEDIUM, d.medium, Draw.mix(t.onSurface, t.onPrimary, on));
             }
         }
         // the shoulder buttons that switch the tabs, beside them
-        d.button(c, "L1", tabX(0) - 46 * dp, cy, 24 * dp, t.surfaceContainerHigh, t.onSurfaceVariant);
-        d.button(c, "R1", tabX(1) + tabW(1) + 14 * dp, cy, 24 * dp, t.surfaceContainerHigh, t.onSurfaceVariant);
+        d.button(c, "L1", tabX(0) - 14 * dp - d.hintWidth("L1", ""), cy, 24 * d.sp, t.surfaceContainerHigh, t.onSurfaceVariant);
+        d.button(c, "R1", tabX(1) + tabW(1) + 14 * dp, cy, 24 * d.sp, t.surfaceContainerHigh, t.onSurfaceVariant);
     }
+
+    // the pill's words as last cut (the query or its placeholder, for a width): cut again only when either changes
+    private String pillFor, pillCut;
+    private float pillAt = -1;
+
+    /** the query (or the placeholder) cut with an ellipsis to the pill, between its glyph and Y's disc */
+    String queryShown() {
+        String s = query.isEmpty() ? PLACEHOLDER : query;
+        float w = getWidth() - (2 * SIDE + 56 + 28) * d.dp - 24 * d.sp;
+        if (s != pillFor || w != pillAt) {
+            d.text.setTypeface(d.regular);
+            d.text.setTextSize(Tokens.BODY_LARGE * d.sp);
+            pillCut = d.cut(s, w);
+            pillFor = s;
+            pillAt = w;
+        }
+        return pillCut;
+    }
+
+    static final String PLACEHOLDER = "Search games and apps";
 
     private void drawSearch(Canvas c) {
         Tokens t = d.t;
@@ -1021,10 +1390,9 @@ public class BottomView extends View {
         d.search(c, SIDE * dp + 30 * dp, y + h / 2, 20 * dp, t.onSurfaceVariant);
         // (while the search field is open it draws the words and the cursor there: the pill draws none)
         if (!editing) {
-            String s = query.isEmpty() ? "Search games and apps" : query;
-            d.label(c, s, SIDE * dp + 56 * dp, y + h / 2 + 6 * dp, Tokens.BODY_LARGE, d.regular, query.isEmpty() ? t.onSurfaceVariant : t.onSurface);
+            d.label(c, queryShown(), SIDE * dp + 56 * dp, y + h / 2 + 6 * d.sp, Tokens.BODY_LARGE, d.regular, query.isEmpty() ? t.onSurfaceVariant : t.onSurface);
         }
-        d.button(c, "Y", W - SIDE * dp - 40 * dp, y + h / 2, 24 * dp, t.surfaceContainerHighest, t.onSurfaceVariant);
+        d.button(c, "Y", W - SIDE * dp - 16 * dp - 24 * d.sp, y + h / 2, 24 * d.sp, t.surfaceContainerHighest, t.onSurfaceVariant);
     }
 
     /**
@@ -1047,11 +1415,21 @@ public class BottomView extends View {
         float lw = cw - 16 * dp, on = Math.max(0f, Math.min(1f, g));
         d.text.setTypeface(d.medium);
         d.text.setTextSize(Tokens.LABEL_LARGE * d.sp);
-        d.lines(tile, lw);
+        if (tile.linesFor != lw || tile.line1 == null) {
+            d.lines(tile, lw);
+            // (a first word wider than the cell, a long name or a large font: cut on its own line with an ellipsis,
+            // never broken in two without a hyphen; the words after it on the second line)
+            String n = tile.title == null ? "" : tile.title.trim();
+            if (tile.line2 != null && tile.line1.indexOf(' ') < 0 && tile.line1.length() < n.length() && n.charAt(tile.line1.length()) != ' ') {
+                int sp = n.indexOf(' ');
+                tile.line1 = d.cut(sp < 0 ? n : n.substring(0, sp), lw);
+                tile.line2 = sp < 0 ? null : d.cut(n.substring(sp + 1).trim(), lw);
+            }
+        }
         if (on <= 0.5f) d.text.setTypeface(d.regular);
         d.text.setColor(d.f(Draw.mix(t.onSurfaceVariant, t.onSurface, on)));
-        c.drawText(tile.line1, cx - d.text.measureText(tile.line1) / 2, y + s + 22 * dp, d.text);
-        if (tile.line2 != null) c.drawText(tile.line2, cx - d.text.measureText(tile.line2) / 2, y + s + 40 * dp, d.text);
+        c.drawText(tile.line1, cx - d.text.measureText(tile.line1) / 2, y + s + 8 * dp + 14 * d.sp, d.text);
+        if (tile.line2 != null) c.drawText(tile.line2, cx - d.text.measureText(tile.line2) / 2, y + s + 8 * dp + 32 * d.sp, d.text);
     }
     /** the Apps tab: the grid, its edges, the search pill. current: the tab shown (the focus is in it); a: its opacity */
     private void drawApps(Canvas c, boolean current, float a) {
@@ -1059,6 +1437,9 @@ public class BottomView extends View {
         float dp = d.dp, top = GRID_TOP * dp, cw = cellW(), W = getWidth(), H = getHeight();
         int cols = cols();
         int first = Math.max(0, (int) (scroll.value / (CELL_H * dp)) * cols - cols);
+        // (the window the scroll is going to, a row either side: icons held for it alone)
+        int wf = Math.max(0, (int) (scroll.target / (CELL_H * dp)) * cols - cols), wc = ((int) Math.ceil(gridView() / (CELL_H * dp)) + 2) * cols;
+        if (listener != null && (wf != windowFirst || wc != windowCount)) { windowFirst = wf; windowCount = wc; listener.appsShown(wf, wc); }
         // the reflow (a search typed): this tab's, else at rest
         boolean mine = goneTab == APPS;
         float ri = mine ? reflowIn.value : 1f;
@@ -1082,8 +1463,7 @@ public class BottomView extends View {
             d.fill.setColor(d.f(t.surfaceContainerHigh));
             c.drawCircle(W / 2, cy, 40 * dp, d.fill);
             d.search(c, W / 2, cy, 32 * dp, t.primary);
-            d.label(c, s1, (W - d.width(s1, Tokens.TITLE_LARGE, d.regular)) / 2, cy + 84 * dp, Tokens.TITLE_LARGE, d.regular, t.onSurface);
-            d.label(c, s2, (W - d.width(s2, Tokens.BODY_MEDIUM, d.regular)) / 2, cy + 110 * dp, Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
+            emptyWords(c, s1, s2, cy);
         } else {
             boolean lit = current && area == ITEMS && ringAlpha.target > 0;
             if (lit && ringPlaced) {
@@ -1147,6 +1527,8 @@ public class BottomView extends View {
     private void drawFoot(Canvas c) {
         float dp = d.dp, cy = getHeight() - FOOT * dp / 2, x = SIDE * dp;
         for (int i = 0; i < hintCount; i++) x += d.hint(c, hintButton[i], hintWord[i], x, cy, i == 0 && hintButton[i].equals("A")) + 28 * dp;
+        // (L2 and R2 page the grid, when the foot has room: hints())
+        if (pageHint && tab == APPS) { x += d.hint(c, "L2", "", x, cy, false) + 6 * dp; d.hint(c, "R2", "Page", x, cy, false); }
         d.hint(c, "SELECT", "Games", getWidth() - SIDE * dp - d.hintWidth("SELECT", "Games"), cy, false);
     }
 
@@ -1177,8 +1559,7 @@ public class BottomView extends View {
             d.fill.setColor(d.f(t.surfaceContainerHigh));
             c.drawCircle(W / 2, cy, 40 * dp, d.fill);
             d.stack(c, W / 2, cy, 52 * dp, t.primary);
-            d.label(c, s1, (W - d.width(s1, Tokens.TITLE_LARGE, d.regular)) / 2, cy + 84 * dp, Tokens.TITLE_LARGE, d.regular, t.onSurface);
-            d.label(c, s2, (W - d.width(s2, Tokens.BODY_MEDIUM, d.regular)) / 2, cy + 110 * dp, Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
+            emptyWords(c, s1, s2, cy);
             drawFoot(c);
             d.fade = 1f;
             return;
@@ -1210,12 +1591,34 @@ public class BottomView extends View {
         float rest = current ? ENTER_ITEMS + ENTER_ROW_STEP * Math.min(running.size(), 4) : 0f, rise = in.rise(rest) * ENTER_RISE * dp;
         d.fade = a * in.alpha(rest);
         if (running.size() > 1) d.label(c, "Also running", SIDE * dp, ALSO_BASE * dp + rise, Tokens.TITLE_MEDIUM, d.medium, t.onSurfaceVariant);
-        float cw = clearW(), x = W - SIDE * dp - cw, y = (ALSO_BASE - 21) * dp + rise;
+        float cw = clearW(), x = W - SIDE * dp - cw, y = clearTop() + rise;
         d.round(c, x, y, x + cw, y + CLEAR_H * dp, Tokens.PILL, t.surfaceContainerHigh);
-        d.label(c, "Close all", x + 16 * dp, y + CLEAR_H * dp / 2 + 5 * dp, Tokens.LABEL_LARGE, d.medium, t.onSurface);
+        d.label(c, "Close all", x + 16 * dp, y + CLEAR_H * dp / 2 + 5 * d.sp, Tokens.LABEL_LARGE, d.medium, t.onSurface);
         drawFoot(c);
         d.fade = 1f;
     }
+
+    // the empty state's words as last wrapped (for, at): its second line on up to two lines of the screen's width
+    private String emptyFor;
+    private float emptyAt = -1;
+    private final String[] empty2 = new String[2];
+
+    /** an empty tab's title and what to do, under its disc (cy): centred, the second line wrapped to the screen */
+    private void emptyWords(Canvas c, String s1, String s2, float cy) {
+        Tokens t = d.t;
+        float dp = d.dp, W = getWidth(), max = W - 2 * SIDE * dp;
+        float base = cy + 52 * dp + 32 * d.sp;
+        d.text.setTypeface(d.regular);
+        d.text.setTextSize(Tokens.TITLE_LARGE * d.sp);
+        if (emptyFor != s1) { emptyFor = s1; emptyAt = -1; empty1 = d.cut(s1, max); }
+        d.label(c, empty1, (W - d.width(empty1, Tokens.TITLE_LARGE, d.regular)) / 2, base, Tokens.TITLE_LARGE, d.regular, t.onSurface);
+        d.text.setTextSize(Tokens.BODY_MEDIUM * d.sp);
+        if (empty2For != s2 || emptyAt != max) { empty2For = s2; emptyAt = max; d.split(s2, max, empty2); }
+        base += 26 * d.sp;
+        for (int i = 0; i < 2 && empty2[i] != null; i++, base += 20 * d.sp)
+            d.label(c, empty2[i], (W - d.width(empty2[i], Tokens.BODY_MEDIUM, d.regular)) / 2, base, Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
+    }
+    private String empty1, empty2For;
 
     /** a small card's left edge at rest: card i of the list (1, the first under the large one), scrolled */
     private float smallX(int i) { return SIDE * d.dp + (i - 1) * (RUN_W + 16) * d.dp - runScroll.value; }
@@ -1225,6 +1628,10 @@ public class BottomView extends View {
      * time when it is a game, and Resume. alpha: its opacity; s: a scale about its centre (a press, the reflow); g: its
      * share of the focus (it grows by NOW_SCALE); lift: the entrance's rise; actions: Resume drawn (not on a closing one)
      */
+    // the large card's facts' line as last cut (for a fact and a width)
+    private String factFor, factCut;
+    private float factAt = -1;
+
     private void drawLarge(Canvas c, Tile np, float alpha, float s, float g, float lift, boolean actions) {
         if (alpha <= 0.004f) return;
         Tokens t = d.t;
@@ -1241,25 +1648,39 @@ public class BottomView extends View {
         // (a task that is a game has its system as the subtitle: BottomActivity names the game being played)
         String what = np.subtitle != null ? "NOW PLAYING" : "LAST OPENED";
         float sw = d.width(what, Tokens.LABEL_MEDIUM, d.medium) + 20 * dp;
-        d.round(c, l + 16 * dp, tp + 16 * dp, l + 16 * dp + sw, tp + 40 * dp, Tokens.PILL, t.primary);
-        d.label(c, what, l + 26 * dp, tp + 32.3f * dp, Tokens.LABEL_MEDIUM, d.medium, t.onPrimary);
-        float aw = (8 + 24 + 8 + 20) * dp + d.width("Resume", Tokens.TITLE_MEDIUM, d.medium), ah = 40 * dp;
+        float sp = d.sp;
+        d.round(c, l + 16 * dp, tp + 16 * dp, l + 16 * dp + sw, tp + 16 * dp + 24 * sp, Tokens.PILL, t.primary);
+        d.label(c, what, l + 26 * dp, tp + 16 * dp + 16.3f * sp, Tokens.LABEL_MEDIUM, d.medium, t.onPrimary);
+        float aw = (8 + 8 + 20) * dp + 24 * sp + d.width("Resume", Tokens.TITLE_MEDIUM, d.medium), ah = 16 * dp + 24 * sp;
+        // (the facts' line and the name over it, from the card's foot up, as tall as their words)
+        float factBase = b - 16 * dp - 7.5f * sp;
         boolean facts = np.subtitle != null || np.meta != null;
         d.text.setTypeface(d.medium);
-        d.text.setTextSize(Tokens.HEADLINE_MEDIUM * d.sp);
+        // (the name is the card's headline: it grows with the font less than the rest, as Android's own scaling
+        // treats large type, so a long name still has a line of its own at the largest scale)
+        d.text.setTextSize(Tokens.HEADLINE_MEDIUM * d.dp * Math.min(fs, HERO_FONT_MAX));
         d.text.setColor(d.f(ink));
-        d.textIn(c, np, l + 20 * dp, b - (facts ? 50 : 28) * dp, w0 - 60 * dp - aw);
+        d.textIn(c, np, l + 20 * dp, facts ? factBase - 12.5f * dp - 14 * sp : b - 28 * dp, w0 - 60 * dp - aw);
         if (facts) {
             d.system(np);
-            float bw = np.subtitle != null ? d.badge(c, np.code, l + 20 * dp, b - 38 * dp, np.accent) : 0;
+            float bw = np.subtitle != null ? d.badge(c, np.code, l + 20 * dp, factBase - 14.5f * sp, np.accent) : 0;
             String fact = np.meta != null ? np.meta : np.subtitle;
-            d.label(c, fact, l + 20 * dp + (bw > 0 ? bw + 8 * dp : 0), b - 23.5f * dp, Tokens.LABEL_LARGE, d.medium, ink2);
+            float fx = l + 20 * dp + (bw > 0 ? bw + 8 * dp : 0), room = w0 - 56 * dp - aw - (bw > 0 ? bw + 8 * dp : 0);
+            // (cut to what is left of Resume, once per fact and width: a long play time or system never runs under it)
+            if (fact != factFor || room != factAt) {
+                d.text.setTypeface(d.medium);
+                d.text.setTextSize(Tokens.LABEL_LARGE * d.sp);
+                factCut = d.cut(fact, room);
+                factFor = fact;
+                factAt = room;
+            }
+            d.label(c, factCut, fx, factBase, Tokens.LABEL_LARGE, d.medium, ink2);
         }
         if (!actions) return;
         float ax = rt - 20 * dp - aw, ay = b - 20 * dp - ah;
         d.round(c, ax, ay, ax + aw, ay + ah, Tokens.PILL, t.primary);
-        d.button(c, "A", ax + 8 * dp, ay + ah / 2, 24 * dp, t.onPrimary, t.primary);
-        d.label(c, "Resume", ax + 40 * dp, ay + ah / 2 + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium, t.onPrimary);
+        d.button(c, "A", ax + 8 * dp, ay + ah / 2, 24 * sp, t.onPrimary, t.primary);
+        d.label(c, "Resume", ax + 16 * dp + 24 * sp, ay + ah / 2 + 5.5f * sp, Tokens.TITLE_MEDIUM, d.medium, t.onPrimary);
     }
 
     /**
@@ -1284,7 +1705,7 @@ public class BottomView extends View {
         d.text.setTypeface(d.medium);
         d.text.setTextSize(Tokens.TITLE_SMALL * d.sp);
         d.text.setColor(d.f(name));
-        d.textIn(c, tile, l + 14 * dp, foot + 1 * dp, RUN_W * dp - 60 * dp);
+        d.textIn(c, tile, l + 14 * dp, foot + 1 * dp + 4 * (d.sp - dp), RUN_W * dp - 60 * dp);
         float bx = l + w - 24 * dp * k, by = foot - 4 * dp;
         d.fill.setColor(d.f(Draw.mix(t.surfaceContainerHighest, Draw.withAlpha(t.onSecondaryContainer, 0.14f), on)));
         c.drawCircle(bx, by, 12 * dp * k, d.fill);

@@ -82,4 +82,16 @@ final class TaskRules {
             return r != 0 ? r : a[2].compareTo(b[2]);
         };
     }
+
+    /**
+     * The Running tab's poll (tasks end without telling anyone): POLL_MIN after the list changed or the player touched
+     * something, doubling each time it comes back the same (quiet: how many times) up to POLL_MAX; none once POLL_IDLE
+     * has passed without input (the screen is left alone: no wakeups at all; the next input, the launcher coming back
+     * or the tab opened asks again). -1: no poll.
+     */
+    static final long POLL_MIN = 3000, POLL_MAX = 30000, POLL_IDLE = 5 * 60000;
+    static long pollDelay(int quiet, long sinceInput) {
+        if (sinceInput >= POLL_IDLE) return -1;
+        return Math.min(POLL_MAX, POLL_MIN << Math.min(Math.max(quiet, 0), 4));
+    }
 }

@@ -251,6 +251,8 @@ public class TopView extends View {
         super(c);
         d = new Draw(t, density, fontScale);
         dc = fontScale <= CHROME_SCALE ? d : new Draw(t, density, CHROME_SCALE);
+        // (the bar's and the foot's button glyphs stay 24 dp: only their words grow, so the foot keeps its room)
+        d.glyph = dc.glyph = density;
         nodes = new Nodes(this, nodeHost);
         a11yRing = new Paint(Paint.ANTI_ALIAS_FLAG);
         a11yRing.setStyle(Paint.Style.STROKE);
