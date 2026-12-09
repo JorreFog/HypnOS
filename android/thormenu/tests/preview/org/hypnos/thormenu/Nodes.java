@@ -40,6 +40,7 @@ import java.util.function.Supplier;
  *                 labelled (<screen>.png)
  */
 public final class Nodes {
+    static { HostStr.en(); }
     static final int W = Preview.W, H = Preview.H;
     static final float DP = 2f;
     static int checks, failed;
@@ -80,9 +81,9 @@ public final class Nodes {
         Preview.Host host = new Preview.Host();
         Drawable[] icons = null;
         if (tab == 1) {
-            final String[][] t = Preview.tasks();
+            final Object[][] t = Preview.tasks();
             icons = new Drawable[t.length + 1];
-            for (int i = 0; i < t.length; i++) icons[i] = new Preview.Icon(Preview.TASK_COLORS[i % Preview.TASK_COLORS.length], t[i][0].substring(0, 1));
+            for (int i = 0; i < t.length; i++) icons[i] = new Preview.Icon(Preview.TASK_COLORS[i % Preview.TASK_COLORS.length], ((String) t[i][0]).substring(0, 1));
         }
         MenuView v = Preview.view(Preview.model(), tab, icons, host);
         Shot s = new Shot(v, host, null);
@@ -140,7 +141,7 @@ public final class Nodes {
             Shot s = menu(0, 0, 0);
             List<Row>[] rows = Preview.model();
             rows[1].clear();
-            s.v.setModel(Preview.TABS, rows);
+            s.v.setModel(Preview.tabs(), rows);
             s.key(KeyEvent.KEYCODE_BUTTON_R1);
             return s;
         });
@@ -433,7 +434,7 @@ public final class Nodes {
         // an app's row: Close app asks, then closes (as X twice)
         s = menu(1, KeyEvent.KEYCODE_DPAD_DOWN, 1);
         v = s.v;
-        check(act(v, MenuNodes.ROW + 1, MenuNodes.ACTION_CLOSE_APP) && v.row(1).asking.equals(MenuView.ASK_ROW), "Close app: the row asks");
+        check(act(v, MenuNodes.ROW + 1, MenuNodes.ACTION_CLOSE_APP) && v.row(1).asking.equals(MenuRows.askRow()), "Close app: the row asks");
         check("Press X again".equals(String.valueOf(v.nodes.createAccessibilityNodeInfo(MenuNodes.ROW + 1).getStateDescription())), "Close app: the question is said");
         check(act(v, MenuNodes.ROW + 1, MenuNodes.ACTION_CLOSE_APP) && s.menu.closedRow == v.row(1), "Close app again: closed");
         // dismiss: B
@@ -477,7 +478,7 @@ public final class Nodes {
         h.v.events.clear();
         check(act(h.v, MenuNodes.ROW, AccessibilityNodeInfo.ACTION_CLICK), "hub: click on the first page's row");
         h.settle();
-        check(HubModel.PAGES[HubModel.LIBRARY].equals(String.valueOf(h.v.getAccessibilityPaneTitle())), "hub: the page's name is the pane title ("
+        check(Str.t(HubModel.PAGES[HubModel.LIBRARY]).equals(String.valueOf(h.v.getAccessibilityPaneTitle())), "hub: the page's name is the pane title ("
             + h.v.getAccessibilityPaneTitle() + ")");
         check(events(h.v, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, Integer.MIN_VALUE) >= 1, "hub: the new pane is said");
         check(act(h.v, MenuNodes.HOST, AccessibilityNodeInfo.ACTION_DISMISS), "hub: dismiss");

@@ -9,4 +9,5 @@ public abstract class TaskStackListener {
     public void onTaskStackChanged() throws RemoteException { }
     public void onTaskMovedToFront(ActivityManager.RunningTaskInfo taskInfo) throws RemoteException { }
     public void onTaskRemoved(int taskId) throws RemoteException { }
+    public void onTaskDisplayChanged(int taskId, int newDisplayId) throws RemoteException { }
 }

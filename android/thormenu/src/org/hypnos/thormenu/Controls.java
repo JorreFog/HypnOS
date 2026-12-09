@@ -18,7 +18,6 @@ import android.util.Log;
 import android.view.Display;
 import android.view.Surface;
 
-import java.util.ArrayList;
 import java.util.Map;
 import java.util.TreeSet;
 
@@ -64,6 +63,7 @@ final class Controls {
     private final SharedPreferences prefs;
     private final DeviceStateManager states;
     private volatile int screenState = Options.STATE_DUAL;
+    private volatile Runnable screenStateChanged;
 
     Controls(Context context) {
         c = context;
@@ -75,7 +75,11 @@ final class Controls {
         try {
             d = context.getSystemService(DeviceStateManager.class);
             if (d != null) d.registerCallback(Runnable::run, new DeviceStateManager.DeviceStateCallback() {
-                @Override public void onDeviceStateChanged(DeviceState s) { screenState = s.getIdentifier(); }
+                @Override public void onDeviceStateChanged(DeviceState s) {
+                    screenState = s.getIdentifier();
+                    final Runnable r = screenStateChanged;
+                    if (r != null) r.run();
+                }
             });
         } catch (Throwable e) {
             Log.w(TAG, "device states", e);
@@ -141,6 +145,9 @@ final class Controls {
     }
 
     int screenState() { return screenState; }
+
+    /** told each time the device state (the screens' mode) changes: the menu's display is looked up again (Front) */
+    void onScreenState(Runnable r) { screenStateChanged = r; }
 
     /**
      * Stock's Mode tab: both screens, the top only, the bottom only. Through device states (LineageOS's own Thor
@@ -362,7 +369,6 @@ final class Controls {
         }
     }
 
-    static final String[] LED_LEVELS = { "Low", "Medium", "High" };
     static final String[] LED_LEVEL_WORDS = { "low", "medium", "high" };
 
     // ---- setters (true: done) ------------------------------------------------------------------------------------
@@ -495,10 +501,4 @@ final class Controls {
     }
 
     boolean setUsb(int i) { return Sys.setUsbFunctions(c, i == 1 ? Sys.USB_MTP : Sys.USB_NONE); }
-
-    static ArrayList<String> rateLabels(int[] rates) {
-        ArrayList<String> l = new ArrayList<>();
-        for (int r : rates) l.add(r + " Hz");
-        return l;
-    }
 }

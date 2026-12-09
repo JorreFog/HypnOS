@@ -36,6 +36,25 @@ public class Canvas {
         if (p.style == Paint.Style.STROKE) g.draw(s); else g.fill(s);
     }
     public void drawText(char[] s, int start, int count, float x, float y, Paint p) {
-        if (paint(p)) { g.setFont(p.font()); g.drawString(new String(s, start, count), x, y); }
+        if (!paint(p)) return;
+        g.setFont(p.font());
+        if (p.style != Paint.Style.STROKE) { g.drawString(new String(s, start, count), x, y); return; }
+        // (an outlined text: "High contrast text")
+        java.awt.font.TextLayout t = new java.awt.font.TextLayout(new String(s, start, count), p.font(), g.getFontRenderContext());
+        g.setStroke(new BasicStroke(p.strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(t.getOutline(java.awt.geom.AffineTransform.getTranslateInstance(x, y)));
+    }
+    /** the transforms saved (a right-to-left strip is drawn mirrored); nothing kept when nothing is drawn */
+    private final java.awt.geom.AffineTransform[] saved = new java.awt.geom.AffineTransform[8];
+    private int depth;
+    /** the x scale now (-1: mirrored), for the checks */
+    public float sx = 1;
+    private final float[] sxs = new float[8];
+    public int save() { sxs[depth] = sx; if (g != null) saved[depth] = g.getTransform(); return depth++; }
+    public void restore() { depth--; sx = sxs[depth]; if (g != null) g.setTransform(saved[depth]); }
+    public void scale(float x, float y, float px, float py) {
+        sx *= x;
+        if (g == null) return;
+        g.translate(px, py); g.scale(x, y); g.translate(-px, -py);
     }
 }

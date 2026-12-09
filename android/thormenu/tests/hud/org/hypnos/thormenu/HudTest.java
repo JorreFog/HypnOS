@@ -27,6 +27,7 @@ import java.lang.management.ManagementFactory;
  * Host renders with made-up values and a made-up picture: not device screenshots.
  */
 public final class HudTest {
+    static { HostStr.en(); }
     static final float DP = 2f;
     static final int W = 1920, H = 1080;
     static int run, failed;
@@ -135,7 +136,7 @@ public final class HudTest {
         check(!HudModel.visible(HudModel.FULL, true, false), "the screen off: hidden");
         check(HudModel.wantsFps(HudModel.FULL) && !HudModel.wantsFps(HudModel.BASIC) && !HudModel.wantsFps(HudModel.OFF), "only Full asks for the frame rate");
         check(HudModel.wantsTemp(HudModel.FULL) && !HudModel.wantsTemp(HudModel.BASIC), "only Full asks hwd for the temperature");
-        check(HudModel.LABELS.length == 3 && HudModel.LABELS[HudModel.BASIC].equals("Battery and time"), "the row's three choices");
+        check(HudModel.LABELS.length == 3 && Str.t(HudModel.LABELS[HudModel.BASIC]).equals("Battery and time"), "the row's three choices");
         check(HudModel.TICK_MS >= 1000, "at most one tick a second");
 
         // hwd's STATS

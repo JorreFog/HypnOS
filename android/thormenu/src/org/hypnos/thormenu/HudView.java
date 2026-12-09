@@ -21,12 +21,20 @@ import android.view.accessibility.AccessibilityNodeInfo;
  * with the fields laid out from the right edge, so only the left edge moves, and a field that comes fades in (effects).
  * Otherwise Hud invalidates it when HudModel.format() says the text changed, at most once a second. onDraw allocates
  * nothing: the text is the model's char array, drawn and measured in place.
+ *
+ * Right to left (Arabic, Hebrew, Persian: the window sits at the top left, Gravity.END), the strip is mirrored: the
+ * fields laid out from the left edge, the time first, the width springing at the right; each field's text and the
+ * battery glyph are drawn as they are (never mirrored). "High contrast text": the text pure white with a black
+ * outline, as Android draws it everywhere else.
  */
 public final class HudView extends View {
     /** the window's size and the pill's (dp): wide enough for the four fields at their longest */
     public static final float WINDOW_W = 288, WINDOW_H = 28, MARGIN = 8, PILL_H = 24, PAD = 10, GAP = 12;
-    /** what a kept place is as wide as (a field's usual text: two digits) */
-    private static final char[] PLACE_FPS = "60 FPS".toCharArray(), PLACE_TEMP = "40°C".toCharArray();
+    /** what a kept place is as wide as: a field's usual text, two digits with its words (the model's language) */
+    private final char[] two = new char[2];
+    /** the outline's width under "High contrast text", a share of the text's size (MenuView.HCT_OUTLINE) */
+    private static final float HCT_OUTLINE = 0.16f;
+    private boolean rtl, hct;
 
     private final HudModel m;
     private final float dp;
@@ -55,6 +63,12 @@ public final class HudView extends View {
         setTheme(theme);
     }
 
+    /** right to left (the layout direction of the configuration now): the strip mirrored */
+    public void setRtl(boolean r) { if (rtl != r) { rtl = r; invalidate(); } }
+
+    /** "High contrast text" on or off */
+    public void setHighContrast(boolean on) { if (hct != on) { hct = on; invalidate(); } }
+
     public void setTheme(Theme17 t) {
         scrim = Theme17.alpha(t.c[Theme17.SURFACE_CONTAINER_LOWEST], 0.78f);
         ink = t.c[Theme17.ON_SURFACE];
@@ -79,7 +93,11 @@ public final class HudView extends View {
     private float fieldW(int i) {
         if (m.len[i] > 0) return text.measureText(m.text, m.start[i], m.len[i]) + (i == HudModel.BATTERY ? batteryW() : 0);
         if (!m.reserved[i]) return 0;
-        return i == HudModel.FPS ? text.measureText(PLACE_FPS, 0, PLACE_FPS.length) : text.measureText(PLACE_TEMP, 0, PLACE_TEMP.length);
+        final HudModel.Words w = m.words();
+        two[0] = (char) (w.zero + (i == HudModel.FPS ? 6 : 4));
+        two[1] = w.zero;
+        final char[] pre = i == HudModel.FPS ? w.fpsPre : w.tempPre, suf = i == HudModel.FPS ? w.fpsSuf : w.tempSuf;
+        return text.measureText(pre, 0, pre.length) + text.measureText(two, 0, 2) + text.measureText(suf, 0, suf.length);
     }
 
     private static float since(long start, long now) {
@@ -109,6 +127,8 @@ public final class HudView extends View {
         }
         int shown = m.fields();
         if (shown == 0) { if (moving) postInvalidateOnAnimation(); return; }
+        // (right to left: drawn mirrored, each field's text and glyph mirrored back where it is drawn: drawField)
+        if (rtl) { c.save(); c.scale(-1, 1, getWidth() / 2f, 0); }
         // the pill's width: the fields, the gaps between them; springing to a new width from where it is drawn
         float w = 2 * PAD * dp + (shown - 1) * GAP * dp;
         for (int i = 0; i < HudModel.FIELDS; i++) {
@@ -144,6 +164,7 @@ public final class HudView extends View {
             }
             x -= GAP * dp;
         }
+        if (rtl) c.restore();
         if (moving) postInvalidateOnAnimation();
     }
 
@@ -153,16 +174,18 @@ public final class HudView extends View {
      * per frame); "" while nothing shows.
      */
     public String spoken() {
-        final StringBuilder b = new StringBuilder();
+        String s = "";
         for (int i = 0; i < HudModel.FIELDS; i++) {
             if (m.len[i] == 0) continue;
-            if (b.length() > 0) b.append(", ");
-            if (i == HudModel.BATTERY) b.append("battery ");
-            b.append(m.text, m.start[i], m.len[i]);
-            if (i == HudModel.BATTERY && m.charging) b.append(", charging");
-            else if (i == HudModel.BATTERY && m.low) b.append(", low");
+            String f = new String(m.text, m.start[i], m.len[i]);
+            if (i == HudModel.BATTERY) {
+                f = Str.f(R.string.hud_spoken_battery, f);
+                if (m.charging) f = Str.f(R.string.list_join, f, Str.t(R.string.hud_spoken_charging));
+                else if (m.low) f = Str.f(R.string.list_join, f, Str.t(R.string.hud_spoken_low));
+            }
+            s = s.isEmpty() ? f : Str.f(R.string.list_join, s, f);
         }
-        return b.toString();
+        return s;
     }
 
     @Override
@@ -173,6 +196,8 @@ public final class HudView extends View {
     }
 
     private void drawField(Canvas c, int i, float x, float base, float cy, float a) {
+        // (right to left: the field's own box mirrored back, so its glyph and text read as they are)
+        if (rtl) { c.save(); c.scale(-1, 1, x + fieldW(i) / 2, 0); }
         int color = i == HudModel.FPS ? accent : i == HudModel.BATTERY && m.low ? error : ink;
         if (i == HudModel.BATTERY) {
             // the battery: a body, its tip, the charge inside (in primary while charging)
@@ -188,7 +213,19 @@ public final class HudView extends View {
             color = m.low ? error : ink;
             x += batteryW();
         }
-        text.setColor(Theme17.alpha(color, a));
-        c.drawText(m.text, m.start[i], m.len[i], x, base, text);
+        if (!hct) {
+            text.setColor(Theme17.alpha(color, a));
+            c.drawText(m.text, m.start[i], m.len[i], x, base, text);
+        } else {
+            // (high contrast: white over a black outline, whatever the field's color; the low battery keeps its glyph)
+            text.setStyle(Paint.Style.STROKE);
+            text.setStrokeWidth(Math.max(dp, text.getTextSize() * HCT_OUTLINE));
+            text.setColor(Theme17.alpha(0xFF000000, a));
+            c.drawText(m.text, m.start[i], m.len[i], x, base, text);
+            text.setStyle(Paint.Style.FILL);
+            text.setColor(Theme17.alpha(0xFFFFFFFF, a));
+            c.drawText(m.text, m.start[i], m.len[i], x, base, text);
+        }
+        if (rtl) c.restore();
     }
 }

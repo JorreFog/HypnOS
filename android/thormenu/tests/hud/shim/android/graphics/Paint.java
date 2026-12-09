@@ -16,6 +16,7 @@ public class Paint {
     public void setStyle(Style s) { style = s; }
     public void setStrokeWidth(float w) { strokeWidth = w; }
     public void setTextSize(float s) { size = s; }
+    public float getTextSize() { return size; }
     public void setTypeface(Typeface t) { tf = t; cached = null; }
     Font font() { if (cached == null || cachedSize != size) { cached = tf.font.deriveFont(size); cachedSize = size; } return cached; }
     public float measureText(char[] s, int start, int count) {

@@ -176,7 +176,10 @@ final class Hud {
         }
         float dp = c.getResources().getDisplayMetrics().density;
         WindowManager w = c.getSystemService(WindowManager.class);
+        model.words(words());
         HudView v = new HudView(c, model, Palette.read(app), dp);
+        v.setHighContrast(Lang.highTextContrast(app));
+        v.setRtl(Str.rtl());
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
             Math.round(HudView.WINDOW_W * dp), Math.round(HudView.WINDOW_H * dp),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -217,10 +220,24 @@ final class Hud {
         f.addAction(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         f.addAction(Intent.ACTION_TIME_CHANGED);
+        f.addAction(Intent.ACTION_LOCALE_CHANGED);
         Intent sticky = app.registerReceiver(receiver, f, null, ui, Context.RECEIVER_NOT_EXPORTED);
         if (sticky != null) received(sticky);
         ui.removeCallbacks(tick);
         tick();
+    }
+
+    /**
+     * The strip's words and clock in the language now (HudModel.Words): the resources' templates, the locale's best
+     * time patterns for hours and minutes (12 and 24 hours: is24HourFormat picks one at each tick) and its digits.
+     */
+    private HudModel.Words words() {
+        Lang.apply(app);
+        final java.util.Locale l = Str.locale();
+        final java.text.DecimalFormatSymbols d = java.text.DecimalFormatSymbols.getInstance(l);
+        return HudModel.Words.of(Str.t(R.string.hud_fps), Str.t(R.string.hud_temp), Str.t(R.string.hud_battery),
+            DateFormat.getBestDateTimePattern(l, "Hm"), DateFormat.getBestDateTimePattern(l, "hm"),
+            d.getZeroDigit(), d.getMinusSign());
     }
 
     /** the mode changed while the strip is up: the frame rate's callback follows it, then a tick at once */
@@ -285,6 +302,11 @@ final class Hud {
         } else {
             zone = TimeZone.getDefault();
             h24 = DateFormat.is24HourFormat(app);
+            // (another language: its words and its clock's shape; another 12/24-hour setting comes as TIME_CHANGED)
+            if (Intent.ACTION_LOCALE_CHANGED.equals(a)) {
+                model.words(words());
+                if (view != null) view.setRtl(Str.rtl());
+            }
             // (the clock moved: read again now, and the minute's tick from the new time)
             if (screenOn) { ui.removeCallbacks(tick); tick(); }
         }

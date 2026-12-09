@@ -13,7 +13,8 @@ public class View {
     private CharSequence paneTitle;
     private final ViewParent parent = (child, e) -> { events.add(e); return true; };
     public View(android.content.Context c) { context = c; }
-    public void hostLayout(int w, int h) { this.w = w; this.h = h; }
+    public void hostLayout(int w, int h) { final int ow = this.w, oh = this.h; this.w = w; this.h = h; if (w != ow || h != oh) onSizeChanged(w, h, ow, oh); }
+    protected void onSizeChanged(int w, int h, int oldW, int oldH) {}
     public final int getWidth() { return w; }
     public final int getHeight() { return h; }
     public final android.content.Context getContext() { return context; }

@@ -13,6 +13,7 @@ import java.util.Map;
  * nothing here calls into it). No test framework: a failed check prints and exits 1.
  */
 public final class HostTests {
+    static { HostStr.en(); }
     private static int checks, failed;
 
     static void check(boolean ok, String what) {
@@ -217,26 +218,26 @@ public final class HostTests {
         check(Options.padLocked(Options.kv("layout=xbox ignore=fffff")), "everything ignored: locked");
         check(!Options.padLocked(Options.kv("layout=xbox ignore=0")), "nothing ignored: not locked");
         // a row's group heading and help are data (drawn by MenuView); stepping a two-choice row never reaches a third
-        Row faces = Row.choice("pad", "Face buttons", new String[] { Options.PAD_STYLE[0].label, Options.PAD_STYLE[1].label }, 0);
+        Row faces = Row.choice("pad", "Face buttons", new String[] { Options.PAD_STYLE[0].label(), Options.PAD_STYLE[1].label() }, 0);
         faces.nudge(-1);
         eq(1, faces.index, "left from the first layout is the second, not the lock");
         eq("", faces.section, "no heading unless given");
         // a dimmed row says why at the foot (T11): the daemon missing, or the part; enabled rows keep their help
-        eq(Options.OFF_HWD, Options.offReason("perf", ""), "perf dimmed with no daemon: the daemon");
-        eq(Options.OFF_DEVICE, Options.offReason("leds", "fan perf"), "lights dimmed with a daemon: the device");
-        eq(Options.OFF_RATE, Options.offReason("rate", "fan"), "one refresh rate");
-        eq(Options.OFF_SYSTEM, Options.offReason("wifi", ""), "a system setting");
+        eq(Str.t(Options.OFF_HWD), Options.offReason("perf", ""), "perf dimmed with no daemon: the daemon");
+        eq(Str.t(Options.OFF_DEVICE), Options.offReason("leds", "fan perf"), "lights dimmed with a daemon: the device");
+        eq(Str.t(Options.OFF_RATE), Options.offReason("rate", "fan"), "one refresh rate");
+        eq(Str.t(Options.OFF_SYSTEM), Options.offReason("wifi", ""), "a system setting");
         Row dim = Row.toggle("bypass", "Charge bypass", null);
         dim.help = "what it does";
         dim.off = Options.offReason(dim.key, "");
-        eq(Options.OFF_HWD, dim.footLine(), "a dimmed row's foot line is its reason");
+        eq(Str.t(Options.OFF_HWD), dim.footLine(), "a dimmed row's foot line is its reason");
         // ...and in short, on the line under its label, always (not only while focused)
         dim.offShort = Options.offShort(dim.key, "");
-        eq(Options.SHORT_HWD, dim.subLine(), "a dimmed row's line under the label: the daemon, short");
-        eq(Options.SHORT_DEVICE, Options.offShort("leds", "fan perf"), "short: the device");
-        eq(Options.SHORT_SCREEN, Options.offShort("top", "fan"), "short: a screen off");
-        eq(Options.SHORT_RATE, Options.offShort("rate", "fan"), "short: one refresh rate");
-        eq(Options.SHORT_SYSTEM, Options.offShort("wifi", ""), "short: a system setting");
+        eq(Str.t(Options.SHORT_HWD), dim.subLine(), "a dimmed row's line under the label: the daemon, short");
+        eq(Str.t(Options.SHORT_DEVICE), Options.offShort("leds", "fan perf"), "short: the device");
+        eq(Str.t(Options.SHORT_SCREEN), Options.offShort("top", "fan"), "short: a screen off");
+        eq(Str.t(Options.SHORT_RATE), Options.offShort("rate", "fan"), "short: one refresh rate");
+        eq(Str.t(Options.SHORT_SYSTEM), Options.offShort("wifi", ""), "short: a system setting");
         for (String k : new String[] { "perf", "fan", "pad", "triggers", "padlock", "leds", "ledlevel", "bypass", "top",
                 "bottom", "rate", "wifi", "bt", "usb", "haptics", "landscape", "autolock" })
             for (String caps : new String[] { "", "fan perf" })

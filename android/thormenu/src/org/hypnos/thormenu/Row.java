@@ -44,9 +44,10 @@ public final class Row {
     public boolean prompt;
     /** an action row that only shows a fact (a version, a folder): A does nothing on it and the foot offers nothing */
     public boolean info;
-    /** a slider's text: textMin at 0 and textMax at 1, then unit ("12%", "1200 px/s") */
+    /** a slider's text: textMin at 0 and textMax at 1, in the string resource unit ("12%", "1200 px/s": its %1$s is the
+     *  number as the locale writes it) */
     public int textMin = 0, textMax = 100;
-    public String unit = "%";
+    public int unit = R.string.value_percent;
     /** the pad's controls this row is about (PadArt's bits): lit on the drawing while the row has the focus */
     public int lit;
 
@@ -163,18 +164,25 @@ public final class Row {
 
     private int widestOf = Integer.MIN_VALUE;
 
+    /** a slider's value as words: n in the unit, as the locale writes numbers */
+    private String amount(int n) { return Str.f(unit, Str.num(n)); }
+
+    /** the value's words, made again (a new value, or new words: Str.generation) */
     public void text() {
         switch (kind) {
-            case SLIDER:
-                valueText = value < 0 ? "—" : Math.round(textMin + Math.max(0f, Math.min(1f, value)) * (textMax - textMin)) + unit;
-                if (widestOf != textMin * 31 + textMax + unit.hashCode()) {
-                    final String lo = textMin + unit, hi = textMax + unit;
+            case SLIDER: {
+                valueText = value < 0 ? Str.t(R.string.value_unknown)
+                    : amount(Math.round(textMin + Math.max(0f, Math.min(1f, value)) * (textMax - textMin)));
+                final int of = ((textMin * 31 + textMax) * 31 + unit) * 31 + Str.generation();
+                if (widestOf != of) {
+                    final String lo = amount(textMin), hi = amount(textMax);
                     widest = hi.length() >= lo.length() ? hi : lo;
-                    widestOf = textMin * 31 + textMax + unit.hashCode();
+                    widestOf = of;
                 }
                 break;
-            case CHOICE: valueText = index >= 0 && index < choices.length ? choices[index] : "—"; break;
-            case TOGGLE: valueText = !enabled ? "—" : on ? "On" : "Off"; break;
+            }
+            case CHOICE: valueText = index >= 0 && index < choices.length ? choices[index] : Str.t(R.string.value_unknown); break;
+            case TOGGLE: valueText = Str.t(!enabled ? R.string.value_unknown : on ? R.string.value_on : R.string.value_off); break;
             default: break;
         }
     }

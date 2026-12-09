@@ -50,6 +50,8 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
     private HubModel model;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean gone, started;
+    /** "High contrast text" watched while the activity lives */
+    private android.database.ContentObserver contrast;
 
     /** the intent that opens the hub (page: one of HubModel.KEYS, or null for the list of pages) */
     static Intent intent(Context c, String page) {
@@ -64,7 +66,8 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0);
         overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
         // the bottom screen (the Thor menu's own rule: the top one when the bottom is off, the TV when docked)
-        final Display want = App.menu().controls.menuDisplay();
+        Lang.apply(this);
+        final Display want = App.menu().screen.now();
         final Display here = getDisplay();
         if (here != null && want != null && here.getDisplayId() != want.getDisplayId() && !getIntent().getBooleanExtra(EXTRA_MOVED, false)) {
             ActivityOptions o = ActivityOptions.makeBasic();
@@ -81,7 +84,9 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         view = new MenuView(this, this, Palette.read(this));
-        view.setHub(HubModel.FOOTER, HubModel.FOOTER_KEY, HubModel.FOOTER_HELP);
+        view.setHub(HubModel.footer(), HubModel.footerKeys(), HubModel.footerHelp());
+        view.setHighContrast(Lang.highTextContrast(this));
+        contrast = Lang.watch(this, on -> { if (view != null) view.setHighContrast(on); });
         setContentView(view);
         view.requestFocus();
         model = new HubModel(this);
@@ -124,6 +129,7 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         super.onDestroy();
         gone = true;
         ui.removeCallbacksAndMessages(null);
+        if (contrast != null) getContentResolver().unregisterContentObserver(contrast);
     }
 
     @Override
@@ -140,6 +146,7 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
     @Override public void footer(int i) { model.footer(i); }
     @Override public void tab(int i) { model.tab(i); }
     @Override public void close() { model.back(); }
+    @Override public void resized() { model.relayout(); }
 
     // ---- HubModel.Screen -----------------------------------------------------------------------------------------------
     @Override public void page(String[] tabs, List<Row>[] rows, int tab, int sel, int dir) { view.setPage(tabs, rows, tab, sel, dir); }
@@ -149,6 +156,7 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
     @Override public void lit(int mask) { view.setLit(mask); }
     @Override public void redraw() { view.invalidate(); }
     @Override public int sel() { return view.sel(); }
+    @Override public boolean guideFits(Guide.Label[] labels) { return view.guideFits(labels); }
 
     // ---- HubModel.Port -------------------------------------------------------------------------------------------------
     @Override public String hwd(String line) { return Hwd.request(line); }
@@ -251,13 +259,11 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         final java.util.ArrayList<String> names = new java.util.ArrayList<>(), infos = new java.util.ArrayList<>();
         for (Display d : all) {
             final int kind = Options.panelKind(Controls.uniqueId(d));
-            final String name = kind == Options.SCREEN_TOP ? "Top screen" : kind == Options.SCREEN_BOTTOM ? "Bottom screen"
-                : Sys.isExternal(d) ? "TV or monitor" : null;
+            final String name = HubModel.screenName(kind, Sys.isExternal(d));
             if (name == null) continue; // (virtual displays: a recording, a cast)
             final Display.Mode m = d.getMode();
             names.add(name);
-            infos.add(m.getPhysicalWidth() + " x " + m.getPhysicalHeight() + " · " + Math.round(m.getRefreshRate()) + " Hz"
-                + (Controls.isLit(d.getState()) ? "" : " · off"));
+            infos.add(HubModel.screenInfo(m.getPhysicalWidth(), m.getPhysicalHeight(), m.getRefreshRate(), Controls.isLit(d.getState())));
         }
         s.display = names.toArray(new String[0]);
         s.displayInfo = infos.toArray(new String[0]);
@@ -284,7 +290,7 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         }
         final ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
         getSystemService(ActivityManager.class).getMemoryInfo(mi);
-        if (mi.totalMem > 0) s.memory = gb(mi.availMem) + " free of " + gb(mi.totalMem);
+        if (mi.totalMem > 0) s.memory = HubModel.freeOf(mi.availMem, mi.totalMem);
         return s;
     }
 
@@ -292,14 +298,10 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
     private static String space(File dir) {
         try {
             final StatFs f = new StatFs(dir.getPath());
-            return f.getTotalBytes() <= 0 ? "" : gb(f.getAvailableBytes()) + " free of " + gb(f.getTotalBytes());
+            return f.getTotalBytes() <= 0 ? "" : HubModel.freeOf(f.getAvailableBytes(), f.getTotalBytes());
         } catch (RuntimeException e) {
             return "";
         }
     }
 
-    static String gb(long bytes) {
-        final double g = bytes / 1e9;
-        return g >= 10 ? Math.round(g) + " GB" : Math.round(g * 10) / 10.0 + " GB";
-    }
 }

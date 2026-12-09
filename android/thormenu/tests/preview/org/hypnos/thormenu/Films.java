@@ -30,6 +30,7 @@ import java.util.List;
  * Host renders through tests/preview's Java2D stand-ins: previews, not device screenshots.
  */
 public final class Films {
+    static { HostStr.en(); }
     static final int W = Preview.W, H = Preview.H;
     static final int UP = KeyEvent.KEYCODE_DPAD_UP, DOWN = KeyEvent.KEYCODE_DPAD_DOWN, LEFT = KeyEvent.KEYCODE_DPAD_LEFT,
         RIGHT = KeyEvent.KEYCODE_DPAD_RIGHT, A = KeyEvent.KEYCODE_BUTTON_A, B = KeyEvent.KEYCODE_BUTTON_B,
@@ -152,8 +153,8 @@ public final class Films {
                 v.setConfirm(false);
                 unask();
                 askingRow = r;
-                r.asking = MenuView.ASK_ROW;
-                r.askingHelp = "Press X once more to close " + r.label + " (unsaved progress is lost)";
+                r.asking = MenuRows.askRow();
+                r.askingHelp = MenuRows.askRowHelp(r.label);
                 later(Confirm.WINDOW_MS, () -> { if (askingRow == r) disarm(); });
                 return true;
             }
@@ -171,13 +172,13 @@ public final class Films {
                 for (int i = 0, j = 0; i < icons.length && j < ic.length; i++) if (i != at) ic[j++] = icons[i];
                 rows[1].clear(); rows[1].addAll(rs);
                 icons = ic;
-                v.setModel(Preview.TABS, rows);
+                v.setModel(Preview.tabs(), rows);
                 if (v.tab() == 1) v.setIcons(icons);
             });
             return true;
         }
         @Override public void tab(int i) {
-            if (i == 1) later(TASKS_MS, () -> { v.setModel(Preview.TABS, rows); if (v.tab() == 1) v.setIcons(icons); });
+            if (i == 1) later(TASKS_MS, () -> { v.setModel(Preview.tabs(), rows); if (v.tab() == 1) v.setIcons(icons); });
         }
         @Override public void close() { v.animateOut(() -> { closed = true; closedAt = SystemClock.now; }); }
 
@@ -197,7 +198,7 @@ public final class Films {
 
     static Drawable[] icons() {
         Drawable[] icons = new Drawable[Preview.TASKS.length + 1];
-        for (int i = 0; i < Preview.TASKS.length; i++) icons[i] = new Preview.Icon(Preview.TASK_COLORS[i], Preview.TASKS[i][0].substring(0, 1));
+        for (int i = 0; i < Preview.TASKS.length; i++) icons[i] = new Preview.Icon(Preview.TASK_COLORS[i], ((String) Preview.TASKS[i][0]).substring(0, 1));
         return icons;
     }
 
@@ -209,10 +210,10 @@ public final class Films {
         MenuView v = new MenuView(new android.content.Context(2f), h, theme);
         h.v = v;
         v.hostLayout(W, H);
-        v.setModel(Preview.TABS, h.rows);
+        v.setModel(Preview.tabs(), h.rows);
         v.setTab(tab);
         if (tab == 1) v.setIcons(h.icons);
-        v.setStats(Preview.STATS);
+        v.setStats(Preview.stats());
         v.setTitle(Preview.noGame ? "No game running" : "Dolphin");
         v.setGame(!Preview.noGame);
         return h;
@@ -348,21 +349,21 @@ public final class Films {
         h.v.setStats("");
         final List<Row> apps = new ArrayList<>(h.rows[1]);
         h.rows[1].clear();
-        v.setModel(Preview.TABS, h.rows);
+        v.setModel(Preview.tabs(), h.rows);
         h.waitMs = 1800;
         Script s = new Script();
         long t = 1300;
-        s.on(t, "statistics arrive", () -> v.setStats(Preview.STATS));
+        s.on(t, "statistics arrive", () -> v.setStats(Preview.stats()));
         s.on(t += 1100, "statistics change (shorter line)", () -> v.setStats("CPU 9% 41°C · GPU 12% · RAM 4.1/16 GB · Battery 81%"));
-        s.on(t += 900, "statistics change (back)", () -> v.setStats(Preview.STATS));
+        s.on(t += 900, "statistics change (back)", () -> v.setStats(Preview.stats()));
         s.on(t += 600, "Right (choice waits 1.8 s)", key(v, RIGHT));
         s.on(t += 2600, "R1 (Apps: empty, loading)", () -> { h.laterAt.clear(); h.later.clear(); v.setTab(1); });
-        s.on(t += 1600, "the list arrives", () -> { h.rows[1].addAll(apps); v.setModel(Preview.TABS, h.rows); });
+        s.on(t += 1600, "the list arrives", () -> { h.rows[1].addAll(apps); v.setModel(Preview.tabs(), h.rows); });
         s.on(t += 150, "the icons arrive", () -> v.setIcons(h.icons));
         s.on(t += 900, "Down x6 (Close all other apps)", () -> { for (int i = 0; i < 6; i++) key(v, DOWN).run(); });
         s.on(t += 600, "A (Close all: waits)", key(v, A));
         s.on(t += 2400, "statistics lost (loading again)", () -> v.setStats(""));
-        s.on(t += 1500, "statistics back", () -> v.setStats(Preview.STATS));
+        s.on(t += 1500, "statistics back", () -> v.setStats(Preview.stats()));
         s.on(t += 900, "B", key(v, B));
         menuFilm(out, h, s, t + 1500);
     }

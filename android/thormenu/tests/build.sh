@@ -13,16 +13,25 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 : "${ANDROID_JAR:?set ANDROID_JAR to an SDK platform android.jar (API 37)}"
 OUT=${OUT:-$PWD/out-thormenu}
 rm -rf "$OUT"
-mkdir -p "$OUT/classes" "$OUT/stubs" "$OUT/test"
+mkdir -p "$OUT/classes" "$OUT/stubs" "$OUT/test" "$OUT/gen"
+
+# the words (res/values/strings.xml) get their R ids as aapt2 gives them on the ROM (tests/strings GenR: the host
+# builds compile without aapt2); the host's Str.Source (tests/strings HostStr) reads the same XML, in English and in
+# the pseudo-locales en-XA and ar-XB it makes as aapt2's pseudolocalizer does
+java "$here/tests/strings/GenR.java" "$here/res" "$OUT/gen"
+R_JAVA="$OUT/gen/org/hypnos/thormenu/R.java"
+export THORMENU_RES="$here/res"
 
 echo "== javac (app + stand-ins) against $(basename "$(dirname "$ANDROID_JAR")")/android.jar"
 find "$here/tests/stubs" -name '*.java' > "$OUT/stubs.list"
 javac -nowarn --release 17 -d "$OUT/stubs" -cp "$ANDROID_JAR" @"$OUT/stubs.list"
 find "$here/src" -name '*.java' > "$OUT/src.list"
+echo "$R_JAVA" >> "$OUT/src.list"
 javac -Xlint:all,-deprecation,-options -Werror --release 17 -d "$OUT/classes" -cp "$OUT/stubs:$ANDROID_JAR" @"$OUT/src.list"
 
 echo "== host tests"
 javac --release 17 -d "$OUT/test" -cp "$OUT/classes:$OUT/stubs:$ANDROID_JAR" "$here/tests/host/org/hypnos/thormenu/HostTests.java" \
+    "$here/tests/strings/HostStr.java" "$here/tests/host/org/hypnos/thormenu/Words.java" \
     "$here/tests/host/org/hypnos/thormenu/ChordsTest.java" "$here/tests/host/org/hypnos/thormenu/FakeHub.java" \
     "$here/tests/host/org/hypnos/thormenu/HubTests.java"
 java -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.HostTests
@@ -31,6 +40,9 @@ java -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.Ch
 # HypnOS settings (HubModel, Remap, docs/gaming-lineage/settings.md): the lines sent to hypnos-hwd, the remap flow,
 # the hub's navigation, the pages' rows, the colors' contrast
 java -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.HubTests
+# the words (tests/host Words.java): no shown or spoken word left in the Java, a translator comment on every string,
+# numbered placeholders, plurals, numbers in the locale's form, the pseudo-locales
+java -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.Words
 
 echo "== MenuView on the host (tests/preview: Java2D stand-ins for the Android classes it draws with)"
 # onDraw must allocate nothing while it moves (the entrance, focus, presses, tabs, a switch's morph, a slider, the
@@ -47,7 +59,10 @@ javac -nowarn --release 17 -d "$OUT/preview" $(find "$here/tests/preview" -name 
     "$here/src/org/hypnos/thormenu/Shapes.java" "$here/src/org/hypnos/thormenu/Confirm.java" \
     "$here/src/org/hypnos/thormenu/PadArt.java" "$here/src/org/hypnos/thormenu/Guide.java" \
     "$here/src/org/hypnos/thormenu/Remap.java" "$here/src/org/hypnos/thormenu/HubModel.java" \
-    "$here/src/org/hypnos/thormenu/Fit.java" 2>&1 | grep -v '^Note:' || true
+    "$here/src/org/hypnos/thormenu/Fit.java" "$here/src/org/hypnos/thormenu/Str.java" \
+    "$here/src/org/hypnos/thormenu/MenuRows.java" "$here/src/org/hypnos/thormenu/HudModel.java" \
+    "$here/tests/strings/HostStr.java" "$R_JAVA" 2>&1 | grep -v '^Note:' || true
+[ -f "$OUT/preview/org/hypnos/thormenu/Preview.class" ] || { echo "tests/preview: did not compile" >&2; exit 1; }
 java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Preview alloc
 java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Preview control
 java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Preview motion

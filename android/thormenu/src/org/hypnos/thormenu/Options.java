@@ -13,9 +13,20 @@ public final class Options {
 
     /** a choice: its label and the backend word it stands for */
     public static final class Choice {
-        public final String label, value;
+        /** the label's string resource (Str) */
+        public final int name;
+        public final String value;
         public final boolean extra; // also: GPUBOOST on (perf "High")
-        Choice(String label, String value, boolean extra) { this.label = label; this.value = value; this.extra = extra; }
+        Choice(int name, String value, boolean extra) { this.name = name; this.value = value; this.extra = extra; }
+        /** the label in the configuration's language */
+        public String label() { return Str.t(name); }
+    }
+
+    /** the choices' labels in the configuration's language */
+    public static String[] labels(Choice[] cs) {
+        final String[] l = new String[cs.length];
+        for (int i = 0; i < cs.length; i++) l[i] = cs[i].label();
+        return l;
     }
 
     // ---- performance mode: stock "Standard / Medium / High"; "Power saving" is ours (the lead's four profile names,
@@ -23,30 +34,30 @@ public final class Options {
     // On screen they are named for what they do, in rising order (docs/gaming-lineage/structure.md, finding T4):
     // stock's "Standard, Medium, High" reads as if Medium were the lowest.
     public static final Choice[] PERF = {
-        new Choice("Power saving", "powersave", false),
-        new Choice("Balanced", "balanced", false),
-        new Choice("High", "performance", false),
-        new Choice("Max", "superdrastic", true),
+        new Choice(R.string.perf_powersave, "powersave", false),
+        new Choice(R.string.perf_balanced, "balanced", false),
+        new Choice(R.string.perf_high, "performance", false),
+        new Choice(R.string.perf_max, "superdrastic", true),
     };
 
     // ---- fan: stock "Quiet / Smart / Sports"; "Max" stands for stock's custom mode at full speed (firmware
     // 1.0.0.293). hwd: FAN MODE <profile>. "Smart" is the kernel's own curve (hwd's "stock")
     // On screen: Quiet, Auto, Strong, Max (stock's "Smart" and "Sports" say nothing about how loud each is).
     public static final Choice[] FAN = {
-        new Choice("Quiet", "quiet", false),
-        new Choice("Auto", "stock", false),
-        new Choice("Strong", "aggressive", false),
-        new Choice("Max", "max", false),
+        new Choice(R.string.fan_quiet, "quiet", false),
+        new Choice(R.string.fan_auto, "stock", false),
+        new Choice(R.string.fan_strong, "aggressive", false),
+        new Choice(R.string.fan_max, "max", false),
     };
 
     // ---- stick lights: stock "Ambient LED" (on/off); on is a colour, plus hwd's battery and game-system modes
     public static final Choice[] LEDS = {
-        new Choice("Off", "off", false),
-        new Choice("One colour", "color", false),
-        new Choice("Battery level", "battery", false),
-        new Choice("Game system", "system", false),
+        new Choice(R.string.leds_off, "off", false),
+        new Choice(R.string.leds_color, "color", false),
+        new Choice(R.string.leds_battery, "battery", false),
+        new Choice(R.string.leds_system, "system", false),
         // (the colour the launcher last sent with LEDS SCREEN: the focused game's art; a state left on it shows as chosen)
-        new Choice("Follow the screen", "screen", false),
+        new Choice(R.string.leds_screen, "screen", false),
     };
 
     /** LEDS FOLLOW for a screen brightness of 0..1: the lights' level scaled by it (PROTOCOL.md: 0-255) */
@@ -81,9 +92,9 @@ public final class Options {
     // controller"): as a third choice in the same row, stepping left from the first layout turned the pad off under
     // the thumb that was pressing it (structure.md, finding T1).
     public static final Choice[] PAD_STYLE = {
-        new Choice("A at the bottom", "xbox", false),
-        new Choice("A on the right", "nintendo", false),
-        new Choice("Locked", "ban", false),
+        new Choice(R.string.pad_xbox, "xbox", false),
+        new Choice(R.string.pad_nintendo, "nintendo", false),
+        new Choice(R.string.pad_locked, "ban", false),
     };
     /** the layouts a player picks between: PAD_STYLE without the lock */
     public static final int PAD_LAYOUTS = 2;
@@ -91,28 +102,27 @@ public final class Options {
 
     // ---- triggers (Thor Settings > Controller: L2/R2 mode). hwd: PAD TRIGGERS <m>
     public static final Choice[] TRIGGERS = {
-        new Choice("Analog", "analog", false),
-        new Choice("Digital", "digital", false),
-        new Choice("Both", "both", false),
+        new Choice(R.string.triggers_analog, "analog", false),
+        new Choice(R.string.triggers_digital, "digital", false),
+        new Choice(R.string.triggers_both, "both", false),
     };
 
     // ---- "Auto-lock": which screen the controller is tied to (AynParts' gamepad display focus values)
     public static final Choice[] AUTO_LOCK = {
-        new Choice("Last touched screen", "free", false),
-        new Choice("Top screen", "primary", false),
-        new Choice("Bottom screen", "secondary", false),
+        new Choice(R.string.autolock_free, "free", false),
+        new Choice(R.string.autolock_top, "primary", false),
+        new Choice(R.string.autolock_bottom, "secondary", false),
     };
 
     // ---- screen mode: stock's Mode tab, in stock's words; the values are device/ayn/odin2thor's device states
     // (configs/display/device_state_configuration.xml: 0 DUAL_SCREEN, 1 TOP_SCREEN_ONLY, 2 BOTTOM_SCREEN_ONLY)
     public static final int STATE_DUAL = 0, STATE_TOP_ONLY = 1, STATE_BOTTOM_ONLY = 2;
-    public static final String[] SCREEN_MODE = { "Both screens", "Top screen only", "Bottom screen only" };
-
-    public static final String DOCKED_LABEL = "TV only (docked)";
-    private static final String[] SCREEN_MODE_DOCK = { SCREEN_MODE[0], SCREEN_MODE[1], SCREEN_MODE[2], DOCKED_LABEL };
+    public static final int[] SCREEN_MODE = { R.string.screens_both, R.string.screens_top, R.string.screens_bottom };
+    public static final int DOCKED_LABEL = R.string.screens_docked;
+    private static final int[] SCREEN_MODE_DOCK = { SCREEN_MODE[0], SCREEN_MODE[1], SCREEN_MODE[2], DOCKED_LABEL };
 
     /** the Screens row's choices: stock's three, and dock mode where the ROM has a DOCKED device state */
-    public static String[] screenChoices(boolean dock) { return dock ? SCREEN_MODE_DOCK : SCREEN_MODE; }
+    public static String[] screenChoices(boolean dock) { return Str.all(dock ? SCREEN_MODE_DOCK : SCREEN_MODE); }
 
     /** a device state as the Screens row's index: 0-2 as themselves, the DOCKED state as 3, anything else -1 */
     public static int screenIndex(int state, int dockState) {
@@ -255,32 +265,28 @@ public final class Options {
 
     // ---- why a row is dimmed (docs/gaming-lineage/structure.md, finding T11): a short line under the dimmed row's
     // label, always, and the whole sentence at the foot while it has the focus
-    public static final String OFF_HWD = "Needs the hardware service (hypnos-hwd), which isn't answering",
-        OFF_DEVICE = "This device doesn't offer it", OFF_SCREEN = "That screen is off or not found",
-        OFF_RATE = "This screen has only one refresh rate", OFF_SYSTEM = "Android didn't report this setting",
-        OFF_TOP_OFF = "The top screen is off: its refresh rate can't be read or set",
-        OFF_NO_GAME = "Needs a game running: nothing is behind this menu to close";
+    public static final int OFF_HWD = R.string.off_hwd, OFF_DEVICE = R.string.off_device, OFF_SCREEN = R.string.off_screen,
+        OFF_RATE = R.string.off_rate, OFF_SYSTEM = R.string.off_system, OFF_TOP_OFF = R.string.off_top_off,
+        OFF_NO_GAME = R.string.off_no_game;
     /** the same reasons, short enough for the line under a row's label (or a button's) */
-    public static final String SHORT_HWD = "Hardware service not answering", SHORT_DEVICE = "Not on this device",
-        SHORT_SCREEN = "Screen is off", SHORT_RATE = "Only one refresh rate", SHORT_SYSTEM = "Not reported by Android",
-        SHORT_TOP_OFF = "Top screen is off", SHORT_NO_GAME = "Needs a game running";
+    public static final int SHORT_HWD = R.string.short_hwd, SHORT_DEVICE = R.string.short_device,
+        SHORT_SCREEN = R.string.short_screen, SHORT_RATE = R.string.short_rate, SHORT_SYSTEM = R.string.short_system,
+        SHORT_TOP_OFF = R.string.short_top_off, SHORT_NO_GAME = R.string.short_no_game;
 
     /** offReason's short form, for the line under the row */
     public static String offShort(String key, String caps) {
-        switch (offReason(key, caps)) {
-            case OFF_HWD: return SHORT_HWD;
-            case OFF_DEVICE: return SHORT_DEVICE;
-            case OFF_SCREEN: return SHORT_SCREEN;
-            case OFF_RATE: return SHORT_RATE;
-            default: return SHORT_SYSTEM;
-        }
+        final int why = offId(key, caps);
+        return Str.t(why == OFF_HWD ? SHORT_HWD : why == OFF_DEVICE ? SHORT_DEVICE : why == OFF_SCREEN ? SHORT_SCREEN
+            : why == OFF_RATE ? SHORT_RATE : SHORT_SYSTEM);
     }
 
     /**
      * Why the row with this key is dimmed. caps: hypnos-hwd's CAPS answer ("" when the daemon didn't answer). The rows
      * the daemon backs say whether the daemon is missing or the device lacks the part; the others name their source.
      */
-    public static String offReason(String key, String caps) {
+    public static String offReason(String key, String caps) { return Str.t(offId(key, caps)); }
+
+    private static int offId(String key, String caps) {
         switch (key) {
             case "perf": case "fan": case "pad": case "triggers": case "padlock": case "leds": case "ledlevel": case "bypass":
                 return caps == null || caps.trim().isEmpty() ? OFF_HWD : OFF_DEVICE;

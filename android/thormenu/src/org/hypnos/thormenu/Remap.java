@@ -26,16 +26,16 @@ public final class Remap {
     /** the buttons that can be changed and be a target, in the order the page lists a mapping */
     static final int[] CODES = { BTN_A, BTN_B, BTN_X, BTN_Y, BTN_L1, BTN_R1, BTN_L2, BTN_R2, BTN_L3, BTN_R3, BTN_START, BTN_SELECT };
     private static final int[] KEYS = { KEY_A, KEY_B, KEY_X, KEY_Y, KEY_L1, KEY_R1, KEY_L2, KEY_R2, KEY_L3, KEY_R3, KEY_START, KEY_SELECT };
-    private static final String[] NAMES = { "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "Start", "Select" };
+    private static final int[] NAMES = { R.string.btn_a, R.string.btn_b, R.string.btn_x, R.string.btn_y, R.string.btn_l1,
+        R.string.btn_r1, R.string.btn_l2, R.string.btn_r2, R.string.btn_l3, R.string.btn_r3, R.string.btn_start, R.string.btn_select };
     private static final int[] ART = { PadArt.A, PadArt.B, PadArt.X, PadArt.Y, PadArt.L1, PadArt.R1, PadArt.L2, PadArt.R2,
         PadArt.LSTICK, PadArt.RSTICK, PadArt.START, PadArt.SELECT };
 
     public static final int IDLE = 0, PICK_FROM = 1, PICK_TO = 2;
     /** no press for this long: the flow ends and nothing changes */
     public static final long TIMEOUT_MS = 8000;
-    public static final String ASK_FROM = "Press the button to change", ASK_TO_PREFIX = "Now press what ", ASK_TO_SUFFIX = " should be",
-        HELP_FROM = "Any button but Home and Thor. Wait 8 seconds to cancel",
-        HELP_TO = "Press the same button to give it back its own job. Wait 8 seconds to cancel";
+    public static final int ASK_FROM = R.string.remap_ask_from, ASK_TO = R.string.remap_ask_to,
+        HELP_FROM = R.string.remap_help_from, HELP_TO = R.string.remap_help_to;
 
     private int state = IDLE, from;
     private long deadline;
@@ -63,7 +63,7 @@ public final class Remap {
 
     public static String name(int code) {
         final int i = at(CODES, code);
-        return i < 0 ? code == 0 ? "nothing" : "key " + code : NAMES[i];
+        return i < 0 ? code == 0 ? Str.t(R.string.remap_nothing) : Str.f(R.string.remap_key, Str.num(code)) : Str.t(NAMES[i]);
     }
 
     /** the control on PadArt's drawing (0: none) */
@@ -74,9 +74,11 @@ public final class Remap {
 
     /** the question on the row now ("" when idle) */
     public String asking() {
-        return state == PICK_FROM ? ASK_FROM : state == PICK_TO ? ASK_TO_PREFIX + name(from) + ASK_TO_SUFFIX : "";
+        return state == PICK_FROM ? Str.t(ASK_FROM) : state == PICK_TO ? Str.f(ASK_TO, Str.iso(name(from))) : "";
     }
-    public String help() { return state == PICK_FROM ? HELP_FROM : state == PICK_TO ? HELP_TO : ""; }
+    public String help() {
+        return state == PICK_FROM ? Str.f(HELP_FROM, Str.num(TIMEOUT_MS / 1000)) : state == PICK_TO ? Str.f(HELP_TO, Str.num(TIMEOUT_MS / 1000)) : "";
+    }
 
     /**
      * Start: list is hwd's current `remap=` value ("none" or "304:305,..."). Returns the line to send first, or null
@@ -157,14 +159,15 @@ public final class Remap {
     /** the list in words: "A is B, L1 is R1", or "None" */
     public static String describe(String list) {
         final String c = clean(list);
-        if (c.equals("none")) return "None";
-        final StringBuilder b = new StringBuilder();
+        if (c.equals("none")) return Str.t(R.string.remap_none);
+        String b = null;
         for (String p : c.split(",")) {
             final int i = p.indexOf(':');
-            if (b.length() > 0) b.append(", ");
             final int to = Integer.parseInt(p.substring(i + 1));
-            b.append(name(Integer.parseInt(p.substring(0, i)))).append(to == 0 ? " is off" : " is " + name(to));
+            final String from = Str.iso(name(Integer.parseInt(p.substring(0, i))));
+            final String one = to == 0 ? Str.f(R.string.remap_is_off, from) : Str.f(R.string.remap_is, from, Str.iso(name(to)));
+            b = b == null ? one : Str.f(R.string.list_join, b, one);
         }
-        return b.toString();
+        return b;
     }
 }

@@ -12,13 +12,15 @@ import java.util.List;
  * and the contrast of every text color pair the hub adds.
  */
 public final class HubTests {
+    static { HostStr.en(); }
     static int checks, failed;
 
     static void check(boolean ok, String what) {
         checks++;
         if (!ok) { failed++; System.out.println("FAIL: " + what); }
     }
-    static void eq(Object got, Object want, String what) { check(want == null ? got == null : want.equals(got), what + ": got " + got + ", want " + want); }
+    static void eq(Object got, Object want, String what) {
+        if (got instanceof String) got = Str.plain((String) got); check(want == null ? got == null : want.equals(got), what + ": got " + got + ", want " + want); }
 
     /** the view's part: where the focus is and what was last shown */
     static final class Screen implements HubModel.Screen {
@@ -106,12 +108,12 @@ public final class HubTests {
     static void navigation() {
         open(HubModel.HUB);
         eq(model.page(), HubModel.HUB, "opens on the list of pages");
-        eq(screen.title, HubModel.TITLE, "the hub's title");
+        eq(screen.title, Str.t(HubModel.TITLE), "the hub's title");
         eq(model.rows().size(), HubModel.PAGES.length, "one row per page");
         eq(screen.tabs.length, 0, "the hub has no tabs");
         for (int i = 0; i < HubModel.PAGES.length; i++) {
             Row r = model.rows().get(i);
-            check(r.kind == Row.ACTION && r.label.equals(HubModel.PAGES[i]) && !r.help.isEmpty(), "row " + i + " is the page " + HubModel.PAGES[i]);
+            check(r.kind == Row.ACTION && r.label.equals(Str.t(HubModel.PAGES[i])) && !r.help.isEmpty(), "row " + i + " is the page " + Str.t(HubModel.PAGES[i]));
         }
         eq(row("library").valueText, "412 games", "Library's value");
         eq(row("emulators").valueText, "8 of 10 installed", "Emulators' value");
@@ -121,15 +123,15 @@ public final class HubTests {
         for (int p = 0; p < HubModel.PAGES.length; p++) {
             screen.sel = p;
             model.action(model.rows().get(p));
-            eq(model.page(), p, "A opens " + HubModel.PAGES[p]);
-            eq(screen.title, HubModel.PAGES[p], "its title");
+            eq(model.page(), p, "A opens " + Str.t(HubModel.PAGES[p]));
+            eq(screen.title, Str.t(HubModel.PAGES[p]), "its title");
             eq(screen.dir, 1, "it comes in from the right");
             eq(screen.sel, 0, "the focus on its first row");
             check(!hub.left, "still open");
             // a page is never a list of pages: nothing in it opens a third level
-            for (Row r : model.rows()) check(Arrays.asList(HubModel.KEYS).indexOf(r.key) < 0, HubModel.PAGES[p] + " has no row that opens a page");
+            for (Row r : model.rows()) check(Arrays.asList(HubModel.KEYS).indexOf(r.key) < 0, Str.t(HubModel.PAGES[p]) + " has no row that opens a page");
             model.back();
-            eq(model.page(), HubModel.HUB, "B goes back from " + HubModel.PAGES[p]);
+            eq(model.page(), HubModel.HUB, "B goes back from " + Str.t(HubModel.PAGES[p]));
             eq(screen.sel, p, "to the row it was opened from");
             eq(screen.dir, -1, "from the left");
         }
@@ -154,10 +156,10 @@ public final class HubTests {
         eq(screen.tabs.length, 3, "Help has three tabs");
         eq(screen.art, MenuView.ART_FULL, "Help is the drawing");
         eq(model.rows().size(), 0, "and no rows");
-        check(screen.labels == Guide.PAGES[0], "At Home first");
+        check(screen.labels == Guide.pages()[0], "At Home first");
         model.tab(2);
-        check(screen.labels == Guide.PAGES[2], "R1 twice: In the Thor menu");
-        eq(screen.chip, Guide.NOTE[2], "its note");
+        check(screen.labels == Guide.pages()[2], "R1 twice: In the Thor menu");
+        eq(screen.chip, Guide.note(2), "its note");
     }
 
     static void controllerLines() {
@@ -206,7 +208,7 @@ public final class HubTests {
         eq(hub.last(), "PAD REMAP SET mouse=1", "mouse mode");
         nudge("combo", 1);
         eq(hub.last(), "PAD REMAP SET mouse_combo=317,318", "its shortcut: L3 + R3");
-        eq(row("speed").valueText, "1200 px/s", "pointer speed as hypnos-hwd has it");
+        eq(row("speed").valueText, "1,200 px/s", "pointer speed as hypnos-hwd has it, in the locale's digits");
         nudge("speed", 1);
         eq(hub.last(), "PAD REMAP SET mouse_speed=1300", "pointer speed, one step");
         // every line is one the daemon's grammar has (PROTOCOL.md): PAD M1|M2|THRESHOLD <word>, PAD REMAP SET <key>=<value>
@@ -259,7 +261,7 @@ public final class HubTests {
         check(!model.key(Remap.KEY_A, 0, true, 0), "outside the flow the keys are the view's");
         press("remap");
         eq(model.remap().state(), Remap.PICK_FROM, "A on Remap a button: waiting for the button to change");
-        eq(row("remap").asking, Remap.ASK_FROM, "the row asks");
+        eq(row("remap").asking, Str.t(Remap.ASK_FROM), "the row asks");
         check(row("remap").prompt, "as a prompt, not a warning");
         eq(hub.sent.size(), 0, "with no remaps yet nothing is sent to start");
         check(model.key(Remap.KEY_A, 0, false, 0), "the A that started it, let go: the flow's, ignored");
@@ -343,7 +345,7 @@ public final class HubTests {
         hub.sent.clear();
         press("reset");
         eq(hub.sent.size(), 0, "Reset asks first");
-        eq(row("reset").asking, HubModel.ASK_RESET, "on its row");
+        eq(row("reset").asking, Str.t(HubModel.ASK_RESET), "on its row");
         hub.advance(Confirm.WINDOW_MS + 100);
         eq(row("reset").asking, "", "the question goes away by itself");
         press("reset");
@@ -399,7 +401,7 @@ public final class HubTests {
         model.attach(screen, HubModel.CONTROLLER);
         for (Row r : model.rows()) {
             check(!r.enabled, r.key + " is dimmed without the daemon");
-            eq(r.off, Options.OFF_HWD, r.key + " says the service isn't answering");
+            eq(r.off, Str.t(Options.OFF_HWD), r.key + " says the service isn't answering");
             check(r.kind == Row.ACTION || r.valueText.equals("—"), r.key + " shows no made-up value");
         }
         press("remap");
@@ -409,7 +411,7 @@ public final class HubTests {
         hub.caps = "fan perf pad";
         model = new HubModel(hub);
         model.attach(screen, HubModel.CONTROLLER);
-        check(!row("m1").enabled && row("m1").off.equals(Options.OFF_DEVICE), "no pad_m1: dimmed, not on this device");
+        check(!row("m1").enabled && row("m1").off.equals(Str.t(Options.OFF_DEVICE)), "no pad_m1: dimmed, not on this device");
         check(!row("deadzone").enabled && !row("remap").enabled, "no remap layer: its rows dimmed");
         check(row("threshold").enabled, "the trigger point is the driver's: still there");
         // no launcher: Library and Emulators are dimmed on the hub, and say why
@@ -417,7 +419,7 @@ public final class HubTests {
         hub.launcher = false;
         model = new HubModel(hub);
         model.attach(screen, HubModel.HUB);
-        check(!row("library").enabled && row("library").off.equals(HubModel.OFF_LAUNCHER), "Library dimmed without the launcher");
+        check(!row("library").enabled && row("library").off.equals(Str.t(HubModel.OFF_LAUNCHER)), "Library dimmed without the launcher");
         check(!row("emulators").enabled && row("controller").enabled, "Emulators too; the rest open");
         // values that can't be read have no row
         hub = new FakeHub();
@@ -428,10 +430,10 @@ public final class HubTests {
     }
 
     static void guide() {
-        eq(Guide.PAGES.length, Guide.TABS.length, "a page of labels per tab");
-        for (int p = 0; p < Guide.PAGES.length; p++) {
+        eq(Guide.pages().length, Guide.tabs().length, "a page of labels per tab");
+        for (int p = 0; p < Guide.pages().length; p++) {
             int seen = 0, lastLeft = -1, lastRight = -1;
-            for (Guide.Label g : Guide.PAGES[p]) {
+            for (Guide.Label g : Guide.pages()[p]) {
                 check(Integer.bitCount(g.control) == 1 && g.control < (1 << PadArt.COUNT), Guide.TABS[p] + ": " + g.key + " names one control");
                 check((seen & g.control) == 0, Guide.TABS[p] + ": " + g.key + " once");
                 seen |= g.control;
@@ -440,7 +442,7 @@ public final class HubTests {
             check((seen & PadArt.HOME) != 0 && (seen & PadArt.THOR) != 0, Guide.TABS[p] + " says what Home and Thor do");
         }
         // structure.md 3.2: the OS never takes Start or Select inside a game
-        for (Guide.Label g : Guide.PAGES[1])
+        for (Guide.Label g : Guide.pages()[1])
             if (g.control != PadArt.HOME && g.control != PadArt.THOR) eq(g.title, "The game's", "in a game " + g.key + " is the game's");
     }
 

@@ -29,6 +29,7 @@ import java.util.List;
  * The rows are built as Menu.buildRows/bind and loadTasks build them.
  */
 public final class Preview {
+    static { HostStr.en(); }
     static final int W = 1240, H = 1080;
 
     /** a stand-in app icon (the device's comes from PackageManager): a circle with the label's initial */
@@ -48,68 +49,70 @@ public final class Preview {
         }
     }
 
-    static String[] labels(Options.Choice[] cs) {
-        String[] s = new String[cs.length];
-        for (int i = 0; i < cs.length; i++) s[i] = cs[i].label;
-        return s;
-    }
+    static String[] labels(Options.Choice[] cs) { return Options.labels(cs); }
 
-    static final String[] TABS = { "Quick", "Apps", "Device" };
-    static final String STATS = "CPU 23% 48°C · GPU 61% · RAM 5.2/16 GB · Fan 40% · -6.8 W · Battery 82%"; // (Menu.statsLine's form)
-    static final String[][] TASKS = {
-        { "Dolphin", "Playing · Top screen" }, { "RetroArch", "Top screen" }, { "Cocoon", "Bottom screen" },
-        { "Chrome", "" }, { "Files", "" } };
+    /** the tabs, in the words now (Str: English, en-XA, ar-XB) */
+    static String[] tabs() { return MenuRows.tabs(); }
+    /** the statistics chip, as Menu.statsLine makes it from hypnos-hwd's STATS, in the words now */
+    static String stats() {
+        final java.util.Map<String, String> m = new java.util.HashMap<>();
+        m.put("cpu", "23"); m.put("cpu_c", "48"); m.put("gpu", "61"); m.put("mem_used_mb", "5324"); m.put("mem_total_mb", "16384");
+        m.put("fan_pct", "40"); m.put("power_mw", "-6800"); m.put("battery", "82");
+        return MenuRows.statsLine(m);
+    }
+    /** the running apps: name, the screen it is on (Options.SCREEN_*, -1 none), whether it is the game */
+    static final Object[][] TASKS = {
+        { "Dolphin", Options.SCREEN_TOP, true }, { "RetroArch", Options.SCREEN_TOP, false }, { "Cocoon", Options.SCREEN_BOTTOM, false },
+        { "Chrome", -1, false }, { "Files", -1, false } };
     static final int[] TASK_COLORS = { 0xFFD2BCFD, 0xFFF0B7C5, 0xFFCDC2DB, 0xFFFFB4AB, 0xFFCBC4CF };
 
-    @SuppressWarnings("unchecked")
+    static Row find(List<Row> l, String key) {
+        for (Row r : l) if (r.key.equals(key)) return r;
+        throw new IllegalArgumentException(key);
+    }
+    static void set(List<Row> l, String key, float v) { Row r = find(l, key); r.value = v; r.enabled = v >= 0; r.text(); }
+    static void choose(List<Row> l, String key, int i) { Row r = find(l, key); r.index = i; r.enabled = r.choices.length > 0; r.text(); }
+    static void flag(List<Row> l, String key, boolean b) { Row r = find(l, key); r.on = b; r.enabled = true; r.text(); }
+
     static List<Row>[] model() {
-        List<Row>[] rows = new List[] { new ArrayList<Row>(), new ArrayList<Row>(), new ArrayList<Row>() };
-        // (the rows, their order, groups and help as Menu.buildRows makes them)
-        Row perf = help(Row.choice("perf", "Performance", labels(Options.PERF), 2), "More speed uses more battery and fan");
-        perf.hint = noGame ? "" : "this game only";
-        rows[0].add(perf);
-        rows[0].add(Row.slider("top", "Top screen brightness", 0.65f, 0.05f));
-        rows[0].add(Row.slider("bottom", "Bottom screen brightness", 0.40f, 0.05f));
-        rows[0].add(help(Row.choice("fan", "Fan", labels(Options.FAN), 1), "Quiet runs warmer; Max is loud"));
-        rows[0].add(Row.slider("volume", "Volume", 0.5f, 1f / 15));
-        rows[0].add(help(Row.choice("screen", "Screens", Options.screenChoices(false), 0), "Hold the Thor button to turn the bottom screen off or on"));
-        rows[0].add(help(Row.action("record", "Screen recording", "Start"), "Video only, saved to Movies/ThorMenu"));
-        for (String[] t : tasks()) {
-            Row r = help(Row.action("task", t[0], t[1]), "Go to this app, on the screen it is on");
-            r.closable = !t[1].startsWith("Playing"); // (as Menu.loadTasks: the game's row is Close game's)
-            r.app = true;
-            rows[1].add(r);
+        // (the rows Menu shows, made by the same MenuRows.build, with the values Menu.bind would read)
+        final List<Row>[] rows = MenuRows.build(false, HudModel.OFF);
+        final List<Row> q = rows[0], s = rows[2];
+        choose(q, "perf", 2);
+        find(q, "perf").hint = noGame ? "" : MenuRows.profiled();
+        set(q, "top", 0.65f);
+        set(q, "bottom", 0.40f);
+        choose(q, "fan", 1);
+        set(q, "volume", 0.5f);
+        find(q, "volume").step = 1f / 15;
+        choose(q, "screen", 0);
+        final Object[][] ts = tasks();
+        for (int i = 0; i < ts.length; i++) {
+            final boolean playing = (Boolean) ts[i][2];
+            rows[1].add(MenuRows.task((String) ts[i][0], MenuRows.where((Integer) ts[i][1]), playing, i == 0));
         }
-        if (!rows[1].isEmpty()) rows[1].get(0).section = "Running";
-        Row all = help(Row.action("clean", "Close all other apps", ""), "Frees memory; the game keeps running");
-        all.section = "Memory";
-        rows[1].add(all);
-        List<Row> s = rows[2];
-        s.add(section("Controller", help(Row.choice("pad", "Face buttons", new String[] { Options.PAD_STYLE[0].label, Options.PAD_STYLE[1].label }, 0), "Where A and B, X and Y sit")));
-        s.add(help(Row.choice("triggers", "Triggers (L2/R2)", labels(Options.TRIGGERS), 0), "Analog for racing games, digital for old systems"));
-        s.add(help(Row.choice("autolock", "Controller plays on", labels(Options.AUTO_LOCK), 1), "The screen the buttons act on"));
-        s.add(Row.choice("leds", "Stick lights", labels(Options.LEDS), 1));
-        s.add(Row.choice("ledlevel", "Stick light brightness", new String[] { "Low", "Medium", "High" }, 1));
-        s.add(Row.toggle("haptics", "Vibration", true));
-        s.add(help(Row.toggle("padlock", "Lock controller", false), "Buttons and sticks do nothing. Touch this switch to unlock"));
-        s.add(help(Row.action("hub:controller", "More controller settings", "Open"), "Back buttons, dead zones, mouse mode, remap a button"));
-        s.add(section("Display", help(Row.choice("rate", "Refresh rate (top screen)", new String[] { "60 Hz", "90 Hz", "120 Hz" }, 2), "Higher is smoother and uses more battery")));
-        s.add(help(Row.toggle("landscape", "Force landscape", false), "For apps that insist on portrait"));
-        s.add(section("Power", help(Row.toggle("bypass", "Charge bypass", false), "Plugged in, the charger runs the Thor and the battery rests")));
-        Row deep = help(Row.toggle("deepsleep", "Deep sleep", false), "Risky: messages and downloads wait until wake");
-        deep.hint = "Risky";
-        s.add(deep);
-        s.add(section("Connections", Row.toggle("wifi", "Wi-Fi", true)));
-        s.add(Row.toggle("bt", "Bluetooth", true));
-        s.add(Row.choice("usb", "USB", new String[] { "Charging only", "File transfer" }, 0));
-        s.add(section("System", help(Row.action("clean", "Close background apps", ""), "Frees memory; the game keeps running")));
-        s.add(help(Row.action("hub", "HypnOS settings", "Open"), "Library, emulators, controller, updates, the button guide"));
-        s.add(help(Row.action("settings", "All settings", "Open"), "Language, accounts, storage, updates: Android's Settings"));
+        rows[1].add(MenuRows.cleanAll(true, !rows[1].isEmpty()));
+        choose(s, "pad", 0);
+        choose(s, "triggers", 0);
+        choose(s, "autolock", 1);
+        choose(s, "leds", 1);
+        choose(s, "ledlevel", 1);
+        flag(s, "haptics", true);
+        flag(s, "padlock", false);
+        final Row rate = find(s, "rate");
+        rate.choices = MenuRows.rates(new int[] { 60, 90, 120 });
+        choose(s, "rate", 2);
+        flag(s, "landscape", false);
+        flag(s, "bypass", false);
+        flag(s, "deepsleep", false);
+        flag(s, "wifi", true);
+        flag(s, "bt", true);
+        choose(s, "usb", 0);
         if (longNames) {
             // (a German-length label and a help sentence with no space to cut at; a long choice; a long app's row)
             s.add(0, help(Row.choice("lang", "Bildschirmhelligkeitseinstellungsmöglichkeiten", new String[] { "Automatischeinstellung", "Aus" }, 0),
                 "Displayhelligkeitsautomatikkonfigurationsassistentenbeschreibungstextzeile"));
-            rows[0].get(0).hint = "this game only";
+            rows[0].get(0).hint = MenuRows.profiled();
             rows[0].add(1, help(Row.slider("longslider", "Helligkeit des oberen Bildschirms im Spielmodus", 0.5f, 0.05f), "Brightness"));
         }
         if (dimmed) {
@@ -121,7 +124,7 @@ public final class Preview {
                     r.off = Options.offReason(r.key, "fan perf pad");
                     r.offShort = Options.offShort(r.key, "fan perf pad");
                 }
-                if (r.key.equals("rate")) { r.off = Options.OFF_TOP_OFF; r.offShort = Options.SHORT_TOP_OFF; }
+                if (r.key.equals("rate")) { r.off = Str.t(Options.OFF_TOP_OFF); r.offShort = Str.t(Options.SHORT_TOP_OFF); }
                 if (r.key.equals("top")) { r.value = -1; r.text(); } // (as Menu.set: an unknown brightness)
             }
         }
@@ -131,10 +134,10 @@ public final class Preview {
     /** the next views' running apps: -1 the usual five, 0 none, more: that many (huge data) */
     static int manyTasks = -1;
 
-    static String[][] tasks() {
+    static Object[][] tasks() {
         if (manyTasks < 0) return longNames ? LONG_TASKS : TASKS;
-        String[][] t = new String[manyTasks][];
-        for (int i = 0; i < manyTasks; i++) t[i] = i == 0 ? TASKS[0] : new String[] { "App " + (i + 1), i % 2 == 0 ? "Top screen" : "" };
+        Object[][] t = new Object[manyTasks][];
+        for (int i = 0; i < manyTasks; i++) t[i] = i == 0 ? TASKS[0] : new Object[] { "App " + (i + 1), i % 2 == 0 ? Options.SCREEN_TOP : -1, false };
         return t;
     }
 
@@ -159,7 +162,7 @@ public final class Preview {
         final Confirm confirm = new Confirm();
         public boolean closeRow(Row r) {
             if (!r.key.equals("task") || !r.closable) return false;
-            if (!confirm.press(r, SystemClock.now)) { r.asking = MenuView.ASK_ROW; r.askingHelp = "Press X once more to close " + r.label + " (unsaved progress is lost)"; return true; }
+            if (!confirm.press(r, SystemClock.now)) { r.asking = MenuRows.askRow(); r.askingHelp = MenuRows.askRowHelp(r.label); return true; }
             r.asking = "";
             closedRow = r;
             return true;
@@ -178,11 +181,11 @@ public final class Preview {
         MenuView v = new MenuView(new Context(2f, fontScale), host, theme != null ? theme : Theme17.fallback());
         host.v = v;
         v.hostLayout(W, H);
-        v.setModel(TABS, rows);
+        v.setModel(tabs(), rows);
         v.setTab(tab);
         v.setIcons(icons);
-        v.setStats(STATS);
-        v.setTitle(noGame ? "No game running" : longNames ? LONG_GAME : "Dolphin");
+        v.setStats(stats());
+        v.setTitle(noGame ? MenuRows.noGame() : longNames ? LONG_GAME : "Dolphin");
         v.setGame(!noGame);
         return v;
     }
@@ -195,10 +198,10 @@ public final class Preview {
     /** the next views' game and apps have very long names (Robust's renders and checks) */
     static boolean longNames;
     static final String LONG_GAME = "The Legend of Heroes: Trails through Daybreak II Deluxe Edition";
-    static final String[][] LONG_TASKS = {
-        { "The Legend of Heroes: Trails through Daybreak II Deluxe Edition", "Playing · Top screen" },
-        { "Bildschirmaufnahmeeinstellungsverwaltungsprogramm", "Top screen" },
-        { "RetroArch", "Bottom screen" }, { "Chrome", "" }, { "Files", "" } };
+    static final Object[][] LONG_TASKS = {
+        { "The Legend of Heroes: Trails through Daybreak II Deluxe Edition", Options.SCREEN_TOP, true },
+        { "Bildschirmaufnahmeeinstellungsverwaltungsprogramm", Options.SCREEN_TOP, false },
+        { "RetroArch", Options.SCREEN_BOTTOM, false }, { "Chrome", -1, false }, { "Files", -1, false } };
 
     static void key(MenuView v, int code, int times) {
         for (int i = 0; i < times; i++) {
@@ -218,7 +221,7 @@ public final class Preview {
 
     static void render(String out) throws Exception {
         Drawable[] icons = new Drawable[TASKS.length + 1];
-        for (int i = 0; i < TASKS.length; i++) icons[i] = new Icon(TASK_COLORS[i], TASKS[i][0].substring(0, 1));
+        for (int i = 0; i < TASKS.length; i++) icons[i] = new Icon(TASK_COLORS[i], ((String) TASKS[i][0]).substring(0, 1));
         // each shot: the menu opened, keys pressed, then drawn once every spring has settled (1 s later)
         shot(out, "mode", 0, null, KeyEvent.KEYCODE_DPAD_DOWN, 1, 1000);
         shot(out, "task", 1, icons, 0, 0, 1000);
@@ -319,9 +322,9 @@ public final class Preview {
             switch (st[0]) {
                 case 0: break;
                 case -1: v.setStats(""); break;
-                case -2: v.setStats(STATS); break;
-                case -3: rows[1].clear(); v.setModel(TABS, rows); key(v, KeyEvent.KEYCODE_BUTTON_L1, 1); break;
-                case -4: rows[1].addAll(model()[1]); v.setModel(TABS, rows); break;
+                case -2: v.setStats(stats()); break;
+                case -3: rows[1].clear(); v.setModel(tabs(), rows); key(v, KeyEvent.KEYCODE_BUTTON_L1, 1); break;
+                case -4: rows[1].addAll(model()[1]); v.setModel(tabs(), rows); break;
                 case -5: key(v, KeyEvent.KEYCODE_BUTTON_L1, 1); key(v, KeyEvent.KEYCODE_DPAD_DOWN, 1); key(v, KeyEvent.KEYCODE_BUTTON_X, 1); break;
                 case -6:
                     for (Row r : rows[2]) if (r.key.equals("leds") || r.key.equals("rate")) { r.enabled = false; r.off = Options.offReason(r.key, ""); r.offShort = Options.offShort(r.key, ""); }
@@ -665,7 +668,7 @@ public final class Preview {
         v = rested(rows, 1, host = new Host());
         check(v.sel() == 0, "an empty page: the focus is on the bar's first button");
         rows[1].addAll(apps);
-        v.setModel(TABS, rows);
+        v.setModel(tabs(), rows);
         check(v.sel() == apps.size(), "the list arrives: the focus stays on that button (" + v.sel() + ")");
         // and a row closed above the focused one keeps the focus on its row
         key(v, KeyEvent.KEYCODE_DPAD_UP, 1);
@@ -673,7 +676,7 @@ public final class Preview {
         frame(v);
         Row focused = rows[1].get(v.sel());
         rows[1].remove(1);
-        v.setModel(TABS, rows);
+        v.setModel(tabs(), rows);
         check(rows[1].get(v.sel()) == focused, "a row above goes: the focus stays on its row (" + focused.label + ")");
 
         // a switch flipped back mid-motion turns round where it is (no snap to the far end)
@@ -707,7 +710,7 @@ public final class Preview {
         key(v, KeyEvent.KEYCODE_DPAD_DOWN, 5); // (Vibration)
         SystemClock.now += 2000;
         frame(v);
-        p.watch = MenuView.HINT_SWITCH;
+        p.watch = Str.t(MenuView.HINT_SWITCH);
         key(v, KeyEvent.KEYCODE_DPAD_DOWN, 1); // (Lock controller: another switch, another sentence)
         int hintMin = 255;
         for (int f = 0; f < 40; f++) { SystemClock.now += 8; hintMin = Math.min(hintMin, p.frame(v).watchAlpha); }
@@ -911,7 +914,7 @@ public final class Preview {
     /** a view on tab, its first frame drawn at now (the entrance starts), with icons on the Task tab */
     static MenuView opened(int tab, Host host) {
         Drawable[] icons = new Drawable[TASKS.length + 1];
-        for (int i = 0; i < TASKS.length; i++) icons[i] = new Icon(TASK_COLORS[i], TASKS[i][0].substring(0, 1));
+        for (int i = 0; i < TASKS.length; i++) icons[i] = new Icon(TASK_COLORS[i], ((String) TASKS[i][0]).substring(0, 1));
         MenuView v = view(model(), tab, tab == 1 ? icons : null, host);
         grab(v);
         return v;

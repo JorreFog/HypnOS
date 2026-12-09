@@ -14,7 +14,10 @@ import android.graphics.Typeface;
  * Two uses, both in HypnOS settings (MenuView draws it inside the rows' container):
  *   - beside the Controller page's rows: the controls the focused row is about are lit (primary, with a glow), fading
  *     and popping a little as the focus moves;
- *   - as the Help page: larger, with a label for each button around it (Guide), joined to its control by a line.
+ *   - as the Help page: larger, with a label for each button around it (Guide), joined to its control by a line. The
+ *     labels follow the font scale: the drawing makes room for them (it is drawn smaller, down to MIN_ART), and where
+ *     even that is not enough (guideScale says -1: a large font on the small screen) Help lists the labels as rows
+ *     beside the drawing instead, the focused one's button lit (HubModel).
  *
  * Like MenuView it allocates nothing while drawing: the paints and the rectangle are fields, the texts are constants,
  * and the springs' values come from the caller.
@@ -32,7 +35,10 @@ final class PadArt {
     // each control's centre, by bit number (in the drawing's units)
     private static final float[] CX = { 49, 49, 271, 271, 286, 256, 271, 54, 266, 53, 267, 36, 284, 66, 160, 62, 258 };
     private static final float[] CY = { 76, 138, 138, 91, 76, 76, 61, 23, 23, 12, 12, 176, 176, 176, 172, 196, 196 };
-    private static final String[] FACE_NAME = { "A", "B", "X", "Y" };
+    private static final int[] FACE_NAME = { R.string.btn_a, R.string.btn_b, R.string.btn_x, R.string.btn_y };
+    /** the drawing on the Help page is never smaller than this (dp wide): past it the labels become rows */
+    static final float MIN_ART = 150;
+    private final String[] faceName = new String[4];
 
     private final float dp;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -44,6 +50,11 @@ final class PadArt {
     private float x0, y0, s, alpha, lf, pop;
     private int lit, litFrom;
     private int[] k;
+    /** "High contrast text" (MenuView.glyphs' rule) */
+    private boolean hct;
+    // the Help page's layout, worked out when the labels, the room or the words change (never each frame)
+    private Guide.Label[] laidOut;
+    private float laidL, laidT, laidR, laidB, laidScale;
 
     PadArt(float dp, float sp) {
         this.dp = dp;
@@ -54,6 +65,55 @@ final class PadArt {
         keyP.setTextSize(Theme17.LABEL_MEDIUM * sp); keyP.setTypeface(medium);
         titleP.setTextSize(Theme17.LABEL_LARGE * sp); titleP.setTypeface(medium);
         subP.setTextSize(Theme17.LABEL_MEDIUM * sp); subP.setTypeface(Typeface.DEFAULT);
+        for (int i = 0; i < 4; i++) faceName[i] = Str.t(FACE_NAME[i]);
+    }
+
+    void setHighContrast(boolean on) { hct = on; }
+
+    /** a badge's half height: 10 dp, more where the font scale makes its letters taller */
+    private float badgeHalf() { return Math.max(10 * dp, keyP.getTextSize() * 0.8f); }
+    private float badgeW(String key) { return Math.max(20 * dp, keyP.measureText(key) + 12 * dp); }
+
+    /**
+     * The drawing's scale for the Help page in (l, t, r, b) with these labels round it, or -1 when the labels can't
+     * have their room at this font scale: each side's column is as wide as its widest label (its badge, its words),
+     * the drawing takes what is left (at most a third of the width, at least MIN_ART), and each label's slot is tall
+     * enough for its lines.
+     */
+    float guideScale(Guide.Label[] labels, float l, float t, float r, float b) {
+        if (labels == laidOut && l == laidL && t == laidT && r == laidR && b == laidB) return laidScale;
+        float need = 0;
+        int nl = 0, nr = 0;
+        boolean two = false;
+        for (int i = 0; i < labels.length; i++) {
+            final Guide.Label g = labels[i];
+            if (g.left) nl++; else nr++;
+            final boolean run = runEnd(labels, i) - runStart(labels, i) >= 2;
+            float words = run ? 8 * dp + titleP.measureText(g.title) : Math.max(titleP.measureText(g.title), g.sub.isEmpty() ? 0 : subP.measureText(g.sub));
+            need = Math.max(need, badgeW(g.key) + 8 * dp + words);
+            two |= !g.sub.isEmpty();
+        }
+        final float slot = (b - t) / Math.max(1, Math.max(nl, nr));
+        final float lines = two ? titleP.getTextSize() * 0.9f + subP.getTextSize() * 1.15f : Math.max(titleP.getTextSize() * 1.2f, 2 * badgeHalf());
+        float sc = Math.min(Math.min((r - l) * 0.31f / W, (b - t - 16 * dp) / H), (r - l - 2 * (need + 14 * dp + 4 * dp)) / W);
+        if (sc * W < MIN_ART * dp || slot < lines + 2 * dp) sc = -1;
+        laidOut = labels; laidL = l; laidT = t; laidR = r; laidB = b; laidScale = sc;
+        return sc;
+    }
+
+    /** the glyphs, plain or under "High contrast text" (MenuView.glyphs) */
+    private void glyphs(Canvas c, String s, float x, float y, Paint p) {
+        if (!hct) { c.drawText(s, x, y, p); return; }
+        final int col = p.getColor(), alpha = col & 0xFF000000;
+        final boolean light = 0.2126f * ((col >> 16) & 0xFF) + 0.7152f * ((col >> 8) & 0xFF) + 0.0722f * (col & 0xFF) >= 128;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(dp, p.getTextSize() * MenuView.HCT_OUTLINE));
+        p.setColor(alpha | (light ? 0x000000 : 0xFFFFFF));
+        c.drawText(s, x, y, p);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(alpha | (light ? 0xFFFFFF : 0x000000));
+        c.drawText(s, x, y, p);
+        p.setColor(col);
     }
 
     /**
@@ -75,8 +135,9 @@ final class PadArt {
             pad(c);
             return;
         }
-        // the page: the drawing in the middle, a column of labels on each side
-        s = Math.min((r - l) * 0.31f / W, (b - t - 16 * dp) / H);
+        // the page: the drawing in the middle, a column of labels on each side, as wide as they need
+        s = guideScale(labels, l, t, r, b);
+        if (s <= 0) s = MIN_ART * dp / W; // (HubModel shows the labels as rows then: not reached on the Help page)
         x0 = (l + r) / 2 - W * s / 2;
         y0 = (t + b) / 2 - H * s / 2;
         int nl = 0, nr = 0;
@@ -120,7 +181,7 @@ final class PadArt {
     private void bracket(Canvas c, Guide.Label g, Guide.Label[] ls, int first, int last, float slot, float t, float edge, float minX) {
         // (past the run's widest badge)
         float kw = 0;
-        for (int j = first; j <= last; j++) kw = Math.max(kw, Math.max(20 * dp, keyP.measureText(ls[j].key) + 12 * dp));
+        for (int j = first; j <= last; j++) kw = Math.max(kw, badgeW(ls[j].key));
         int before = 0;
         for (int j = 0; j < first; j++) if (ls[j].left == g.left) before++;
         final float y0 = t + slot * (before + 0.5f), y1 = t + slot * (before + last - first + 0.5f);
@@ -131,14 +192,14 @@ final class PadArt {
         c.drawLine(bx, y1, bx + tick, y1, stroke);
         final float cy = (y0 + y1) / 2, tx = g.left ? bx - 8 * dp : bx + 8 * dp;
         titleP.setColor(ink(k[Theme17.ON_SURFACE]));
-        c.drawText(g.title, g.left ? Math.max(minX, tx - titleP.measureText(g.title)) : tx, cy + titleP.getTextSize() / 3, titleP);
+        glyphs(c, g.title, g.left ? Math.max(minX, tx - titleP.measureText(g.title)) : tx, cy + titleP.getTextSize() / 3, titleP);
     }
 
     /** one label: the button's badge nearest the drawing, its words beyond (words: else a bracket says them), a line
      *  from the badge to the control */
     private void label(Canvas c, Guide.Label g, float edge, float cy, float minX, float maxX, boolean words) {
         final int dir = g.left ? -1 : 1;
-        final float kw = Math.max(20 * dp, keyP.measureText(g.key) + 12 * dp), hh = 10 * dp;
+        final float kw = badgeW(g.key), hh = badgeHalf();
         final float bx0 = g.left ? edge - kw : edge, bx1 = bx0 + kw;
         // the line: from the badge's inner side to the control (the lettered buttons need none: the letter is on them)
         if ((g.control & FACE) == 0) {
@@ -153,16 +214,17 @@ final class PadArt {
         fill.setColor(ink(k[Theme17.SURFACE_CONTAINER_HIGHEST]));
         c.drawRoundRect(rect, hh, hh, fill);
         keyP.setColor(ink(k[Theme17.ON_SURFACE]));
-        c.drawText(g.key, (bx0 + bx1) / 2 - keyP.measureText(g.key) / 2, cy + keyP.getTextSize() * 0.36f, keyP);
+        glyphs(c, g.key, (bx0 + bx1) / 2 - keyP.measureText(g.key) / 2, cy + keyP.getTextSize() * 0.36f, keyP);
         if (!words) return;
         final float tx = g.left ? bx0 - 8 * dp : bx1 + 8 * dp;
         final boolean two = !g.sub.isEmpty();
-        final float ty = two ? cy - 2 * dp : cy + titleP.getTextSize() / 3;
+        // (two lines: the title's baseline a little above the middle, the second line's under it, both by their sizes)
+        final float ty = two ? cy - 0.1f * titleP.getTextSize() : cy + titleP.getTextSize() / 3;
         titleP.setColor(ink(k[Theme17.ON_SURFACE]));
-        c.drawText(g.title, g.left ? Math.max(minX, tx - titleP.measureText(g.title)) : tx, ty, titleP);
+        glyphs(c, g.title, g.left ? Math.max(minX, tx - titleP.measureText(g.title)) : tx, ty, titleP);
         if (two) {
             subP.setColor(ink(k[Theme17.ON_SURFACE_VARIANT]));
-            c.drawText(g.sub, g.left ? Math.max(minX, tx - subP.measureText(g.sub)) : tx, cy + 13 * dp, subP);
+            glyphs(c, g.sub, g.left ? Math.max(minX, tx - subP.measureText(g.sub)) : tx, cy + 0.95f * subP.getTextSize(), subP);
         }
     }
 
@@ -233,7 +295,7 @@ final class PadArt {
 
         stick(c, LSTICK, 1);
         stick(c, RSTICK, 2);
-        for (int i = 0; i < 4; i++) round(c, A << i, 3 + i, 9.5f, FACE_NAME[i]);
+        for (int i = 0; i < 4; i++) round(c, A << i, 3 + i, 9.5f, faceName[i]);
         pill(c, SELECT, 11, 9, 4.5f);
         pill(c, START, 12, 9, 4.5f);
         round(c, HOME, 13, 6, null);
@@ -275,7 +337,7 @@ final class PadArt {
         if (name == null || radius * s < 7 * dp) return; // (too small to read: the shape alone)
         glyph.setTextSize(radius * s * 1.15f);
         glyph.setColor(ink(Theme17.blend(k[Theme17.ON_SURFACE_VARIANT], k[Theme17.ON_PRIMARY], f)));
-        c.drawText(name, cx - glyph.measureText(name) / 2, cy + glyph.getTextSize() * 0.36f, glyph);
+        glyphs(c, name, cx - glyph.measureText(name) / 2, cy + glyph.getTextSize() * 0.36f, glyph);
     }
 
     private void pill(Canvas c, int bit, int i, float hw, float hh) {

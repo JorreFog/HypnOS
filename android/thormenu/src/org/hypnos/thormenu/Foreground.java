@@ -15,6 +15,9 @@ import java.util.List;
  * MANAGE_ACTIVITY_TASKS; frameworks/base lineage-24.0 core/java/android/app/TaskStackListener.java). After a burst
  * of callbacks (a launch gives several) the visible tasks are looked up once (Tasks.resumed()).
  *
+ * The same callbacks keep the menu's game (Tasks.game(), a Front) fresh: marked stale at once, so a tap in the
+ * middle of a launch looks it up itself, and looked up again on the worker with the profile's list (look()).
+ *
  * The daemon answers "OK active=<pkg|none>" and tells subscribers "EVENT profile ..." (Profiles), so ThorMenu never
  * decides which package is profiled.
  */
@@ -26,10 +29,12 @@ final class Foreground {
     private final Handler worker;
     private String sent;
     private final Runnable look = this::look;
+    private final Front<Tasks.Entry> game;
 
-    Foreground(Tasks tasks, Handler worker) {
+    Foreground(Tasks tasks, Handler worker, Front<Tasks.Entry> game) {
         this.tasks = tasks;
         this.worker = worker;
+        this.game = game;
     }
 
     void start() {
@@ -38,6 +43,9 @@ final class Foreground {
                 @Override public void onTaskStackChanged() { changed(); }
                 @Override public void onTaskMovedToFront(ActivityManager.RunningTaskInfo info) { changed(); }
                 @Override public void onTaskRemoved(int taskId) { changed(); }
+                // (a game moved to the other screen is still in front, on another display: the menu's title and the
+                // Apps tab's "where" follow it)
+                @Override public void onTaskDisplayChanged(int taskId, int displayId) { changed(); }
             });
         } catch (Throwable e) {
             Log.w(TAG, "task stack listener", e);
@@ -51,6 +59,7 @@ final class Foreground {
     }
 
     private void changed() {
+        game.invalidate();
         worker.removeCallbacks(look);
         worker.postDelayed(look, SETTLE_MS);
     }
@@ -62,6 +71,7 @@ final class Foreground {
     }
 
     private void look() {
+        game.refresh();
         String l = line(tasks.resumed());
         if (l.equals(sent)) return;
         // (kept only when the daemon took it: a daemon that starts later gets it at resend())

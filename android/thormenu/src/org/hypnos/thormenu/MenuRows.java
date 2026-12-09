@@ -1,0 +1,176 @@
+package org.hypnos.thormenu;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The Thor menu's rows and the words in them (Menu applies them; tests/preview draws the same rows): every label,
+ * help line and value from the string resources (Str), made when the menu's model is built or a value changes, and
+ * made again when the configuration's language changes. Pure Java: the host tests read them in every locale.
+ */
+final class MenuRows {
+    private MenuRows() { }
+
+    // The tabs, by what a player comes for (docs/gaming-lineage/structure.md): Quick (TAB_MODE) is what changes in
+    // the middle of a game, Apps (TAB_TASK) is what is running, Device (TAB_SETTINGS) is everything set once, in
+    // groups. Stock's names were Mode, Task and Settings.
+    static final int TAB_MODE = 0, TAB_TASK = 1, TAB_SETTINGS = 2;
+    static final int[] TABS = { R.string.menu_tab_quick, R.string.menu_tab_apps, R.string.menu_tab_device };
+
+    static String[] tabs() { return Str.all(TABS); }
+
+    private static Row help(Row r, int help) { r.help = Str.t(help); return r; }
+    private static Row sec(int name, Row r) { r.section = Str.t(name); return r; }
+
+    /**
+     * The rows, in the order of how often they are wanted (structure.md, "Thor menu"). Quick: the performance mode
+     * first (it has the focus when the menu opens: one press changes it), then both brightnesses, the fan, the
+     * volume (the Thor has volume keys, so its row is the least needed) and the screens; six fit without scrolling,
+     * the recording is the seventh. Device: grouped under headings. Values unknown until Menu.bind reads them.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static List<Row>[] build(boolean deepSleep, int hudMode) {
+        final List<Row>[] rows = new List[] { new ArrayList<Row>(), new ArrayList<Row>(), new ArrayList<Row>() };
+        final List<Row> m = rows[TAB_MODE];
+        m.add(help(Row.choice("perf", Str.t(R.string.menu_perf), Options.labels(Options.PERF), -1), R.string.menu_perf_help));
+        m.add(Row.slider("top", Str.t(R.string.menu_top_brightness), -1, 0.05f));
+        m.add(Row.slider("bottom", Str.t(R.string.menu_bottom_brightness), -1, 0.05f));
+        m.add(help(Row.choice("fan", Str.t(R.string.menu_fan), Options.labels(Options.FAN), -1), R.string.menu_fan_help));
+        m.add(Row.slider("volume", Str.t(R.string.menu_volume), -1, 0.1f));
+        m.add(help(Row.choice("screen", Str.t(R.string.menu_screens), Options.screenChoices(false), 0), R.string.menu_screens_help));
+        m.add(help(Row.action("record", Str.t(R.string.menu_record), Str.t(R.string.menu_record_start)), R.string.menu_record_help));
+        m.add(help(Row.choice("hud", Str.t(R.string.menu_hud), Str.all(HudModel.LABELS), hudMode), R.string.menu_hud_help));
+
+        final List<Row> s = rows[TAB_SETTINGS];
+        s.add(sec(R.string.menu_sec_controller, help(Row.choice("pad", Str.t(R.string.menu_pad), layouts(), -1), R.string.menu_pad_help)));
+        s.add(help(Row.choice("triggers", Str.t(R.string.menu_triggers), Options.labels(Options.TRIGGERS), -1), R.string.menu_triggers_help));
+        s.add(help(Row.choice("autolock", Str.t(R.string.menu_autolock), Options.labels(Options.AUTO_LOCK), 0), R.string.menu_autolock_help));
+        s.add(Row.choice("leds", Str.t(R.string.menu_leds), Options.labels(Options.LEDS), -1));
+        s.add(Row.choice("ledlevel", Str.t(R.string.menu_led_level), Str.all(LED_LEVELS), -1));
+        s.add(Row.toggle("haptics", Str.t(R.string.menu_haptics), null));
+        s.add(help(Row.toggle("padlock", Str.t(R.string.menu_padlock), null), R.string.menu_padlock_help));
+        // (the rest of the pad's settings are made once: HypnOS settings' Controller page, structure.md R3)
+        s.add(help(Row.action("hub:controller", Str.t(R.string.menu_more_controller), Str.t(R.string.value_open)), R.string.menu_more_controller_help));
+        s.add(sec(R.string.menu_sec_display, help(Row.choice("rate", Str.t(R.string.menu_rate), new String[0], -1), R.string.menu_rate_help)));
+        s.add(help(Row.toggle("landscape", Str.t(R.string.menu_landscape), null), R.string.menu_landscape_help));
+        s.add(sec(R.string.menu_sec_power, help(Row.toggle("bypass", Str.t(R.string.menu_bypass), null), R.string.menu_bypass_help)));
+        final Row deep = help(Row.toggle("deepsleep", Str.t(R.string.menu_deep_sleep), deepSleep), R.string.menu_deep_sleep_help);
+        deep.hint = Str.t(R.string.menu_deep_sleep_hint);
+        s.add(deep);
+        s.add(sec(R.string.menu_sec_connections, Row.toggle("wifi", Str.t(R.string.menu_wifi), null)));
+        s.add(Row.toggle("bt", Str.t(R.string.menu_bluetooth), null));
+        s.add(Row.choice("usb", Str.t(R.string.menu_usb), new String[] { Str.t(R.string.usb_charging), Str.t(R.string.usb_files) }, -1));
+        s.add(sec(R.string.menu_sec_system, help(Row.action("clean", Str.t(R.string.menu_clean), ""), R.string.menu_clean_help)));
+        s.add(help(Row.action("hub", Str.t(R.string.hub_title), Str.t(R.string.value_open)), R.string.menu_hub_help));
+        s.add(help(Row.action("settings", Str.t(R.string.menu_all_settings), Str.t(R.string.value_open)), R.string.menu_all_settings_help));
+        return rows;
+    }
+
+    /** the stick lights' brightness (Controls.setLedLevel's index) */
+    static final int[] LED_LEVELS = { R.string.led_low, R.string.led_medium, R.string.led_high };
+
+    /** the refresh rates the top panel has, as the row offers them ("120 Hz") */
+    static String[] rates(int[] hz) {
+        final String[] s = new String[hz.length];
+        for (int i = 0; i < hz.length; i++) s[i] = Str.f(R.string.value_hz, Str.num(hz[i]));
+        return s;
+    }
+
+    /** the Face buttons row's choices: the pad's layouts, without the lock (its own switch) */
+    static String[] layouts() {
+        final String[] s = new String[Options.PAD_LAYOUTS];
+        for (int i = 0; i < s.length; i++) s[i] = Options.PAD_STYLE[i].label();
+        return s;
+    }
+
+    /** the performance row's note while a profiled game is in front: the row edits that game's own profile */
+    static String profiled() { return Str.t(R.string.menu_this_game_only); }
+
+    // ---- the Apps tab --------------------------------------------------------------------------------------------------
+    /** which screen a task is on, for the switcher: Options.SCREEN_* (-1: not known) */
+    static String where(int kind) {
+        return kind == Options.SCREEN_TOP ? Str.t(R.string.autolock_top) : kind == Options.SCREEN_BOTTOM ? Str.t(R.string.autolock_bottom)
+            : kind == Options.SCREEN_EXTERNAL ? Str.t(R.string.menu_external) : "";
+    }
+
+    /** an app's row: its name, where it is (and that it is the game), X closes it (asked once) unless it is the game */
+    static Row task(String label, String where, boolean playing, boolean first) {
+        final String w = !playing ? where : where.isEmpty() ? Str.t(R.string.menu_playing) : Str.f(R.string.list_dot, Str.t(R.string.menu_playing), where);
+        final Row r = help(Row.action("task", label, w), R.string.menu_task_help);
+        r.closable = !playing;
+        r.app = true;
+        if (first) r.section = Str.t(R.string.menu_sec_running);
+        return r;
+    }
+
+    /** the Apps tab's last row: every other app closed */
+    static Row cleanAll(boolean game, boolean apps) {
+        final Row r = help(Row.action("clean", Str.t(R.string.menu_clean_all), ""), game ? R.string.menu_clean_help : R.string.menu_clean_all_help);
+        if (apps) r.section = Str.t(R.string.menu_sec_memory);
+        return r;
+    }
+
+    /** X's question on an app's row, and the foot's sentence while it asks */
+    static String askRow() { return Str.t(R.string.menu_ask_row); }
+    static String askRowHelp(String app) { return Str.f(R.string.menu_ask_row_help, Str.iso(app)); }
+
+    static String closing() { return Str.t(R.string.menu_closing); }
+    static String didntClose() { return Str.t(R.string.menu_didnt_close); }
+    /** Close background apps done: what it freed */
+    static String freed(long mb) { return mb > 0 ? Str.f(R.string.menu_freed, Str.num(mb)) : Str.t(R.string.menu_done); }
+
+    /** the menu's title with no game behind it */
+    static String noGame() { return Str.t(R.string.menu_no_game_title); }
+
+    /** the Screen recording row's value: Start, or the time so far and Stop ("1:05 · Stop") */
+    static String record(long seconds) {
+        if (seconds < 0) return Str.t(R.string.menu_record_start);
+        return Str.f(R.string.menu_record_stop, Str.num(seconds / 60), Str.num2(seconds % 60));
+    }
+
+    // ---- the statistics chip ---------------------------------------------------------------------------------------
+    /**
+     * hypnos-hwd's STATS as the chip's line ("CPU 23% 48°C · GPU 61% · RAM 5.2/16 GB · Fan 40% · -6.8 W · Battery
+     * 82%"): each number as the locale writes it, each part's words from the resources; a part the daemon didn't give
+     * (or gave as no number) is left out.
+     */
+    static String statsLine(Map<String, String> m) {
+        String line = "";
+        double v;
+        String cpu = null;
+        if (!Double.isNaN(v = num(m.get("cpu")))) cpu = Str.f(R.string.stats_cpu, Str.num(v, 0, 1));
+        if (!Double.isNaN(v = num(m.get("cpu_c")))) {
+            final String t = Str.f(R.string.stats_temp, Str.num(v, 0, 1));
+            cpu = cpu == null ? t : Str.f(R.string.stats_cpu_temp, cpu, t);
+        }
+        if (cpu != null) line = join(line, cpu);
+        if (!Double.isNaN(v = num(m.get("gpu")))) line = join(line, Str.f(R.string.stats_gpu, Str.num(v, 0, 1)));
+        final double used = num(m.get("mem_used_mb")), total = num(m.get("mem_total_mb")), mw = num(m.get("power_mw"));
+        if (!Double.isNaN(used)) {
+            final String u = Str.num(used / 1024.0, 1, 1);
+            line = join(line, Double.isNaN(total) ? Str.f(R.string.stats_ram, u) : Str.f(R.string.stats_ram_of, u, Str.num(total / 1024.0, 0, 0)));
+        }
+        if (!Double.isNaN(v = num(m.get("fan_pct")))) line = join(line, Str.f(R.string.stats_fan, Str.num(v, 0, 1)));
+        if (!Double.isNaN(mw)) line = join(line, Str.f(R.string.stats_power, signed(mw / 1000.0)));
+        if (!Double.isNaN(v = num(m.get("battery")))) line = join(line, Str.f(R.string.stats_battery, Str.num(v, 0, 1)));
+        return line;
+    }
+
+    /** a power with its sign always shown (+1.2, -6.8), one decimal, as the locale writes it */
+    private static String signed(double w) {
+        final java.text.DecimalFormat f = (java.text.DecimalFormat) java.text.NumberFormat.getNumberInstance(Str.locale());
+        f.setMinimumFractionDigits(1);
+        f.setMaximumFractionDigits(1);
+        f.setPositivePrefix("+");
+        return f.format(w);
+    }
+
+    private static String join(String line, String part) { return line.isEmpty() ? part : Str.f(R.string.list_dot, line, part); }
+
+    /** a number from the daemon, or NaN (missing or not a number: left out, never a crash) */
+    private static double num(String s) {
+        if (s == null) return Double.NaN;
+        try { return Double.parseDouble(s); } catch (NumberFormatException e) { return Double.NaN; }
+    }
+}

@@ -50,7 +50,7 @@ final class MenuNodes extends AccessibilityNodeProvider {
     static final long THROTTLE_MS = 100;
     /** the custom action that closes an app's row (the pad's X); any id the platform's own actions don't use */
     static final int ACTION_CLOSE_APP = 0x7f0b0001;
-    static final String CLOSE_APP = "Close app", LOADING = "Loading", DRAWING = "Drawing of the controller";
+    static final int CLOSE_APP = R.string.a11y_close_app, LOADING = R.string.a11y_loading, DRAWING = R.string.a11y_drawing;
     static final String SLIDER = "android.widget.SeekBar", SWITCH = "android.widget.Switch", BUTTON = "android.widget.Button",
         TEXT = "android.widget.TextView", LIST_CLASS = "android.widget.ListView", TABS = "android.widget.TabWidget",
         TAB_CLASS = "android.app.ActionBar$Tab", IMAGE = "android.widget.ImageView";
@@ -119,8 +119,14 @@ final class MenuNodes extends AccessibilityNodeProvider {
         if (id >= TAB && id < TAB + v.tabs().length) { v.tabBounds(id - TAB, out); return true; }
         if (id >= SECTION && id < SECTION + n) return v.sectionBounds(id - SECTION, out);
         switch (id) {
-            case TAB_STRIP: if (v.tabs().length == 0) return false; v.tabBounds(0, out); final float l = out.left;
-                v.tabBounds(v.tabs().length - 1, out); out.left = l; return true;
+            case TAB_STRIP: { // (the first tab and the last: either may be the leftmost, mirrored)
+                if (v.tabs().length == 0) return false;
+                v.tabBounds(0, out);
+                final float l = out.left, r = out.right;
+                v.tabBounds(v.tabs().length - 1, out);
+                out.left = Math.min(l, out.left); out.right = Math.max(r, out.right);
+                return true;
+            }
             case TITLE: return v.titleBounds(out);
             case CHIP: return v.chipBounds(out);
             case ART: return v.artBounds(out);
@@ -224,7 +230,7 @@ final class MenuNodes extends AccessibilityNodeProvider {
         n.setClassName(LIST_CLASS);
         n.setCollectionInfo(new AccessibilityNodeInfo.CollectionInfo(rows, 1, false,
             AccessibilityNodeInfo.CollectionInfo.SELECTION_MODE_SINGLE));
-        if (rows == 0) n.setStateDescription(LOADING); // (an empty page is one still loading: the indicator's)
+        if (rows == 0) n.setStateDescription(Str.t(LOADING)); // (an empty page is one still loading: the indicator's)
         for (int c : kids(LIST)) n.addChild(v, c);
         // (scrolling moves the focus a page of rows, as holding the d-pad would; the list follows it)
         if (v.canScroll(1)) { n.setScrollable(true); n.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD); n.addAction(AccessibilityAction.ACTION_SCROLL_DOWN); }
@@ -234,7 +240,7 @@ final class MenuNodes extends AccessibilityNodeProvider {
     private void row(AccessibilityNodeInfo n, int i) {
         final Row r = v.row(i);
         n.setParent(v, LIST);
-        n.setText(r.hint.isEmpty() ? r.label : r.label + ", " + r.hint);
+        n.setText(r.hint.isEmpty() ? r.label : Str.f(R.string.list_join, r.label, r.hint));
         n.setEnabled(r.enabled);
         n.setFocusable(true);
         n.setFocused(v.sel() == i);
@@ -279,7 +285,7 @@ final class MenuNodes extends AccessibilityNodeProvider {
         }
         if (asks) n.setStateDescription(r.asking);
         if (acts && r.kind != Row.SLIDER) { n.setClickable(true); n.addAction(AccessibilityAction.ACTION_CLICK); }
-        if (r.closable) n.addAction(new AccessibilityAction(ACTION_CLOSE_APP, CLOSE_APP));
+        if (r.closable) n.addAction(new AccessibilityAction(ACTION_CLOSE_APP, Str.t(CLOSE_APP)));
     }
 
     private void bar(AccessibilityNodeInfo n, int i) {
@@ -299,14 +305,14 @@ final class MenuNodes extends AccessibilityNodeProvider {
     /** the drawing's words: Help's labels ("A: Play or open"), else what it is */
     private String artText() {
         final Guide.Label[] g = v.guide();
-        if (v.artMode() != MenuView.ART_FULL || g == null) return DRAWING;
-        final StringBuilder b = new StringBuilder();
+        if (v.artMode() != MenuView.ART_FULL || g == null) return Str.t(DRAWING);
+        String b = null;
         for (Guide.Label l : g) {
-            if (b.length() > 0) b.append(". ");
-            b.append(l.key).append(": ").append(l.title);
-            if (!l.sub.isEmpty()) b.append(", ").append(l.sub);
+            final String what = l.sub.isEmpty() ? l.title : Str.f(R.string.list_join, l.title, l.sub);
+            final String one = Str.f(R.string.a11y_guide_label, l.key, what);
+            b = b == null ? one : Str.f(R.string.a11y_sentences, b, one);
         }
-        return b.toString();
+        return b == null ? "" : b;
     }
 
     /** n's bounds: in the view (parent) and on the screen */

@@ -85,7 +85,7 @@
         <activity
             android:name=".HubActivity"
             android:exported="true"
-            android:label="HypnOS settings"
+            android:label="@string/hub_title"
             android:theme="@style/Menu"
             android:taskAffinity="org.hypnos.thormenu.hub"
             android:launchMode="singleTask"
@@ -119,7 +119,7 @@
         <service
             android:name=".PerfTile"
             android:exported="true"
-            android:label="Performance"
+            android:label="@string/menu_perf"
             android:icon="@android:drawable/ic_menu_manage"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

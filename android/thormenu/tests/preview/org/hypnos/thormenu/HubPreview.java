@@ -19,6 +19,7 @@ import java.util.List;
  *   film <dir>        a walk through it at 60 fps as numbered PNGs (ffmpeg makes the clip)
  */
 public final class HubPreview {
+    static { HostStr.en(); }
     static final int W = Preview.W, H = Preview.H;
     static final int UP = KeyEvent.KEYCODE_DPAD_UP, DOWN = KeyEvent.KEYCODE_DPAD_DOWN, LEFT = KeyEvent.KEYCODE_DPAD_LEFT,
         RIGHT = KeyEvent.KEYCODE_DPAD_RIGHT, A = KeyEvent.KEYCODE_BUTTON_A, B = KeyEvent.KEYCODE_BUTTON_B,
@@ -35,7 +36,7 @@ public final class HubPreview {
         Host(int first) {
             v = new MenuView(new Context(2f, Preview.fontScale), this, Preview.theme != null ? Preview.theme : Theme17.fallback());
             v.hostLayout(W, H);
-            v.setHub(HubModel.FOOTER, HubModel.FOOTER_KEY, HubModel.FOOTER_HELP);
+            v.setHub(HubModel.footer(), HubModel.footerKeys(), HubModel.footerHelp());
             hub.now = SystemClock.now;
             model.attach(this, first);
         }
@@ -52,6 +53,9 @@ public final class HubPreview {
         @Override public void lit(int mask) { v.setLit(mask); }
         @Override public void redraw() { v.invalidate(); }
         @Override public int sel() { return v.sel(); }
+        // (as HubActivity: Help's labels round the drawing where they have their room, else as rows)
+        @Override public boolean guideFits(Guide.Label[] labels) { return v.guideFits(labels); }
+        @Override public void resized() { model.relayout(); }
 
         /** the clock moved: the model's timers that are due run; a hub left plays its exit */
         void tick() {

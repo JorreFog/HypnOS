@@ -66,26 +66,23 @@ final class MenuView extends View {
         void close();            // B, back to the game
         /** X on a row: true if the row has a close of its own (an app on the Apps tab), else X is Close game */
         default boolean closeRow(Row r) { return false; }
+        /** the view's size changed (HypnOS settings: Help's layout depends on the room it has) */
+        default void resized() { }
     }
 
-    static final String[] FOOTER = { "Resume", "Home", "Screenshot", "Close game" };
-    /** the button that does the same from anywhere in the menu ("": none; Home is the Home button's) */
-    static final String[] FOOTER_KEY = { "B", "", "Y", "X" };
-    static final String[] FOOTER_HELP = { "Back to the game", "The game keeps running behind Home",
-        "A picture of the game, without this menu", "Unsaved progress is lost" };
+    // (the words: string resources, resolved by words() when the view is made and when the configuration changes,
+    // never while drawing)
+    static final int[] FOOTER = { R.string.menu_resume, R.string.menu_home, R.string.menu_screenshot, R.string.menu_close_game };
+    /** the button that does the same from anywhere in the menu (0: none; Home is the Home button's) */
+    static final int[] FOOTER_KEY = { R.string.btn_b, 0, R.string.btn_y, R.string.btn_x };
+    static final int[] FOOTER_HELP = { R.string.menu_resume_help, R.string.menu_home_help, R.string.menu_screenshot_help,
+        R.string.menu_close_game_help };
     static final int RESUME = 0, SCREENSHOT = 2, CLOSE_GAME = 3;
-    /** with no game behind the menu, and Close game asking */
-    static final String NO_GAME = "Close menu", NO_GAME_HELP = "Nothing is running behind this menu", CONFIRM = "Press again",
-        CONFIRM_HELP = "Press X or A once more to close the game";
     // what the pad does to the focused item, for the line at the foot
-    static final String HINT_ADJUST = "Adjust", HINT_CHANGE = "Change", HINT_SWITCH = "On / off", HINT_SELECT = "Select",
-        HINT_CLOSE = "Close";
-    /** the largest font scale the pad's drawing's labels follow */
-    static final float ART_FONT_MAX = 1.15f;
-    /** the window's name for the accessibility services (HypnOS settings: the page's) */
-    static final String PANE = "Thor menu";
+    static final int HINT_ADJUST = R.string.hint_adjust, HINT_CHANGE = R.string.hint_change, HINT_SWITCH = R.string.hint_switch,
+        HINT_SELECT = R.string.hint_select, HINT_CLOSE = R.string.hint_close;
     /** an app row's X asking (Menu.closeRow), in place of its value */
-    static final String ASK_ROW = "Press X again";
+    static String askRow() { return Str.t(R.string.menu_ask_row); }
 
     // the entrance's choreography (ms after the first frame): what comes in when
     static final long TABS_AT = 30, HEADER_AT = 60, ROWS_AT = 90, FOOTER_AT = 120;
@@ -121,7 +118,23 @@ final class MenuView extends View {
     private int iconsTab = -1;
     private long iconsAt = -1;
     // the bar's buttons (the Thor menu's by default; HypnOS settings gives its own: setHub)
-    private String[] footer = FOOTER, footerKey = FOOTER_KEY, footerHelp = FOOTER_HELP;
+    private String[] footer, footerKey, footerHelp;
+    /** the Thor menu's bar (footer is HypnOS settings' own in hub mode) */
+    private String[] menuFooter, menuKeys, menuHelp;
+    // the words drawn and said (words()): with no game behind the menu, Close game asking, the foot's hints, badges
+    private String noGame, noGameHelp, confirmWord, confirmHelp, offNoGame, hAdjust, hChange, hSwitch, hSelect, hClose,
+        pane, kL1, kR1, kX, kA;
+    private int wordsOf = -1;
+    /**
+     * The layout runs right to left (the configuration's direction: Arabic, Hebrew, ar-XB): the whole view is drawn
+     * mirrored, the M3 way (rows and their text from the right, the tabs, the bar and the foot's two groups swapped, a
+     * slider filling from the right, a switch on at the left), while the words themselves, the app icons and the pad's
+     * drawing are drawn the right way round at their mirrored places (counter-flipped). The pad's left and right keep
+     * meaning the screen's left and right.
+     */
+    private boolean rtl;
+    /** the system's "High contrast text": every text pure black or white with an outline of the other (glyphs) */
+    private boolean hct;
     /** HypnOS settings (HubModel): no game behind it, pages instead of a fixed set of tabs, X and Y do nothing */
     private boolean hub;
     /** the pad's drawing (PadArt): ART_SIDE beside the rows (the Controller page), ART_FULL the page itself (Help) */
@@ -240,20 +253,51 @@ final class MenuView extends View {
         keyW = Math.max(28 * dp, 28 * sp);
         setFocusable(true);
         setFocusableInTouchMode(true);
-        setAccessibilityPaneTitle(PANE);
+        words();
+        setAccessibilityPaneTitle(pane);
         Shapes.outline(shape, Shapes.CIRCLE, Shapes.CIRCLE, 0, 0, 0, 1, 0); // (sizes the morph path's storage now)
     }
 
-    void setTheme(Theme17 t) { theme = t; invalidate(); }
+    /** a configuration change: the new colors, and the words again if the language changed */
+    void setTheme(Theme17 t) { theme = t; words(); invalidate(); }
+
+    /** the words the view draws itself, in the configuration's language (Str): made again when they change */
+    private void words() {
+        if (wordsOf == Str.generation()) return;
+        wordsOf = Str.generation();
+        menuFooter = Str.all(FOOTER);
+        menuKeys = new String[FOOTER_KEY.length];
+        for (int i = 0; i < FOOTER_KEY.length; i++) menuKeys[i] = FOOTER_KEY[i] == 0 ? "" : Str.t(FOOTER_KEY[i]);
+        menuHelp = Str.all(FOOTER_HELP);
+        if (!hub) { footer = menuFooter; footerKey = menuKeys; footerHelp = menuHelp; }
+        noGame = Str.t(R.string.menu_no_game); noGameHelp = Str.t(R.string.menu_no_game_help);
+        confirmWord = Str.t(R.string.menu_confirm); confirmHelp = Str.t(R.string.menu_confirm_help);
+        offNoGame = Str.t(Options.OFF_NO_GAME);
+        hAdjust = Str.t(HINT_ADJUST); hChange = Str.t(HINT_CHANGE); hSwitch = Str.t(HINT_SWITCH); hSelect = Str.t(HINT_SELECT);
+        hClose = Str.t(HINT_CLOSE);
+        pane = Str.t(R.string.menu_pane);
+        kL1 = Str.t(R.string.btn_l1); kR1 = Str.t(R.string.btn_r1); kX = Str.t(R.string.btn_x); kA = Str.t(R.string.btn_a);
+        rtl = Str.rtl();
+    }
+
+    /** "High contrast text" on or off (read when the menu opens and when the setting changes: Lang) */
+    void setHighContrast(boolean on) {
+        if (on == hct) return;
+        hct = on;
+        if (art != null) art.setHighContrast(on);
+        invalidate();
+    }
+    boolean highContrast() { return hct; }
+    boolean rtl() { return rtl; }
 
     /** HypnOS settings: its own bar (the first button is the way back, B), no game, X and Y unused */
     void setHub(String[] footer, String[] keys, String[] help) {
         hub = true;
         this.footer = footer; footerKey = keys; footerHelp = help;
         hasGame = false;
-        // (the drawing's labels sit at fixed places round the pad: past ART_FONT_MAX they'd run into each other; the same
-        // words are said whole by the drawing's node, MenuNodes, at any size)
-        art = new PadArt(dp, Math.min(sp, dp * ART_FONT_MAX));
+        // (the drawing's labels follow the font scale all the way: the drawing gives them room, PadArt.draw)
+        art = new PadArt(dp, sp);
+        art.setHighContrast(hct);
     }
 
     /**
@@ -293,6 +337,28 @@ final class MenuView extends View {
         nodes.changed();
         nodes.padMoved();
         invalidate();
+    }
+
+    /**
+     * Help's labels have their room round the drawing (PadArt.guideScale) in this view, at its font scale: else
+     * HubModel lists them as rows. Before the view is laid out, its display's size stands in for its own.
+     */
+    boolean guideFits(Guide.Label[] labels) {
+        if (art == null) return true;
+        int w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= 0) {
+            final android.util.DisplayMetrics m = getContext().getResources().getDisplayMetrics();
+            w = m.widthPixels; h = m.heightPixels;
+        }
+        if (w <= 0 || h <= 0) return true;
+        final float top = headerH + inset, bottom = h - footerH - inset;
+        return art.guideScale(labels, pad + inset, top, w - pad - inset, bottom) > 0;
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        super.onSizeChanged(w, h, oldW, oldH);
+        if (hub && (w != oldW || h != oldH)) cb.resized();
     }
 
     /** the pad's drawing on this page (ART_*), and the labels around it when it is the page (Help) */
@@ -436,7 +502,7 @@ final class MenuView extends View {
         if (!s.equals(title)) nodes.changed();
         title = s;
         // (a page of HypnOS settings is a pane of its own: its name is said as it opens)
-        if (hub) setAccessibilityPaneTitle(s.isEmpty() ? PANE : s);
+        if (hub) setAccessibilityPaneTitle(s.isEmpty() ? pane : s);
         invalidate();
     }
     /** the icons of the current tab's rows (the Apps tab's); they fade in over their places */
@@ -722,6 +788,8 @@ final class MenuView extends View {
                 + scrollV * Theme17.STANDARD_SPATIAL_DEFAULT.kick(st);
             if (Theme17.STANDARD_SPATIAL_DEFAULT.settled(st)) { scrollAt = -1; scrollV = 0; }
         } else sc = scroll;
+        // (right to left: everything below is drawn mirrored; the words, icons and the pad's drawing turn back)
+        if (rtl) { c.save(); c.scale(-1, 1, w / 2f, 0); }
         c.save();
         final float scale = 0.92f + 0.08f * rise - shrink;
         c.translate(0, (1 - rise) * 64 * dp + drop);
@@ -877,7 +945,7 @@ final class MenuView extends View {
             if (!r.section.isEmpty()) {
                 final float with = Math.max(0f, Math.min(1f, (bottom - inset - (y + rowH / 3)) / (rowH / 2)));
                 value.setColor(ink(k[Theme17.PRIMARY], with));
-                c.drawText(r.section, rowLeft() + 16 * dp + ox, y - secH / 2 + value.getTextSize() / 3 + oy, value);
+                text(c, r.section, rowLeft() + 16 * dp + ox, y - secH / 2 + value.getTextSize() / 3 + oy, value);
             }
             if (y > bottom) continue;
             float sq = squeeze(i);
@@ -896,6 +964,7 @@ final class MenuView extends View {
         drawBar(c, k, n);
         drawFoot(c, k, w, h, rs, n);
         c.restore();
+        if (rtl) c.restore();
         // the accessibility focus on an item the pad's highlight can't be on (a tab, the title, the chip, the drawing):
         // a ring of its own round it (on a row or a button the highlight is there already, and moves with it)
         if (nodes.focus() != MenuNodes.NONE && nodes.ring(ringRect)) {
@@ -951,8 +1020,8 @@ final class MenuView extends View {
                 drawFit(c, tabs[i], tabLeft(i) + (segW() - fitWidth(tabP, tabs[i], tr)) / 2, tabTop + tabH / 2 + tabP.getTextSize() / 3, tr, tabP);
             }
             // the shoulder buttons that change the tab, beside the tabs (as on the launcher's bottom screen)
-            badge(c, "L1", pad + keyW / 2, tabTop + tabH / 2, ink(k[Theme17.SURFACE_CONTAINER_HIGH]), ink(k[Theme17.ON_SURFACE_VARIANT]));
-            badge(c, "R1", tabLeft(tabs.length) + keyGap + keyW / 2, tabTop + tabH / 2, ink(k[Theme17.SURFACE_CONTAINER_HIGH]), ink(k[Theme17.ON_SURFACE_VARIANT]));
+            badge(c, rtl ? kR1 : kL1, pad + keyW / 2, tabTop + tabH / 2, ink(k[Theme17.SURFACE_CONTAINER_HIGH]), ink(k[Theme17.ON_SURFACE_VARIANT]));
+            badge(c, rtl ? kL1 : kR1, tabLeft(tabs.length) + keyGap + keyW / 2, tabTop + tabH / 2, ink(k[Theme17.SURFACE_CONTAINER_HIGH]), ink(k[Theme17.ON_SURFACE_VARIANT]));
         }
         c.restore();
 
@@ -1016,6 +1085,8 @@ final class MenuView extends View {
         c.save();
         c.clipPath(box);
         c.translate(px, 0);
+        // (a picture of the pad, never mirrored: right to left it stands at its mirrored place the right way round)
+        if (rtl) c.scale(-1, 1, mode == ART_SIDE ? pad + inset + (paneW() - 2 * gap) / 2 : w / 2f, 0);
         if (mode == ART_SIDE) art.draw(c, k, pad + inset, top + inset, pad + inset + paneW() - 2 * gap, bottom - inset, lit, litFrom, lf, lpop, alpha, null);
         else art.draw(c, k, pad + inset, top + inset, w - pad - inset, bottom - inset, lit, litFrom, lf, lpop, alpha, labels);
         c.restore();
@@ -1057,7 +1128,7 @@ final class MenuView extends View {
             }
             if (!r.section.isEmpty()) {
                 value.setColor(ink(k[Theme17.PRIMARY]));
-                c.drawText(r.section, rowLeft() + 16 * dp, y - secH / 2 + value.getTextSize() / 3, value);
+                text(c, r.section, rowLeft() + 16 * dp, y - secH / 2 + value.getTextSize() / 3, value);
             }
             drawRow(c, k, r, outIcons[i], outIcons[i] != null ? 1 : 0, y, 0, 0);
         }
@@ -1147,7 +1218,7 @@ final class MenuView extends View {
     }
 
     private String footerLabel(int i, boolean asking) {
-        return hub ? footer[i] : i == RESUME && !hasGame ? NO_GAME : i == CLOSE_GAME && asking ? CONFIRM : FOOTER[i];
+        return hub ? footer[i] : i == RESUME && !hasGame ? noGame : i == CLOSE_GAME && asking ? confirmWord : menuFooter[i];
     }
 
     // the foot line's hints, as bits: what the pad offers on the focused item
@@ -1159,9 +1230,7 @@ final class MenuView extends View {
         final float ly = h - hintH / 2 - 6 * dp + enter(openAt + FOOTER_AT + footer.length * Theme17.STAGGER_MS, 8 * dp);
         final float base = a;
         final Row fr = sel < n ? rs.get(sel) : null;
-        final String line = fr != null ? fr.footLine() : hub ? footerHelp[sel - n] : sel - n == CLOSE_GAME && confirm ? CONFIRM_HELP
-            : sel - n == CLOSE_GAME && !hasGame ? Options.OFF_NO_GAME
-            : sel - n == RESUME && !hasGame ? NO_GAME_HELP : FOOTER_HELP[sel - n];
+        final String line = fr != null ? fr.footLine() : footerHint(sel - n);
         // (a row that only shows a fact, and one waiting for a button of the pad, offer nothing)
         final boolean usable = fr == null ? hub || sel - n != CLOSE_GAME || hasGame
             : fr.enabled && !fr.info && !(fr.prompt && !fr.asking.isEmpty());
@@ -1197,24 +1266,24 @@ final class MenuView extends View {
         helpP.setColor(ink(k[Theme17.ON_SURFACE_VARIANT]));
         if ((bits & H_CLOSE) != 0) {
             // a row X closes (an app on the Apps tab): X and its word first, at the right end, then A's
-            hx -= width(helpP, HINT_CLOSE);
-            c.drawText(HINT_CLOSE, hx, ly + helpP.getTextSize() / 3, helpP);
+            hx -= width(helpP, hClose);
+            text(c, hClose, hx, ly + helpP.getTextSize() / 3, helpP);
             hx -= 6 * dp + badgeH;
             final boolean asks = (bits & H_ASKS) != 0;
-            badge(c, "X", hx, ly, ink(k[asks ? Theme17.ERROR : Theme17.SURFACE_CONTAINER_HIGHEST]), ink(k[asks ? Theme17.SURFACE_DIM : Theme17.ON_SURFACE]));
+            badge(c, kX, hx, ly, ink(k[asks ? Theme17.ERROR : Theme17.SURFACE_CONTAINER_HIGHEST]), ink(k[asks ? Theme17.SURFACE_DIM : Theme17.ON_SURFACE]));
             hx -= badgeH + 16 * dp;
         }
         if ((bits & H_USABLE) != 0) {
             // right to left: the word, then the button (A for a row that A acts on; the d-pad's sides for the others)
             helpP.setColor(ink(k[Theme17.ON_SURFACE_VARIANT]));
             final boolean bar = (bits & H_BAR) != 0; // (the bar: the sides move along it, A presses)
-            final String word = bar ? HINT_SELECT : (bits & H_SLIDER) != 0 ? HINT_ADJUST : (bits & H_CHOICE) != 0 ? HINT_CHANGE
-                : (bits & H_TOGGLE) != 0 ? HINT_SWITCH : HINT_SELECT;
+            final String word = bar ? hSelect : (bits & H_SLIDER) != 0 ? hAdjust : (bits & H_CHOICE) != 0 ? hChange
+                : (bits & H_TOGGLE) != 0 ? hSwitch : hSelect;
             hx -= width(helpP, word);
-            c.drawText(word, hx, ly + helpP.getTextSize() / 3, helpP);
+            text(c, word, hx, ly + helpP.getTextSize() / 3, helpP);
             hx -= 6 * dp + badgeH;
             if ((bits & H_ARROWS) != 0 && !bar) sides(c, hx, ly, ink(k[Theme17.ON_SURFACE]));
-            else badge(c, "A", hx, ly, ink(k[Theme17.SURFACE_CONTAINER_HIGHEST]), ink(k[Theme17.ON_SURFACE]));
+            else badge(c, kA, hx, ly, ink(k[Theme17.SURFACE_CONTAINER_HIGHEST]), ink(k[Theme17.ON_SURFACE]));
             hx -= badgeH + 12 * dp;
         }
         if (words <= 0) return;
@@ -1243,8 +1312,11 @@ final class MenuView extends View {
     private final float[] fitRoom = new float[FITS], fitSize = new float[FITS], fitW = new float[FITS], fitCut = new float[FITS];
     private final int[] fitEnd = new int[FITS];
     private int fitNext;
-    /** the last fit's width (the words kept and the ellipsis), and the words kept's alone (where the ellipsis goes) */
+    private final boolean[] fitRtl = new boolean[FITS];
+    /** the last fit's width (the words kept and the ellipsis), and the words kept's alone (where the ellipsis goes);
+     *  its words read right to left (the ellipsis at their left) */
     private float fitWidth, fitCutW;
+    private boolean fitBack;
 
     /**
      * How much of s fits in room at p's size: s.length() if all of it, else where to cut it before the ellipsis (at
@@ -1255,7 +1327,7 @@ final class MenuView extends View {
         final float size = p.getTextSize();
         for (int i = 0; i < FITS; i++) {
             if (fitS[i] == s && fitP[i] == p && fitRoom[i] == room && fitSize[i] == size) {
-                fitWidth = fitW[i]; fitCutW = fitCut[i];
+                fitWidth = fitW[i]; fitCutW = fitCut[i]; fitBack = fitRtl[i];
                 return fitEnd[i];
             }
         }
@@ -1277,20 +1349,92 @@ final class MenuView extends View {
         final int slot = fitNext;
         fitNext = (fitNext + 1) % FITS;
         fitS[slot] = s; fitP[slot] = p; fitRoom[slot] = room; fitSize[slot] = size; fitEnd[slot] = end; fitW[slot] = w; fitCut[slot] = cut;
-        fitWidth = w; fitCutW = cut;
+        fitRtl[slot] = end < n && backwards(s);
+        fitWidth = w; fitCutW = cut; fitBack = fitRtl[slot];
         return end;
     }
 
-    /** s at (x, y) in room: whole, or cut with an ellipsis; returns the width drawn */
+    /**
+     * s at (x, y) in room: whole, or cut with an ellipsis (after the words kept in their reading order: at the left of
+     * a right-to-left text); returns the width drawn. Mirrored (rtl), the words turn back round the middle of their box,
+     * so the box lands at its mirrored place and reads the right way.
+     */
     private float drawFit(Canvas c, String s, float x, float y, float room, Paint p) {
         final int end = fit(p, s, room);
-        final float w = fitWidth;
-        if (end == s.length()) c.drawText(s, x, y, p);
-        else if (end > 0) {
-            c.drawText(s, 0, end, x, y, p);
-            c.drawText(ELLIPSIS, x + fitCutW, y, p);
+        final float w = fitWidth, cut = fitCutW;
+        final boolean back = fitBack;
+        if (end <= 0 && end != s.length()) return w;
+        if (rtl) { c.save(); c.scale(-1, 1, x + w / 2, y); }
+        if (end == s.length()) glyphs(c, s, 0, end, x, y, p);
+        else if (back) {
+            glyphs(c, ELLIPSIS, 0, 1, x, y, p);
+            glyphs(c, s, 0, end, x + w - cut, y, p);
+        } else {
+            glyphs(c, s, 0, end, x, y, p);
+            glyphs(c, ELLIPSIS, 0, 1, x + cut, y, p);
         }
+        if (rtl) c.restore();
         return w;
+    }
+
+    /** s whole at (x, y) (its width from the fit table: no measure per frame), the right way round when mirrored */
+    private void text(Canvas c, String s, float x, float y, Paint p) {
+        if (!rtl) { glyphs(c, s, 0, s.length(), x, y, p); return; }
+        final float w = width(p, s);
+        c.save();
+        c.scale(-1, 1, x + w / 2, y);
+        glyphs(c, s, 0, s.length(), x, y, p);
+        c.restore();
+    }
+
+    /**
+     * The glyphs themselves: as they are, or with "High contrast text" on, pure white (a light text) or pure black (a
+     * dark one) over an outline of the other, as the framework draws a TextView's text then (its opacity kept: a fade
+     * still fades). Nothing is allocated: the paint is changed and put back.
+     */
+    private void glyphs(Canvas c, String s, int start, int end, float x, float y, Paint p) {
+        if (!hct) { text(c, s, start, end, x, y, p); return; }
+        final int col = p.getColor(), alpha = col & 0xFF000000;
+        final boolean light = luma(col) >= 128;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(dp, p.getTextSize() * HCT_OUTLINE));
+        p.setColor(alpha | (light ? 0x000000 : 0xFFFFFF));
+        text(c, s, start, end, x, y, p);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(alpha | (light ? 0xFFFFFF : 0x000000));
+        text(c, s, start, end, x, y, p);
+        p.setColor(col);
+    }
+
+    /** a whole string drawn as one (what the host's canvas records whole: the checks find it by its words) */
+    private static void text(Canvas c, String s, int start, int end, float x, float y, Paint p) {
+        if (start == 0 && end == s.length()) c.drawText(s, x, y, p);
+        else c.drawText(s, start, end, x, y, p);
+    }
+
+    /** the outline's width under "High contrast text", a share of the text's size */
+    static final float HCT_OUTLINE = 0.16f;
+
+    /** s reads right to left: its first strong character (past any isolated name) is right to left */
+    static boolean backwards(String s) {
+        int isolated = 0;
+        for (int i = 0; i < s.length(); i++) {
+            final char ch = s.charAt(i);
+            if (ch >= '\u2066' && ch <= '\u2068') { isolated++; continue; }
+            if (ch == '\u2069') { if (isolated > 0) isolated--; continue; }
+            if (isolated > 0) continue;
+            switch (Character.getDirectionality(ch)) {
+                case Character.DIRECTIONALITY_LEFT_TO_RIGHT: case Character.DIRECTIONALITY_LEFT_TO_RIGHT_EMBEDDING:
+                case Character.DIRECTIONALITY_LEFT_TO_RIGHT_OVERRIDE:
+                    return false;
+                case Character.DIRECTIONALITY_RIGHT_TO_LEFT: case Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC:
+                case Character.DIRECTIONALITY_RIGHT_TO_LEFT_EMBEDDING: case Character.DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE:
+                    return true;
+                default:
+                    break;
+            }
+        }
+        return false;
     }
 
     /** s's width as drawFit would draw it in room */
@@ -1306,7 +1450,7 @@ final class MenuView extends View {
         fill.setColor(bg);
         c.drawRoundRect(rect, hh, hh, fill);
         hintP.setColor(fg);
-        c.drawText(name, cx - width(hintP, name) / 2, cy + hintP.getTextSize() * 0.36f, hintP);
+        text(c, name, cx - width(hintP, name) / 2, cy + hintP.getTextSize() * 0.36f, hintP);
     }
 
     /** the d-pad's left and right, as two small triangles centred on (cx, cy) */
@@ -1368,7 +1512,10 @@ final class MenuView extends View {
             if (icon != null && in > 0) {
                 icon.setBounds((int) lx, (int) (cy - s / 2f), (int) lx + (int) s, (int) (cy - s / 2f) + (int) s);
                 icon.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, a * in))));
+                // (an app's icon is never mirrored)
+                if (rtl) { c.save(); c.scale(-1, 1, lx + s / 2, cy); }
                 icon.draw(c);
+                if (rtl) c.restore();
             }
             lx += s + 16 * dp;
         }
@@ -1402,7 +1549,7 @@ final class MenuView extends View {
             final float hx = lx + lw + 12 * dp;
             if (labelRight - hx >= width(value, r.hint)) {
                 value.setColor(ink(onVar, alpha));
-                c.drawText(r.hint, hx, by, value);
+                text(c, r.hint, hx, by, value);
             }
         }
         // waiting on the backend (applying, cleaning): the loading indicator left of the value, once it lasts
@@ -1427,7 +1574,7 @@ final class MenuView extends View {
             fill.setColor(ink(k[r.prompt ? Theme17.PRIMARY : Theme17.ERROR]));
             c.drawRoundRect(rect, ph, ph, fill);
             value.setColor(ink(k[r.prompt ? Theme17.ON_PRIMARY : Theme17.SURFACE_DIM]));
-            c.drawText(r.askShown, right - qw - 4 * dp, cy + value.getTextSize() / 3, value);
+            text(c, r.askShown, right - qw - 4 * dp, cy + value.getTextSize() / 3, value);
             a = row;
             if (ask >= 1) return;
         }
@@ -1619,7 +1766,9 @@ final class MenuView extends View {
                 break;
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_DPAD_RIGHT: {
-                int dir = code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                // (the screen's left and right whatever the layout's direction: mirrored, left is the next button
+                // along the bar, and a slider's or a choice's step up, the way its track and its value now run)
+                int dir = (code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1) * (rtl ? -1 : 1);
                 if (sel >= n) { sel = n + Math.max(0, Math.min(footer.length - 1, sel - n + dir)); break; }
                 Row r = cur().get(sel);
                 if (r.kind == Row.ACTION) break;
@@ -1649,11 +1798,11 @@ final class MenuView extends View {
                 press(n + SCREENSHOT);
                 cb.footer(SCREENSHOT);
                 break;
-            case KeyEvent.KEYCODE_BUTTON_L1:
-                switchTab(-1);
+            case KeyEvent.KEYCODE_BUTTON_L1: // (the tab at the screen's left: mirrored, the next one)
+                switchTab(rtl ? 1 : -1);
                 break;
             case KeyEvent.KEYCODE_BUTTON_R1:
-                switchTab(1);
+                switchTab(rtl ? -1 : 1);
                 break;
             default:
                 return super.dispatchKeyEvent(e);
@@ -1723,7 +1872,7 @@ final class MenuView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (rows == null || closing()) return false;
-        final float x = e.getX(), y = e.getY();
+        final float x = rtl ? getWidth() - e.getX() : e.getX(), y = e.getY(); // (mirrored: as drawn)
         final int h = getHeight();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
@@ -1811,8 +1960,8 @@ final class MenuView extends View {
     boolean footerEnabled(int i) { return hub || i != CLOSE_GAME || hasGame; }
     /** the foot's sentence for bar button i (as drawFoot says it while the button has the focus) */
     String footerHint(int i) {
-        return hub ? footerHelp[i] : i == CLOSE_GAME && confirm ? CONFIRM_HELP : i == CLOSE_GAME && !hasGame ? Options.OFF_NO_GAME
-            : i == RESUME && !hasGame ? NO_GAME_HELP : FOOTER_HELP[i];
+        return hub ? footerHelp[i] : i == CLOSE_GAME && confirm ? confirmHelp : i == CLOSE_GAME && !hasGame ? offNoGame
+            : i == RESUME && !hasGame ? noGameHelp : menuHelp[i];
     }
 
     /** row i as drawn, cut by the panel's edges; false: not on screen (scrolled out of the panel, or so far that its
@@ -1820,17 +1969,27 @@ final class MenuView extends View {
     boolean rowBounds(int i, RectF out) {
         final float y = boxTop() + inset + rowY(cur(), i) - sc, cy = y + rowH / 2, ts = label.getTextSize();
         out.set(rowLeft(), Math.max(boxTop(), y), rowRight(), Math.min(boxBottom(), y + rowH));
+        mirror(out);
         return cy - ts >= boxTop() && cy + ts / 2 <= boxBottom();
+    }
+
+    /** (the accessibility services' bounds) a rectangle as laid out, where it is drawn: mirrored right to left */
+    private void mirror(RectF r) {
+        if (!rtl) return;
+        final float l = r.left;
+        r.left = getWidth() - r.right;
+        r.right = getWidth() - l;
     }
     /** row i's group heading, above it (cut by the panel's edges as the row is); false: none, or its words cut */
     boolean sectionBounds(int i, RectF out) {
         if (cur().get(i).section.isEmpty()) return false;
         final float y = boxTop() + inset + rowY(cur(), i) - sc, cy = y - secH / 2, ts = value.getTextSize();
         out.set(rowLeft(), Math.max(boxTop(), y - secH), rowRight(), Math.min(boxBottom() - inset, y));
+        mirror(out);
         return cy - ts >= boxTop() && cy + ts / 2 <= boxBottom() - inset;
     }
-    void barBounds(int i, RectF out) { out.set(btnLeft(i), btnTop(), btnLeft(i) + btnW(), btnTop() + btnH); }
-    void tabBounds(int i, RectF out) { out.set(tabLeft(i), tabTop, tabLeft(i + 1), tabTop + tabH); }
+    void barBounds(int i, RectF out) { out.set(btnLeft(i), btnTop(), btnLeft(i) + btnW(), btnTop() + btnH); mirror(out); }
+    void tabBounds(int i, RectF out) { out.set(tabLeft(i), tabTop, tabLeft(i + 1), tabTop + tabH); mirror(out); }
     void listBounds(RectF out) { out.set(pad, boxTop(), getWidth() - pad, boxBottom()); }
     boolean titleBounds(RectF out) {
         if (title.isEmpty()) return false;
@@ -1841,18 +2000,21 @@ final class MenuView extends View {
         if (head) { x0 = pad + 8 * dp; x1 = x0 + fitWidth(p, title, getWidth() - 2 * pad - 8 * dp); }
         else { x1 = getWidth() - pad; x0 = x1 - fitWidth(titleP, title, Math.max(0, x1 - (tabsRight() + pad))); }
         out.set(x0, base - p.getTextSize(), x1, base + p.getTextSize() * 0.3f);
+        mirror(out);
         return true;
     }
     boolean chipBounds(RectF out) {
         if (stats.isEmpty()) return false;
         final float cw = chipW >= 0 ? chipW : fitWidth(value, stats, getWidth() - 2 * pad - 24 * dp) + 24 * dp;
         out.set(pad, chipTop, pad + cw, chipTop + chipH);
+        mirror(out);
         return true;
     }
     boolean artBounds(RectF out) {
         if (artMode == ART_NONE) return false;
         final float top = boxTop() + inset, bottom = boxBottom() - inset;
         out.set(pad + inset, top, artMode == ART_SIDE ? pad + inset + paneW() - 2 * gap : getWidth() - pad - inset, bottom);
+        mirror(out);
         return true;
     }
     /** the list can scroll on (dir 1) or back (-1) */

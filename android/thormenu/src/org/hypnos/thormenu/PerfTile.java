@@ -33,8 +33,9 @@ public final class PerfTile extends TileService {
         at = i;
         Tile t = getQsTile();
         if (t == null) return;
-        t.setLabel("Performance");
-        t.setSubtitle(i >= 0 ? Options.PERF[i].label : "—");
+        Lang.apply(this);
+        t.setLabel(Str.t(R.string.menu_perf));
+        t.setSubtitle(i >= 0 ? Options.PERF[i].label() : Str.t(R.string.value_unknown));
         t.setState(i < 0 ? Tile.STATE_UNAVAILABLE : i == 1 ? Tile.STATE_INACTIVE : Tile.STATE_ACTIVE);
         t.updateTile();
     }

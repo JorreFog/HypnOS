@@ -156,17 +156,17 @@ final class Recorder {
     private void notifyRecording(boolean on) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (!on) { nm.cancel(NOTIFICATION); return; }
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Screen recording", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, Str.t(R.string.rec_channel), NotificationManager.IMPORTANCE_LOW));
         PendingIntent stop = PendingIntent.getBroadcast(c, 0, new Intent(ACTION_STOP).setPackage(c.getPackageName()),
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CHANNEL)
             .setSmallIcon(android.R.drawable.presence_video_online)
-            .setContentTitle("Recording the screen")
-            .setContentText("ThorMenu: saved to Movies/ThorMenu when stopped")
+            .setContentTitle(Str.t(R.string.rec_title))
+            .setContentText(Str.t(R.string.rec_text))
             .setOngoing(true)
             .setUsesChronometer(true)
             .setWhen(System.currentTimeMillis())
-            .addAction(new Notification.Action.Builder(null, "Stop", stop).build())
+            .addAction(new Notification.Action.Builder(null, Str.t(R.string.rec_stop), stop).build())
             .build();
         nm.notify(NOTIFICATION, n);
     }

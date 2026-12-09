@@ -18,16 +18,21 @@ src=$here/../src/org/hypnos/thormenu
 out=$(mktemp -d "${TMPDIR:-/tmp}/hypnos-hud-test.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 trap 'exit 130' INT TERM
-mkdir -p "$out/hud"
+mkdir -p "$out/hud" "$out/gen"
+# (the words' ids as aapt2 gives them, and the host's resources: tests/strings, as tests/build.sh does)
+java "$here/strings/GenR.java" "$here/../res" "$out/gen"
+export THORMENU_RES="$here/../res"
 javac --release 17 -Xlint:all -Werror -d "$out/hud" $(find "$here/hud" -name '*.java') \
-	"$src/HudModel.java" "$src/HudView.java" "$src/Theme17.java"
+	"$src/HudModel.java" "$src/HudView.java" "$src/Theme17.java" "$src/Str.java" \
+	"$here/strings/HostStr.java" "$out/gen/org/hypnos/thormenu/R.java"
 java -Djava.awt.headless=true -cp "$out/hud" org.hypnos.thormenu.HudTest checks
 java -Xint -Djava.awt.headless=true -cp "$out/hud" org.hypnos.thormenu.HudTest alloc
 java -Xint -Djava.awt.headless=true -cp "$out/hud" org.hypnos.thormenu.HudTest control
 if [ -n "${ANDROID_JAR:-}" ]; then
 	mkdir -p "$out/stubs" "$out/app"
 	javac -nowarn --release 17 -d "$out/stubs" -cp "$ANDROID_JAR" $(find "$here/stubs" -name '*.java')
-	javac -Xlint:all,-deprecation,-options -Werror --release 17 -d "$out/app" -cp "$out/stubs:$ANDROID_JAR" $(find "$here/../src" -name '*.java')
+	javac -Xlint:all,-deprecation,-options -Werror --release 17 -d "$out/app" -cp "$out/stubs:$ANDROID_JAR" $(find "$here/../src" -name '*.java') \
+		"$out/gen/org/hypnos/thormenu/R.java"
 	echo "Hud.java and ThorMenu: compile against $ANDROID_JAR and the stand-ins"
 fi
 if [ -n "${PREVIEW_OUT:-}" ]; then
