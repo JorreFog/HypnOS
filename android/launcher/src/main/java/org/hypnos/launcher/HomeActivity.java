@@ -590,6 +590,7 @@ public class HomeActivity extends Activity {
         super.onResume();
         immersive(this);
         motionScale();
+        view.contrastCheck();
         startBottom();
         Core.storageCheck();
         // (the hint for Select, only where there is a bottom screen to go to)

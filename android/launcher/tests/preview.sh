@@ -75,6 +75,16 @@ java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview chec
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview contrast
 roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
 [ -f "$roboto/Roboto-Regular.ttf" ] || roboto=
+# the top screen's languages (TopLang): en-XA and ar-XB at font scales 1 and 1.3 in both palettes (nothing over, off
+# or cut, no English left), right to left equal to left to right reflected within 1 px (nodes too), the pad's sides
+# in right to left, high contrast text pure black or white with an outline at 7:1 or more
+# (PREVIEW_LANG=<dir>: lang-en-XA.png, lang-ar-XB.png, lang-hc.png and the game page in each)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopLang checks
+if [ -n "${PREVIEW_LANG:-}" ]; then
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopLang render "$PREVIEW_LANG"
+fi
 # the bottom screen at the edges of what it is given (Robust): font scale 0.85 to 2.0, long names, no apps and 300,
 # 2000 games, nothing found, nothing running, the clock and the battery: no words over words, off the screen or cut
 # mid-character (with PREVIEW_ROBUST=<dir>: every state as a PNG there)

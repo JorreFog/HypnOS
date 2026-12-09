@@ -292,6 +292,18 @@ public class TopView extends View {
         w = new Words(getContext());
         rtl = Lang.rtl(getContext());
         d.mirrored = dc.mirrored = false;
+        d.highContrast = dc.highContrast = Lang.highTextContrast(getContext());
+    }
+
+    /**
+     * the system's "High contrast text" read again (Home's onResume: it is a setting, not a configuration change):
+     * every word then pure black or white in an outline of the other (Draw.highContrast)
+     */
+    public void contrastCheck() {
+        boolean on = Lang.highTextContrast(getContext());
+        if (on == d.highContrast) return;
+        d.highContrast = dc.highContrast = on;
+        invalidate();
     }
 
     /**
@@ -1137,8 +1149,46 @@ public class TopView extends View {
     }
     private static final float[] HERO_SIZES = { Tokens.DISPLAY_LARGE, Tokens.DISPLAY_MEDIUM, Tokens.DISPLAY_SMALL };
 
-    /** what the buttons do where the focus is, for the foot (and for the checks) */
+    /** what the buttons do where the focus is, for the foot (and for the checks), fitted to the foot's width */
     private void hints() {
+        hintsWanted();
+        fitFoot();
+    }
+
+    // the foot fitted to its width (a longer language, a larger font): first the buttons at the right keep their glyphs
+    // and lose their words (footBare), then the least important hints at the left go from the end (hintShown: the
+    // first ones drawn). TalkBack still hears every hint (hintLine).
+    private int hintShown;
+    private boolean footBare;
+
+    private void fitFoot() {
+        hintShown = hintCount;
+        footBare = false;
+        if (getWidth() == 0) return;
+        Draw d = dc;
+        float dp = d.dp, gap = 28 * dp, room = getWidth() - 2 * SIDE * dp - 16 * dp, left = 0;
+        for (int i = 0; i < hintCount; i++) left += d.hintWidth(hintButton[i], hintWord[i]) + gap;
+        if (left + rightFootW(false) <= room) return;
+        footBare = true;
+        float right = rightFootW(true);
+        while (hintShown > 1 && left + right > room) {
+            hintShown--;
+            left -= d.hintWidth(hintButton[hintShown], hintWord[hintShown]) + gap;
+        }
+    }
+
+    /** the foot's buttons at the right, their width (bare: their glyphs without words) */
+    private float rightFootW(boolean bare) {
+        Draw d = dc;
+        float dp = d.dp, gap = 28 * dp, sum = 0;
+        if (!overlay() && rows.size() > 1) sum += d.hintWidth(w.l1, "") + 6 * dp + d.hintWidth(w.r1, bare ? "" : w.system) + gap;
+        if (!overlay() && other) sum += d.hintWidth(w.select_, bare ? "" : w.apps) + gap;
+        if (pageHint) sum += d.hintWidth(w.l2, "") + 6 * dp + d.hintWidth(w.r2, bare ? "" : w.page) + gap;
+        if (letterHint) sum += d.updownWidth(w.letter) + gap;
+        return sum;
+    }
+
+    private void hintsWanted() {
         Draw d = dc;
         hintCount = 0;
         pageHint = letterHint = false;
@@ -1229,9 +1279,12 @@ public class TopView extends View {
     private float dayW() { return day.isEmpty() ? 0f : dc.width(day, Tokens.LABEL_LARGE, dc.medium) + 10 * dc.dp; }
 
     /** where the strip of tabs starts, and how wide it may be (to the status, less R1's place) */
-    private float stripLeft() { return (SIDE + 48) * dc.dp + (rows.size() > 1 ? dc.width(rtl ? w.r1 : w.l1, Tokens.LABEL_MEDIUM, dc.medium) + 24 * dc.dp : 0); }
+    // (the room for L1 at one end of the strip and R1 at the other: the wider of the two, so the strip is laid out the
+    // same whichever end each is at, left to right or right to left)
+    private float shoulderW() { return Math.max(dc.width(w.l1, Tokens.LABEL_MEDIUM, dc.medium), dc.width(w.r1, Tokens.LABEL_MEDIUM, dc.medium)); }
+    private float stripLeft() { return (SIDE + 48) * dc.dp + (rows.size() > 1 ? shoulderW() + 24 * dc.dp : 0); }
     private float stripAvail() {
-        float r1 = rows.size() > 1 ? dc.width(rtl ? w.l1 : w.r1, Tokens.LABEL_MEDIUM, dc.medium) + 24 * dc.dp : 0;
+        float r1 = rows.size() > 1 ? shoulderW() + 24 * dc.dp : 0;
         return getWidth() - (SIDE + 52 + 16) * dc.dp - statusW() - r1 - stripLeft();
     }
 
@@ -2024,7 +2077,7 @@ public class TopView extends View {
 
     // ---- drawing -----------------------------------------------------------------------------------------------
     @Override
-    protected void onSizeChanged(int w, int h, int ow, int oh) { focusChanged(false); stripTarget(false); if (page) pageRows(); a11y(); }
+    protected void onSizeChanged(int w, int h, int ow, int oh) { focusChanged(false); stripTarget(false); if (page) pageRows(); hints(); a11y(); }
 
     private float loadT;	// (seconds the loading indicator has been showing, for this frame)
 
@@ -2556,24 +2609,27 @@ public class TopView extends View {
         Draw d = dc;
         float dp = d.dp, cy = getHeight() - (HINT_H / 2 + 2) * dp, x = SIDE * dp, right = getWidth() - SIDE * dp;
         d.fade = in.alpha(ENTER_CHROME);
-        for (int i = 0; i < hintCount; i++) x += d.hint(c, hintButton[i], hintWord[i], x, cy, i == 0) + 28 * dp;
+        for (int i = 0; i < hintShown; i++) x += d.hint(c, hintButton[i], hintWord[i], x, cy, i == 0) + 28 * dp;
         drawnFootLeft = x - 28 * dp;
         if (!overlay() && rows.size() > 1) {
             // (L1 and R1 together: one word for the pair)
-            right -= d.hintWidth(w.r1, w.system);
-            d.hint(c, w.r1, w.system, right, cy, false);
+            String word = footBare ? "" : w.system;
+            right -= d.hintWidth(w.r1, word);
+            d.hint(c, w.r1, word, right, cy, false);
             right -= d.hintWidth(w.l1, "") + 6 * dp;
             d.hint(c, w.l1, "", right, cy, false);
             right -= 28 * dp;
         }
         if (!overlay() && other) {
-            right -= d.hintWidth(w.select_, w.apps);
-            d.hint(c, w.select_, w.apps, right, cy, false);
+            String word = footBare ? "" : w.apps;
+            right -= d.hintWidth(w.select_, word);
+            d.hint(c, w.select_, word, right, cy, false);
             right -= 28 * dp;
         }
         if (pageHint) {
-            right -= d.hintWidth(w.r2, w.page);
-            d.hint(c, w.r2, w.page, right, cy, false);
+            String word = footBare ? "" : w.page;
+            right -= d.hintWidth(w.r2, word);
+            d.hint(c, w.r2, word, right, cy, false);
             right -= d.hintWidth(w.l2, "") + 6 * dp;
             d.hint(c, w.l2, "", right, cy, false);
             right -= 28 * dp;
