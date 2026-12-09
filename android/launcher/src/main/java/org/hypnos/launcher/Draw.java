@@ -320,7 +320,7 @@ final class Draw {
         String s = tile.title == null ? "" : tile.title;
         tile.line2 = null;
         if (text.measureText(s) <= width) { tile.line1 = s; return; }
-        int n = Math.max(1, text.breakText(s, true, width, null));
+        int n = Math.max(Character.charCount(s.codePointAt(0)), whole(s, text.breakText(s, true, width, null)));
         int space = s.lastIndexOf(' ', n);
         int at = space > 0 ? space : n;
         tile.line1 = s.substring(0, at).trim();
@@ -330,8 +330,20 @@ final class Draw {
     String cut(String s, float width) {
         if (s == null) return "";
         if (text.measureText(s) <= width) return s;
-        int n = text.breakText(s, true, width - text.measureText("…"), null);
+        int n = whole(s, text.breakText(s, true, width - text.measureText("…"), null));
         return s.substring(0, Math.max(0, n)).trim() + "…";
+    }
+
+    /**
+     * n, or less, so that s cut at n ends on a whole character: never between the two halves of a surrogate pair
+     * (an emoji, a CJK extension character) or before a combining mark (an accent typed as its own code point)
+     */
+    static int whole(String s, int n) {
+        n = Math.max(0, Math.min(n, s.length()));
+        while (n > 0 && n < s.length() && (Character.isLowSurrogate(s.charAt(n)) || Character.getType(s.charAt(n)) == Character.NON_SPACING_MARK
+                || s.charAt(n) == '\u200D' || Character.getType(s.charAt(n)) == Character.ENCLOSING_MARK
+                || (s.charAt(n) >= '\uFE00' && s.charAt(n) <= '\uFE0F'))) n--;
+        return n;
     }
 
     void label(Canvas c, String s, float x, float baseline, float size, Typeface tf, int color) {
@@ -362,7 +374,7 @@ final class Draw {
         float tw = width(name, Tokens.LABEL_MEDIUM, medium);
         float w = name.length() > 1 ? tw + 14 * dp : h;
         round(c, x, cy - h / 2, x + w, cy + h / 2, Tokens.PILL, bg);
-        label(c, name, x + (w - tw) / 2, cy + 4.3f * dp, Tokens.LABEL_MEDIUM, medium, fg);
+        label(c, name, x + (w - tw) / 2, cy + 4.3f * sp, Tokens.LABEL_MEDIUM, medium, fg);
         return w;
     }
 
@@ -477,9 +489,9 @@ final class Draw {
 
     /** a button hint: the button's glyph (in primary for what A does) and what it does; returns its width */
     float hint(Canvas c, String name, String what, float x, float cy, boolean primary) {
-        float w = button(c, name, x, cy, 24 * dp, primary ? t.primary : t.surfaceContainerHighest, primary ? t.onPrimary : t.onSurface);
+        float w = button(c, name, x, cy, 24 * sp, primary ? t.primary : t.surfaceContainerHighest, primary ? t.onPrimary : t.onSurface);
         if (what.isEmpty()) return w;
-        label(c, what, x + w + 8 * dp, cy + 5 * dp, Tokens.LABEL_LARGE, medium, t.onSurface);
+        label(c, what, x + w + 8 * dp, cy + 5 * sp, Tokens.LABEL_LARGE, medium, t.onSurface);
         return w + 8 * dp + width(what, Tokens.LABEL_LARGE, medium);
     }
 
@@ -503,16 +515,16 @@ final class Draw {
     float updownWidth(String what) { return 24 * dp + 8 * dp + width(what, Tokens.LABEL_LARGE, medium); }
 
     float hintWidth(String name, String what) {
-        float w = name.length() > 1 ? width(name, Tokens.LABEL_MEDIUM, medium) + 14 * dp : 24 * dp;
+        float w = name.length() > 1 ? width(name, Tokens.LABEL_MEDIUM, medium) + 14 * dp : 24 * sp;
         return what.isEmpty() ? w : w + 8 * dp + width(what, Tokens.LABEL_LARGE, medium);
     }
 
     /** a system's badge: its short code in Tokens.INK on its accent; returns its width (0 for no code) */
     float badge(Canvas c, String code, float x, float tp, int accent) {
         if (code == null || code.isEmpty()) return 0;
-        float h = 20 * dp, w = width(code, Tokens.LABEL_MEDIUM, medium) + 14 * dp;
+        float h = 20 * sp, w = width(code, Tokens.LABEL_MEDIUM, medium) + 14 * dp;
         round(c, x, tp, x + w, tp + h, 6 * dp, accent);
-        label(c, code, x + 7 * dp, tp + 14.3f * dp, Tokens.LABEL_MEDIUM, medium, Tokens.INK);
+        label(c, code, x + 7 * dp, tp + 14.3f * sp, Tokens.LABEL_MEDIUM, medium, Tokens.INK);
         return w;
     }
 
@@ -775,7 +787,7 @@ final class Draw {
         out[1] = null;
         if (s == null) s = "";
         if (text.measureText(s) <= width) { out[0] = s; return; }
-        int n = Math.max(1, text.breakText(s, true, width, null));
+        int n = Math.max(Character.charCount(s.codePointAt(0)), whole(s, text.breakText(s, true, width, null)));
         int space = s.lastIndexOf(' ', n);
         int at = space > 0 ? space : n;
         out[0] = s.substring(0, at).trim();

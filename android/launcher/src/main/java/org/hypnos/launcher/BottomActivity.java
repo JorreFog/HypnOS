@@ -60,7 +60,8 @@ public class BottomActivity extends Activity {
             return;
         }
         current = this;
-        view = new BottomView(this, Core.tokens, dp);
+        // (the system's font scale: the words grow with it and the rows that hold them; a change starts this again)
+        view = new BottomView(this, Core.tokens, dp, getResources().getConfiguration().fontScale);
         view.setListener(listener);
         FrameLayout root = new FrameLayout(this);
         root.addView(view);
@@ -80,13 +81,14 @@ public class BottomActivity extends Activity {
         search.setIncludeFontPadding(false);
         search.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         search.setVisibility(View.GONE);
-        // over the drawn search pill's words (BottomView: SEARCH_TOP 112dp, height 52dp, the words from SIDE + 56 =
-        // 80dp, the Y button's disc from 52dp before the right edge). While it is open the pill draws no words of its
-        // own (BottomView.searchField): one source for the query and its placeholder, never two drawn over each other
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (52 * dp), Gravity.TOP);
-        lp.topMargin = (int) (112 * dp);
-        lp.leftMargin = (int) (80 * dp);
-        lp.rightMargin = (int) (64 * dp);
+        // over the drawn search pill's words (BottomView.searchTop and the rest: at font scale 1 the pill at 112dp,
+        // 52dp tall, the words from SIDE + 56 = 80dp, the Y button's disc from 64dp before the right edge; taller and
+        // its disc wider with a larger font). While it is open the pill draws no words of its own
+        // (BottomView.searchField): one source for the query and its placeholder, never two drawn over each other
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) view.searchHeight(), Gravity.TOP);
+        lp.topMargin = (int) view.searchTop();
+        lp.leftMargin = (int) view.searchLeft();
+        lp.rightMargin = (int) view.searchRightMargin();
         root.addView(search, lp);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b2, int c) { }

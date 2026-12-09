@@ -61,6 +61,15 @@ java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview chec
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview contrast
 roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
 [ -f "$roboto/Roboto-Regular.ttf" ] || roboto=
+# the bottom screen at the edges of what it is given (Robust): font scale 0.85 to 2.0, long names, no apps and 300,
+# 2000 games, nothing found, nothing running, the clock and the battery: no words over words, off the screen or cut
+# mid-character (with PREVIEW_ROBUST=<dir>: every state as a PNG there)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Robust checks
+if [ -n "${PREVIEW_ROBUST:-}" ]; then
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Robust render "$PREVIEW_ROBUST"
+fi
 if [ -n "${PREVIEW_FILM:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" \

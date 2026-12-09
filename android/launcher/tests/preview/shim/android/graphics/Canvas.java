@@ -44,7 +44,7 @@ public class Canvas {
         g.fillRect(0, 0, w, h);
         g.setTransform(t);
     }
-    public void drawRect(float l, float t, float r, float b, Paint p) { if (paint(p)) draw(new Rectangle2D.Float(l, t, r - l, b - t), p); }
+    public void drawRect(float l, float t, float r, float b, Paint p) { if (paint(p)) { draw(new Rectangle2D.Float(l, t, r - l, b - t), p); cover(l, t, r, b, p); } }
     public void drawRoundRect(RectF r, float rx, float ry, Paint p) {
         if (paint(p)) draw(new RoundRectangle2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, 2 * rx, 2 * ry), p);
     }
@@ -55,7 +55,31 @@ public class Canvas {
         if (paint(p)) draw(new Arc2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, -start, -sweep, center ? Arc2D.PIE : Arc2D.OPEN), p);
     }
     public void drawPath(Path path, Paint p) { if (paint(p)) draw(path.p, p); }
-    public void drawText(String s, float x, float y, Paint p) { if (paint(p)) { g.setFont(p.font()); g.drawString(s, x, y); } }
+    public void drawText(String s, float x, float y, Paint p) {
+        if (paint(p)) {
+            g.setFont(p.font());
+            g.drawString(s, x, y);
+            if (log != null && (p.color >>> 24) > 8 && !s.isEmpty()) {
+                // (the ink's own bounds, on the screen: the robustness checks look for words over words or off it)
+                Rectangle2D b = p.font().createGlyphVector(Paint.FRC, s).getVisualBounds();
+                b.setRect(b.getX() + x, b.getY() + y, b.getWidth(), b.getHeight());
+                log.add(new Logged(s, g.getTransform().createTransformedShape(b).getBounds2D(), false, (p.color >>> 24) / 255f));
+            }
+        }
+    }
+
+    // ---- what was drawn where (tests only: Robust's checks) ----------------------------------------------------------
+    /** one text drawn (its ink's bounds on the screen) or an opaque rectangle over what was drawn before */
+    public static final class Logged {
+        public final String text; public final Rectangle2D box; public final boolean cover; public final float alpha;
+        public Logged(String t, Rectangle2D b, boolean c, float a) { text = t; box = b; cover = c; alpha = a; }
+    }
+    /** non-null: every text and opaque fill drawn is added (drawn with a Graphics2D only) */
+    public java.util.List<Logged> log;
+    private void cover(float l, float t, float r, float b, Paint p) {
+        if (log != null && p.shader == null && p.style == Paint.Style.FILL && (p.color >>> 24) == 255)
+            log.add(new Logged(null, g.getTransform().createTransformedShape(new Rectangle2D.Float(l, t, r - l, b - t)).getBounds2D(), true, 1f));
+    }
     public void drawBitmap(Bitmap b, Rect src, RectF dst, Paint p) {
         calls++;
         if (g == null) return;
@@ -67,6 +91,8 @@ public class Canvas {
         g.scale((dst.right - dst.left) / (src.right - src.left), (dst.bottom - dst.top) / (src.bottom - src.top));
         g.drawImage(b.img.getSubimage(src.left, src.top, src.right - src.left, src.bottom - src.top), 0, 0, null);
         g.setTransform(t);
+        // (a picture: text over it is checked apart from text over plain surfaces)
+        if (log != null && a > 8) log.add(new Logged(null, t.createTransformedShape(new Rectangle2D.Float(dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top)).getBounds2D(), false, a / 255f));
         g.setComposite(old);
     }
     public int save() {
