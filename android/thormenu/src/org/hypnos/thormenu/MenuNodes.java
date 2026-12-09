@@ -60,6 +60,9 @@ final class MenuNodes extends AccessibilityNodeProvider {
     /** the node with the accessibility focus (NONE: none), the one a hovering finger is over */
     private int focus = NONE, hovered = NONE;
     private boolean pending;
+    /** throttle ticks left to wait for the pad's row to scroll into view, the accessibility focus to follow it there */
+    private int follow;
+    static final int FOLLOW_TICKS = 10;
     private final Runnable changedNow = this::changedNow;
     private final RectF rf = new RectF();
     private final Rect r = new Rect();
@@ -380,9 +383,20 @@ final class MenuNodes extends AccessibilityNodeProvider {
     // ---- what MenuView tells (all outside onDraw; each does nothing while no service is on) --------------------------
     /** the pad's focus moved (a key, a touch, a list that changed): the accessibility focus follows it */
     void padMoved() {
-        if (!on()) return;
+        follow = FOLLOW_TICKS;
+        follow();
+    }
+
+    private void follow() {
+        if (!on()) { follow = 0; return; }
         final int id = itemNode(v.sel());
-        if (!exists(id)) return; // (its row isn't on screen yet: the list's scroll brings it, then changed() tells)
+        if (!exists(id)) {
+            // (its row isn't on screen yet: the list's scroll brings it; looked at again each throttle tick, a second
+            // at most, so the accessibility focus doesn't stay behind on a row the pad has left)
+            if (reader() && --follow > 0) changed(); else follow = 0;
+            return;
+        }
+        follow = 0;
         send(id, AccessibilityEvent.TYPE_VIEW_FOCUSED, 0);
         if (reader() && focus != id && (focus == NONE || nodeItem(focus) >= 0 || focus == LIST)) focusOn(id);
     }
@@ -421,11 +435,12 @@ final class MenuNodes extends AccessibilityNodeProvider {
         pending = false;
         // (the accessibility focus on a row or button that went: back onto the pad's item)
         if (focus != NONE && !exists(focus)) { focus = NONE; padMoved(); }
+        else if (follow > 0) follow();
         send(HOST, AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE);
     }
 
     /** the view went (its window closed): nothing more is sent */
-    void detach() { if (pending) { v.removeCallbacks(changedNow); pending = false; } }
+    void detach() { follow = 0; if (pending) { v.removeCallbacks(changedNow); pending = false; } }
 
     /** a finger hovering (explore by touch): the node under it is entered, the last one left */
     boolean hover(MotionEvent e) {
