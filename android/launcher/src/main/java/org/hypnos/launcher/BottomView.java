@@ -35,6 +35,11 @@ public class BottomView extends View {
         void tabChanged(int tab);
         /** A (or a tap) on a game the search found: it starts on the top screen */
         default void openGame(Tile t) { }
+        /**
+         * the Apps grid's window moved: shownApps() from first, count of them, are on screen or about to be (the grid's
+         * scroll target, a row before and after). Called from onDraw: post any work.
+         */
+        default void appsShown(int first, int count) { }
     }
 
     public static final int APPS = 0, RUNNING = 1;
@@ -292,6 +297,8 @@ public class BottomView extends View {
     float gridBottom() { return GRID_TOP * d.dp + gridView(); }
 
     public void setStatus(String time, int battery, boolean charging, int wifi) {
+        // (the battery's broadcast comes for its voltage and temperature too: nothing drawn changed, no frame)
+        if (battery == this.battery && charging == this.charging && wifi == this.wifi && java.util.Objects.equals(time, this.time)) return;
         this.time = time; this.battery = battery; this.charging = charging; this.wifi = wifi;
         pct = battery >= 0 ? battery + "%" : "";
         invalidate();
@@ -332,6 +339,7 @@ public class BottomView extends View {
 
     /** the apps the search keeps; animate: the ones that stay move, the rest fade (a search typed, not a reload) */
     private void filter(Tile was, boolean animate) {
+        windowFirst = -1;
         String q = query.trim().toLowerCase(Locale.ROOT);
         animate &= tab == APPS && ringPlaced && getWidth() > 0;
         int cols = getWidth() > 0 ? cols() : 1;
@@ -449,6 +457,24 @@ public class BottomView extends View {
     private static final float SIDE = 24, TABS_TOP = 54, ICON = 64, GAME_W = 48, NOW_H0 = 204,
             // (a small card: three and a part of the fourth across the screen, so the row reads as one that goes on)
             RUN_W = 164, NOW_SCALE = 1.02f;
+
+    /** the size a found game's cover is decoded at (px): its card as large as the focus draws it */
+    static int coverW(float dp) { return (int) Math.ceil(GAME_W * Tokens.FOCUS_SCALE * dp); }
+    static int coverH(float dp) { return (int) Math.ceil(ICON * Tokens.FOCUS_SCALE * dp); }
+    /**
+     * the widest a Running card's picture is drawn (px): the large card across the screen (width px) at its focus's
+     * growth, a small one at its; a picture kept wider than that is memory drawn away
+     */
+    static int thumbW(boolean large, float width, float dp) {
+        return (int) Math.ceil(large ? (width - 2 * SIDE * dp) * NOW_SCALE : RUN_W * Tokens.FOCUS_SCALE * dp);
+    }
+
+    /** the apps the grid shows now, in order (the activity gives icons to the ones in its window) */
+    List<Tile> shownApps() { return shown; }
+    /** the window told again at the next frame (the activity let its icons go) */
+    void windowAgain() { windowFirst = -1; invalidate(); }
+    // the window last told (appsShown), -1: none yet or the list changed
+    private int windowFirst = -1, windowCount;
     /**
      * The rows that hold words (dp): at font scale 1 the 8dp grid's values (tabs 40, search 52 at 112, the grid at
      * 200, cells 112, the large card 204 at 118, "Also running" at 356, the small cards at 370, 76 + 38, Close all 32,
@@ -1148,6 +1174,9 @@ public class BottomView extends View {
         float dp = d.dp, top = GRID_TOP * dp, cw = cellW(), W = getWidth(), H = getHeight();
         int cols = cols();
         int first = Math.max(0, (int) (scroll.value / (CELL_H * dp)) * cols - cols);
+        // (the window the scroll is going to, a row either side: icons held for it alone)
+        int wf = Math.max(0, (int) (scroll.target / (CELL_H * dp)) * cols - cols), wc = ((int) Math.ceil(gridView() / (CELL_H * dp)) + 2) * cols;
+        if (listener != null && (wf != windowFirst || wc != windowCount)) { windowFirst = wf; windowCount = wc; listener.appsShown(wf, wc); }
         // the reflow (a search typed): this tab's, else at rest
         boolean mine = goneTab == APPS;
         float ri = mine ? reflowIn.value : 1f;

@@ -34,8 +34,11 @@ public class BottomActivity extends Activity {
     private TopView tv;
     private EditText search;
     private final Runnable statusChanged = this::status, libraryChanged = this::libraryChanged;
-    private final Runnable poll = () -> { tasksChanged(false); pollTasks(); };
+    private final Runnable poll = () -> { this.quiet++; tasksChanged(false); pollTasks(); };
     private boolean resumed, started;
+    // the poll's backoff (TaskRules.pollDelay): polls in a row that found the same tasks; the last input (uptime ms)
+    private int quiet;
+    private long inputAt;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -133,10 +136,11 @@ public class BottomActivity extends Activity {
     private void covers() {
         if (view == null) return;
         view.shownGames(found);
-        int px = (int) (88 * getResources().getDisplayMetrics().density);
+        float dp = getResources().getDisplayMetrics().density;
+        int w = BottomView.coverW(dp), h = BottomView.coverH(dp);
         for (Tile t : found)
             if (t.image == null && t.payload instanceof Library.Game && ((Library.Game) t.payload).cover != null)
-                Art.cover(t, ((Library.Game) t.payload).cover, px, px, x -> true, view::invalidate);
+                Art.cover(t, ((Library.Game) t.payload).cover, w, h, x -> true, view::invalidate);
     }
 
     /** a wide display (a TV): not the Thor's bottom panel (1240x1080) */
@@ -205,8 +209,33 @@ public class BottomActivity extends Activity {
             HomeActivity h = HomeActivity.current;
             Games.launch(BottomActivity.this, (Library.Game) t.payload, Display.DEFAULT_DISPLAY, h == null ? null : h.startedFromBelow());
         }
-        @Override public void tabChanged(int tab) { if (tab == BottomView.RUNNING) { tasksChanged(); pollTasks(); } }
+        @Override public void tabChanged(int tab) { if (tab == BottomView.RUNNING) { quiet = 0; tasksChanged(); pollTasks(); } }
+        @Override public void appsShown(int first, int count) { Core.ui.post(() -> icons(first, count)); }
     };
+
+    /**
+     * Icons only for the apps in the grid's window and half a window either side (its scroll target: the ones it goes
+     * to come first); the rest let go (Apps' cache keeps what its 4 MB holds, so scrolling back is quick). 300 apps
+     * held 18 MB of icons at once; now 49 at most, 3.1 MB (Lean checks it).
+     */
+    private void icons(int first, int count) {
+        if (view == null) return;
+        List<Tile> shown = view.shownApps();
+        int px = (int) (64 * getResources().getDisplayMetrics().density);
+        int from = Math.max(0, first - count / 2), to = Math.min(shown.size(), first + count + count / 2);
+        java.util.Set<Tile> keep = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (int i = from; i < to; i++) {
+            Tile t = shown.get(i);
+            if (!(t.payload instanceof Apps.Entry)) continue;
+            keep.add(t);
+            if (t.image == null) Art.icon(t, (Apps.Entry) t.payload, px, view::invalidate);
+        }
+        for (Tile t : appTiles) if (!keep.contains(t)) t.image = null;
+    }
+
+    // the drawer's tiles as last listed; appsGen: the listing asked for last (an older one coming late is dropped)
+    private List<Tile> appTiles = new ArrayList<>();
+    private int appsGen;
 
     private void closeSearch(boolean clear) {
         if (search == null || search.getVisibility() != View.VISIBLE) return;
@@ -222,15 +251,19 @@ public class BottomActivity extends Activity {
         // (on a TV this screen is Home's games and dock: an app installed or removed changes the dock)
         if (tv != null) { fillTv(); return; }
         if (view == null) return;
-        int icon = (int) (64 * getResources().getDisplayMetrics().density);
-        List<Tile> tiles = new ArrayList<>();
-        for (Apps.Entry e : Apps.list()) {
-            if (e.pkg.equals(getPackageName())) continue;
-            Tile t = new Tile(e.label, null, e);
-            Art.icon(t, e, icon, view::invalidate);
-            tiles.add(t);
-        }
-        view.setApps(tiles);
+        // (LauncherApps' list is a binder call per profile and a sort: off the main thread, which draws the screen's
+        // entrance meanwhile; the icons come as the grid's window asks for them, appsShown)
+        final int gen = ++appsGen;
+        new Thread(() -> {
+            List<Apps.Entry> es = Apps.list();
+            Core.ui.post(() -> {
+                if (view == null || gen != appsGen || isDestroyed()) return;
+                List<Tile> tiles = new ArrayList<>();
+                for (Apps.Entry e : es) if (!e.pkg.equals(getPackageName())) tiles.add(new Tile(e.label, null, e));
+                appTiles = tiles;
+                view.setApps(tiles);
+            });
+        }, "hypnos-apps").start();
     }
 
     /** the running tasks again (a game started or ended, the tab opened); fresh thumbnails come in as they are made */
@@ -240,8 +273,6 @@ public class BottomActivity extends Activity {
     // Running tab never flashes back to the plates; listing: a list on its way (another ask waits for it, once)
     private final Map<Integer, Tile> taskTiles = new HashMap<>();
     private boolean listing, again, againPictures;
-    /** the widest a Running card's picture is kept: a little over the card's 264dp (it is drawn scaled to fit) */
-    private int thumbW;
 
     /**
      * pictures: snapshots asked for again (the launcher came back: the tasks were drawn since); false (the 3 s poll,
@@ -249,7 +280,6 @@ public class BottomActivity extends Activity {
      */
     private void tasksChanged(boolean pictures) {
         if (view == null) return;
-        if (thumbW == 0) thumbW = (int) (320 * getResources().getDisplayMetrics().density);
         if (listing) { again = true; againPictures |= pictures; return; }
         listing = true;
         new Thread(() -> {
@@ -267,10 +297,23 @@ public class BottomActivity extends Activity {
                     Tile t = g == null ? new Tile(task.label, null, task) : new Tile(g.title, g.sys.name, task), old = before.get(task.taskId);
                     if (g != null) t.meta = HomeActivity.played(g.seconds, Math.max(g.plays, 1));
                     if (old != null) { t.image = old.image; t.average = old.average; }
-                    if (shown && (pictures || t.image == null)) Art.later(t, () -> task.thumbnail(thumbW), view::invalidate);
                     taskTiles.put(task.taskId, t);
                     if (g != null) tiles.add(0, t); else tiles.add(t);
                 }
+                // each picture as wide as its card draws it (BottomView.thumbW): the large card's across the screen,
+                // a small one's 180dp (all were 320dp: the large card's stretched, the small ones' twice too wide); one
+                // that moved up to the large card is asked for again at that size
+                float dp = getResources().getDisplayMetrics().density;
+                int W = view.getWidth() > 0 ? view.getWidth() : getResources().getDisplayMetrics().widthPixels;
+                for (int i = 0; i < tiles.size(); i++) {
+                    Tile t = tiles.get(i);
+                    Switcher.Task task = (Switcher.Task) t.payload;
+                    int want = BottomView.thumbW(i == 0, W, dp);
+                    if (shown && (pictures || t.image == null || t.image.getWidth() < want * 3 / 4))
+                        Art.later(t, () -> task.thumbnail(want), view::invalidate);
+                }
+                // (a task gone or come: the poll's back to its quickest)
+                if (!before.keySet().equals(taskTiles.keySet()) && quiet > 0) { quiet = 0; pollTasks(); }
                 view.setRunning(tiles);
                 listing = false;
                 if (again) { boolean p = againPictures; again = againPictures = false; tasksChanged(p); }
@@ -280,12 +323,37 @@ public class BottomActivity extends Activity {
 
     /**
      * While the Running tab shows and this screen is up (a game on the top screen too: both displays' activities are
-     * resumed): the list again in 3 s, and every 3 s after (tasks end without telling anyone). Otherwise no poll.
+     * resumed): the list again in 3 s, then less often while it comes back the same (6, 12, 24, 30 s), and not at all
+     * 5 minutes after the last input (TaskRules.pollDelay: an idle hour wakes 13 times, not 1200). Otherwise no poll.
      */
     private void pollTasks() {
         Core.ui.removeCallbacks(poll);
         if (!resumed || view == null || view.tab() != BottomView.RUNNING) return;
-        Core.ui.postDelayed(poll, 3000);
+        long d = TaskRules.pollDelay(quiet, android.os.SystemClock.uptimeMillis() - inputAt);
+        if (d >= 0) Core.ui.postDelayed(poll, d);
+    }
+
+    /** a key or a touch: the poll back to its quickest if it had slowed or stopped */
+    private void input() {
+        inputAt = android.os.SystemClock.uptimeMillis();
+        if (quiet > 0) { quiet = 0; pollTasks(); }
+    }
+
+    @Override public void onUserInteraction() { input(); }
+
+    /**
+     * The launcher's windows all hidden (UI_HIDDEN and past it: the screen off, an app over both screens): the pictures
+     * let go, the drawer's icons, the Running cards' and the found games' covers (the caches keep what they hold
+     * within their bounds). They come back as the screen is drawn again: the grid's window asks (appsShown), the
+     * Running tab's list is made again on resume, the search's covers with its next letter.
+     */
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level < TRIM_MEMORY_UI_HIDDEN || view == null) return;
+        for (Tile t : appTiles) t.image = null;
+        for (Tile t : taskTiles.values()) t.image = null;
+        for (Tile t : found) t.image = null;
+        view.windowAgain();
     }
 
     private void status() {
@@ -298,6 +366,10 @@ public class BottomActivity extends Activity {
         super.onResume();
         HomeActivity.motionScale();
         resumed = true;
+        inputAt = android.os.SystemClock.uptimeMillis();
+        quiet = 0;
+        if (view != null) view.windowAgain();
+        if (view != null) covers();
         tasksChanged();
         pollTasks();
         // docked, the TV is where games start and where the player comes back to (the top panel is dark, its Home
@@ -342,6 +414,8 @@ public class BottomActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        // (Keys answers most keys before Activity.dispatchKeyEvent, which would call onUserInteraction)
+        if (e.getAction() == KeyEvent.ACTION_DOWN) input();
         if (Keys.repeat(e)) return true;
         if (search != null && search.getVisibility() == View.VISIBLE && e.getAction() == KeyEvent.ACTION_DOWN
                 && (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_B || e.getKeyCode() == KeyEvent.KEYCODE_BACK)) {
