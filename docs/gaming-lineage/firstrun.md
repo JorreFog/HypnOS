@@ -106,6 +106,15 @@ nodes), Back and Skip; the pad's focus and TalkBack's in step and a ring of its 
 `PREVIEW_A11Y=<dir>` writes each page's tree and an outlined render. The Wi-Fi and storage pages poll every 1.5 s
 while they are in front (Wi-Fi's networks, the card); the other pages do not poll.
 
+Round 4: every word is a string resource (`strings_firstrun.xml`, 52; the model's titles and bodies are ids read
+through `FirstRun.Host.word`, so `FirstRunTest` reads the same XML), sizes and GMT offsets in the locale's digits,
+network and card names isolated in sentences. Right to left the page is mirrored (the rows' column on the left, the
+switches and chevrons mirrored, the foot's keys swapped) with the words, the HypnOS mark and the tick the right way
+round. `FirstRunPreview locales` checks every page in en-XA and ar-XB at font scale 1 and 1.3 and, right to left with
+the en words, each page the left-to-right one reflected item by item within 1 px (362 items, 184 TalkBack boxes), with
+a control; `FirstRunPreview hightext` checks High contrast text: 362 words pure white or black, outlined, 7:1 or
+more around them (the lowest 8.1:1). `PREVIEW_LOCALES` and `PREVIEW_HIGHTEXT` write the renders.
+
 ## Not checked on a device
 
 Everything here was compiled against the public SDK and run on a PC; none of it has run on a Thor.
