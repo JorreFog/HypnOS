@@ -53,6 +53,8 @@ javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') \
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.NodesTest
 # the top screen's node tree in each of its states (TopA11y: docs/gaming-lineage/launcher.md, Accessibility)
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopA11y checks
+# the top screen at font scales 0.85 to 2, with very long names, no games (TopStress)
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopStress checks
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview checks
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview alloc
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview control
@@ -77,6 +79,11 @@ if [ -n "${PREVIEW_FILM_TOP:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" \
 		-cp "$out" org.hypnos.launcher.TopFilm "$PREVIEW_FILM_TOP" "${PREVIEW_MEDIA:-}" "${PREVIEW_FILM_TOP_SCRIPT:-nav}"
+fi
+# PREVIEW_STRESS=<dir>: the top screen under stress, one PNG per case (font scales, long names, data, covers, status)
+if [ -n "${PREVIEW_STRESS:-}" ]; then
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopStress render "$PREVIEW_STRESS"
 fi
 # PREVIEW_A11Y=<dir>: the top screen's node trees as text and renders with each node outlined (a11y-<state>.txt/.png)
 if [ -n "${PREVIEW_A11Y:-}" ]; then

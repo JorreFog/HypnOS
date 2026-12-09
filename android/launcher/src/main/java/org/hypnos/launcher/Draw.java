@@ -20,6 +20,7 @@ import android.graphics.Typeface;
 final class Draw {
     final Tokens t;
     final float dp, sp;
+    private final float density, fontScale;
     final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
             text = new Paint(Paint.ANTI_ALIAS_FLAG), image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     /** black from clear to Tokens.ART_SCRIM, top to bottom of a unit square: the scrim under text on a picture */
@@ -49,6 +50,8 @@ final class Draw {
         this.t = t;
         dp = density;
         sp = density * fontScale;
+        this.density = density;
+        this.fontScale = fontScale;
         line.setStyle(Paint.Style.STROKE);
         regular = Typeface.DEFAULT;
         Typeface m;
@@ -56,6 +59,45 @@ final class Draw {
         medium = m != null ? m : Typeface.DEFAULT_BOLD;
         scrim = gradient(0, 1, new int[] { 0x00000000, withAlpha(0xFF000000, Tokens.ART_SCRIM * 0.55f), withAlpha(0xFF000000, Tokens.ART_SCRIM) },
                 new float[] { 0f, 0.45f, 1f });
+    }
+
+    // Android 14's non-linear font scaling (FontScaleConverterFactory): past 1.05, small text grows by the whole
+    // scale and large text by less (a 57 sp name at 2x is about 61 sp), so the words grow without the headlines
+    // pushing everything off the screen. The tables: a size in sp (FONT_FROM) at each scale (FONT_SCALES) becomes
+    // FONT_TO[i]; between two scales, and between two sizes, linear.
+    private static final float[] FONT_FROM = { 8, 10, 12, 14, 18, 20, 24, 30, 100 }, FONT_SCALES = { 1.15f, 1.3f, 1.5f, 1.8f, 2f };
+    private static final float[][] FONT_TO = {
+        { 9.2f, 11.5f, 13.8f, 16.4f, 19.8f, 21.8f, 25.2f, 30f, 100f },
+        { 10.4f, 13f, 15.6f, 18.8f, 21.6f, 23.6f, 26.4f, 30f, 100f },
+        { 12f, 15f, 18f, 22f, 24f, 26f, 28f, 30f, 100f },
+        { 14.4f, 18f, 21.6f, 24.4f, 27.6f, 30.8f, 32.8f, 34.8f, 100f },
+        { 16f, 20f, 24f, 26f, 30f, 34f, 36f, 38f, 100f } };
+
+    /** a text size in sp at the system font scale, in px (non-linear past 1.05, as Android 14 and later) */
+    float px(float size) { return scaled(size, fontScale) * density; }
+
+    static float scaled(float size, float scale) {
+        if (scale <= 1.05f) return size * scale;
+        if (scale >= FONT_SCALES[FONT_SCALES.length - 1]) return table(FONT_TO.length - 1, size) * Math.max(1f, scale / FONT_SCALES[FONT_SCALES.length - 1]);
+        if (scale < FONT_SCALES[0]) {
+            float f = (scale - 1f) / (FONT_SCALES[0] - 1f);
+            return size + (table(0, size) - size) * f;
+        }
+        int i = 0;
+        while (scale > FONT_SCALES[i + 1]) i++;
+        float f = (scale - FONT_SCALES[i]) / (FONT_SCALES[i + 1] - FONT_SCALES[i]);
+        float a = table(i, size), b = table(i + 1, size);
+        return a + (b - a) * f;
+    }
+
+    private static float table(int i, float size) {
+        float[] to = FONT_TO[i];
+        if (size <= FONT_FROM[0]) return size * to[0] / FONT_FROM[0];
+        if (size >= FONT_FROM[FONT_FROM.length - 1]) return size;
+        int k = 0;
+        while (size > FONT_FROM[k + 1]) k++;
+        float f = (size - FONT_FROM[k]) / (FONT_FROM[k + 1] - FONT_FROM[k]);
+        return to[k] + (to[k + 1] - to[k]) * f;
     }
 
     /** a paint that fills a unit square with a gradient from (0, 0) to (x, y); drawn stretched with unit() */
@@ -320,30 +362,36 @@ final class Draw {
         String s = tile.title == null ? "" : tile.title;
         tile.line2 = null;
         if (text.measureText(s) <= width) { tile.line1 = s; return; }
-        int n = Math.max(1, text.breakText(s, true, width, null));
-        int space = s.lastIndexOf(' ', n);
-        int at = space > 0 ? space : n;
-        tile.line1 = s.substring(0, at).trim();
-        tile.line2 = cut(s.substring(at).trim(), width);
+        split(s, width, twoLines);
+        tile.line1 = twoLines[0];
+        tile.line2 = twoLines[1];
+    }
+
+    private final String[] twoLines = new String[2];
+
+    /** n moved back off the middle of a character (a surrogate pair: an emoji, a rare CJK character) */
+    static int safe(String s, int n) {
+        if (n > 0 && n < s.length() && Character.isLowSurrogate(s.charAt(n)) && Character.isHighSurrogate(s.charAt(n - 1))) return n - 1;
+        return n;
     }
 
     String cut(String s, float width) {
         if (s == null) return "";
         if (text.measureText(s) <= width) return s;
-        int n = text.breakText(s, true, width - text.measureText("…"), null);
+        int n = safe(s, text.breakText(s, true, width - text.measureText("…"), null));
         return s.substring(0, Math.max(0, n)).trim() + "…";
     }
 
     void label(Canvas c, String s, float x, float baseline, float size, Typeface tf, int color) {
         text.setTypeface(tf);
-        text.setTextSize(size * sp);
+        text.setTextSize(px(size));
         text.setColor(f(color));
         c.drawText(s, x, baseline, text);
     }
 
     float width(String s, float size, Typeface tf) {
         text.setTypeface(tf);
-        text.setTextSize(size * sp);
+        text.setTextSize(px(size));
         return text.measureText(s);
     }
 
@@ -510,9 +558,13 @@ final class Draw {
     /** a system's badge: its short code in Tokens.INK on its accent; returns its width (0 for no code) */
     float badge(Canvas c, String code, float x, float tp, int accent) {
         if (code == null || code.isEmpty()) return 0;
-        float h = 20 * dp, w = width(code, Tokens.LABEL_MEDIUM, medium) + 14 * dp;
+        // (a code in a 20 dp tag: its letters grow with the font scale only as far as the tag holds them)
+        text.setTypeface(medium);
+        text.setTextSize(Math.min(px(Tokens.LABEL_MEDIUM), Tokens.LABEL_MEDIUM * 1.1f * dp));
+        float h = 20 * dp, w = text.measureText(code) + 14 * dp;
         round(c, x, tp, x + w, tp + h, 6 * dp, accent);
-        label(c, code, x + 7 * dp, tp + 14.3f * dp, Tokens.LABEL_MEDIUM, medium, Tokens.INK);
+        text.setColor(f(Tokens.INK));
+        c.drawText(code, x + 7 * dp, tp + 14.3f * dp, text);
         return w;
     }
 
@@ -762,12 +814,14 @@ final class Draw {
             c.drawText(tile.initial, cx - text.measureText(tile.initial) / 2, cy + e * 0.18f, text);
         }
         text.setTypeface(medium);
-        text.setTextSize(Tokens.LABEL_MEDIUM * sp);
+        // (on a card of a fixed size: the name grows with the font scale to 1.3 at most, its lines apart by its size)
+        float size = Math.min(px(Tokens.LABEL_MEDIUM), Tokens.LABEL_MEDIUM * 1.3f * dp);
+        text.setTextSize(size);
         text.setColor(f(fg));
         lines(tile, textW);
         float ty = cy + e / 2 + 22 * dp;
         c.drawText(tile.line1, cx - text.measureText(tile.line1) / 2, ty, text);
-        if (tile.line2 != null) c.drawText(tile.line2, cx - text.measureText(tile.line2) / 2, ty + 16 * dp, text);
+        if (tile.line2 != null) c.drawText(tile.line2, cx - text.measureText(tile.line2) / 2, ty + Math.max(16 * dp, 1.33f * size), text);
     }
 
     /** s on up to two lines of a width, broken between words, the second cut: into out[0] and out[1] (null: one line) */
@@ -777,9 +831,15 @@ final class Draw {
         if (text.measureText(s) <= width) { out[0] = s; return; }
         int n = Math.max(1, text.breakText(s, true, width, null));
         int space = s.lastIndexOf(' ', n);
-        int at = space > 0 ? space : n;
-        out[0] = s.substring(0, at).trim();
-        out[1] = cut(s.substring(at).trim(), width);
+        if (space > 0) {
+            out[0] = s.substring(0, space).trim();
+            out[1] = cut(s.substring(space).trim(), width);
+            return;
+        }
+        // (a word longer than the line: broken with a hyphen, never in the middle of a character)
+        int at = safe(s, Math.max(1, text.breakText(s, true, width - text.measureText("-"), null)));
+        out[0] = s.substring(0, Math.max(1, at)) + "-";
+        out[1] = cut(s.substring(Math.max(1, at)), width);
     }
 
     static int withAlpha(int color, float a) {

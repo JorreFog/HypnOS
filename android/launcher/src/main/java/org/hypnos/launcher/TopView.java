@@ -86,7 +86,8 @@ public class TopView extends View {
         public final List<Tile> tiles;
         final int kind, accent;	// (its glyph and accent, from its name: Systems)
         boolean apps;	// (the dock's tab: round icons)
-        float labelW = -1, aspect;	// (the title's width, measured once; the covers' proportion, 0 until one has come)
+        float labelW = -1, aspect;
+        String label;	// (the title cut to TAB_LABEL dp: a long system name never takes the whole strip)	// (the title's width, measured once; the covers' proportion, 0 until one has come)
         public Row(String title, boolean big, List<Tile> tiles) {
             this.title = title; this.big = big; this.tiles = tiles;
             kind = Systems.kind(title);
@@ -95,6 +96,10 @@ public class TopView extends View {
     }
 
     private final Draw d;
+    // the bar and the foot: fixed 40 dp pills along the screen's edges, their words grown to CHROME_SCALE at most
+    // (TalkBack reads them whole; the hero, the page and the sheets take the whole font scale)
+    private final Draw dc;
+    static final float CHROME_SCALE = 1.3f;
     private Listener listener;
     private final List<Row> rows = new ArrayList<>();
     private final HashMap<String, Integer> cols = new HashMap<>();	// each tab's last focused tile, by the tab's name
@@ -245,6 +250,7 @@ public class TopView extends View {
     public TopView(Context c, Tokens t, float density, float fontScale) {
         super(c);
         d = new Draw(t, density, fontScale);
+        dc = fontScale <= CHROME_SCALE ? d : new Draw(t, density, CHROME_SCALE);
         nodes = new Nodes(this, nodeHost);
         a11yRing = new Paint(Paint.ANTI_ALIAS_FLAG);
         a11yRing.setStyle(Paint.Style.STROKE);
@@ -319,7 +325,9 @@ public class TopView extends View {
             rows.add(dock);
         }
         for (Row r : rows) {
-            r.labelW = d.width(r.title, Tokens.LABEL_LARGE, d.medium);
+            dc.width(r.title, Tokens.LABEL_LARGE, dc.medium);
+            r.label = dc.cut(r.title, TAB_LABEL * dc.dp);
+            r.labelW = dc.width(r.label, Tokens.LABEL_LARGE, dc.medium);
             // (each tile's system badge and glyph, worked out here and kept in the tile: never while drawing)
             for (Tile t : r.tiles) d.system(t);
         }
@@ -488,7 +496,14 @@ public class TopView extends View {
             PAGE_BAR_DIM = 0.6f;	// (how much the bar dims under the page)
 
     private float panelB() { return getHeight() - PAGE_PANEL_FOOT * d.dp; }
-    private float panelT() { return panelB() - PAGE_PANEL_H * d.dp; }
+    private float panelT() { return panelB() - PAGE_PANEL_H * d.dp - pageTaller; }
+    // the page's words' baselines from the panel's top (px), made with its rows: they move apart as the font scale
+    // grows them, and the panel grows upwards (pageTaller, 56 dp at most) to keep them above the pills
+    private String pageSys;
+    private float pageSysY, pageName1Y, pageName2Y, pageFactsY, pageTaller;
+
+    /** how much larger than at the default size a text size is drawn (px) */
+    private float grown(float size) { return Math.max(0f, d.px(size) - size * d.dp); }
     private float coverAspect(Tile f) {
         Bitmap b = f == null ? null : f.image;
         return b == null ? 0.75f : Math.max(0.66f, Math.min(1.4f, b.getWidth() / (float) b.getHeight()));
@@ -529,7 +544,7 @@ public class TopView extends View {
                     if (pass == 2 && id == PILL_PERF) pillLabel[i] = p.perf;
                     if (pass == 3 && id == PILL_EMU) {
                         d.text.setTypeface(d.medium);
-                        d.text.setTextSize(Tokens.TITLE_MEDIUM * d.sp);
+                        d.text.setTextSize(d.px(Tokens.TITLE_MEDIUM));
                         float over = x - PAGE_PILL_GAP * dp - room;
                         pillLabel[i] = d.cut(p.emulator, Math.max(48 * dp, d.text.measureText(p.emulator) - over));
                     }
@@ -546,14 +561,27 @@ public class TopView extends View {
         // the name: one line in the display size, or two of the headline size
         float avail = getWidth() - (SIDE + 24) * dp - pageTextX();
         d.text.setTypeface(d.medium);
-        d.text.setTextSize(Tokens.DISPLAY_SMALL * d.sp);
+        d.text.setTextSize(d.px(Tokens.DISPLAY_SMALL));
         String s = f.title == null ? "" : f.title;
         if (d.text.measureText(s) <= avail) { pageName[0] = s; pageName[1] = null; pageNameSize = Tokens.DISPLAY_SMALL; }
         else {
             pageNameSize = Tokens.HEADLINE_SMALL;
-            d.text.setTextSize(pageNameSize * d.sp);
+            d.text.setTextSize(d.px(pageNameSize));
             d.split(s, avail, pageName);
         }
+        pageSysY = 35 * dp + grown(Tokens.TITLE_MEDIUM);
+        // (the system's name cut to the panel after its badge: a long one never runs past the panel's edge)
+        d.system(f);
+        float badgeW = f.code == null || f.code.isEmpty() ? 0f : d.width(f.code, Tokens.LABEL_MEDIUM, d.medium) + 24 * dp;
+        d.text.setTypeface(d.medium);
+        d.text.setTextSize(d.px(Tokens.TITLE_MEDIUM));
+        pageSys = f.subtitle == null ? null : d.cut(f.subtitle, avail - badgeW);
+        float np = d.px(pageNameSize);
+        pageName1Y = Math.max(pageNameSize == Tokens.DISPLAY_SMALL ? 84 * dp : 70 * dp, pageSysY + 11 * dp + np);
+        pageName2Y = pageName1Y + Math.max(30 * dp, 1.25f * np);
+        pageFactsY = Math.max(128 * dp, (pageName[1] == null ? pageName1Y : pageName2Y) + 28 * dp + grown(Tokens.BODY_LARGE));
+        // (the pills' top is (PAGE_PANEL_H - 72) dp below the panel's top: the facts' descent and 8 dp stay above it)
+        pageTaller = Math.min(56 * dp, Math.max(0f, pageFactsY + 14 * dp - (PAGE_PANEL_H - 24 - PAGE_PILL_H) * dp));
         String last = p == null || p.last == null ? "" : p.last;
         pageFacts1 = f.meta == null ? last : last.isEmpty() ? f.meta : f.meta + "  ·  " + last;
     }
@@ -666,7 +694,7 @@ public class TopView extends View {
     // foot; the gaps between tiles (wider beside the focused one); the hint bar; the sheet
     private static final float SIDE = 48, BAR_CY = 36, TAB_TOP = 16, TAB_H = 40, TAB_GAP = 8, BADGE_TOP = 124, SYS_BASE = 139,
             TITLE_BASE = 206, ACTION_TOP = 226, ACTION_H = 40, CHIP_H = 32, ROW_FOOT = 56, GAP = 16, GAP_FOCUS = 12,
-            HINT_H = 40, SHEET_W = 380, SHEET_ROW = 48;
+            HINT_H = 40, SHEET_W = 380, SHEET_ROW = 48, TAB_LABEL = 200;
 
     private Row row() { return tab < rows.size() ? rows.get(tab) : null; }
     private float small(Row r) { return (r.apps ? Tokens.APP_TILE : Tokens.TILE) * d.dp; }
@@ -880,14 +908,14 @@ public class TopView extends View {
         f.hero2 = null;
         d.text.setTypeface(d.medium);
         for (float size : HERO_SIZES) {
-            d.text.setTextSize(size * d.sp);
+            d.text.setTextSize(d.px(size));
             if (d.text.measureText(s) > avail) continue;
             f.hero = s;
             f.heroSize = size;
             return;
         }
         f.heroSize = Tokens.HEADLINE_LARGE;
-        d.text.setTextSize(f.heroSize * d.sp);
+        d.text.setTextSize(d.px(f.heroSize));
         balance(s, avail, two);
         f.hero = two[0];
         f.hero2 = two[1];
@@ -996,6 +1024,7 @@ public class TopView extends View {
 
     /** what the buttons do where the focus is, for the foot (and for the checks) */
     private void hints() {
+        Draw d = dc;
         hintCount = 0;
         pageHint = letterHint = false;
         Tile f = focusedTile();
@@ -1073,21 +1102,22 @@ public class TopView extends View {
     // ---- the tabs --------------------------------------------------------------------------------------------------
 
     /** a tab's pill, opened to its name */
-    private float tabFull(Row r) { return (14 + 22 + 8 + 18) * d.dp + r.labelW; }
+    private float tabFull(Row r) { return (14 + 22 + 8 + 18) * dc.dp + r.labelW; }
 
     private float statusW() {
+        Draw d = dc;
         float dp = d.dp;
         return (16 + 14 + 22 + 12 + 26 + 8 + 16) * dp + dayW() + d.width(time, Tokens.TITLE_MEDIUM, d.medium) + d.width(pct, Tokens.LABEL_LARGE, d.medium);
     }
 
     /** the short date before the clock, and its gap (0: none) */
-    private float dayW() { return day.isEmpty() ? 0f : d.width(day, Tokens.LABEL_LARGE, d.medium) + 10 * d.dp; }
+    private float dayW() { return day.isEmpty() ? 0f : dc.width(day, Tokens.LABEL_LARGE, dc.medium) + 10 * dc.dp; }
 
     /** where the strip of tabs starts, and how wide it may be (to the status, less R1's place) */
-    private float stripLeft() { return (SIDE + 48) * d.dp + (rows.size() > 1 ? d.width("L1", Tokens.LABEL_MEDIUM, d.medium) + 24 * d.dp : 0); }
+    private float stripLeft() { return (SIDE + 48) * dc.dp + (rows.size() > 1 ? dc.width("L1", Tokens.LABEL_MEDIUM, dc.medium) + 24 * dc.dp : 0); }
     private float stripAvail() {
-        float r1 = rows.size() > 1 ? d.width("R1", Tokens.LABEL_MEDIUM, d.medium) + 24 * d.dp : 0;
-        return getWidth() - (SIDE + 52 + 16) * d.dp - statusW() - r1 - stripLeft();
+        float r1 = rows.size() > 1 ? dc.width("R1", Tokens.LABEL_MEDIUM, dc.medium) + 24 * dc.dp : 0;
+        return getWidth() - (SIDE + 52 + 16) * dc.dp - statusW() - r1 - stripLeft();
     }
 
     /**
@@ -1188,7 +1218,11 @@ public class TopView extends View {
         invalidate();
     }
 
-    private float sheetRowsTop() { return 108 * d.dp; }
+    // the sheet's heading and date, and its rows, grow with the font scale (at 1: 64, 88 and 108 dp, rows of 48 dp)
+    private float sheetHeadBase() { return (16 + 48) * d.dp + d.px(Tokens.HEADLINE_SMALL) - Tokens.HEADLINE_SMALL * d.dp; }
+    private float sheetDateBase() { return sheetHeadBase() + 24 * d.dp + d.px(Tokens.BODY_MEDIUM) - Tokens.BODY_MEDIUM * d.dp; }
+    private float sheetRowsTop() { return sheetDateBase() + 20 * d.dp; }
+    private float sheetRowH() { return Math.max(SHEET_ROW * d.dp, 2.4f * d.px(Tokens.TITLE_MEDIUM)); }
 
     // ---- input -------------------------------------------------------------------------------------------------
     /** Start and the menu key (no constant for them in every SDK the sources build against) */
@@ -1351,7 +1385,7 @@ public class TopView extends View {
         if (sheet != NONE) {
             // the sheet: a row of it, or anywhere beside it to close it
             float l = getWidth() - (SHEET_W + 16) * dp, top = sheetRowsTop();
-            int i = (int) Math.floor((y - top) / (SHEET_ROW * dp));
+            int i = (int) Math.floor((y - top) / sheetRowH());
             if (x >= l && i >= 0 && i < sheetCount) { sheetMove(i); sheetPress(); }
             else if (x < l) closeSheet();
             return true;
@@ -1568,7 +1602,7 @@ public class TopView extends View {
                 break;
             }
             case N_SHEET: case N_OPTION: {
-                float pw = SHEET_W * dp, m = 16 * dp, l = W - (pw + m) * sheetSlide.value, top = sheetRowsTop(), rh = SHEET_ROW * dp;
+                float pw = SHEET_W * dp, m = 16 * dp, l = W - (pw + m) * sheetSlide.value, top = sheetRowsTop(), rh = sheetRowH();
                 if (nodeKind[id] == N_SHEET) out.set((int) l, (int) m, (int) (l + pw), (int) Math.min(H - m, top + sheetCount * rh + 24 * dp));
                 else out.set((int) (l + 12 * dp), (int) (top + k * rh), (int) (l + pw - 12 * dp), (int) (top + (k + 1) * rh));
                 break;
@@ -1760,6 +1794,18 @@ public class TopView extends View {
     };
 
     // ---- what the checks ask (tests/preview) -------------------------------------------------------------------------
+    /** the foot as last drawn: where its words at the left end and those at the right begin (px) */
+    float drawnFootLeft, drawnFootRight;
+    /** the options sheet's date below its heading by (px), and its rows' height (px) */
+    float sheetGap() { return sheetDateBase() - sheetHeadBase(); }
+    float sheetRow() { return sheetRowH(); }
+    /** the game page: the facts' baseline above the pills' top by (px; negative: they overlap) */
+    float pageRoom() { return (PAGE_PANEL_H - 24 - PAGE_PILL_H) * d.dp + pageTaller - pageFactsY; }
+    /** the empty panel's sentence as laid out (null: not drawn yet) and the room it had */
+    String[] emptyLines() { return emptyLines; }
+    float emptyRoom() { return emptyFor; }
+    /** a text size at this view's font scale (px) */
+    float textPx(float sp) { return d.px(sp); }
     int tab() { return tab; }
     int tabCount() { return rows.size(); }
     String tabTitle(int i) { return rows.get(i).title; }
@@ -2123,6 +2169,7 @@ public class TopView extends View {
 
     /** the status pill ending at right: the time, Wi-Fi, the battery and its percent; returns its left edge */
     private float drawStatus(Canvas c, float right, float top) {
+        Draw d = dc;
         Tokens t = d.t;
         float dp = d.dp, tw = d.width(time, Tokens.TITLE_MEDIUM, d.medium), x = right - statusWidth.value, h = TAB_H * dp;
         d.round(c, x, top, right, top + h, Tokens.PILL, t.surfaceContainerHigh);
@@ -2144,6 +2191,7 @@ public class TopView extends View {
 
     /** the bar: the mark, the tabs between L1 and R1 (the shown one's pill open to its name), the status, the player */
     private void drawBar(Canvas c) {
+        Draw d = dc;
         Tokens t = d.t;
         float dp = d.dp, W = getWidth(), cy = BAR_CY * dp, top = TAB_TOP * dp, h = TAB_H * dp;
         // (the game page dims it, as it dims the row)
@@ -2178,6 +2226,7 @@ public class TopView extends View {
 
     /** the tabs of a list of rows (the shown one open) and R1 after them; current: the strip shown (it counts) */
     private void drawStrip(Canvas c, List<Row> rows, int tab, float stripX, float avail, float r1, boolean current) {
+        Draw d = dc;
         Tokens t = d.t;
         float dp = d.dp, cy = BAR_CY * dp, top = TAB_TOP * dp, h = TAB_H * dp;
         float x0 = stripLeft(), x = x0 - stripX, fadeW = STRIP_FADE * dp;
@@ -2200,7 +2249,7 @@ public class TopView extends View {
                 if (room > 0.004f) {
                     float keep = d.fade;
                     d.fade = keep * room * room;
-                    d.label(c, s.title, x + 44 * dp, cy + 5 * dp, Tokens.LABEL_LARGE, d.medium, t.onSecondaryContainer);
+                    d.label(c, s.label, x + 44 * dp, cy + 5 * dp, Tokens.LABEL_LARGE, d.medium, t.onSecondaryContainer);
                     d.fade = keep;
                     if (on > 0.98f && current) drawnOpenTabs++;
                 }
@@ -2340,9 +2389,11 @@ public class TopView extends View {
 
     /** the foot: what the buttons do where the focus is, at the left; the buttons that go elsewhere, at the right */
     private void drawFoot(Canvas c) {
+        Draw d = dc;
         float dp = d.dp, cy = getHeight() - (HINT_H / 2 + 2) * dp, x = SIDE * dp, right = getWidth() - SIDE * dp;
         d.fade = in.alpha(ENTER_CHROME);
         for (int i = 0; i < hintCount; i++) x += d.hint(c, hintButton[i], hintWord[i], x, cy, i == 0) + 28 * dp;
+        drawnFootLeft = x - 28 * dp;
         if (!overlay() && rows.size() > 1) {
             // (L1 and R1 together: one word for the pair)
             right -= d.hintWidth("R1", "System");
@@ -2367,8 +2418,12 @@ public class TopView extends View {
             right -= d.updownWidth("Letter");
             d.updown(c, "Letter", right, cy);
         }
+        drawnFootRight = right;
         d.fade = 1f;
     }
+
+    private final String[] emptyLines = new String[2];
+    private float emptyFor = -1;
 
     /** no games yet: a quiet panel where the hero and the row will be, saying where games go */
     private void drawEmpty(Canvas c) {
@@ -2384,10 +2439,27 @@ public class TopView extends View {
         c.drawCircle(cx, cy - 44 * dp, 32 * dp, d.fill);
         d.stack(c, cx, cy - 44 * dp, 44 * dp, t.primary);
         d.label(c, a, cx - d.width(a, Tokens.TITLE_LARGE, d.regular) / 2, cy + 22 * dp, Tokens.TITLE_LARGE, d.regular, t.onSurface);
-        d.label(c, s, cx - d.width(s, Tokens.BODY_LARGE, d.regular) / 2, cy + 50 * dp, Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
+        // (the sentence on two lines when the panel is too narrow for it at the font scale: made once for a width)
+        float room = rt - l - 64 * dp;
+        if (emptyFor != room) {
+            emptyFor = room;
+            d.text.setTypeface(d.regular);
+            d.text.setTextSize(d.px(Tokens.BODY_LARGE));
+            d.split(s, room, emptyLines);
+        }
+        float lh = Math.max(24 * dp, 1.5f * d.px(Tokens.BODY_LARGE)), more = emptyLines[1] == null ? 0f : lh;
+        // (apart from the title above by as much as their sizes grew: its descent, their ascent)
+        float sy = cy + 50 * dp + 0.25f * grown(Tokens.TITLE_LARGE) + 0.75f * grown(Tokens.BODY_LARGE);
+        d.label(c, emptyLines[0], cx - d.width(emptyLines[0], Tokens.BODY_LARGE, d.regular) / 2, sy, Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
+        if (emptyLines[1] != null)
+            d.label(c, emptyLines[1], cx - d.width(emptyLines[1], Tokens.BODY_LARGE, d.regular) / 2, sy + lh, Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
+        // (what follows moves down as the words grow)
+        more += sy - (cy + 50 * dp) + 0.25f * grown(Tokens.BODY_LARGE);
+        cy += more;
         // the folder really used, then the filled pill: A Rescan (it squeezes when pressed)
         if (!folder.isEmpty())
             d.label(c, folder, cx - d.width(folder, Tokens.BODY_MEDIUM, d.medium) / 2, cy + 76 * dp, Tokens.BODY_MEDIUM, d.medium, t.onSurfaceVariant);
+        cy += grown(Tokens.BODY_MEDIUM);
         float lw = d.width("Rescan", Tokens.TITLE_MEDIUM, d.medium), pw = 40 * dp + lw + 20 * dp, ph = ACTION_H * dp;
         float k = pressScale(), w = pw * k, h = ph * k, py = cy + 100 * dp + (ph - h) / 2;
         rescanL = cx - w / 2; rescanT = py; rescanR = cx + w / 2; rescanB = py + h;
@@ -2444,13 +2516,10 @@ public class TopView extends View {
         float x = pageTextX();
         d.system(f);
         float bw = d.badge(c, f.code, x, pT + 20 * dp, f.accent);
-        if (f.subtitle != null) d.label(c, f.subtitle, x + bw + 10 * dp, pT + 35 * dp, Tokens.TITLE_MEDIUM, d.medium, t.onSurfaceVariant);
-        if (pageName[1] == null) d.label(c, pageName[0], x, pT + 84 * dp, pageNameSize, d.medium, t.onSurface);
-        else {
-            d.label(c, pageName[0], x, pT + 70 * dp, pageNameSize, d.medium, t.onSurface);
-            d.label(c, pageName[1], x, pT + 100 * dp, pageNameSize, d.medium, t.onSurface);
-        }
-        d.label(c, pageFacts1, x, pT + 128 * dp, Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
+        if (pageSys != null) d.label(c, pageSys, x + bw + 10 * dp, pT + pageSysY, Tokens.TITLE_MEDIUM, d.medium, t.onSurfaceVariant);
+        d.label(c, pageName[0], x, pT + pageName1Y, pageNameSize, d.medium, t.onSurface);
+        if (pageName[1] != null) d.label(c, pageName[1], x, pT + pageName2Y, pageNameSize, d.medium, t.onSurface);
+        d.label(c, pageFacts1, x, pT + pageFactsY, Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
         // the pills along the panel's foot; the chosen one's plate (primary) glides between them
         float px = (SIDE + 24) * dp, py = pB - (24 + PAGE_PILL_H) * dp, ph = PAGE_PILL_H * dp;
         for (int i = 0; i < pillCount; i++) d.round(c, px + pillX[i], py, px + pillX[i] + pillW[i], py + ph, Tokens.PILL, t.surfaceContainerHighest);
@@ -2512,17 +2581,17 @@ public class TopView extends View {
         float l = W - (pw + m) * sheetSlide.value, x = l + 24 * dp;
         drawnSheetL = l;
         // (as tall as its rows need, never more than the screen: four rows are not a full-height panel)
-        float sheetB = Math.min(H - m, sheetRowsTop() + sheetCount * SHEET_ROW * dp + 24 * dp);
+        float sheetB = Math.min(H - m, sheetRowsTop() + sheetCount * sheetRowH() + 24 * dp);
         d.fade = a;
         d.lift(c, l, m, l + pw, sheetB, Tokens.CONTAINER * dp, 1f);
         d.round(c, l, m, l + pw, sheetB, Tokens.CONTAINER * dp, t.surfaceContainer);
-        d.label(c, "Options", x, m + 48 * dp, Tokens.HEADLINE_SMALL, d.medium, t.onSurface);
-        d.label(c, date, x, m + 72 * dp, Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
-        float top = sheetRowsTop(), rh = SHEET_ROW * dp, sy = top + sheetSelY.value * rh;
+        d.label(c, "Options", x, sheetHeadBase(), Tokens.HEADLINE_SMALL, d.medium, t.onSurface);
+        d.label(c, date, x, sheetDateBase(), Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
+        float top = sheetRowsTop(), rh = sheetRowH(), sy = top + sheetSelY.value * rh;
         d.round(c, l + 12 * dp, sy + 2 * dp, l + pw - 12 * dp, sy + rh - 2 * dp, Tokens.PILL, t.secondaryContainer);
         for (int i = 0; i < sheetCount; i++) {
             float on = Math.max(0f, 1f - Math.abs(sheetSelY.value - i));
-            d.label(c, sheetRows[i], l + 32 * dp, top + i * rh + rh / 2 + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium,
+            d.label(c, sheetRows[i], l + 32 * dp, top + i * rh + rh / 2 + 0.34f * d.px(Tokens.TITLE_MEDIUM), Tokens.TITLE_MEDIUM, d.medium,
                     Draw.mix(t.onSurface, t.onSecondaryContainer, on));
         }
         d.fade = 1f;

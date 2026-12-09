@@ -46,7 +46,7 @@ public final class Tile {
         this.subtitle = subtitle;
         this.payload = payload;
         this.tone = title == null ? 0 : (title.hashCode() & 0x7fffffff) % 3;
-        this.initial = title == null || title.isEmpty() ? "?" : title.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+        this.initial = title == null || title.isEmpty() ? "?" : title.substring(0, title.offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT);
     }
 
     /** the same game, app or task in two lists (each reload makes new tiles): the same title and subtitle */
