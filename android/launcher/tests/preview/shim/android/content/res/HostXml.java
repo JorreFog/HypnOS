@@ -89,7 +89,9 @@ public final class HostXml {
             else if (!quoted && Character.isWhitespace(c)) { if (!space && b.length() > 0) b.append(' '); space = true; }
             else { b.append(c); space = false; }
         }
-        return b.toString().trim();
+        // (unquoted spaces at the end go, as aapt2 drops them; quoted ones stay: ", ")
+        if (space && b.length() > 0 && b.charAt(b.length() - 1) == ' ') b.setLength(b.length() - 1);
+        return b.toString();
     }
 
     // ---- the pseudo-locales (aapt2's Pseudolocalizer, as a test does it) ----------------------------------------------
