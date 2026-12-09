@@ -59,6 +59,19 @@ final class Tasks {
      */
     void forgetHomes() { homes = null; }
 
+    /**
+     * (worker) a package changed: its label may have (an update), a launcher may have come or gone; both looked up
+     * again here, on the worker, not at the next open on the main thread
+     */
+    void packagesChanged() {
+        forgetHomes();
+        synchronized (labels) { labels.clear(); }
+        homePackages();
+    }
+
+    /** apps' labels, by package (the game's is wanted at each open, on the main thread: a binder call and a resource read) */
+    private final ByteCache<String, String> labels = new ByteCache<>(64, s -> 1);
+
     /** the packages that answer HOME and SECONDARY_HOME (Cocoon; whatever else is installed as one): never "the game" */
     Set<String> homePackages() {
         if (homes != null) return homes;
@@ -133,11 +146,18 @@ final class Tasks {
     }
 
     String label(String pkg) {
+        synchronized (labels) {
+            final String l = labels.get(pkg);
+            if (l != null) return l;
+        }
+        String l;
         try {
-            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+            l = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
         } catch (PackageManager.NameNotFoundException e) {
             return pkg;
         }
+        synchronized (labels) { labels.put(pkg, l); }
+        return l;
     }
 
     /** dock mode: where apps are brought back to (the TV), or -1 (where each was) */

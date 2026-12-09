@@ -1,0 +1,191 @@
+package org.hypnos.thormenu;
+
+import android.graphics.Canvas;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+/**
+ * The menu and HypnOS settings under the conditions a player's Thor can be in: the font scale (Settings > Display >
+ * Font size: 0.85, 1, 1.3, 2, Android 17's largest), very long names (a 60-character game, a German word with no
+ * space, long emulators and folders), both palettes. Through tests/preview's stand-ins:
+ *   checks              every screen at every font scale, with and without the long names: each text drawn whole
+ *                       inside the view and inside the card, pill or chip it is drawn on, never cut by a clip at its
+ *                       side (cut mid-glyph), never over another text; a text that doesn't fit is cut with an
+ *                       ellipsis, at a character (never inside a surrogate pair)
+ *   render <dir> [blue] a contact sheet per font scale (robust-<palette>-<scale>.png), the long names' too
+ */
+public final class Robust {
+    static final int W = Preview.W, H = Preview.H;
+    static final float[] SCALES = { 0.85f, 1f, 1.3f, 2f };
+    static int checks, failed;
+
+    static void check(boolean ok, String what) {
+        checks++;
+        if (!ok) { failed++; System.out.println("FAIL: " + what); }
+    }
+
+    static Map<String, Supplier<Nodes.Shot>> screens() {
+        Map<String, Supplier<Nodes.Shot>> m = new LinkedHashMap<>();
+        m.put("quick", () -> Nodes.menu(0, KeyEvent.KEYCODE_DPAD_DOWN, 1));
+        m.put("apps", () -> Nodes.menu(1, KeyEvent.KEYCODE_DPAD_DOWN, 1));
+        m.put("app-asks", () -> { Nodes.Shot s = Nodes.menu(1, KeyEvent.KEYCODE_DPAD_DOWN, 1); s.key(KeyEvent.KEYCODE_BUTTON_X); return s; });
+        m.put("device", () -> Nodes.menu(2, 0, 0));
+        m.put("device-end", () -> Nodes.menu(2, KeyEvent.KEYCODE_DPAD_DOWN, 30));
+        m.put("bar", () -> Nodes.menu(0, KeyEvent.KEYCODE_DPAD_UP, 1));
+        m.put("close-asks", () -> Nodes.menu(0, KeyEvent.KEYCODE_BUTTON_X, 1));
+        m.put("dimmed", () -> { Preview.dimmed = true; try { return Nodes.menu(2, KeyEvent.KEYCODE_DPAD_DOWN, 3); } finally { Preview.dimmed = false; } });
+        m.put("no-game", () -> { Preview.noGame = true; try { return Nodes.menu(0, KeyEvent.KEYCODE_DPAD_UP, 1); } finally { Preview.noGame = false; } });
+        // (empty and huge data: no app running but the game; sixty apps, the list scrolled to its end)
+        m.put("apps-none", () -> { Preview.manyTasks = 0; try { return Nodes.menu(1, KeyEvent.KEYCODE_DPAD_DOWN, 1); } finally { Preview.manyTasks = -1; } });
+        m.put("apps-many", () -> { Preview.manyTasks = 60; try { return Nodes.menu(1, KeyEvent.KEYCODE_DPAD_DOWN, 60); } finally { Preview.manyTasks = -1; } });
+        m.put("hub", () -> Nodes.hub(HubModel.HUB));
+        m.put("hub-library", () -> Nodes.hub(HubModel.LIBRARY));
+        m.put("hub-emulators", () -> Nodes.hub(HubModel.EMULATORS));
+        m.put("hub-controller", () -> { Nodes.Shot s = Nodes.hub(HubModel.CONTROLLER); s.key(KeyEvent.KEYCODE_DPAD_DOWN); return s; });
+        m.put("hub-controller-end", () -> { Nodes.Shot s = Nodes.hub(HubModel.CONTROLLER); for (int i = 0; i < 30; i++) s.key(KeyEvent.KEYCODE_DPAD_DOWN); return s; });
+        m.put("hub-remap", () -> {
+            Nodes.Shot s = Nodes.hub(HubModel.CONTROLLER);
+            for (int i = 0; i < 4; i++) s.key(KeyEvent.KEYCODE_DPAD_DOWN);
+            s.key(KeyEvent.KEYCODE_BUTTON_A);
+            return s;
+        });
+        m.put("hub-screens", () -> Nodes.hub(HubModel.SCREENS));
+        m.put("hub-help", () -> Nodes.hub(HubModel.HELP));
+        m.put("hub-about", () -> Nodes.hub(HubModel.ABOUT));
+        return m;
+    }
+
+    static void set(float scale, boolean longNames) {
+        Preview.fontScale = scale;
+        Preview.longNames = longNames;
+        FakeHub.longNames = longNames;
+    }
+
+    // ---- the checks --------------------------------------------------------------------------------------------------
+    /** a text's ink box: from its cap height to its descent (the whole box, as if nothing clipped it) */
+    static Rectangle2D box(Object[] t) {
+        Point2D p = (Point2D) t[2];
+        float size = (Float) t[3], w = (Float) t[4];
+        return new Rectangle2D.Double(p.getX(), p.getY() - 0.72 * size, w, 0.93 * size);
+    }
+
+    /** what of it can be seen: its box in its clip's bounds (a row scrolled out of the panel: nothing) */
+    static Rectangle2D seen(Object[] t) {
+        Rectangle2D b = box(t), clip = (Rectangle2D) t[5];
+        return clip == null ? b : b.createIntersection(clip);
+    }
+
+    static void screenChecks(String name, Nodes.Shot s) {
+        s.settle(); // (the foot's words fade through on the frame after a key: at rest, one line)
+        BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+        List<Object[]> rec = Nodes.drawn(s.v, img);
+        List<Object[]> texts = new ArrayList<>();
+        List<Rectangle2D> fills = new ArrayList<>();
+        for (Object[] o : rec) {
+            if (o[0].equals("text") && !((String) o[1]).trim().isEmpty()) {
+                Rectangle2D v = seen(o);
+                if (v.getWidth() > 1 && v.getHeight() > 2) texts.add(o);
+            }
+            if (o[0].equals("rect") && !(Boolean) o[2]) {
+                // (what of it can be seen: a card scrolled out of the panel is no container)
+                Rectangle2D f = (Rectangle2D) o[1], clip = (Rectangle2D) o[4];
+                if (clip != null) f = f.createIntersection(clip);
+                if (f.getWidth() > 1 && f.getHeight() > 1) fills.add(f);
+            }
+        }
+        for (int i = 0; i < texts.size(); i++) {
+            Object[] t = texts.get(i);
+            String str = (String) t[1];
+            Rectangle2D b = box(t);
+            check(b.getMinX() >= -0.5 && b.getMaxX() <= W + 0.5 && b.getMinY() >= -0.5 && b.getMaxY() <= H + 0.5,
+                name + ": \"" + str + "\" inside the view " + fmt(b));
+            // (on the smallest card, pill or chip its start is drawn on: whole inside it)
+            Rectangle2D on = null;
+            Point2D p = (Point2D) t[2];
+            Rectangle2D sv = seen(t);
+            // (a start clipped away, a label scrolled under the foot, is on no card)
+            if (sv.contains(p.getX() + 1, p.getY() - 1)) for (Rectangle2D f : fills) {
+                if (f.getWidth() >= W - 1 || !f.contains(p.getX() + 1, p.getY() - 1)) continue;
+                if (on == null || f.getWidth() * f.getHeight() < on.getWidth() * on.getHeight()) on = f;
+            }
+            if (on != null) check(b.getMinX() >= on.getMinX() - 0.5 && b.getMaxX() <= on.getMaxX() + 0.5,
+                name + ": \"" + str + "\" inside its card " + fmt(on) + " " + fmt(b));
+            // (a clip at its side would cut it mid-glyph: it must be cut with an ellipsis instead)
+            Rectangle2D clip = (Rectangle2D) t[5];
+            if (clip != null) check(b.getMinX() >= clip.getMinX() - 0.5 && b.getMaxX() <= clip.getMaxX() + 0.5,
+                name + ": \"" + str + "\" not cut at its side by a clip " + fmt(clip) + " " + fmt(b));
+            check(!str.isEmpty() && !Character.isHighSurrogate(str.charAt(str.length() - 1)), name + ": \"" + str + "\" not cut inside a character");
+            for (int j = i + 1; j < texts.size(); j++) {
+                Object[] u = texts.get(j);
+                Rectangle2D c = seen(u);
+                Rectangle2D x = seen(t).createIntersection(c);
+                check(x.getWidth() <= 1 || x.getHeight() <= 1, name + ": \"" + str + "\" and \"" + u[1] + "\" don't overlap " + fmt(b) + " " + fmt(c));
+            }
+        }
+    }
+
+    static String fmt(Rectangle2D r) { return String.format("[%.0f,%.0f-%.0f,%.0f]", r.getMinX(), r.getMinY(), r.getMaxX(), r.getMaxY()); }
+
+    // ---- the renders --------------------------------------------------------------------------------------------------
+    static void render(String dir, boolean blue) throws Exception {
+        new File(dir).mkdirs();
+        Preview.theme = blue ? new Theme17(Films.BLUE) : null;
+        for (boolean longNames : new boolean[] { false, true }) {
+            for (float scale : SCALES) {
+                set(scale, longNames);
+                Map<String, Supplier<Nodes.Shot>> m = screens();
+                final int cols = 6, tw = W / 3, th = H / 3, rowsN = (m.size() + cols - 1) / cols;
+                BufferedImage sheet = new BufferedImage(cols * tw, rowsN * (th + 24) + 40, BufferedImage.TYPE_INT_RGB);
+                Graphics2D g = sheet.createGraphics();
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g.setColor(Color.WHITE);
+                g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 22));
+                g.drawString((blue ? "blue" : "violet") + "  font scale " + scale + (longNames ? "  long names" : ""), 10, 28);
+                g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 16));
+                int i = 0;
+                for (Map.Entry<String, Supplier<Nodes.Shot>> e : m.entrySet()) {
+                    BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+                    Nodes.drawn(e.getValue().get().v, img);
+                    int x = (i % cols) * tw, y = 40 + (i / cols) * (th + 24);
+                    g.drawImage(img, x, y + 20, tw, th, null);
+                    g.setColor(Color.WHITE);
+                    g.drawString(e.getKey(), x + 6, y + 16);
+                    if (scale == 2f || longNames) Preview.save(img, dir, "robust-" + (blue ? "blue" : "violet") + "-" + scale + (longNames ? "-long" : "") + "-" + e.getKey());
+                    i++;
+                }
+                g.dispose();
+                Preview.save(sheet, dir, "robust-sheet-" + (blue ? "blue" : "violet") + "-" + scale + (longNames ? "-long" : ""));
+            }
+        }
+        set(1f, false);
+    }
+
+    public static void main(String[] a) throws Exception {
+        if (a.length > 1 && a[0].equals("render")) { render(a[1], a.length > 2 && a[2].equals("blue")); return; }
+        for (boolean longNames : new boolean[] { false, true }) {
+            for (float scale : SCALES) {
+                set(scale, longNames);
+                for (Map.Entry<String, Supplier<Nodes.Shot>> e : screens().entrySet())
+                    screenChecks(e.getKey() + "@" + scale + (longNames ? " long" : ""), e.getValue().get());
+            }
+        }
+        set(1f, false);
+        System.out.println("robust: " + checks + " checks, " + failed + " failed");
+        if (failed > 0) System.exit(1);
+    }
+}

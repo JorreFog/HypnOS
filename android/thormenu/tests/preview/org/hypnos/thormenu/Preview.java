@@ -74,13 +74,13 @@ public final class Preview {
         rows[0].add(Row.slider("volume", "Volume", 0.5f, 1f / 15));
         rows[0].add(help(Row.choice("screen", "Screens", Options.screenChoices(false), 0), "Hold the Thor button to turn the bottom screen off or on"));
         rows[0].add(help(Row.action("record", "Screen recording", "Start"), "Video only, saved to Movies/ThorMenu"));
-        for (String[] t : TASKS) {
+        for (String[] t : tasks()) {
             Row r = help(Row.action("task", t[0], t[1]), "Go to this app, on the screen it is on");
             r.closable = !t[1].startsWith("Playing"); // (as Menu.loadTasks: the game's row is Close game's)
             r.app = true;
             rows[1].add(r);
         }
-        rows[1].get(0).section = "Running";
+        if (!rows[1].isEmpty()) rows[1].get(0).section = "Running";
         Row all = help(Row.action("clean", "Close all other apps", ""), "Frees memory; the game keeps running");
         all.section = "Memory";
         rows[1].add(all);
@@ -105,6 +105,13 @@ public final class Preview {
         s.add(section("System", help(Row.action("clean", "Close background apps", ""), "Frees memory; the game keeps running")));
         s.add(help(Row.action("hub", "HypnOS settings", "Open"), "Library, emulators, controller, updates, the button guide"));
         s.add(help(Row.action("settings", "All settings", "Open"), "Language, accounts, storage, updates: Android's Settings"));
+        if (longNames) {
+            // (a German-length label and a help sentence with no space to cut at; a long choice; a long app's row)
+            s.add(0, help(Row.choice("lang", "Bildschirmhelligkeitseinstellungsmöglichkeiten", new String[] { "Automatischeinstellung", "Aus" }, 0),
+                "Displayhelligkeitsautomatikkonfigurationsassistentenbeschreibungstextzeile"));
+            rows[0].get(0).hint = "this game only";
+            rows[0].add(1, help(Row.slider("longslider", "Helligkeit des oberen Bildschirms im Spielmodus", 0.5f, 0.05f), "Brightness"));
+        }
         if (dimmed) {
             // (as Menu.bind with hypnos-hwd answering but no stick lights, and "Only bottom screen": the top panel off)
             for (List<Row> page : rows) for (Row r : page) {
@@ -119,6 +126,16 @@ public final class Preview {
             }
         }
         return rows;
+    }
+
+    /** the next views' running apps: -1 the usual five, 0 none, more: that many (huge data) */
+    static int manyTasks = -1;
+
+    static String[][] tasks() {
+        if (manyTasks < 0) return longNames ? LONG_TASKS : TASKS;
+        String[][] t = new String[manyTasks][];
+        for (int i = 0; i < manyTasks; i++) t[i] = i == 0 ? TASKS[0] : new String[] { "App " + (i + 1), i % 2 == 0 ? "Top screen" : "" };
+        return t;
     }
 
     /** the next views have rows dimmed, each with its reason (the line under its label) */
@@ -158,20 +175,30 @@ public final class Preview {
     static MenuView view(List<Row>[] rows, int tab, Drawable[] icons) { return view(rows, tab, icons, new Host()); }
 
     static MenuView view(List<Row>[] rows, int tab, Drawable[] icons, Host host) {
-        MenuView v = new MenuView(new Context(2f), host, Theme17.fallback());
+        MenuView v = new MenuView(new Context(2f, fontScale), host, theme != null ? theme : Theme17.fallback());
         host.v = v;
         v.hostLayout(W, H);
         v.setModel(TABS, rows);
         v.setTab(tab);
         v.setIcons(icons);
         v.setStats(STATS);
-        v.setTitle(noGame ? "No game running" : "Dolphin");
+        v.setTitle(noGame ? "No game running" : longNames ? LONG_GAME : "Dolphin");
         v.setGame(!noGame);
         return v;
     }
 
     /** the next views are a menu opened with no game behind it (from Home) */
     static boolean noGame;
+    /** the next views' font scale (Settings > Display > Font size) and colors (null: the HypnOS violet fallback) */
+    static float fontScale = 1f;
+    static Theme17 theme;
+    /** the next views' game and apps have very long names (Robust's renders and checks) */
+    static boolean longNames;
+    static final String LONG_GAME = "The Legend of Heroes: Trails through Daybreak II Deluxe Edition";
+    static final String[][] LONG_TASKS = {
+        { "The Legend of Heroes: Trails through Daybreak II Deluxe Edition", "Playing · Top screen" },
+        { "Bildschirmaufnahmeeinstellungsverwaltungsprogramm", "Top screen" },
+        { "RetroArch", "Bottom screen" }, { "Chrome", "" }, { "Files", "" } };
 
     static void key(MenuView v, int code, int times) {
         for (int i = 0; i < times; i++) {
@@ -185,6 +212,7 @@ public final class Preview {
         else if (a.length > 0 && a[0].equals("film")) film(a[1]);
         else if (a.length > 0 && a[0].equals("motion")) motionChecks();
         else if (a.length > 0 && a[0].equals("control")) alloc(true);
+        else if (a.length > 0 && a[0].equals("timing")) timing(a.length > 1 ? Integer.parseInt(a[1]) : 30);
         else alloc(false);
     }
 
@@ -247,6 +275,9 @@ public final class Preview {
         final long id = Thread.currentThread().getId();
         long probe, total;
         int frames, animated, worst;
+        /** timing instead (Preview timing): each onDraw's nanoseconds, the text measured in it */
+        long[] ns;
+        long measures;
         Meter() {
             long b0 = mx.getThreadAllocatedBytes(id);
             long b1 = mx.getThreadAllocatedBytes(id);
@@ -303,9 +334,20 @@ public final class Preview {
                 host.tick();
                 int before = v.animationFrames;
                 if (m == null) { v.hostDraw(canvas); continue; }
+                if (m.ns != null) {
+                    final long m0 = Paint.measures, t0 = System.nanoTime();
+                    v.hostDraw(canvas);
+                    final long t = System.nanoTime() - t0;
+                    if (m.frames < m.ns.length) m.ns[m.frames] = t;
+                    m.measures += Paint.measures - m0;
+                    m.frames++;
+                    continue;
+                }
+                final long m0 = Paint.measures;
                 long s = m.mx.getThreadAllocatedBytes(m.id);
                 v.hostDraw(canvas);
                 long e = m.mx.getThreadAllocatedBytes(m.id);
+                m.measures += Paint.measures - m0;
                 long d = Math.max(0, e - s - m.probe);
                 m.total += d;
                 m.worst = (int) Math.max(m.worst, d);
@@ -319,6 +361,37 @@ public final class Preview {
      * onDraw allocates nothing, even while every spring is moving and every shape morphing. control: the same with
      * Java2D's text measuring on (it allocates), to show the check does see allocations.
      */
+    /**
+     * onDraw's time on the host (the scenario's frames, Java2D's real text measuring, no pixels drawn: MenuView's own
+     * work and its text measuring): warmed up, then reps runs; the median and the 99th percentile of every frame, and
+     * the text measured per frame. Numbers to compare one change with another on one machine, not the device's.
+     */
+    static void timing(int reps) {
+        Paint.realMetrics = true;
+        Drawable icon = new Drawable() { @Override public void draw(Canvas c) { } };
+        Drawable[] icons = { icon, icon, icon, icon, icon, icon };
+        Canvas counting = new Canvas(null);
+        long[] all = new long[0];
+        long measures = 0;
+        int frames = 0;
+        for (int r = -10; r < reps; r++) {
+            SystemClock.now = 1_000_000 + 100_000L * (r + 10);
+            List<Row>[] rows = model();
+            Host host = new Host();
+            Meter m = new Meter();
+            m.ns = new long[4096];
+            scenario(view(rows, 0, icons, host), host, rows, counting, m);
+            if (r < 0) continue; // (warming up: the JIT, the font's caches)
+            all = java.util.Arrays.copyOf(all, frames + m.frames);
+            System.arraycopy(m.ns, 0, all, frames, m.frames);
+            frames += m.frames;
+            measures += m.measures;
+        }
+        java.util.Arrays.sort(all);
+        System.out.printf(java.util.Locale.ROOT, "onDraw time: %d frames, median %.1f us, p99 %.1f us, max %.1f us; measureText %.1f per frame%n",
+            frames, all[frames / 2] / 1e3, all[(int) (frames * 0.99)] / 1e3, all[frames - 1] / 1e3, measures / (double) frames);
+    }
+
     static void alloc(boolean control) {
         Paint.realMetrics = control;
         Drawable icon = new Drawable() { @Override public void draw(Canvas c) { } };
@@ -344,13 +417,16 @@ public final class Preview {
         System.out.println("onDraw: " + m.frames + " frames (" + m.animated + " mid-animation: entrance, focus, press, "
             + "tabs, choice, switch morph, slider, loading indicators, exit), " + counting.calls + " draw calls, "
             + m.total + " bytes allocated (worst frame " + m.worst + "), closed: " + host.closed
-            + ", stops asking for frames once settled: " + stops);
+            + ", stops asking for frames once settled: " + stops
+            + String.format(java.util.Locale.ROOT, ", text measured %.2f times a frame", m.measures / (double) m.frames));
         if (control) {
             if (m.total == 0) { System.out.println("FAIL: the control saw no allocation: the check is blind"); System.exit(1); }
             System.out.println("(control: allocations are seen when there are some)");
             return;
         }
         if (m.total != 0 || m.animated < m.frames / 2 || !stops || !host.closed) { System.out.println("FAIL: allocation check"); System.exit(1); }
+        // (the same words are measured once, not each frame: the fit table keeps their widths; 25 a frame before)
+        if (m.measures > m.frames) { System.out.println("FAIL: onDraw measures text each frame (" + m.measures + " in " + m.frames + " frames)"); System.exit(1); }
     }
 
     // ---- the motion checks -------------------------------------------------------------------------------------------

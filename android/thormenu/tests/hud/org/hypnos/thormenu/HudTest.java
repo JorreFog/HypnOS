@@ -55,6 +55,16 @@ public final class HudTest {
     static void checks() {
         HudModel m = full();
         check(m.format(1000) && shown(m).equals("60 FPS | 47°C | 82% | 14:05"), "Full: frame rate, temperature, battery, time (" + shown(m) + ")");
+        // what the strip says to the accessibility services: its fields as words, the battery named, charging or low
+        HudView said = new HudView(new Context(), m, Theme17.fallback(), DP);
+        android.view.accessibility.AccessibilityNodeInfo node = new android.view.accessibility.AccessibilityNodeInfo();
+        said.onInitializeAccessibilityNodeInfo(node);
+        check("60 FPS, 47°C, battery 82%, 14:05".equals(String.valueOf(node.getText())), "accessibility: the strip's words (" + node.getText() + ")");
+        m.battery(9, false); m.format(1001);
+        check(said.spoken().equals("60 FPS, 47°C, battery 9%, low, 14:05"), "accessibility: a low battery is said low (" + said.spoken() + ")");
+        m.battery(9, true); m.format(1002);
+        check(said.spoken().equals("60 FPS, 47°C, battery 9%, charging, 14:05"), "accessibility: charging is said (" + said.spoken() + ")");
+        m.battery(82, false); m.format(1003);
         check(!m.format(1500), "nothing changed: no redraw");
         m.fps(59.4f, 2000);
         check(m.format(2000) && m.field(HudModel.FPS).equals("59 FPS"), "a new frame rate: a redraw");
@@ -141,6 +151,20 @@ public final class HudTest {
         check(HudModel.minuteOfDay(0, 0) == 0 && HudModel.minuteOfDay(86_399_999L, 0) == 1439, "the day's first and last minute");
         check(HudModel.minuteOfDay(0, 3_600_000) == 60 && HudModel.minuteOfDay(0, -3_600_000) == 1380, "east and west of UTC");
         check(HudModel.minuteOfDay(1_780_000_000_000L, 19_800_000) == (int) (((1_780_000_000_000L + 19_800_000) / 60_000) % 1440), "a half-hour zone");
+
+        // the ticks: Full each second; Battery and time when the minute turns (and just after, never just before)
+        check(HudModel.nextTickMs(HudModel.FULL, 1_780_000_030_200L) == HudModel.TICK_MS, "Full: a tick each second");
+        final long at = 1_780_000_020_000L - Math.floorMod(1_780_000_020_000L, 60_000L) + 30_200; // (hh:mm:30.2)
+        check(HudModel.nextTickMs(HudModel.BASIC, at) == 29_800 + HudModel.TICK_SLACK_MS, "Battery and time: the next tick when the minute turns");
+        int wakes = 0, wrong = 0, lastMinute = -1;
+        for (long t = at; t < at + 600_000;) { // (ten minutes of ticks: each one shows the minute that has just begun)
+            t += HudModel.nextTickMs(HudModel.BASIC, t);
+            wakes++;
+            final int mm = HudModel.minuteOfDay(t, 0);
+            if (mm == lastMinute) wrong++;
+            lastMinute = mm;
+        }
+        check(wakes <= 11 && wrong == 0, "Battery and time: ten minutes are " + wakes + " wakeups (600 at a tick a second), each a new minute");
 
         // the view: drawn only with something to show, and its pill fits the window at the longest text
         HudModel big = new HudModel();

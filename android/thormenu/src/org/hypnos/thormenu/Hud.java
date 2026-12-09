@@ -274,6 +274,7 @@ final class Hud {
             int status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
             model.battery(level < 0 || scale <= 0 ? HudModel.UNKNOWN : level * 100 / scale,
                 status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL);
+            refresh(); // (at once: the tick may be most of a minute away)
         } else if (Intent.ACTION_SCREEN_OFF.equals(a)) {
             screenOn = false;
             ui.removeCallbacks(tick);
@@ -284,17 +285,20 @@ final class Hud {
         } else {
             zone = TimeZone.getDefault();
             h24 = DateFormat.is24HourFormat(app);
+            // (the clock moved: read again now, and the minute's tick from the new time)
+            if (screenOn) { ui.removeCallbacks(tick); tick(); }
         }
     }
 
-    /** once a second while shown and the screen is on: the clock, then a redraw if the text changed */
+    /** while shown and the screen is on (each second; when the minute turns in Battery and time): the clock, then a
+     * redraw if the text changed */
     private void tick() {
         if (view == null || !screenOn) return;
         int mod = HudModel.minuteOfDay(System.currentTimeMillis(), zone.getOffset(System.currentTimeMillis()));
         model.time(mod / 60, mod % 60, h24);
         if (HudModel.wantsTemp(model.mode()) && ticks++ % HudModel.TEMP_EVERY == 0) worker.post(readTemp);
         if (model.format(SystemClock.uptimeMillis())) view.invalidate();
-        ui.postDelayed(tick, HudModel.TICK_MS);
+        ui.postDelayed(tick, HudModel.nextTickMs(model.mode(), System.currentTimeMillis()));
     }
 
     /** (worker) the temperature from hypnos-hwd; none (no daemon, no zone it may read): the field stays out */

@@ -22,8 +22,11 @@ public class Paint {
     public float getTextSize() { return size; }
     public void setTypeface(Typeface t) { tf = t; }
     Font font() { return tf.font.deriveFont(size); }
-    public float measureText(String s, int start, int end) { return realMetrics ? measureText(s.substring(start, end)) : (end - start) * size * 0.5f; }
+    /** measureText calls so far (the timing's count of the text measured per frame) */
+    public static long measures;
+    public float measureText(String s, int start, int end) { measures++; return realMetrics ? measureText(s.substring(start, end)) : (end - start) * size * 0.5f; }
     public float measureText(String s) {
+        measures++;
         if (!realMetrics) return s.length() * size * 0.5f;
         return (float) font().getStringBounds(s, FRC).getWidth();
     }

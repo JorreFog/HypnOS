@@ -185,6 +185,19 @@ public final class HudModel {
         return neg ? -v : v;
     }
 
+    /** how late a minute's tick comes after the minute turns (the clock is read then: never just before it turns) */
+    public static final long TICK_SLACK_MS = 20;
+
+    /**
+     * When the next tick is due, in ms from wallMs (the wall clock): Full each second (its frame rate comes and goes
+     * stale); Battery and time when the minute turns (the time is all that changes on its own: the battery comes by
+     * broadcast), one wakeup a minute instead of sixty.
+     */
+    public static long nextTickMs(int mode, long wallMs) {
+        if (mode != BASIC) return TICK_MS;
+        return 60_000L - Math.floorMod(wallMs, 60_000L) + TICK_SLACK_MS;
+    }
+
     /** the time of day in a zone whose offset from UTC is offsetMs now: {hour, minute} packed as hour * 60 + minute */
     public static int minuteOfDay(long utcMs, int offsetMs) {
         long local = utcMs + offsetMs;

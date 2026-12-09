@@ -7,7 +7,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
@@ -17,7 +19,6 @@ import android.os.Message;
 import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
-import android.util.LruCache;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -69,7 +70,10 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private final List<Row>[] rows = new List[] { new ArrayList<Row>(), new ArrayList<Row>(), new ArrayList<Row>() };
     private Controls.Snapshot snap = new Controls.Snapshot();
-    private final LruCache<String, Drawable> iconCache = new LruCache<>(24);
+    /** the switcher's app icons (worker): each a bitmap at the size MenuView draws it, 0.5 MB in all at most */
+    private final ByteCache<String, BitmapDrawable> iconCache = new ByteCache<>(ICON_BYTES, d -> d.getBitmap().getAllocationByteCount());
+    static final int ICON_DP = 36;
+    static final long ICON_BYTES = 512 * 1024;
 
     // what is on screen
     private boolean shown;
@@ -161,24 +165,28 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         app.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { worker.post(() -> { recorder.stop(); ui.post(Menu.this::recordRow); }); }
         }, new IntentFilter(Recorder.ACTION_STOP), null, ui, Context.RECEIVER_NOT_EXPORTED);
-        // a package installed, updated, changed (an app enabled or disabled) or removed: the launchers are looked up again
+        // a package installed, updated, changed (an app enabled or disabled) or removed: the launchers, the labels and
+        // the icons are looked up again (the launchers at once, here on the worker: open reads them on the main thread)
         IntentFilter pkgs = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
         pkgs.addAction(Intent.ACTION_PACKAGE_REMOVED);
         pkgs.addAction(Intent.ACTION_PACKAGE_CHANGED);
         pkgs.addAction(Intent.ACTION_PACKAGE_REPLACED);
         pkgs.addDataScheme("package");
         app.registerReceiver(new BroadcastReceiver() {
-            @Override public void onReceive(Context c, Intent i) { tasks.forgetHomes(); }
+            @Override public void onReceive(Context c, Intent i) { tasks.packagesChanged(); iconCache.clear(); }
         }, pkgs, null, worker, Context.RECEIVER_NOT_EXPORTED);
         worker.post(deepSleep::unforce); // (a forced idle left by a ThorMenu that died while the screen was off)
+        worker.post(tasks::homePackages); // (the launchers looked up now, not on the main thread at the first open)
         foreground.start();
         hud.start();
         // a theme or wallpaper color change arrives as a configuration change: the open menu takes the new colors
-        app.registerComponentCallbacks(new android.content.ComponentCallbacks() {
+        // and the system short of memory with the menu hidden: the icons go (read again at the next open)
+        app.registerComponentCallbacks(new android.content.ComponentCallbacks2() {
             @Override public void onConfigurationChanged(android.content.res.Configuration cfg) {
                 if (view != null) view.setTheme(Palette.read(app));
             }
-            @Override public void onLowMemory() { }
+            @Override public void onTrimMemory(int level) { worker.post(() -> iconCache.trim(level)); }
+            @Override public void onLowMemory() { worker.post(iconCache::clear); }
         });
         worker.post(() -> {
             controls.applyAutoLock();
@@ -588,10 +596,20 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         return "External display";
     }
 
+    /**
+     * (worker) an app's icon, drawn once into a bitmap the size MenuView draws it (36 dp): kept, the full icon (an
+     * adaptive icon's layers, hundreds of pixels a side) is not, and the row draws one bitmap, not the layers
+     */
     private Drawable icon(String pkg) {
-        Drawable d = iconCache.get(pkg);
+        BitmapDrawable d = iconCache.get(pkg);
         if (d != null) return d;
-        try { d = app.getPackageManager().getApplicationIcon(pkg); } catch (Exception e) { return null; }
+        final Drawable full;
+        try { full = app.getPackageManager().getApplicationIcon(pkg); } catch (Exception e) { return null; }
+        final int px = Math.max(1, (int) (ICON_DP * app.getResources().getDisplayMetrics().density));
+        final Bitmap b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+        full.setBounds(0, 0, px, px);
+        full.draw(new android.graphics.Canvas(b));
+        d = new BitmapDrawable(app.getResources(), b);
         iconCache.put(pkg, d);
         return d;
     }

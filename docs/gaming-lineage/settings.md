@@ -168,6 +168,10 @@ No new SELinux rule. Unverified on a device, as the rest: that the property writ
   as a button, Home and Thor refused); Reset asking once; the other pages' rows; a device without the daemon, the
   layer, the back buttons or the launcher; the guide's labels; contrast.
 - `HubPreview alloc | control`: 0 bytes per frame, above.
+- The screen reader and the font size, as the Thor menu's (`thormenu.md`): every page's items are virtual nodes with
+  their roles, states and actions (`Nodes`; the pane title is the page's name, the pad drawing is an image that says
+  what each button does), and every page holds up at font scale 0.85 to 2.0 with long emulator names and folders
+  (`Robust`).
 - `HUB_OUT=<dir>` renders the pages (`hub-r3-*.png`); `HUB_FILM=<dir>` a walk through it at 60 fps.
 
 ## Not done, and to check on a Thor
@@ -181,4 +185,4 @@ No new SELinux rule. Unverified on a device, as the rest: that the property writ
 | `persist.hypnos.navbar` set from the app; the launcher's provider reached from ThorMenu | policy and permission are there, never run |
 | The tile in the Apps grid; choosing an emulator; hidden systems; tab order; "Calibrate sticks" (the device's wizard has no activity name known here) | no backend yet, or the launcher's views are in another change |
 | Emulators still installing at first boot | `org.hypnos.gamesetup`'s status is not read; the row says "not installed" until the package is there |
-| The screen reader | the view is drawn, as the Thor menu is: no labels |
+| The screen reader on the Thor | each item is a virtual node (`MenuNodes`), checked on the host; TalkBack itself not run |

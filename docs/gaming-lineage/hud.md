@@ -22,7 +22,7 @@ It lives in ThorMenu because everything it needs is already there: a persistent 
 | Never move the game's window | it provides no insets (`setFitInsetsTypes(0)`), lays out in the screen and the cutout, has no animations |
 | Cost about nothing while Off | nothing is registered, no window exists, no timer runs (`Hud.stop()`). The only cost is the three classes' code |
 | Cost little while on, with no game in front | one task-stack listener (it runs when a task changes, never on a timer). No window, no tick |
-| Redraw at most once a second | one tick a second (`HudModel.TICK_MS`) while shown and the screen is on; the view is invalidated only if `HudModel.format()` says the text changed. "Battery and time" is redrawn once a minute and when the percent changes |
+| Redraw at most once a second | Full: one tick a second (`HudModel.TICK_MS`) while shown and the screen is on. "Battery and time": one tick when the minute turns (`HudModel.nextTickMs`, 20 ms after it: one wakeup a minute instead of sixty), the battery redrawn when its broadcast comes, the clock read again at once when the time or zone is changed. Either way the view is invalidated only if `HudModel.format()` says the text changed |
 | Allocate nothing per frame | the text is one `char[]` kept by the model, drawn and measured in place (`Canvas.drawText(char[], ...)`); the view never animates and never asks for a frame itself |
 | Allocate nothing per tick | the time is arithmetic on the clock and a kept `TimeZone`; the battery arrives by its sticky broadcast; the frame rate is two volatile fields written by the callback |
 
@@ -78,15 +78,19 @@ through hypnos-hwd's socket, which `platform_app` may already use (`thormenu.md`
 
 ## Tests and pictures
 
-`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 42 checks of the model and the view
+`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 52 checks of the model and the view
 (each mode's fields, the frame rate hidden without a source and once stale, every field's text at its edges, a
 change told from none, when the strip is on screen, hwd's `STATS` parsed, the clock, the longest text fitting the
-window, Off drawing nothing); 0 bytes allocated over 10800 ticks and 6870 redraws (an hour in each mode, every value
+window, Off drawing nothing, the words a screen reader says, the next tick's time: ten minutes of "Battery and
+time" are 10 wakeups); 0 bytes allocated over 10800 ticks and 6870 redraws (an hour in each mode, every value
 changing), with a control run; "Battery and time" redrawn 10 times in 10 minutes. With `ANDROID_JAR`, all of ThorMenu
 compiles with every warning an error. `PREVIEW_OUT=<dir>` renders `overlay-r3-*.png`: the strip over a made-up game
 frame at the top screen's size, and its states enlarged. Host renders, not device screenshots.
 
 `Hud.java` itself (the window, the listeners) needs a device: it is compiled, not run.
+
+For a screen reader the strip is one node whose text is its words ("60 FPS, 47°C, battery 82%, 14:05", ", low" or
+", charging" after the percent: `HudView.spoken`). It keeps its size at any font scale: a fixed window over the game.
 
 ## Not checked on a device
 

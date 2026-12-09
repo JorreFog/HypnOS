@@ -118,6 +118,51 @@ public final class HostTests {
         eq(Arrays.asList("hold"), l.got, "the key handler's press holds through hwd's restart");
     }
 
+    /** where a too-long text is cut before its ellipsis (Fit.safeEnd) */
+    static void fit() {
+        eq(5, Fit.safeEnd("Hello", 9), "fit: room for it all, all of it");
+        eq(0, Fit.safeEnd("Hello", 0), "fit: no room, nothing");
+        // never inside a character: an emoji is two chars, a letter with its accent mark two
+        final String emoji = "Score \uD83C\uDFAE high";
+        eq(5, Fit.safeEnd(emoji, 7), "fit: not between an emoji's halves (nor the space before it left hanging)");
+        final String mark = "Cafe\u0301 au lait";
+        eq(3, Fit.safeEnd(mark, 4), "fit: not between a letter and its accent mark");
+        // a German word with no space to break at is cut at a letter, inside it
+        final String de = "Bildschirmhelligkeitseinstellung";
+        eq(20, Fit.safeEnd(de, 20), "fit: a word with no space cut at a letter");
+        // at the last space when it keeps enough of the cut, without the space hanging before the ellipsis
+        eq(11, Fit.safeEnd("Stick light brightness", 18), "fit: at the last space, the word kept whole");
+        eq(15, Fit.safeEnd("A Bildschirmhelligkeit", 15), "fit: not at a space that keeps too little");
+        eq(6, Fit.safeEnd("Volume \u00b7 50%", 8), "fit: no separator left hanging");
+        for (int e = 1; e < emoji.length(); e++) {
+            final int k = Fit.safeEnd(emoji, e);
+            check(k <= e && !(k > 0 && Character.isHighSurrogate(emoji.charAt(k - 1))), "fit: emoji cut at " + e + " whole");
+        }
+    }
+
+    /** the switcher's icon cache: bounded by bytes, least recently used out first, emptied on a memory call */
+    static void byteCache() {
+        final int icon = 72 * 72 * 4; // (a 36 dp icon at the Thor's density 2, ARGB)
+        ByteCache<String, int[]> c = new ByteCache<>(Menu.ICON_BYTES, a -> a[0]);
+        for (int i = 0; i < 60; i++) c.put("app" + i, new int[] { icon });
+        check(c.bytes() <= Menu.ICON_BYTES, "icons: sixty apps stay in the budget (" + c.bytes() + " bytes)");
+        check(c.size() == (int) (Menu.ICON_BYTES / icon) && c.get("app59") != null && c.get("app0") == null,
+            "icons: the newest kept, the oldest out (" + c.size() + " kept)");
+        check(Menu.ICON_BYTES <= 512 * 1024 && Menu.ICON_BYTES / icon >= 20, "icons: half a megabyte, room for twenty and more");
+        c.get("app40"); // (used: it is the newest now)
+        for (int i = 60; i < 80; i++) c.put("app" + i, new int[] { icon });
+        check(c.get("app40") != null && c.get("app41") == null, "icons: one shown lately stays, the least recent go");
+        c.put("app40", new int[] { 2 * icon });
+        long sum = 0;
+        for (int i = 0; i < 80; i++) { int[] a = c.get("app" + i); if (a != null) sum += a[0]; }
+        check(c.bytes() == sum && sum <= Menu.ICON_BYTES, "icons: put again, counted once at its new size");
+        c.put("huge", new int[] { (int) Menu.ICON_BYTES + 1 });
+        check(c.get("huge") == null && c.get("app40") != null, "icons: one bigger than the budget isn't kept, nor empties it");
+        check(!c.trim(15) && c.size() > 0, "icons: a memory call while the menu shows (running low) keeps them");
+        check(c.trim(ByteCache.TRIM_UI_HIDDEN) && c.size() == 0 && c.bytes() == 0, "icons: the menu hidden and memory asked for: all gone");
+        check(!c.trim(ByteCache.TRIM_BACKGROUND), "icons: nothing more to give");
+    }
+
     static void options() {
         eq(1, Options.stateAfterHold(Options.STATE_DUAL), "hold from dual: top only");
         eq(0, Options.stateAfterHold(Options.STATE_TOP_ONLY), "hold from top only: dual");
@@ -408,6 +453,8 @@ public final class HostTests {
     public static void main(String[] args) {
         thorKey();
         options();
+        fit();
+        byteCache();
         displays();
         rows();
         profiles();

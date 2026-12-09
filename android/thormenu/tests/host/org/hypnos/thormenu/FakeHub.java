@@ -17,6 +17,8 @@ final class FakeHub implements HubModel.Port {
     final Map<String, String> pad = new HashMap<>(), remap = new HashMap<>();
     String caps = "fan perf pad pad_m1 pad_m2 remap bypass";
     boolean launcher = true, backdrop = true, updater, left, failNext, hold;
+    /** (the preview's robustness renders) the launcher reports very long names */
+    static boolean longNames;
     Boolean navbar = Boolean.FALSE;
     int games = 412, loads;
     long now = 1_000_000;
@@ -94,6 +96,13 @@ final class FakeHub implements HubModel.Port {
             s.emuApp = new String[] { "RetroArch (mGBA)", "RetroArch (Snes9x)", "RetroArch (Mupen64Plus)", "Dolphin", "RetroArch (SwanStation)",
                 "NetherSX2", "PPSSPP", "Flycast", "Azahar", "" };
             s.emuState = new int[] { 2, 2, 2, 2, 2, 1, 2, 2, 2, 0 };
+            if (longNames) {
+                // (the robustness renders: long system and emulator names, a long folder)
+                s.emuSystem[0] = "Nintendo Entertainment System / Famicom Disk System (Japan)";
+                s.emuApp[0] = "RetroArch (Mesen, FCEUmm, Nestopia UE) nightly build 2026";
+                s.emuSystem[1] = "Spielautomatenemulationsplattformverwaltung";
+                s.roms = "SD card/Emulation/Roms/Collections/Every Console Ever Made Including The Obscure Ones";
+            }
         }
         s.navbar = navbar;
         s.display = new String[] { "Top screen", "Bottom screen" };
