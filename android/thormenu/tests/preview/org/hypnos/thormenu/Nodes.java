@@ -64,6 +64,8 @@ public final class Nodes {
             SystemClock.now += 1000;
             if (hub != null) hub.tick();
             v.hostDraw(new Canvas(null));
+            v.runDelayed(); // (a second gone: what was posted has run)
+            v.hostDraw(new Canvas(null));
         }
     }
 
@@ -78,8 +80,9 @@ public final class Nodes {
         Preview.Host host = new Preview.Host();
         Drawable[] icons = null;
         if (tab == 1) {
-            icons = new Drawable[Preview.TASKS.length + 1];
-            for (int i = 0; i < Preview.TASKS.length; i++) icons[i] = new Preview.Icon(Preview.TASK_COLORS[i], Preview.TASKS[i][0].substring(0, 1));
+            final String[][] t = Preview.tasks();
+            icons = new Drawable[t.length + 1];
+            for (int i = 0; i < t.length; i++) icons[i] = new Preview.Icon(Preview.TASK_COLORS[i % Preview.TASK_COLORS.length], t[i][0].substring(0, 1));
         }
         MenuView v = Preview.view(Preview.model(), tab, icons, host);
         Shot s = new Shot(v, host, null);
@@ -376,6 +379,27 @@ public final class Nodes {
         v.dispatchHoverEvent(new MotionEvent(MotionEvent.ACTION_HOVER_MOVE, r.centerX(), r.centerY()));
         check(events(v, AccessibilityEvent.TYPE_VIEW_HOVER_EXIT, MenuNodes.BAR + 1) == 1 && events(v, AccessibilityEvent.TYPE_VIEW_HOVER_ENTER, MenuNodes.ROW) == 1,
             "hover: Home left, the first row entered");
+
+        // down a long list: the pad moving onto a row still scrolling into view, the accessibility focus follows once
+        // the row is there (frames every 16 ms, the throttle's posts run every 100 ms, as on the device)
+        Preview.manyTasks = 60;
+        try {
+            Shot m = menu(1, 0, 0);
+            check(act(m.v, MenuNodes.ROW, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS), "long list: the first row takes the a11y focus");
+            for (int i = 0; i < 14; i++) {
+                Preview.key(m.v, KeyEvent.KEYCODE_DPAD_DOWN, 1);
+                for (int t = 1; t <= 60; t++) {
+                    SystemClock.now += 16;
+                    m.v.hostDraw(new Canvas(null));
+                    if (t % 6 == 0) m.v.runDelayed();
+                }
+                check(m.v.nodes.focus() == MenuNodes.ROW + m.v.sel(), "long list, down " + (i + 1) + ": the a11y focus on the pad's row "
+                    + m.v.sel() + " (" + m.v.nodes.focus() + ")");
+            }
+            check(m.v.delayed.isEmpty(), "long list: nothing left posted once it is still");
+        } finally {
+            Preview.manyTasks = -1;
+        }
 
         // throttled: twenty changes in a moment are one "content changed", once the throttle's time is up
         v.events.clear();

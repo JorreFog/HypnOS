@@ -74,13 +74,13 @@ public final class Preview {
         rows[0].add(Row.slider("volume", "Volume", 0.5f, 1f / 15));
         rows[0].add(help(Row.choice("screen", "Screens", Options.screenChoices(false), 0), "Hold the Thor button to turn the bottom screen off or on"));
         rows[0].add(help(Row.action("record", "Screen recording", "Start"), "Video only, saved to Movies/ThorMenu"));
-        for (String[] t : longNames ? LONG_TASKS : TASKS) {
+        for (String[] t : tasks()) {
             Row r = help(Row.action("task", t[0], t[1]), "Go to this app, on the screen it is on");
             r.closable = !t[1].startsWith("Playing"); // (as Menu.loadTasks: the game's row is Close game's)
             r.app = true;
             rows[1].add(r);
         }
-        rows[1].get(0).section = "Running";
+        if (!rows[1].isEmpty()) rows[1].get(0).section = "Running";
         Row all = help(Row.action("clean", "Close all other apps", ""), "Frees memory; the game keeps running");
         all.section = "Memory";
         rows[1].add(all);
@@ -126,6 +126,16 @@ public final class Preview {
             }
         }
         return rows;
+    }
+
+    /** the next views' running apps: -1 the usual five, 0 none, more: that many (huge data) */
+    static int manyTasks = -1;
+
+    static String[][] tasks() {
+        if (manyTasks < 0) return longNames ? LONG_TASKS : TASKS;
+        String[][] t = new String[manyTasks][];
+        for (int i = 0; i < manyTasks; i++) t[i] = i == 0 ? TASKS[0] : new String[] { "App " + (i + 1), i % 2 == 0 ? "Top screen" : "" };
+        return t;
     }
 
     /** the next views have rows dimmed, each with its reason (the line under its label) */

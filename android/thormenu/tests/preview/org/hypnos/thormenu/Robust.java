@@ -49,6 +49,9 @@ public final class Robust {
         m.put("close-asks", () -> Nodes.menu(0, KeyEvent.KEYCODE_BUTTON_X, 1));
         m.put("dimmed", () -> { Preview.dimmed = true; try { return Nodes.menu(2, KeyEvent.KEYCODE_DPAD_DOWN, 3); } finally { Preview.dimmed = false; } });
         m.put("no-game", () -> { Preview.noGame = true; try { return Nodes.menu(0, KeyEvent.KEYCODE_DPAD_UP, 1); } finally { Preview.noGame = false; } });
+        // (empty and huge data: no app running but the game; sixty apps, the list scrolled to its end)
+        m.put("apps-none", () -> { Preview.manyTasks = 0; try { return Nodes.menu(1, KeyEvent.KEYCODE_DPAD_DOWN, 1); } finally { Preview.manyTasks = -1; } });
+        m.put("apps-many", () -> { Preview.manyTasks = 60; try { return Nodes.menu(1, KeyEvent.KEYCODE_DPAD_DOWN, 60); } finally { Preview.manyTasks = -1; } });
         m.put("hub", () -> Nodes.hub(HubModel.HUB));
         m.put("hub-library", () -> Nodes.hub(HubModel.LIBRARY));
         m.put("hub-emulators", () -> Nodes.hub(HubModel.EMULATORS));
