@@ -357,6 +357,8 @@ public class BottomActivity extends Activity {
      */
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        // (docked: the TV's covers are Home's kind, given back with them, even when the top screen's Home is gone)
+        if (tv != null) HomeActivity.trimMemory(level);
         if (level < TRIM_MEMORY_UI_HIDDEN || view == null) return;
         for (Tile t : appTiles) t.image = null;
         for (Tile t : taskTiles.values()) t.image = null;
@@ -369,7 +371,16 @@ public class BottomActivity extends Activity {
         if (tv != null) tv.setStatus(Status.time, Status.day, Status.date, Status.battery, Status.charging, Status.wifi);
     }
 
-    @Override protected void onStart() { super.onStart(); started = true; Status.listen(this, statusChanged); if (tv == null) watch.start(); }
+    @Override protected void onStart() {
+        super.onStart();
+        started = true;
+        Status.listen(this, statusChanged);
+        if (tv == null) watch.start();
+        // docked, the TV shown again: the covers near its focus (and the backdrop) asked for again at once, as the top
+        // screen's Home does, not only once the focus moves (memory given back while it was hidden took them; one
+        // still held isn't decoded again)
+        else tv.reportAgain();
+    }
     @Override protected void onResume() {
         super.onResume();
         HomeActivity.motionScale();
