@@ -73,13 +73,11 @@ public class Canvas {
                 // (the ink's own bounds, on the screen: the robustness checks look for words over words or off it)
                 Rectangle2D b = p.font().createGlyphVector(Paint.FRC, s).getVisualBounds();
                 b.setRect(b.getX() + x, b.getY() + y, b.getWidth(), b.getHeight());
-                Logged l = new Logged(s, g.getTransform().createTransformedShape(b).getBounds2D(), false, (p.color >>> 24) / 255f, g.getTransform().getScaleX() < 0);
-                l.color = p.color;
+                Logged l = new Logged(s, g.getTransform().createTransformedShape(b).getBounds2D(), false, (p.color >>> 24) / 255f, g.getTransform().getScaleX() < 0, p.color);
+                Rectangle2D adv = p.font().getStringBounds(s, Paint.FRC);
+                adv.setRect(x, adv.getY() + y, adv.getWidth(), adv.getHeight());
+                l.advance = g.getTransform().createTransformedShape(adv).getBounds2D();
                 if (s.equals(strokeS) && x == strokeX && y == strokeY) l.outline = strokeColor;
-                // (its advance, the pen's way from x: the ink's sides are the letters' own, not mirrored right to left)
-                Rectangle2D a = p.font().createGlyphVector(Paint.FRC, s).getLogicalBounds();
-                a.setRect(a.getX() + x, b.getY(), a.getWidth(), b.getHeight());
-                l.advance = g.getTransform().createTransformedShape(a).getBounds2D();
                 log.add(l);
             }
         }
@@ -91,14 +89,14 @@ public class Canvas {
         public final String text; public final Rectangle2D box; public final boolean cover; public final float alpha;
         /** drawn mirrored (the canvas's transform turns x around): text or a picture shown back to front */
         public final boolean flipped;
-        /** a text's color (its paint's, alpha included) */
-        public int color;
-        /** a text's outline's color (a stroke of the same words at the same place just before it), 0: none */
-        public int outline;
-        /** a text's advance (x to x plus its width, the ink's height), on the screen */
+        /** the text's colour (0 for a picture or a cover) */
+        public final int color;
+        /** text: its advance box (from the pen's start by its width, ascent to descent) on the screen; else box */
         public Rectangle2D advance;
-        public Logged(String t, Rectangle2D b, boolean c, float a) { this(t, b, c, a, false); }
-        public Logged(String t, Rectangle2D b, boolean c, float a, boolean f) { text = t; box = b; cover = c; alpha = a; flipped = f; }
+        /** text: its outline's colour (a stroke of the same words at the same place just before it), 0: none */
+        public int outline;
+        public Logged(String t, Rectangle2D b, boolean c, float a) { this(t, b, c, a, false, 0); }
+        public Logged(String t, Rectangle2D b, boolean c, float a, boolean f, int color) { text = t; box = b; cover = c; alpha = a; flipped = f; this.color = color; }
     }
     /** non-null: every text and opaque fill drawn is added (drawn with a Graphics2D only) */
     public java.util.List<Logged> log;
@@ -118,7 +116,7 @@ public class Canvas {
         g.drawImage(b.img.getSubimage(src.left, src.top, src.right - src.left, src.bottom - src.top), 0, 0, null);
         g.setTransform(t);
         // (a picture: text over it is checked apart from text over plain surfaces)
-        if (log != null && a > 8) log.add(new Logged(null, t.createTransformedShape(new Rectangle2D.Float(dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top)).getBounds2D(), false, a / 255f, t.getScaleX() < 0));
+        if (log != null && a > 8) log.add(new Logged(null, t.createTransformedShape(new Rectangle2D.Float(dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top)).getBounds2D(), false, a / 255f, t.getScaleX() < 0, 0));
         g.setComposite(old);
     }
     public int save() {
