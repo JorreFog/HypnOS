@@ -8,6 +8,13 @@ public class View {
     private final android.content.Context context;
     public View(android.content.Context c) { context = c; }
     public android.content.Context getContext() { return context; }
+    // the words and the direction (Resources.hostLocale switches them; hostConfigurationChanged tells the view, as the
+    // framework does for an activity that handles locale|layoutDirection itself)
+    public static final int LAYOUT_DIRECTION_LTR = 0, LAYOUT_DIRECTION_RTL = 1;
+    public android.content.res.Resources getResources() { return context.getResources(); }
+    public int getLayoutDirection() { return getResources().getConfiguration().getLayoutDirection(); }
+    protected void onConfigurationChanged(android.content.res.Configuration c) {}
+    public void hostConfigurationChanged() { onConfigurationChanged(getResources().getConfiguration()); }
     // accessibility: the events the view sends are kept in sent (the host's stand-in for the window), the pane title,
     // where the view is on the screen (hostScreenX/Y: the top screen at 0, 0)
     public final java.util.List<android.view.accessibility.AccessibilityEvent> sent = new java.util.ArrayList<>();

@@ -24,8 +24,10 @@ mkdir -p "$out/model" "$out/view"
 javac --release 17 -Xlint:all -Werror -d "$out/model" "$src/FirstRun.java" "$here/java/FirstRunTest.java"
 java -cp "$out/model" org.hypnos.launcher.FirstRunTest
 # (the stand-ins and FirstRunPreview only: nothing of tests/preview's own previews, so the two change apart)
-javac --release 17 -nowarn -d "$out/view" $(find "$here/preview/shim" "$here/firstrun" -name '*.java') \
-	"$src/FirstRun.java" "$src/FirstRunView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
+javac --release 17 -nowarn -d "$out/view" "$here/preview/shim/android/content/res/HostXml.java"
+java -cp "$out/view" android.content.res.HostXml "$here/../src/main/res" "$out/gen" "$out/view"
+javac --release 17 -nowarn -d "$out/view" $(find "$here/preview/shim" "$here/firstrun" -name '*.java') "$out/gen/org/hypnos/launcher/R.java" \
+	"$src/Lang.java" "$src/FirstRun.java" "$src/FirstRunView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
 	"$src/Shapes.java" "$src/Systems.java" "$src/Nodes.java" "$here/preview/org/hypnos/launcher/NodeCheck.java"
 java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview checks
 java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview alloc
@@ -41,9 +43,8 @@ java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview a11y ${PREVIEW_A11Y:-}
 if [ -n "${ANDROID_JAR:-}" ]; then
-	mkdir -p "$out/app" "$out/gen/org/hypnos/launcher"
-	printf 'package org.hypnos.launcher;\npublic final class R { public static final class drawable { public static final int icon = 0; } public static final class style { public static final int Hypnos = 0; } }\n' \
-		> "$out/gen/org/hypnos/launcher/R.java"
+	# (R.java: HostXml's, made above from src/main/res)
+	mkdir -p "$out/app"
 	javac --release 17 -nowarn -cp "$ANDROID_JAR" -d "$out/app" $(find "$here/../src/main/java" "$out/gen" -name '*.java')
 	echo "FirstRunActivity and the app: compile against $ANDROID_JAR"
 fi
