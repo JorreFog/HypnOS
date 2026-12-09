@@ -945,7 +945,7 @@ final class MenuView extends View {
             if (!r.section.isEmpty()) {
                 final float with = Math.max(0f, Math.min(1f, (bottom - inset - (y + rowH / 3)) / (rowH / 2)));
                 value.setColor(ink(k[Theme17.PRIMARY], with));
-                text(c, r.section, rowLeft() + 16 * dp + ox, y - secH / 2 + value.getTextSize() / 3 + oy, value);
+                drawFit(c, r.section, rowLeft() + 16 * dp + ox, y - secH / 2 + value.getTextSize() / 3 + oy, rowRight() - rowLeft() - 32 * dp, value);
             }
             if (y > bottom) continue;
             float sq = squeeze(i);
@@ -1128,7 +1128,7 @@ final class MenuView extends View {
             }
             if (!r.section.isEmpty()) {
                 value.setColor(ink(k[Theme17.PRIMARY]));
-                text(c, r.section, rowLeft() + 16 * dp, y - secH / 2 + value.getTextSize() / 3, value);
+                drawFit(c, r.section, rowLeft() + 16 * dp, y - secH / 2 + value.getTextSize() / 3, rowRight() - rowLeft() - 32 * dp, value);
             }
             drawRow(c, k, r, outIcons[i], outIcons[i] != null ? 1 : 0, y, 0, 0);
         }
@@ -1394,7 +1394,9 @@ final class MenuView extends View {
      */
     private void glyphs(Canvas c, String s, int start, int end, float x, float y, Paint p) {
         if (!hct) { text(c, s, start, end, x, y, p); return; }
-        final int col = p.getColor(), alpha = col & 0xFF000000;
+        // (a text meant to be read, at 2/3 of its opacity or more, reads at full; a dimmed row's stays dimmed: a fade
+        // still fades, faster)
+        final int col = p.getColor(), alpha = Math.min(255, (col >>> 24) * 3 / 2) << 24;
         final boolean light = luma(col) >= 128;
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(dp, p.getTextSize() * HCT_OUTLINE));
@@ -1535,7 +1537,9 @@ final class MenuView extends View {
         // (never under the value, the switch or the track); the profiled game's note only where it fits whole
         final float maxV = (right - lx) * 0.5f;
         final float vw = quiet || toggle ? 0 : fitWidth(value, shown, maxV);
-        final float aw = ask > 0 && !r.askShown.isEmpty() ? width(value, r.askShown) + 16 * dp : 0;
+        // (the question takes the row but its start: a long one is cut)
+        final float askRoom = Math.max(0, right - lx - 32 * dp);
+        final float aw = ask > 0 && !r.askShown.isEmpty() ? fitWidth(value, r.askShown, askRoom) + 16 * dp : 0;
         final float labelRight = r.kind == Row.SLIDER ? trackX0 - 16 * dp
             : right - (toggle ? 52 * dp : Math.max(vw, aw)) - (toggle || vw > 0 || aw > 0 ? 16 * dp : 0);
         final float by = sub.isEmpty() ? cy + label.getTextSize() / 3 : cy - 2 * sp;
@@ -1569,12 +1573,12 @@ final class MenuView extends View {
         final float row = a;
         if (ask > 0 && !r.askShown.isEmpty()) {
             a = row * ask;
-            final float qw = width(value, r.askShown), ph = Math.max(14 * dp, value.getTextSize() * 0.8f);
+            final float qw = fitWidth(value, r.askShown, askRoom), ph = Math.max(14 * dp, value.getTextSize() * 0.8f);
             rect.set(right - qw - 12 * dp, cy - ph, right + 4 * dp, cy + ph);
             fill.setColor(ink(k[r.prompt ? Theme17.PRIMARY : Theme17.ERROR]));
             c.drawRoundRect(rect, ph, ph, fill);
             value.setColor(ink(k[r.prompt ? Theme17.ON_PRIMARY : Theme17.SURFACE_DIM]));
-            text(c, r.askShown, right - qw - 4 * dp, cy + value.getTextSize() / 3, value);
+            drawFit(c, r.askShown, right - qw - 4 * dp, cy + value.getTextSize() / 3, askRoom, value);
             a = row;
             if (ask >= 1) return;
         }

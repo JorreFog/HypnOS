@@ -451,6 +451,78 @@ public final class HostTests {
         return p;
     }
 
+    /**
+     * The menu's open path (Front, Menu.open): the game in front and the display the menu goes on were two binder
+     * calls on the main thread at each tap of the Thor key (round 3: ActivityManager's running tasks, DisplayManager's
+     * displays). Measured with a stand-in that costs what such a call does on a busy Thor (3 ms each): the old open
+     * path against Front's, over 40 opens with a task change between each (the worker looks it up again in the
+     * meantime), then a tap right in the middle of a launch (the change not yet looked up: looked up on the spot, never
+     * a stale game).
+     */
+    static void front() {
+        final Thread main = Thread.currentThread();
+        final int[] onMain = { 0 }, lookups = { 0 };
+        final int[] game = { 1 };
+        final Front.Look<Integer> look = () -> {
+            synchronized (lookups) { lookups[0]++; if (Thread.currentThread() == main) onMain[0]++; }
+            try { Thread.sleep(3); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            return game[0];
+        };
+        // round 3: both looked up on the main thread at every open
+        long t0 = System.nanoTime();
+        for (int i = 0; i < 40; i++) { look.look(); look.look(); }
+        final double before = (System.nanoTime() - t0) / 1e6 / 40;
+        final int beforeCalls = onMain[0];
+        onMain[0] = 0;
+        // Front: the callbacks invalidate, the worker refreshes; open() takes the value
+        final Front<Integer> g = new Front<>(look), d = new Front<>(look);
+        final java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor();
+        double after = 0;
+        int wrong = 0;
+        try {
+            for (int i = 0; i < 40; i++) {
+                game[0] = 100 + i;                     // a task change (Foreground's callback) and a display change
+                g.invalidate(); d.invalidate();
+                worker.submit(() -> { g.refresh(); d.refresh(); }).get(); // (the worker, 150 ms later on the device)
+                long t = System.nanoTime();
+                int now = g.now();
+                d.now();
+                after += (System.nanoTime() - t) / 1e6;
+                if (now != game[0]) wrong++;
+            }
+            after /= 40;
+            check(onMain[0] == 0 && wrong == 0, "open: no lookup on the main thread once the worker has it (" + onMain[0] + "), never a stale game (" + wrong + ")");
+            check(g.hits() == 40 && g.misses() == 0, "open: every open served from the kept value (" + g.hits() + " hits)");
+            // a tap in the middle of a launch: the change is not looked up yet, so open looks it up itself
+            game[0] = 7;
+            g.invalidate();
+            int got = g.now();
+            check(got == 7 && onMain[0] == 1 && g.misses() == 1, "a tap before the worker looked again: looked up on the spot, the new game (" + got + ")");
+            // a change while the worker looks: its answer (older) is not kept as fresh
+            game[0] = 8;
+            g.invalidate();
+            final java.util.concurrent.Future<?> f = worker.submit(g::refresh);
+            g.invalidate();
+            game[0] = 9;
+            f.get();
+            check(!g.fresh() || g.now() == 9, "a change during the worker's lookup: the value is looked up again");
+        } catch (Exception e) {
+            check(false, "front: " + e);
+        } finally { worker.shutdown(); }
+        System.out.println(String.format("open path on the main thread: round 3 %d lookups for 40 opens, %.1f ms an open; "
+            + "Front 0 lookups, %.3f ms an open (a lookup stand-in costs 3 ms)", beforeCalls, before, after));
+        check(after < before / 20, "open: the main thread's part is a small fraction of round 3's");
+        // and Menu.open takes them from Front: no running tasks or displays asked for there
+        try {
+            String src = new String(java.nio.file.Files.readAllBytes(new java.io.File(HostStr.resDir().getParentFile(),
+                "src/org/hypnos/thormenu/Menu.java").toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            int at = src.indexOf("    void open(int firstTab) {"), end = src.indexOf("\n    }\n", at);
+            String open = src.substring(at, end);
+            check(open.contains("front.now()") && open.contains("screen.now()") && !open.contains("tasks.game()")
+                && !open.contains("menuDisplay()"), "Menu.open takes the game and the display from Front");
+        } catch (java.io.IOException e) { check(false, "Menu.java: " + e); }
+    }
+
     public static void main(String[] args) {
         thorKey();
         options();
@@ -461,6 +533,7 @@ public final class HostTests {
         profiles();
         stats();
         motion();
+        front();
         System.out.println(checks + " checks, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
     }

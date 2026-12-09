@@ -180,6 +180,7 @@ public final class Preview {
     static MenuView view(List<Row>[] rows, int tab, Drawable[] icons, Host host) {
         MenuView v = new MenuView(new Context(2f, fontScale), host, theme != null ? theme : Theme17.fallback());
         host.v = v;
+        v.setHighContrast(highContrast);
         v.hostLayout(W, H);
         v.setModel(tabs(), rows);
         v.setTab(tab);
@@ -195,6 +196,8 @@ public final class Preview {
     /** the next views' font scale (Settings > Display > Font size) and colors (null: the HypnOS violet fallback) */
     static float fontScale = 1f;
     static Theme17 theme;
+    /** the next views draw with "High contrast text" on */
+    static boolean highContrast = Boolean.getBoolean("hct");
     /** the next views' game and apps have very long names (Robust's renders and checks) */
     static boolean longNames;
     static final String LONG_GAME = "The Legend of Heroes: Trails through Daybreak II Deluxe Edition";

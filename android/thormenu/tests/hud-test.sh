@@ -27,6 +27,8 @@ javac --release 17 -Xlint:all -Werror -d "$out/hud" $(find "$here/hud" -name '*.
 	"$here/strings/HostStr.java" "$out/gen/org/hypnos/thormenu/R.java"
 java -Djava.awt.headless=true -cp "$out/hud" org.hypnos.thormenu.HudTest checks
 java -Xint -Djava.awt.headless=true -cp "$out/hud" org.hypnos.thormenu.HudTest alloc
+# (right to left, Arabic digits, "High contrast text": still nothing allocated)
+java -Xint -Djava.awt.headless=true -Dstr.mode=ar-XB -Dhct=true -cp "$out/hud" org.hypnos.thormenu.HudTest alloc
 java -Xint -Djava.awt.headless=true -cp "$out/hud" org.hypnos.thormenu.HudTest control
 if [ -n "${ANDROID_JAR:-}" ]; then
 	mkdir -p "$out/stubs" "$out/app"

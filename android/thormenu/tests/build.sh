@@ -64,12 +64,15 @@ javac -nowarn --release 17 -d "$OUT/preview" $(find "$here/tests/preview" -name 
     "$here/tests/strings/HostStr.java" "$R_JAVA" 2>&1 | grep -v '^Note:' || true
 [ -f "$OUT/preview/org/hypnos/thormenu/Preview.class" ] || { echo "tests/preview: did not compile" >&2; exit 1; }
 java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Preview alloc
+# (and right to left in ar-XB with "High contrast text" on: the mirror and the outlines allocate nothing either)
+java -Xint -Djava.awt.headless=true -Dstr.mode=ar-XB -Dhct=true -cp "$OUT/preview" org.hypnos.thormenu.Preview alloc
 java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Preview control
 java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Preview motion
 # HypnOS settings on the same view (HubPreview: the real HubModel, a made-up device): the hub, a page opening, the
 # pad's drawing and its lights, the remap flow, Help's pages, the exit; 0 bytes per frame there too. With HUB_OUT it
 # renders the hub's pages as hub-r3-*.png; with HUB_FILM, a walk through it at 60 fps as numbered PNGs.
 java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.HubPreview alloc
+java -Xint -Djava.awt.headless=true -Dstr.mode=ar-XB -Dhct=true -cp "$OUT/preview" org.hypnos.thormenu.HubPreview alloc
 java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.HubPreview control
 # The accessibility tree (MenuNodes, tests/preview Nodes.java): every screen's nodes (one per item on screen, labelled,
 # with its role, state and actions, where it is drawn), the actions doing what the pad does, the pad's focus and the
@@ -81,6 +84,14 @@ java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Nodes
 # everyday names and with long ones (German words with no space to break at): every text inside the view and inside
 # the card, pill or chip it is drawn on, none over another, none cut inside a letter. With ROBUST_OUT, contact sheets.
 java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Robust checks
+# Right to left and high contrast text (tests/preview Locales.java): every screen mirrored item by item within 1 px
+# (the pad's drawing kept as drawn), nothing drawn backwards; every text 7:1 against what is behind it with "High
+# contrast text" on, both palettes. With LOCALES_OUT, contact sheets: en-XA and ar-XB at 1 and 1.3, high contrast.
+java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Locales checks
+if [ -n "${LOCALES_OUT:-}" ]; then
+    java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-}" -Dfont.medium="${FONT_MEDIUM:-}" \
+        -cp "$OUT/preview" org.hypnos.thormenu.Locales render "$LOCALES_OUT"
+fi
 if [ -n "${ROBUST_OUT:-}" ]; then
     java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-}" -Dfont.medium="${FONT_MEDIUM:-}" \
         -cp "$OUT/preview" org.hypnos.thormenu.Robust render "$ROBUST_OUT"

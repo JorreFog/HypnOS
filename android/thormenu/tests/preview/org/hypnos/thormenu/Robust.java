@@ -97,7 +97,7 @@ public final class Robust {
         List<Object[]> texts = new ArrayList<>();
         List<Rectangle2D> fills = new ArrayList<>();
         for (Object[] o : rec) {
-            if (o[0].equals("text") && !((String) o[1]).trim().isEmpty()) {
+            if (o[0].equals("text") && !((String) o[1]).trim().isEmpty() && !(Boolean) o[8]) {
                 Rectangle2D v = seen(o);
                 if (v.getWidth() > 1 && v.getHeight() > 2) texts.add(o);
             }
@@ -176,8 +176,61 @@ public final class Robust {
         set(1f, false);
     }
 
+    /** the size Help's labels are drawn at (each label's title on the first tab), by title */
+    static Map<String, Float> helpSizes() {
+        Map<String, Float> m = new LinkedHashMap<>();
+        Nodes.Shot s = Nodes.hub(HubModel.HELP);
+        s.settle();
+        List<Object[]> rec = Nodes.drawn(s.v, new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB));
+        for (Guide.Label l : Guide.pages()[0])
+            for (Object[] o : rec) {
+                // (round the drawing its title alone; as a row "Home: Back to the game")
+                if (o[0].equals("text") && (o[1].equals(l.title) || o[1].equals(Str.f(R.string.a11y_guide_label, l.key, l.title)))) {
+                    m.put(l.title, (Float) o[3]);
+                    break;
+                }
+            }
+        return m;
+    }
+
+    /**
+     * Help's labels at the full font scale (round 3 capped them at 1.15 so they fit round the drawing): at 1.3 and 2.0
+     * each label's words are as large as the scale makes every other text, round the drawing where they have the
+     * room, as rows beside it where they don't. Fails on round 3's drawing (1.15 / 1.3 = 0.88 of the size).
+     */
+    static void helpScale() {
+        set(1f, false);
+        Map<String, Float> one = helpSizes();
+        for (Guide.Label l : Guide.pages()[0]) if (!one.containsKey(l.title)) System.out.println("  Help@1.0: not drawn whole: " + l.title);
+        final java.util.Set<String> titles = new java.util.HashSet<>();
+        for (Guide.Label l : Guide.pages()[0]) titles.add(l.title);
+        check(one.size() == titles.size(), "Help at 1.0: every label drawn round the drawing (" + one.size() + " of " + titles.size() + ")");
+        for (float scale : new float[] { 1.3f, 2f }) {
+            set(scale, false);
+            Map<String, Float> big = helpSizes();
+            int small = 0;
+            for (Map.Entry<String, Float> e : one.entrySet()) {
+                Float b = big.get(e.getKey());
+                if (b != null && b < e.getValue() * scale * 0.99f) {
+                    small++;
+                    System.out.println("  Help@" + scale + ": \"" + e.getKey() + "\" " + b + " px, want " + e.getValue() * scale);
+                }
+            }
+            check(small == 0 && big.size() >= 4, "Help@" + scale + ": every label drawn at the full font scale (" + small + " smaller, "
+                + big.size() + " on screen)");
+            Nodes.Shot s = Nodes.hub(HubModel.HELP);
+            final boolean rows = !s.hub.model.rows().isEmpty();
+            // (as rows, those below the fold are a scroll away: each label is a row)
+            if (rows) check(s.hub.model.rows().size() == Guide.pages()[0].length, "Help@" + scale + ": each label a row");
+            else check(big.size() == titles.size(), "Help@" + scale + ": every label round the drawing");
+            System.out.println("Help@" + scale + ": " + (rows ? "the labels as rows beside the drawing" : "the labels round the drawing"));
+        }
+        set(1f, false);
+    }
+
     public static void main(String[] a) throws Exception {
         if (a.length > 1 && a[0].equals("render")) { render(a[1], a.length > 2 && a[2].equals("blue")); return; }
+        helpScale();
         for (boolean longNames : new boolean[] { false, true }) {
             for (float scale : SCALES) {
                 set(scale, longNames);
@@ -185,6 +238,17 @@ public final class Robust {
                     screenChecks(e.getKey() + "@" + scale + (longNames ? " long" : ""), e.getValue().get());
             }
         }
+        // the pseudo-locales (tests/strings HostStr, as aapt2 makes them): en-XA's accented words about 40% longer,
+        // ar-XB right to left: the same checks at every font scale
+        for (String lang : new String[] { "en-XA", "ar-XB" }) {
+            HostStr.use(lang);
+            for (float scale : SCALES) {
+                set(scale, false);
+                for (Map.Entry<String, Supplier<Nodes.Shot>> e : screens().entrySet())
+                    screenChecks(e.getKey() + "@" + scale + " " + lang, e.getValue().get());
+            }
+        }
+        HostStr.en();
         set(1f, false);
         System.out.println("robust: " + checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);

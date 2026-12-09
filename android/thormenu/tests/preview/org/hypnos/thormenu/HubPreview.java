@@ -35,6 +35,7 @@ public final class HubPreview {
 
         Host(int first) {
             v = new MenuView(new Context(2f, Preview.fontScale), this, Preview.theme != null ? Preview.theme : Theme17.fallback());
+            v.setHighContrast(Preview.highContrast);
             v.hostLayout(W, H);
             v.setHub(HubModel.footer(), HubModel.footerKeys(), HubModel.footerHelp());
             hub.now = SystemClock.now;

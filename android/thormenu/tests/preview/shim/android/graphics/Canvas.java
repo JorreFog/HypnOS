@@ -12,9 +12,12 @@ public class Canvas {
     private int depth;
     /** (host checks: tests/preview Nodes.java) when set, every rounded rectangle and text drawn on a canvas that draws is
      *  noted here in the view's coordinates: { "rect", Rectangle2D, Boolean stroke, Integer color, Rectangle2D clip } or
-     *  { "text", String, Point2D baseline start, Float size, Float width, Rectangle2D clip } (clip: the clip's bounds, or
-     *  null) */
+     *  { "text", String, Point2D baseline start, Float size, Float width, Rectangle2D clip, Boolean mirrored, Integer color,
+     *  Boolean stroke } (clip: the clip's bounds, or null; the start is the text's left end on screen, mirrored or not;
+     *  mirrored: drawn under a mirroring transform, its glyphs backwards) */
     public static java.util.List<Object[]> record;
+    /** (host checks) false: texts are not drawn (what is behind the words: the high contrast check's background) */
+    public static boolean drawText = true;
     public Canvas(Graphics2D g) {
         this.g = g;
         if (g == null) return;
@@ -49,12 +52,22 @@ public class Canvas {
     public void drawText(String s, float x, float y, Paint p) {
         if (!paint(p)) return;
         g.setFont(p.font());
-        g.drawString(s, x, y);
+        if (drawText) {
+            if (p.style == Paint.Style.STROKE && !s.isEmpty()) {
+                // (an outlined text: "High contrast text")
+                java.awt.font.TextLayout t = new java.awt.font.TextLayout(s, p.font(), g.getFontRenderContext());
+                g.setStroke(new BasicStroke(p.strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(t.getOutline(AffineTransform.getTranslateInstance(x, y)));
+            } else if (p.style != Paint.Style.STROKE) g.drawString(s, x, y);
+        }
         if (record != null) {
             Shape clip = g.getClip();
-            record.add(new Object[] { "text", s, g.getTransform().transform(new Point2D.Float(x, y), null),
-                (float) (p.size * g.getTransform().getScaleY()), (float) (p.measureText(s) * g.getTransform().getScaleX()),
-                clip == null ? null : g.getTransform().createTransformedShape(clip).getBounds2D() });
+            final AffineTransform t = g.getTransform();
+            final float w = p.measureText(s);
+            final boolean mirrored = t.getScaleX() < 0;
+            record.add(new Object[] { "text", s, t.transform(new Point2D.Float(mirrored ? x + w : x, y), null),
+                (float) (p.size * t.getScaleY()), (float) (w * Math.abs(t.getScaleX())),
+                clip == null ? null : t.createTransformedShape(clip).getBounds2D(), mirrored, p.color, p.style == Paint.Style.STROKE });
         }
     }
     public int save() {

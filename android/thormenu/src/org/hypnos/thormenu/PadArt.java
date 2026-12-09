@@ -36,8 +36,9 @@ final class PadArt {
     private static final float[] CX = { 49, 49, 271, 271, 286, 256, 271, 54, 266, 53, 267, 36, 284, 66, 160, 62, 258 };
     private static final float[] CY = { 76, 138, 138, 91, 76, 76, 61, 23, 23, 12, 12, 176, 176, 176, 172, 196, 196 };
     private static final int[] FACE_NAME = { R.string.btn_a, R.string.btn_b, R.string.btn_x, R.string.btn_y };
-    /** the drawing on the Help page is never smaller than this (dp wide): past it the labels become rows */
-    static final float MIN_ART = 150;
+    /** the drawing on the Help page is never smaller than this (dp wide; the Thor at 120 dp still shows where each button
+     *  is): past it the labels become rows */
+    static final float MIN_ART = 120;
     private final String[] faceName = new String[4];
 
     private final float dp;
@@ -104,7 +105,9 @@ final class PadArt {
     /** the glyphs, plain or under "High contrast text" (MenuView.glyphs) */
     private void glyphs(Canvas c, String s, float x, float y, Paint p) {
         if (!hct) { c.drawText(s, x, y, p); return; }
-        final int col = p.getColor(), alpha = col & 0xFF000000;
+        // (a text meant to be read, at 2/3 of its opacity or more, reads at full; a dimmed row's stays dimmed: a fade
+        // still fades, faster)
+        final int col = p.getColor(), alpha = Math.min(255, (col >>> 24) * 3 / 2) << 24;
         final boolean light = 0.2126f * ((col >> 16) & 0xFF) + 0.7152f * ((col >> 8) & 0xFF) + 0.0722f * (col & 0xFF) >= 128;
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(dp, p.getTextSize() * MenuView.HCT_OUTLINE));

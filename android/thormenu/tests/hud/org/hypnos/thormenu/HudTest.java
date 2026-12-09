@@ -179,6 +179,51 @@ public final class HudTest {
         g.dispose();
         check((img.getRGB(2, img.getHeight() / 2) >>> 24) == 0, "the longest text's pill leaves the window's left edge clear");
         check((img.getRGB(img.getWidth() - 20, img.getHeight() / 2) >>> 24) != 0, "the pill is at the window's right");
+        // the words and the clock in other languages (Hud.words: the resources' templates, the locale's pattern and digits)
+        HudModel w = new HudModel();
+        w.mode(HudModel.FULL);
+        w.fps(60, 0); w.temp(47); w.battery(82, false); w.time(14, 5, true);
+        w.words(HudModel.Words.of("%1$s FPS", "%1$s °C", "%1$s %%", "HH:mm", "h:mm a", '0', '-'));
+        w.format(0);
+        check(shown(w).equals("60 FPS | 47 °C | 82 % | 14:05"), "German: a space before the unit (" + shown(w) + ")");
+        w.words(HudModel.Words.of("%1$s FPS", "%1$s°C", "%1$s%%", "H.mm", "h.mm a", '0', '-'));
+        w.time(9, 5, true); w.format(0);
+        check(w.field(HudModel.TIME).equals("9.05"), "Finnish time: H.mm (" + w.field(HudModel.TIME) + ")");
+        w.words(HudModel.Words.of("%1$s FPS", "%1$s°C", "%1$s%%", "HH:mm", "a h:mm", '0', '-'));
+        w.time(21, 5, false); w.format(0);
+        check(w.field(HudModel.TIME).equals("9:05"), "Korean 12-hour time: the AM/PM marker and its space left out (" + w.field(HudModel.TIME) + ")");
+        w.words(HudModel.Words.of("%1$s FPS", "%1$s°C", "%1$s%%", "HH'h'mm", "h:mm a", '0', '-'));
+        w.time(14, 5, true); w.format(0);
+        check(w.field(HudModel.TIME).equals("14h05"), "a quoted letter in the pattern (" + w.field(HudModel.TIME) + ")");
+        w.words(HudModel.Words.of("%1$s FPS", "%1$s°C", "%1$s%%", "HH:mm", "h:mm a", '\u0660', '-'));
+        w.time(14, 5, true); w.temp(-5); w.format(0);
+        check(w.field(HudModel.BATTERY).equals("\u0668\u0662%") && w.field(HudModel.TIME).equals("\u0661\u0664:\u0660\u0665")
+            && w.field(HudModel.TEMP).equals("-\u0665°C"), "Arabic-Indic digits where the locale has them");
+        HostStr.use("en-XA");
+        HudModel xa = new HudModel();
+        xa.mode(HudModel.FULL); xa.fps(60, 0); xa.battery(82, false); xa.time(14, 5, true); xa.format(0);
+        check(!xa.field(HudModel.FPS).equals("60 FPS") && xa.field(HudModel.FPS).contains("60"), "en-XA: the words round the number from the resources (" + xa.field(HudModel.FPS) + ")");
+        HudModel longest = new HudModel();
+        longest.mode(HudModel.FULL); longest.fps(999, 0); longest.temp(-99); longest.battery(100, true); longest.time(23, 59, true);
+        check(longest.format(0) && longest.fields() == 4, "en-XA: the longest text still fits the buffer");
+        HostStr.en();
+        // right to left: the strip at the window's left (Gravity.END puts the window at the top left), time first, no
+        // text backwards; high contrast: each text outlined
+        HudView rv = view(big);
+        rv.setRtl(true);
+        BufferedImage ri = new BufferedImage(Math.round(HudView.WINDOW_W * DP), Math.round(HudView.WINDOW_H * DP), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D rg = ri.createGraphics();
+        Canvas rc = new Canvas(rg);
+        rv.hostDraw(rc);
+        rg.dispose();
+        check((ri.getRGB(ri.getWidth() - 3, ri.getHeight() / 2) >>> 24) == 0 && (ri.getRGB(20, ri.getHeight() / 2) >>> 24) != 0,
+            "right to left: the pill at the window's left, its right edge clear");
+        check(rc.texts == 4 && rc.mirroredTexts == 0, "right to left: no text drawn backwards (" + rc.mirroredTexts + " of " + rc.texts + ")");
+        HudView hv = view(big);
+        hv.setHighContrast(true);
+        Canvas hc = new Canvas(null);
+        hv.hostDraw(hc);
+        check(hc.texts == 8, "high contrast: each field's text outlined, then filled (" + hc.texts + " texts drawn)");
         Canvas count = new Canvas(null);
         HudModel off = new HudModel();
         view(off).hostDraw(count);
@@ -206,6 +251,9 @@ public final class HudTest {
                 HudModel m = new HudModel();
                 m.mode(mode);
                 HudView v = view(m);
+                // (-Dstr.mode=ar-XB -Dhct=true: Arabic digits, the strip mirrored, outlined text)
+                if (Str.rtl()) { m.words(HudModel.Words.of("%1$s FPS", "%1$s°C", "%1$s%%", "HH:mm", "h:mm a", '\u0660', '-')); v.setRtl(true); }
+                v.setHighContrast(Boolean.getBoolean("hct"));
                 for (int s = 0; s < 3600; s++) {
                     // as Hud's tick: the values as they come, format, a redraw only on a change
                     long now = s * 1000L;

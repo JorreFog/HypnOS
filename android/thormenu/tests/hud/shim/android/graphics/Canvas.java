@@ -35,7 +35,11 @@ public class Canvas {
         RoundRectangle2D.Float s = new RoundRectangle2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, 2 * rx, 2 * ry);
         if (p.style == Paint.Style.STROKE) g.draw(s); else g.fill(s);
     }
+    /** texts drawn under a mirroring transform (backwards: never, in a right-to-left strip either) */
+    public int mirroredTexts, texts;
     public void drawText(char[] s, int start, int count, float x, float y, Paint p) {
+        texts++;
+        if (sx < 0) mirroredTexts++;
         if (!paint(p)) return;
         g.setFont(p.font());
         if (p.style != Paint.Style.STROKE) { g.drawString(new String(s, start, count), x, y); return; }
