@@ -12,17 +12,18 @@ package org.hypnos.launcher;
  *
  * A page is a list of rows (rows(), row(i)); the list is rebuilt when the page or what the Host reported changes
  * (version goes up), never while drawing.
+ *
+ * Words: every one comes from res/values/strings_firstrun.xml through Host.word (the activity's getString; the checks'
+ * stand-in reads the same XML), so the pages speak the person's language; names inside a sentence (a card's) are
+ * isolated so a Latin name keeps its direction in Arabic. relabel() makes them again after a language change.
  */
 public final class FirstRun {
     public static final int LANGUAGE = 0, WIFI = 1, TIMEZONE = 2, STORAGE = 3, DONE = 4, PAGES = 5;
-    public static final String[] TITLES = { "Language", "Wi-Fi", "Time zone", "Games storage", "You're set" };
-    private static final String[] BODY = {
-        "Choose the language for menus and apps.",
-        "Connect to download emulators and keep the clock right. You can do it later from the Thor menu.",
-        "Pick where you are, so the clock and your play times are right.",
-        "",
-        "HypnOS is ready. Press the Thor button under the bottom screen at any time for the menu.",
-    };
+    /** each page's title and words (strings_firstrun.xml; the storage page's words depend on the card: storageBody) */
+    private static final int[] TITLES = { R.string.firstrun_title_language, R.string.firstrun_title_wifi, R.string.firstrun_title_timezone,
+        R.string.firstrun_title_storage, R.string.firstrun_title_done };
+    private static final int[] BODY = { R.string.firstrun_body_language, R.string.firstrun_body_wifi, R.string.firstrun_body_timezone, 0,
+        R.string.firstrun_body_done };
 
     /** a row's kind: what the view draws at its right and what A does */
     public static final int PICK = 0, TOGGLE = 1, ACTION = 2, DANGER = 3, INFO = 4;
@@ -53,6 +54,8 @@ public final class FirstRun {
         void finish();
         /** a page came to the front (what to poll) */
         void page(int page);
+        /** a word of the pages (an R.string of strings_firstrun.xml or strings.xml), its placeholders filled */
+        String word(int id, Object... args);
     }
 
     public static final class Row {
@@ -115,8 +118,16 @@ public final class FirstRun {
     // ---- what is shown --------------------------------------------------------------------------------------------
     public int page() { return page; }
     public boolean finished() { return finished; }
-    public String title() { return TITLES[page]; }
-    public String body() { return page == STORAGE ? storageBody() : BODY[page]; }
+    public String title() { return host.word(TITLES[page]); }
+    public String body() {
+        return page == STORAGE ? storageBody() : page == DONE ? host.word(BODY[page], host.word(R.string.product_name)) : host.word(BODY[page]);
+    }
+
+    /** a new language: the rows' words made again (the pages' own words are asked for each time) */
+    public void relabel() { build(); }
+
+    /** a name inside a sentence: between Unicode's first-strong isolate and its pop (as Lang.isolate) */
+    private static String iso(String s) { return s == null || s.isEmpty() ? "" : "\u2068" + s + "\u2069"; }
     public int rows() { return count; }
     public Row row(int i) { return rows[i]; }
     public int focus() { return count == 0 ? -1 : Math.min(focus[page], count - 1); }
@@ -134,16 +145,16 @@ public final class FirstRun {
     public boolean asking() { return confirmErase; }
 
     /** the word on the skip button: every page has it */
-    public String skipLabel() { return page == DONE ? "Finish" : done() ? "Next" : "Skip"; }
+    public String skipLabel() { return host.word(page == DONE ? R.string.firstrun_finish : done() ? R.string.firstrun_next : R.string.firstrun_skip); }
 
     private String storageBody() {
         switch (card) {
-            case CARD_READY: return "Games are read from " + gamesPath + ". Copy each system's games into its folder there.";
-            case CARD_PLAIN: return "A card is in. Make the games folder on it, or keep games on the internal storage.";
-            case CARD_UNREADABLE: return "The card can't be read. Erasing it makes it usable here and on a PC.";
-            case CARD_FORMATTING: return "Formatting the card. This takes up to a minute.";
-            case CARD_CHECKING: return "Looking at the card.";
-            default: return "No card found. Games go in the internal storage's roms folder; a card put in later is found by itself.";
+            case CARD_READY: return host.word(R.string.firstrun_body_card_ready, iso(gamesPath));
+            case CARD_PLAIN: return host.word(R.string.firstrun_body_card_plain);
+            case CARD_UNREADABLE: return host.word(R.string.firstrun_body_card_unreadable);
+            case CARD_FORMATTING: return host.word(R.string.firstrun_body_card_formatting);
+            case CARD_CHECKING: return host.word(R.string.firstrun_body_card_checking);
+            default: return host.word(R.string.firstrun_body_card_none);
         }
     }
 
@@ -333,7 +344,7 @@ public final class FirstRun {
 
     private String netSecurityOf(String s) {
         for (int i = 0; i < netSsid.length; i++) if (netSsid[i].equals(s)) return netSecurity[i];
-        return "psk";
+        return "psk";	// (not shown: a security kind)
     }
 
     // ---- the rows -----------------------------------------------------------------------------------------------------
@@ -364,7 +375,7 @@ public final class FirstRun {
         int first = 0;
         switch (page) {
             case LANGUAGE:
-                if (localeTags.length == 0) add(ACTION, ID_LOCALE_SETTINGS, "Language settings", "Open", null);
+                if (localeTags.length == 0) add(ACTION, ID_LOCALE_SETTINGS, host.word(R.string.firstrun_language_settings), host.word(R.string.action_open), null);
                 for (int i = 0; i < localeTags.length; i++) {
                     Row r = add(PICK, ID_LOCALE, localeNames[i], "", localeTags[i]);
                     r.checked = sameLanguage(localeTags[i], locale);
@@ -372,7 +383,7 @@ public final class FirstRun {
                 }
                 break;
             case WIFI: {
-                Row w = add(TOGGLE, ID_WIFI, "Wi-Fi", wifiOn ? "On" : "Off", null);
+                Row w = add(TOGGLE, ID_WIFI, host.word(R.string.firstrun_wifi), host.word(wifiOn ? R.string.state_on : R.string.state_off), null);
                 w.checked = wifiOn;
                 w.enabled = wifiKnown;
                 if (wifiOn) {
@@ -380,7 +391,7 @@ public final class FirstRun {
                     boolean scanned = false;
                     for (String n : netSsid) scanned |= n.equals(ssid);
                     if (!ssid.isEmpty() && !scanned) {
-                        Row r = add(PICK, ID_NET, ssid, "Connected", ssid);
+                        Row r = add(PICK, ID_NET, ssid, host.word(R.string.firstrun_connected), ssid);
                         r.checked = true;
                     }
                     for (int pass = 0; pass < 2; pass++) {
@@ -389,22 +400,22 @@ public final class FirstRun {
                             if (joined != (pass == 0)) continue;
                             boolean busy = !joined && netSsid[i].equals(connecting);
                             boolean bad = !joined && !busy && netSsid[i].equals(failed);
-                            Row r = add(PICK, ID_NET, netSsid[i], joined ? "Connected" : busy ? "Connecting" : bad ? "Couldn't connect"
-                                : "open".equals(netSecurity[i]) ? "Open" : "Password", netSsid[i]);
+                            Row r = add(PICK, ID_NET, netSsid[i], host.word(joined ? R.string.firstrun_connected : busy ? R.string.firstrun_connecting
+                                : bad ? R.string.firstrun_couldnt_connect : "open".equals(netSecurity[i]) ? R.string.firstrun_open_network : R.string.firstrun_password), netSsid[i]);
                             r.checked = joined;
                             r.busy = busy;
                             r.failed = bad;
                             r.level = netLevel[i];
                         }
                     }
-                    add(ACTION, ID_PANEL, "Other network", "Open", null);
+                    add(ACTION, ID_PANEL, host.word(R.string.firstrun_other_network), host.word(R.string.action_open), null);
                     first = 1;
                 }
                 break;
             }
             case TIMEZONE: {
-                if (zoneIds.length == 0) { add(ACTION, ID_DATE_SETTINGS, "Date and time settings", "Open", null); break; }
-                Row a = add(TOGGLE, ID_AUTOTIME, "Set the time from the network", autoTime ? "On" : "Off", null);
+                if (zoneIds.length == 0) { add(ACTION, ID_DATE_SETTINGS, host.word(R.string.firstrun_date_settings), host.word(R.string.action_open), null); break; }
+                Row a = add(TOGGLE, ID_AUTOTIME, host.word(R.string.firstrun_auto_time), host.word(autoTime ? R.string.state_on : R.string.state_off), null);
                 a.checked = autoTime;
                 a.enabled = autoTimeKnown;
                 for (int i = 0; i < zoneIds.length; i++) {
@@ -419,39 +430,39 @@ public final class FirstRun {
                     case CARD_READY: {
                         Row c = add(INFO, ID_INFO, cardName, cardSize, null);
                         c.checked = true;
-                        add(ACTION, ID_NEXT, "Continue", "", null);
+                        add(ACTION, ID_NEXT, host.word(R.string.firstrun_continue), "", null);
                         first = 1;
                         break;
                     }
                     case CARD_PLAIN:
-                        add(ACTION, ID_USE_CARD, "Use " + cardName + " for games", cardSize, null);
-                        add(ACTION, ID_INTERNAL, "Keep games on the internal storage", "", null);
+                        add(ACTION, ID_USE_CARD, host.word(R.string.firstrun_use_card, iso(cardName)), cardSize, null);
+                        add(ACTION, ID_INTERNAL, host.word(R.string.firstrun_keep_internal), "", null);
                         break;
                     case CARD_UNREADABLE: {
-                        Row f = add(DANGER, ID_FORMAT, confirmErase ? "Press A again to erase it" : "Erase and format " + cardName,
-                            confirmErase ? "Everything on it is lost" : cardSize, null);
+                        Row f = add(DANGER, ID_FORMAT, confirmErase ? host.word(R.string.firstrun_erase_again) : host.word(R.string.firstrun_erase, iso(cardName)),
+                            confirmErase ? host.word(R.string.firstrun_erase_warning) : cardSize, null);
                         f.enabled = canFormat;
-                        if (!canFormat) f.value = "In Settings > Storage";
-                        add(ACTION, ID_INTERNAL, "Keep games on the internal storage", "", null);
+                        if (!canFormat) f.value = host.word(R.string.firstrun_erase_elsewhere);
+                        add(ACTION, ID_INTERNAL, host.word(R.string.firstrun_keep_internal), "", null);
                         // (the safe row has the focus: erasing is never one press away)
                         first = 1;
                         break;
                     }
                     case CARD_FORMATTING: case CARD_CHECKING: {
-                        Row b = add(INFO, ID_INFO, card == CARD_FORMATTING ? "Formatting " + cardName : "Checking the card", "", null);
+                        Row b = add(INFO, ID_INFO, card == CARD_FORMATTING ? host.word(R.string.firstrun_formatting, iso(cardName)) : host.word(R.string.firstrun_checking), "", null);
                         b.busy = true;
-                        add(ACTION, ID_INTERNAL, "Continue without waiting", "", null);
+                        add(ACTION, ID_INTERNAL, host.word(R.string.firstrun_continue_waiting), "", null);
                         first = 1;
                         break;
                     }
                     default:
-                        add(ACTION, ID_INTERNAL, "Continue without a card", "", null);
+                        add(ACTION, ID_INTERNAL, host.word(R.string.firstrun_continue_no_card), "", null);
                         break;
                 }
                 break;
             default:
-                if (guide) add(ACTION, ID_GUIDE, "Show the button guide", "", null);
-                add(ACTION, ID_START, "Start playing", "", null);
+                if (guide) add(ACTION, ID_GUIDE, host.word(R.string.firstrun_guide), "", null);
+                add(ACTION, ID_START, host.word(R.string.firstrun_start), "", null);
                 first = count - 1;	// (the focus on Start playing: A ends the first run, the guide is one step up)
                 break;
         }
@@ -491,12 +502,17 @@ public final class FirstRun {
 
     private static String first(String tags) { int c = tags.indexOf(','); return c < 0 ? tags : tags.substring(0, c); }
 
-    /** a time zone's row: its city and its offset now, "Berlin  ·  GMT+1"; the id's last part with spaces */
-    public static String zoneLabel(String id, int offsetMinutes) {
+    /**
+     * a time zone's row: its city and its offset now, "Berlin  ·  GMT+1"; the id's last part with spaces. gmt: the
+     * offset's words with %1$s for "+1" (firstrun_gmt), the digits the locale's
+     */
+    public static String zoneLabel(String id, int offsetMinutes, String gmt) {
         String city = id.substring(id.lastIndexOf('/') + 1).replace('_', ' ');
         int a = Math.abs(offsetMinutes);
-        String off = "GMT" + (offsetMinutes < 0 ? "-" : "+") + a / 60 + (a % 60 != 0 ? ":" + (a % 60 < 10 ? "0" : "") + a % 60 : "");
-        return city + "  ·  " + off;
+        java.text.NumberFormat n = java.text.NumberFormat.getIntegerInstance(), mm = java.text.NumberFormat.getIntegerInstance();
+        mm.setMinimumIntegerDigits(2);
+        String off = (offsetMinutes < 0 ? "-" : "+") + n.format(a / 60) + (a % 60 != 0 ? ":" + mm.format(a % 60) : "");
+        return city + "  ·  " + String.format(gmt, off);
     }
 
     /** whether a time zone id belongs in the list: a place ("Europe/Berlin"), not an alias or a bare offset */
@@ -509,11 +525,12 @@ public final class FirstRun {
             || area.equals("Pacific");
     }
 
-    /** a size for people: "128 GB", "512 MB" (decimal, as cards are sold) */
-    public static String size(long bytes) {
+    /** a size for people: "128 GB", "512 MB" (decimal, as cards are sold); gb and mb: their words (firstrun_size_gb, _mb) */
+    public static String size(long bytes, String gb, String mb) {
         if (bytes <= 0) return "";
-        if (bytes >= 1_000_000_000L) return Math.round(bytes / 1e9) + " GB";
-        return Math.max(1, Math.round(bytes / 1e6)) + " MB";
+        java.text.NumberFormat n = java.text.NumberFormat.getIntegerInstance();
+        if (bytes >= 1_000_000_000L) return String.format(gb, n.format(Math.round(bytes / 1e9)));
+        return String.format(mb, n.format(Math.max(1, Math.round(bytes / 1e6))));
     }
 
     /**

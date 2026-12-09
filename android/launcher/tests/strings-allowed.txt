@@ -6,6 +6,7 @@ android.widget.Button
 android.widget.TextView
 android.widget.ImageView
 android.widget.CheckBox
+android.widget.RadioButton
 android.widget.Switch
 android.widget.SeekBar
 android.widget.ProgressBar

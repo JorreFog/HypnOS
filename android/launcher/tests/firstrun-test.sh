@@ -21,7 +21,11 @@ out=$(mktemp -d "${TMPDIR:-/tmp}/hypnos-firstrun-test.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 trap 'exit 130' INT TERM
 mkdir -p "$out/model" "$out/view"
-javac --release 17 -Xlint:all -Werror -d "$out/model" "$src/FirstRun.java" "$here/java/FirstRunTest.java"
+# (FirstRun's words, Host.word: R.java made from src/main/res as aapt2 would and the stand-in Resources reading the same XML)
+res=$here/preview/shim/android/content/res
+javac --release 17 -nowarn -d "$out/model" "$res/HostXml.java" "$res/Resources.java" "$res/Configuration.java" "$here/preview/shim/android/os/LocaleList.java"
+java -cp "$out/model" android.content.res.HostXml "$here/../src/main/res" "$out/gen" "$out/model"
+javac --release 17 -Xlint:all -Werror -cp "$out/model" -d "$out/model" "$out/gen/org/hypnos/launcher/R.java" "$src/FirstRun.java" "$here/java/FirstRunTest.java"
 java -cp "$out/model" org.hypnos.launcher.FirstRunTest
 # (the stand-ins and FirstRunPreview only: nothing of tests/preview's own previews, so the two change apart)
 javac --release 17 -nowarn -d "$out/view" "$here/preview/shim/android/content/res/HostXml.java"

@@ -72,6 +72,7 @@ public final class FirstRunPreview {
         @Override public void guide() { calls.add("guide"); }
         @Override public void finish() { calls.add("finish"); }
         @Override public void page(int page) { }
+        @Override public String word(int id, Object... args) { return android.content.res.Resources.HOST.getString(id, args); }
         void nets() {
             m.networks(new String[] { "Bananenrepublik", "Canopy 5G", "Cafe Mango (guests)", "Peel-Net", "Starfruit", "printer-setup" },
                 new String[] { "sae", "psk", "open", "psk", "psk", "open" }, new int[] { 4, 4, 3, 2, 2, 1 });
@@ -105,7 +106,7 @@ public final class FirstRunPreview {
                 return a != b ? Integer.compare(a, b) : x.substring(x.lastIndexOf('/') + 1).compareTo(y.substring(y.lastIndexOf('/') + 1));
             });
             String[] z = ids.toArray(new String[0]), zl = new String[z.length];
-            for (int i = 0; i < z.length; i++) zl[i] = FirstRun.zoneLabel(z[i], java.util.TimeZone.getTimeZone(z[i]).getOffset(now) / 60000);
+            for (int i = 0; i < z.length; i++) zl[i] = FirstRun.zoneLabel(z[i], java.util.TimeZone.getTimeZone(z[i]).getOffset(now) / 60000, "GMT%1$s");
             m.zones(z, zl, "Europe/Berlin");
             m.autoTime(true);
             m.wifi(false, "");
