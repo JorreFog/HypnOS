@@ -45,10 +45,15 @@ src=$here/../src/main/java/org/hypnos/launcher
 out=$(mktemp -d "${TMPDIR:-/tmp}/hypnos-launcher-preview.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 trap 'exit 130' INT TERM
-javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') \
+# (the words: R.java made from src/main/res as aapt2 would, and the stand-in Resources reading the same XML: HostXml)
+javac --release 17 -nowarn -d "$out" "$here/preview/shim/android/content/res/HostXml.java"
+java -cp "$out" android.content.res.HostXml "$here/../src/main/res" "$out/gen" "$out"
+javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') "$out/gen/org/hypnos/launcher/R.java" \
 	"$src/TopView.java" "$src/BottomView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
 	"$src/Shapes.java" "$src/Entrance.java" "$src/Systems.java" "$src/GestureView.java" "$src/EdgeGesture.java" "$src/Tray.java" \
-	"$src/Nodes.java" "$src/Covers.java"
+	"$src/Nodes.java" "$src/Covers.java" "$src/Lang.java"
+# the words' host support on its own: the real XML, the locale switch, en-XA and ar-XB, plurals (StringsTest)
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.StringsTest
 # the accessibility helper (Nodes) on its own, with a made-up view
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.NodesTest
 # the top screen's node tree in each of its states (TopA11y: docs/gaming-lineage/launcher.md, Accessibility)
@@ -70,6 +75,16 @@ java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview chec
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview contrast
 roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
 [ -f "$roboto/Roboto-Regular.ttf" ] || roboto=
+# the top screen's languages (TopLang): en-XA and ar-XB at font scales 1 and 1.3 in both palettes (nothing over, off
+# or cut, no English left), right to left equal to left to right reflected within 1 px (nodes too), the pad's sides
+# in right to left, high contrast text pure black or white with an outline at 7:1 or more
+# (PREVIEW_LANG=<dir>: lang-en-XA.png, lang-ar-XB.png, lang-hc.png and the game page in each)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopLang checks
+if [ -n "${PREVIEW_LANG:-}" ]; then
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopLang render "$PREVIEW_LANG"
+fi
 # the bottom screen at the edges of what it is given (Robust): font scale 0.85 to 2.0, long names, no apps and 300,
 # 2000 games, nothing found, nothing running, the clock and the battery: no words over words, off the screen or cut
 # mid-character (with PREVIEW_ROBUST=<dir>: every state as a PNG there)
@@ -98,10 +113,12 @@ if [ -n "${PREVIEW_FILM:-}" ]; then
 		-Dfilm.script="${PREVIEW_FILM_SCRIPT:-}" -Dfilm.palette="${PREVIEW_FILM_PALETTE:-}" -cp "$out" org.hypnos.launcher.Preview film "$PREVIEW_FILM" "${PREVIEW_MEDIA:-}"
 fi
 # PREVIEW_FILM_TOP=<dir>: the top screen alone (1920x1080, 60 fps, frame-NNNN.png, cues.csv, state.csv), driven by
-# PREVIEW_FILM_TOP_SCRIPT (TopFilm: nav, letters, page, misc, empty, blue, strip); PREVIEW_MEDIA's covers if set
+# PREVIEW_FILM_TOP_SCRIPT (TopFilm: nav, letters, page, misc, empty, blue, strip); PREVIEW_MEDIA's covers if set;
+# PREVIEW_FILM_TOP_LANG (en-XA, ar-XB, ...) and PREVIEW_FILM_TOP_HC=1 (high contrast text)
 if [ -n "${PREVIEW_FILM_TOP:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" \
+		-Dfilm.lang="${PREVIEW_FILM_TOP_LANG:-}" -Dfilm.hc="${PREVIEW_FILM_TOP_HC:-}" \
 		-cp "$out" org.hypnos.launcher.TopFilm "$PREVIEW_FILM_TOP" "${PREVIEW_MEDIA:-}" "${PREVIEW_FILM_TOP_SCRIPT:-nav}"
 fi
 # PREVIEW_STRESS=<dir>: the top screen under stress, one PNG per case (font scales, long names, data, covers, status)

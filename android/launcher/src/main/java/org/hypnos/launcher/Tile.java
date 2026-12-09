@@ -12,6 +12,8 @@ public final class Tile {
     public String meta;
     /** box art, an app's icon or a task's thumbnail; null: a tonal plate with the title */
     public Bitmap image;
+    /** the game page's cover, decoded for the page while it is open (TopView.setPageCover); null: image, drawn larger */
+    Bitmap pageImage;
     /** 0, 1, 2: which tonal container a plate without art takes (primary, secondary, tertiary) */
     public int tone;
     /** what pressing it does: a Library.Game, an Apps entry, a Switcher task id... (the activity knows) */
@@ -33,7 +35,7 @@ public final class Tile {
     /** a game among the bottom screen's search results (a cover in the grid; A starts it on the top screen) */
     public boolean game;
     /** the hero's second line, for a name too long for one; the system's short code, accent and glyph, from the subtitle (Systems; kind -1 until asked for) */
-    String hero2, code;
+    String hero2, hero3, code;
     int accent, kind = -1;
     /**
      * where it was in its list before the list last changed (a search narrowing the apps, a task closed), -1: it

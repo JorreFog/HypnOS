@@ -39,6 +39,7 @@ final class Status {
             f.addAction(Intent.ACTION_TIME_CHANGED);
             f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
             f.addAction(Intent.ACTION_BATTERY_CHANGED);
+            f.addAction(Intent.ACTION_LOCALE_CHANGED);	// (another language: the dates in its words)
             Intent sticky = app.registerReceiver(receiver, f);
             read(app, sticky);
             ConnectivityManager cm = app.getSystemService(ConnectivityManager.class);
@@ -73,8 +74,11 @@ final class Status {
     private static boolean read(Context c, Intent battery) {
         Date now = new Date();
         String t = DateFormat.getTimeFormat(c).format(now);
-        String d = DateFormat.format("EEEE, MMMM d", now).toString();
-        String dy = DateFormat.format(DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEMMMd"), now).toString();
+        // (the dates in the locale's order and words: its best pattern for these fields, never a fixed one; the time in
+        // the 12 or 24 hour clock the person chose, DateFormat.getTimeFormat)
+        java.util.Locale l = Lang.locale(c);
+        String d = DateFormat.format(DateFormat.getBestDateTimePattern(l, "EEEEMMMMd"), now).toString();
+        String dy = DateFormat.format(DateFormat.getBestDateTimePattern(l, "EEEMMMd"), now).toString();
         boolean ch = !t.equals(time) || !d.equals(date) || !dy.equals(day);
         time = t; date = d; day = dy;
         if (battery != null && Intent.ACTION_BATTERY_CHANGED.equals(battery.getAction())) {

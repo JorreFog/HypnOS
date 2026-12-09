@@ -25,7 +25,7 @@ import java.util.concurrent.Executors;
  * and handed to the screens on the main thread. Started once by the Application, before any activity.
  */
 public final class Core {
-    static final String TAG = "hypnos";
+    static final String TAG = "hypnos";	// (not shown: the log's tag)
 
     static Context app;
     static final Handler ui = new Handler(Looper.getMainLooper());
@@ -161,11 +161,12 @@ public final class Core {
     static String setting(String key) { return settings.getProperty(key, "").trim(); }
 
     /** the games folder really used, for people: "SD card/roms" or "Internal storage/roms" (the empty panel says it) */
-    static String romsLabel() {
+    static String romsLabel(Context c) {
         File r = roms;
         if (r == null) return "";
         String p = r.getPath();
-        return (p.startsWith("/storage/emulated") || p.startsWith("/sdcard") || p.startsWith("/data") ? "Internal storage" : "SD card") + "/" + r.getName();
+        boolean internal = p.startsWith("/storage/emulated") || p.startsWith("/sdcard") || p.startsWith("/data");
+        return c.getString(internal ? R.string.top_storage_internal : R.string.top_storage_card) + "/" + r.getName();
     }
 
     /** the second built-in display (the Thor's bottom screen), or null */

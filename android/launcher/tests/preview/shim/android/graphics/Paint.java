@@ -15,6 +15,7 @@ public class Paint {
     public Paint() { }
     public Paint(int flags) { }
     public void setColor(int c) { color = c; }
+    public int getColor() { return color; }
     public void setAlpha(int a) { color = (a << 24) | (color & 0xffffff); }
     public void setStyle(Style s) { style = s; }
     public void setStrokeWidth(float w) { strokeWidth = w; }
@@ -31,8 +32,7 @@ public class Paint {
     public static long hostMeasured;
     public float measureText(String s) {
         hostMeasured++;
-        if (!realMetrics) return s.length() * size * 0.5f;
-        return (float) font().getStringBounds(s, FRC).getWidth();
+        return width(s, 0, s.length());
     }
     public float measureText(String s, int start, int end) {
         hostMeasured++;
@@ -40,7 +40,15 @@ public class Paint {
     }
     private float width(String s, int start, int end) {
         if (!realMetrics) return (end - start) * size * 0.5f;
-        return (float) font().getStringBounds(s, start, end, FRC).getWidth();
+        // (the bidi isolates FSI, LRI, RLI, PDI are as wide as nothing, as on Android; Java2D measures them as boxes)
+        float w = 0;
+        for (int i = start; i < end; ) {
+            int j = i;
+            while (j < end && !(s.charAt(j) >= '\u2066' && s.charAt(j) <= '\u2069')) j++;
+            if (j > i) w += (float) font().getStringBounds(s, i, j, FRC).getWidth();
+            i = j + 1;
+        }
+        return w;
     }
     public int breakText(String s, boolean forwards, float max, float[] measured) {
         hostMeasured++;

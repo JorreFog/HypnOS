@@ -30,8 +30,10 @@ import java.util.Set;
  */
 final class GamePage {
     /** the profile's values, in rising order, as the Thor menu names them ("default": no key, the owner's setting) */
-    static final String[] PERF = { "default", "powersave", "balanced", "performance", "superdrastic" };
-    static final String[] PERF_NAMES = { "Default", "Power saving", "Balanced", "High", "Max" };
+    static final String[] PERF = { "default", "powersave", "balanced", "performance", "superdrastic" };	// (not shown: hypnos-hwd's values; the names shown are PERF_NAMES)
+    /** the values' names, in the person's language (res/values: top_perf_*) */
+    static final int[] PERF_NAMES = { R.string.top_perf_default, R.string.top_perf_powersave, R.string.top_perf_balanced,
+            R.string.top_perf_high, R.string.top_perf_max };
 
     /** each emulator package's profile value as hwd last said (main thread); absent: not asked yet */
     private static final Map<String, String> perf = new HashMap<>();
@@ -46,15 +48,15 @@ final class GamePage {
 
     static TopView.Page facts(Context c, TopView v, Library.Game g) {
         TopView.Page p = new TopView.Page();
-        p.last = g.last > 0 ? "Last played " + DateUtils.getRelativeTimeSpanString(g.last * 1000, System.currentTimeMillis(),
-                DateUtils.DAY_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE) : "Never played";
+        p.last = g.last > 0 ? c.getString(R.string.top_last_played, DateUtils.getRelativeTimeSpanString(g.last * 1000, System.currentTimeMillis(),
+                DateUtils.DAY_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)) : c.getString(R.string.top_never_played);
         // the emulator: only when there is a choice among installed ones
         List<String[]> ways = installed(c, g);
         if (ways.size() > 1) p.emulator = label(c, ways.get(index(ways, chosen(c, g)))[1]);
         String pkg = pkgOf(c, g);
         if (pkg != null && !noHwd) {
             String now = perf.get(pkg);
-            p.perf = name(now == null ? "default" : now);
+            p.perf = name(c, now == null ? "default" : now);	// (not shown: hypnos-hwd's value)
             if (now == null) ask(c, v, g, pkg);
         }
         return p;
@@ -66,16 +68,16 @@ final class GamePage {
         return t != null && t.payload instanceof Library.Game && key((Library.Game) t.payload).equals(key(g));
     }
 
-    private static String name(String value) {
-        for (int i = 0; i < PERF.length; i++) if (PERF[i].equals(value)) return PERF_NAMES[i];
-        return PERF_NAMES[0];
+    private static String name(Context c, String value) {
+        for (int i = 0; i < PERF.length; i++) if (PERF[i].equals(value)) return c.getString(PERF_NAMES[i]);
+        return c.getString(PERF_NAMES[0]);
     }
 
     /** the profile's value from hwd, on a thread; the page told again if it still shows this game */
     private static void ask(Context c, TopView v, Library.Game g, String pkg) {
         new Thread(() -> {
             String r = Hwd.request("PROFILE GET " + pkg);
-            String value = "default";
+            String value = "default";	// (not shown: hypnos-hwd's value)
             if (r != null) for (String w : r.split("\\s+")) if (w.startsWith("perf=")) value = w.substring(5);
             final String got = value;
             final boolean none = r == null;

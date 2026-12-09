@@ -1,6 +1,7 @@
 package org.hypnos.launcher;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -65,6 +66,11 @@ public class TopView extends View {
          * setPage), PILL_HIDE hides the game (the listener stores it and gives the rows again without it)
          */
         default void pageAction(Tile t, int pill) { }
+        /**
+         * The game page opened on t: its cover is drawn w x h px (larger than a card): the listener decodes it for that
+         * size and gives it with setPageCover, or not (the card's picture is drawn instead, scaled up)
+         */
+        default void pageCover(Tile t, int w, int h) { }
     }
 
     /** the game page's pills, in their order; Play and Favourite are the view's own */
@@ -81,18 +87,23 @@ public class TopView extends View {
 
     /** a tab: its name and its tiles. big: a tab of games from several systems (each tile says which) */
     public static final class Row {
+        /** what the tab is, whatever the language (Systems.RECENTS, a system's name): its focus is kept by it */
+        public final String id;
+        /** what the tab is called, in the person's language (res/values) */
         public final String title;
         public final boolean big;
         public final List<Tile> tiles;
-        final int kind, accent;	// (its glyph and accent, from its name: Systems)
+        final int kind, accent;	// (its glyph and accent, from its id: Systems)
         boolean apps;	// (the dock's tab: round icons)
         float labelW = -1, aspect;
         String label;	// (the title cut to TAB_LABEL dp: a long system name never takes the whole strip)	// (the title's width, measured once; the covers' proportion, 0 until one has come)
-        public Row(String title, boolean big, List<Tile> tiles) {
-            this.title = title; this.big = big; this.tiles = tiles;
-            kind = Systems.kind(title);
-            accent = Systems.accent(title);
+        public Row(String id, String title, boolean big, List<Tile> tiles) {
+            this.id = id; this.title = title; this.big = big; this.tiles = tiles;
+            kind = Systems.kind(id);
+            accent = Systems.accent(id);
         }
+        /** a tab whose name is its id (a system's, from systems.conf) */
+        public Row(String title, boolean big, List<Tile> tiles) { this(title, title, big, tiles); }
     }
 
     private final Draw d;
@@ -202,7 +213,8 @@ public class TopView extends View {
     private final Spring sheetIn = new Spring(0, Tokens.EFFECTS_DEFAULT), sheetSlide = new Spring(0, Tokens.SPATIAL_DEFAULT).precision(0.0005f),
             sheetSelY = new Spring(0, Tokens.SPATIAL_FAST).precision(0.003f);
     private final String[] sheetRows = new String[8];
-    private String[] options = new String[0];
+    private String[] options = new String[0], optionName = new String[0];
+    private int[] optionSwitch = new int[0];
     // the game page (X on a game): the details sheet grown to the whole screen. Its cover flies from the tile to its
     // place and back on a spatial spring (pageIn, which may overshoot a little; it runs from 0 to PAGE_SPAN, so the
     // spring settles on the cover's pixels rather than snapping at a hundredth of the way), the panel fades in
@@ -244,6 +256,96 @@ public class TopView extends View {
     private boolean charging;
     private String pct = "";	// (made when the status changes, not per frame)
 
+    /**
+     * The words the top screen says, in the person's language (res/values: strings.xml, strings_top.xml): resolved
+     * when the view is made and again on a configuration change (a language picked), never while drawing. The
+     * button names are the hardware's (translatable="false").
+     */
+    static final class Words {
+        final String a, b, x, y, l1, r1, l2, r2, select_, start;
+        final String play, resume, open, back, select, setUp, favourite, unfavourite, favState, details, detailsTitle, options,
+                system, letter, page, apps, rescan, pinned, badgeApp, tabs, performance, emulator, hide, emptyTitle, emptyBody,
+                emptySpoken, sep, updown, rowGames, rowDock, noWifi, charging;
+        Words(Context c) {
+            a = c.getString(R.string.button_a); b = c.getString(R.string.button_b); x = c.getString(R.string.button_x);
+            y = c.getString(R.string.button_y); l1 = c.getString(R.string.button_l1); r1 = c.getString(R.string.button_r1);
+            l2 = c.getString(R.string.button_l2); r2 = c.getString(R.string.button_r2);
+            select_ = c.getString(R.string.button_select); start = c.getString(R.string.button_start);
+            play = c.getString(R.string.action_play); resume = c.getString(R.string.action_resume); open = c.getString(R.string.action_open);
+            back = c.getString(R.string.action_back); select = c.getString(R.string.action_select); page = c.getString(R.string.action_page);
+            apps = c.getString(R.string.apps);
+            setUp = c.getString(R.string.top_action_setup); favourite = c.getString(R.string.top_favourite);
+            unfavourite = c.getString(R.string.top_unfavourite); favState = c.getString(R.string.top_state_favourite);
+            details = c.getString(R.string.top_hint_details); detailsTitle = c.getString(R.string.top_details);
+            options = c.getString(R.string.top_options); system = c.getString(R.string.top_hint_system);
+            letter = c.getString(R.string.top_hint_letter); rescan = c.getString(R.string.top_rescan);
+            pinned = c.getString(R.string.top_pinned); badgeApp = c.getString(R.string.top_badge_app); tabs = c.getString(R.string.top_tabs);
+            performance = c.getString(R.string.top_performance); emulator = c.getString(R.string.top_emulator); hide = c.getString(R.string.top_hide);
+            emptyTitle = c.getString(R.string.top_empty_title); emptyBody = c.getString(R.string.top_empty_body);
+            emptySpoken = c.getString(R.string.top_empty_spoken, emptyTitle, emptyBody);
+            sep = c.getString(R.string.top_list_separator); updown = c.getString(R.string.top_hint_updown);
+            rowGames = c.getString(R.string.top_row_games); rowDock = c.getString(R.string.top_row_dock);
+            noWifi = c.getString(R.string.top_status_no_wifi); charging = c.getString(R.string.top_status_charging);
+        }
+    }
+    private Words w;
+    /** right to left (Arabic, Hebrew, ar-XB, or the developer option): the screen is drawn mirrored, text and pictures not */
+    private boolean rtl;
+
+    /** the words and the direction again (made, or the language or the direction changed) */
+    private void words() {
+        w = new Words(getContext());
+        rtl = Lang.rtl(getContext());
+        d.mirrored = dc.mirrored = false;
+        d.highContrast = dc.highContrast = Lang.highTextContrast(getContext());
+    }
+
+    /**
+     * the system's "High contrast text" read again (Home's onResume: it is a setting, not a configuration change):
+     * every word then pure black or white in an outline of the other (Draw.highContrast)
+     */
+    public void contrastCheck() {
+        boolean on = Lang.highTextContrast(getContext());
+        if (on == d.highContrast) return;
+        d.highContrast = dc.highContrast = on;
+        invalidate();
+    }
+
+    /**
+     * The language or the direction changed (HomeActivity handles locale and layoutDirection itself, so the view
+     * stays): the words are resolved again and everything made from them is made again; the activity gives the
+     * tabs again with their new names (setData) and the options (setOptions).
+     */
+    @Override
+    protected void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        Words before = w;
+        boolean wasRtl = rtl;
+        words();
+        if (before != null && sameWords(before, w) && wasRtl == rtl) return;
+        setFolder(folderRaw);
+        emptyFor = -1;
+        pct = battery >= 0 ? Lang.percent(getContext(), battery) : "";
+        actionNow = actionWas = null;
+        for (Row r : rows) {
+            r.label = dc.cut(r.title, TAB_LABEL * dc.dp);
+            r.labelW = dc.width(r.label, Tokens.LABEL_LARGE, dc.medium);
+        }
+        focusChanged(false);
+        if (page) pageRows();
+        stripTarget(true);
+        hints();
+        a11y();
+        invalidate();
+    }
+
+    private static boolean sameWords(Words a, Words b) { return a.play.equals(b.play) && a.emptyBody.equals(b.emptyBody) && a.sep.equals(b.sep); }
+
+    /** what A does on a tab's tiles: Open (an app), Resume (the games played last), Play */
+    private String actionFor(Row r) {
+        return r == null ? "" : r.apps ? w.open : Systems.RECENTS.equals(r.id) ? w.resume : w.play;
+    }
+
     public TopView(Context c, Tokens t, float density) { this(c, t, density, 1f); }
 
     /** fontScale: the system's font size (Settings, Display, Font size: 0.85 to 2); the words grow, the layout makes room */
@@ -253,6 +355,7 @@ public class TopView extends View {
         dc = fontScale <= CHROME_SCALE ? d : new Draw(t, density, CHROME_SCALE);
         // (the bar's and the foot's button glyphs stay 24 dp: only their words grow, so the foot keeps its room)
         d.glyph = dc.glyph = density;
+        words();
         nodes = new Nodes(this, nodeHost);
         a11yRing = new Paint(Paint.ANTI_ALIAS_FLAG);
         a11yRing.setStyle(Paint.Style.STROKE);
@@ -292,7 +395,15 @@ public class TopView extends View {
     }
 
     /** the rows of the options sheet (Start); none: Start does nothing and the foot does not name it */
-    public void setOptions(String[] labels) {
+    public void setOptions(String[] labels) { setOptions(labels, null, null); }
+
+    /**
+     * the rows of the options sheet; switches[i]: row i is a switch, 1 on, 0 off (-1 or none: a button), named
+     * names[i] for TalkBack (its label says its state as well, "Game backdrops: On")
+     */
+    public void setOptions(String[] labels, int[] switches, String[] names) {
+        optionSwitch = switches == null ? new int[0] : switches;
+        optionName = names == null ? new String[0] : names;
         options = labels == null ? new String[0] : labels;
         if (sheet == OPTIONS) sheetRows();
         hints();
@@ -306,7 +417,7 @@ public class TopView extends View {
      * tile are kept by the tab's name, so a refill (a favourite marked, a game's play time recorded) moves nothing.
      */
     public void setData(List<Row> newRows, List<Tile> newDock) {
-        String shown = tab < rows.size() ? rows.get(tab).title : null;
+        String shown = tab < rows.size() ? rows.get(tab).id : null;
         Tile was = focusedTile();
         Row before = row();
         int beforeCount = before == null ? 0 : before.tiles.size();
@@ -320,9 +431,9 @@ public class TopView extends View {
         for (Row r : newRows) if (!r.tiles.isEmpty()) rows.add(r);
         // (no games at all: one empty tab, "Games", where "No games yet" is said; not the first row's name, which
         // would be "Jump back in")
-        if (rows.isEmpty() && !newRows.isEmpty()) rows.add(new Row(Systems.LIBRARY, false, new ArrayList<>()));
+        if (rows.isEmpty() && !newRows.isEmpty()) rows.add(new Row(Systems.LIBRARY, w.rowGames, false, new ArrayList<>()));
         if (!newDock.isEmpty()) {
-            Row dock = new Row(Systems.DOCK, false, new ArrayList<>(newDock));
+            Row dock = new Row(Systems.DOCK, w.rowDock, false, new ArrayList<>(newDock));
             dock.apps = true;
             rows.add(dock);
         }
@@ -333,10 +444,10 @@ public class TopView extends View {
             // (each tile's system badge and glyph, worked out here and kept in the tile: never while drawing)
             for (Tile t : r.tiles) d.system(t);
         }
-        for (int i = 0; shown != null && i < rows.size(); i++) if (rows.get(i).title.equals(shown)) tab = i;
+        for (int i = 0; shown != null && i < rows.size(); i++) if (rows.get(i).id.equals(shown)) tab = i;
         tab = Math.max(0, Math.min(tab, rows.size() - 1));
         Row r = row();
-        Integer kept = r == null ? null : cols.get(r.title);
+        Integer kept = r == null ? null : cols.get(r.id);
         if (kept != null) col = kept;
         if (was != null && r != null && (col >= r.tiles.size() || !same(r.tiles.get(col), was)))
             for (int i = 0; i < r.tiles.size(); i++) if (same(r.tiles.get(i), was)) { col = i; break; }
@@ -362,7 +473,7 @@ public class TopView extends View {
             rowIn.to(1);
             rowSlide.snap(0);
             fadeHero = true;
-        } else if (shownNow && before.title.equals(r.title) && (beforeCount != r.tiles.size() || was == null || now == null || !same(was, now))) {
+        } else if (shownNow && before.id.equals(r.id) && (beforeCount != r.tiles.size() || was == null || now == null || !same(was, now))) {
             rowOut = before;
             rowOutPos = beforePos;
             rowSwap = true;
@@ -374,7 +485,7 @@ public class TopView extends View {
         focusChanged(false);
         fadeHero = false;
         boolean tabsChanged = stripOld.size() != rows.size();
-        for (int i = 0; !tabsChanged && i < rows.size(); i++) tabsChanged = !stripOld.get(i).title.equals(rows.get(i).title);
+        for (int i = 0; !tabsChanged && i < rows.size(); i++) tabsChanged = !stripOld.get(i).title.equals(rows.get(i).title) || !stripOld.get(i).id.equals(rows.get(i).id);
         if (tabsChanged && barPlaced && getWidth() > 0 && !in.waiting() && !stripOld.isEmpty()) {
             // a tab came or went (the first games, a first favourite, an app pinned): the strip before fades out, then
             // the new one fades in, laid out where it will be (R1 never glides across the tabs)
@@ -393,7 +504,11 @@ public class TopView extends View {
             // the page's game after a refill (a favourite marked: a new tile, the same game); gone (hidden): closed
             Tile still = null;
             for (int i = 0; r != null && i < r.tiles.size(); i++) if (same(r.tiles.get(i), pageTile)) { still = r.tiles.get(i); break; }
-            if (still != null) { pageTile = still; if (page) pageRows(); }
+            if (still != null) {
+                if (still != pageTile && still.pageImage == null) { still.pageImage = pageTile.pageImage; pageTile.pageImage = null; }	// (its page's cover with it)
+                pageTile = still;
+                if (page) pageRows();
+            }
             else if (page) { pageGone = true; closePage(); }
         }
         hints();
@@ -403,11 +518,13 @@ public class TopView extends View {
 
     /** the games folder really used ("SD card/roms"), said on the empty panel */
     public void setFolder(String f) {
-        String s = f == null || f.isEmpty() ? "" : "Games folder: " + f;
+        folderRaw = f == null ? "" : f;
+        String s = folderRaw.isEmpty() ? "" : getContext().getString(R.string.top_games_folder, Lang.isolate(folderRaw));
         if (s.equals(folder)) return;
         folder = s;
         invalidate();
     }
+    private String folderRaw = "";
 
     /** the error chip's ink: the error color darkened to an "on error" (the palette has no such role here) */
     static int errorInk(Tokens t) { return Draw.mix(t.error, 0xFF000000, 0.78f); }
@@ -443,7 +560,7 @@ public class TopView extends View {
     private boolean erring() { return error != null && errorIn.target > 0; }
 
     /** what the action pill says: what A does, or "Set up" after a failed start that can be set up */
-    private String actionShown() { return erring() && errorSetup ? "Set up" : action; }
+    private String actionShown() { return erring() && errorSetup ? w.setUp : action; }
 
     // ---- the game page -----------------------------------------------------------------------------------------------
 
@@ -461,6 +578,10 @@ public class TopView extends View {
         pill = 0;
         pillSel.snap(0);
         pageFacts = listener != null ? listener.page(f) : null;
+        if (listener != null && f.image != null && f.pageImage == null) {
+            int ch = Math.round(PAGE_COVER_H * d.dp);
+            listener.pageCover(f, Math.round(ch * coverAspect(f)), ch);
+        }
         pageRows();
         pageIn.retarget(PAGE_SPAN);
         pageFade.retarget(1);
@@ -479,6 +600,13 @@ public class TopView extends View {
         pageRise.to(1);
         hints();
         a11y();
+        invalidate();
+    }
+
+    /** the game page's cover decoded for its size (Listener.pageCover); kept while the page shows t, let go after */
+    public void setPageCover(Tile t, Bitmap b) {
+        if (t == null || b == null || t != pageTile) return;
+        t.pageImage = b;
         invalidate();
     }
 
@@ -527,8 +655,9 @@ public class TopView extends View {
         pillPad = 24;
         for (int i = 0; i < pillCount; i++) {
             int id = pills[i];
-            pillLabel[i] = id == PILL_PLAY ? action : id == PILL_FAV ? (f.favourite ? "Unfavourite" : "Favourite")
-                    : id == PILL_PERF ? "Performance · " + p.perf : id == PILL_EMU ? "Emulator · " + p.emulator : "Hide";
+            pillLabel[i] = id == PILL_PLAY ? action : id == PILL_FAV ? (f.favourite ? w.unfavourite : w.favourite)
+                    : id == PILL_PERF ? getContext().getString(R.string.top_performance_value, p.perf)
+                    : id == PILL_EMU ? getContext().getString(R.string.top_emulator_value, Lang.isolate(p.emulator)) : w.hide;
             pillW[i] = d.width(pillLabel[i], Tokens.TITLE_MEDIUM, d.medium) + 2 * pillPad * dp + (id == PILL_FAV ? 26 * dp : 0);
             pillX[i] = x;
             x += pillW[i] + PAGE_PILL_GAP * dp;
@@ -585,13 +714,13 @@ public class TopView extends View {
         // (the pills' top is (PAGE_PANEL_H - 72) dp below the panel's top: the facts' descent and 8 dp stay above it)
         pageTaller = Math.min(56 * dp, Math.max(0f, pageFactsY + 14 * dp - (PAGE_PANEL_H - 24 - PAGE_PILL_H) * dp));
         String last = p == null || p.last == null ? "" : p.last;
-        pageFacts1 = f.meta == null ? last : last.isEmpty() ? f.meta : f.meta + "  ·  " + last;
+        pageFacts1 = f.meta == null ? last : last.isEmpty() ? f.meta : getContext().getString(R.string.top_facts, f.meta, last);
     }
 
     /** what A does on the chosen pill (the foot) */
     private String pillWord() {
         int id = pillCount == 0 ? PILL_PLAY : pills[pill];
-        return id == PILL_PLAY ? action : id == PILL_FAV ? pillLabel[pill] : id == PILL_PERF ? "Performance" : id == PILL_EMU ? "Emulator" : "Hide";
+        return id == PILL_PLAY ? action : id == PILL_FAV ? pillLabel[pill] : id == PILL_PERF ? w.performance : id == PILL_EMU ? w.emulator : w.hide;
     }
 
     private void pillMove(int to) {
@@ -684,7 +813,7 @@ public class TopView extends View {
     /** day: the short date beside the clock ("Mon, Dec 7"; empty: none); date: the long one, in the options sheet */
     public void setStatus(String time, String day, String date, int battery, boolean charging, int wifi) {
         this.time = time; this.day = day == null ? "" : day; this.date = date; this.battery = battery; this.charging = charging; this.wifi = wifi;
-        pct = battery >= 0 ? battery + "%" : "";
+        pct = battery >= 0 ? Lang.percent(getContext(), battery) : "";
         stripTarget(true);
         a11y();
         invalidate();
@@ -781,12 +910,12 @@ public class TopView extends View {
             litTile = now;
         }
         ringAlpha.to(touchHid ? 0 : 1);
-        if (r != null) cols.put(r.title, col);
+        if (r != null) cols.put(r.id, col);
         int count = r == null ? 0 : r.tiles.size();
-        place = now == null || count < 2 ? "" : (col + 1) + " / " + count;
+        place = now == null || count < 2 ? "" : getContext().getString(R.string.top_place, Lang.number(getContext(), col + 1), Lang.number(getContext(), count));
         // (a long row in A to Z order: its letter too, where up and down jump from)
-        if (now != null && lettered(r)) place = letter(now) + "  \u00b7  " + place;
-        action = r == null ? "" : r.apps ? "Open" : Systems.RECENTS.equals(r.title) ? "Resume" : "Play";
+        if (now != null && lettered(r)) place = getContext().getString(R.string.top_place_letter, letter(now), place);
+        action = actionFor(r);
         if (now != null && getWidth() > 0) heroLayout(now);
         boolean apps = r != null && r.apps;
         if (now != heroTile && now != null && heroTile != null && heroApps == apps && same(now, heroTile)) {
@@ -816,7 +945,7 @@ public class TopView extends View {
             heroRise.snap(fade ? 1 : 0);
             heroRise.to(0);
         }
-        float lift = now != null && now.hero2 != null ? 1f : 0f;
+        float lift = sysLiftFor(now);
         if ((animate || fadeHero) && !quick) sysLift.to(lift); else sysLift.snap(lift);
         hints();
         art(now, r != null && r.apps, (animate || fadeHero) && !quick);
@@ -923,7 +1052,7 @@ public class TopView extends View {
         if (f.heroFor == avail && f.hero != null) return;
         String s = f.title == null ? "" : f.title;
         f.heroFor = avail;
-        f.hero2 = null;
+        f.hero2 = f.hero3 = null;
         d.text.setTypeface(d.medium);
         for (float size : HERO_SIZES) {
             d.text.setTextSize(d.px(size));
@@ -932,22 +1061,63 @@ public class TopView extends View {
             f.heroSize = size;
             return;
         }
-        f.heroSize = Tokens.HEADLINE_LARGE;
-        d.text.setTextSize(d.px(f.heroSize));
-        balance(s, avail, two);
+        // two lines: the headline sizes, largest first (the M3 way: a step down the type scale, not a squeeze), the
+        // first that holds the whole name; at the smallest, broken as it must be
+        boolean whole = false;
+        for (float size : HERO_SIZES_TWO) {
+            d.text.setTextSize(d.px(size));
+            f.heroSize = size;
+            if (whole = balance(s, avail, two)) break;
+        }
+        // (at the largest font scales the headline sizes come close together and two lines of the smallest may not
+        // hold a long name: three lines then, of headline small or title large, the system line lifted further, before
+        // any cut)
+        if (!whole) for (float size : HERO_SIZES_THREE) {
+            d.text.setTextSize(d.px(size));
+            if (three(s, avail, f)) { f.heroSize = size; return; }
+        }
         f.hero = two[0];
         f.hero2 = two[1];
     }
+
+    /** a name on three lines of the current size, each inside avail, the longest as short as can be; false: none fits */
+    private boolean three(String s, float avail, Tile f) {
+        float score = Float.MAX_VALUE;
+        int bi = -1, bj = -1;
+        for (int i = s.indexOf(' '); i > 0; i = s.indexOf(' ', i + 1)) {
+            float a = d.text.measureText(s, 0, i);
+            if (a > avail) break;
+            for (int j = s.indexOf(' ', i + 1); j > 0; j = s.indexOf(' ', j + 1)) {
+                float b = d.text.measureText(s, i + 1, j), c = d.text.measureText(s, j + 1, s.length());
+                if (b > avail) break;
+                if (c > avail) continue;
+                float sc = Math.max(a, Math.max(b, c));
+                if (sc < score) { score = sc; bi = i; bj = j; }
+            }
+        }
+        if (bi < 0) return false;
+        f.hero = s.substring(0, bi);
+        f.hero2 = s.substring(bi + 1, bj);
+        f.hero3 = s.substring(bj + 1);
+        return true;
+    }
+
+    /** the system line's lift over the hero's name, in 32 dp: two lines 1, three lines (56 dp: clear of the tabs) more */
+    private static float sysLiftFor(Tile f) { return f == null || f.hero2 == null ? 0f : f.hero3 == null ? 1f : 56f / 32f; }
+
+    private static final float[] HERO_SIZES_TWO = { Tokens.HEADLINE_LARGE, Tokens.HEADLINE_MEDIUM, Tokens.HEADLINE_SMALL };
+    private static final float[] HERO_SIZES_THREE = { Tokens.HEADLINE_SMALL, Tokens.TITLE_LARGE };
 
     private final String[] two = new String[2];
 
     /**
      * A name on two lines of about the same length (d.text's size), broken between words, a break after a colon or
      * a dash preferred ("The Legend of Zelda: / The Minish Cap"); a name no break fits is split as Draw.split does.
+     * Returns whether the name is whole (false: split as Draw.split does, cut or broken).
      */
-    private void balance(String s, float avail, String[] out) {
+    private boolean balance(String s, float avail, String[] out) {
         out[1] = null;
-        if (d.text.measureText(s) <= avail) { out[0] = s; return; }	// (one line of the headline size fits)
+        if (d.text.measureText(s) <= avail) { out[0] = s; return true; }	// (one line of the headline size fits)
         int best = -1;
         float score = Float.MAX_VALUE;
         for (int i = s.indexOf(' '); i > 0; i = s.indexOf(' ', i + 1)) {
@@ -957,9 +1127,10 @@ public class TopView extends View {
             float sc = Math.max(a, b) * (end == ':' || end == '-' ? 0.85f : 1f);
             if (sc < score) { score = sc; best = i; }
         }
-        if (best < 0) { d.split(s, avail, out); return; }
+        if (best < 0) { d.split(s, avail, out); return false; }
         out[0] = s.substring(0, best);
         out[1] = s.substring(best + 1);
+        return true;
     }
 
     /** the dock's hero art follows the focus (see ART): a new app's shape, colour and icon; shown only in the dock */
@@ -1040,28 +1211,66 @@ public class TopView extends View {
     }
     private static final float[] HERO_SIZES = { Tokens.DISPLAY_LARGE, Tokens.DISPLAY_MEDIUM, Tokens.DISPLAY_SMALL };
 
-    /** what the buttons do where the focus is, for the foot (and for the checks) */
+    /** what the buttons do where the focus is, for the foot (and for the checks), fitted to the foot's width */
     private void hints() {
+        hintsWanted();
+        fitFoot();
+    }
+
+    // the foot fitted to its width (a longer language, a larger font): first the buttons at the right keep their glyphs
+    // and lose their words (footBare), then the least important hints at the left go from the end (hintShown: the
+    // first ones drawn). TalkBack still hears every hint (hintLine).
+    private int hintShown;
+    private boolean footBare;
+
+    private void fitFoot() {
+        hintShown = hintCount;
+        footBare = false;
+        if (getWidth() == 0) return;
+        Draw d = dc;
+        float dp = d.dp, gap = 28 * dp, room = getWidth() - 2 * SIDE * dp - 16 * dp, left = 0;
+        for (int i = 0; i < hintCount; i++) left += d.hintWidth(hintButton[i], hintWord[i]) + gap;
+        if (left + rightFootW(false) <= room) return;
+        footBare = true;
+        float right = rightFootW(true);
+        while (hintShown > 1 && left + right > room) {
+            hintShown--;
+            left -= d.hintWidth(hintButton[hintShown], hintWord[hintShown]) + gap;
+        }
+    }
+
+    /** the foot's buttons at the right, their width (bare: their glyphs without words) */
+    private float rightFootW(boolean bare) {
+        Draw d = dc;
+        float dp = d.dp, gap = 28 * dp, sum = 0;
+        if (!overlay() && rows.size() > 1) sum += d.hintWidth(w.l1, "") + 6 * dp + d.hintWidth(w.r1, bare ? "" : w.system) + gap;
+        if (!overlay() && other) sum += d.hintWidth(w.select_, bare ? "" : w.apps) + gap;
+        if (pageHint) sum += d.hintWidth(w.l2, "") + 6 * dp + d.hintWidth(w.r2, bare ? "" : w.page) + gap;
+        if (letterHint) sum += d.updownWidth(w.letter) + gap;
+        return sum;
+    }
+
+    private void hintsWanted() {
         Draw d = dc;
         hintCount = 0;
         pageHint = letterHint = false;
         Tile f = focusedTile();
-        if (sheet != NONE) { hint("A", "Select"); hint("B", "Back"); return; }
-        if (page) { hint("A", pillWord()); hint("Y", pageTile != null && pageTile.favourite ? "Unfavourite" : "Favourite"); hint("B", "Back"); return; }
+        if (sheet != NONE) { hint(w.a, w.select); hint(w.b, w.back); return; }
+        if (page) { hint(w.a, pillWord()); hint(w.y, pageTile != null && pageTile.favourite ? w.unfavourite : w.favourite); hint(w.b, w.back); return; }
         Row er = row();
-        if (f == null && er != null && er.tiles.isEmpty()) hint("A", "Rescan");
-        if (f != null) hint("A", actionShown());
-        if (isGame(f)) { hint("X", "Details"); hint("Y", f.favourite ? "Unfavourite" : "Favourite"); }
-        if (options.length > 0) hint("START", "Options");
+        if (f == null && er != null && er.tiles.isEmpty()) hint(w.a, w.rescan);
+        if (f != null) hint(w.a, actionShown());
+        if (isGame(f)) { hint(w.x, w.details); hint(w.y, f.favourite ? w.unfavourite : w.favourite); }
+        if (options.length > 0) hint(w.start, w.options);
         // a row longer than the screen: L2 and R2 page through it, and (A to Z) up and down jump a letter, when the
         // foot has room for them between what is at its left and at its right
         Row r = row();
         if (r == null || getWidth() == 0 || r.tiles.size() <= perScreen(r)) return;
         float dp = d.dp, gap = 28 * dp, room = getWidth() - 2 * SIDE * dp;
         for (int i = 0; i < hintCount; i++) room -= d.hintWidth(hintButton[i], hintWord[i]) + gap;
-        if (other) room -= d.hintWidth("SELECT", "Apps") + gap;
-        if (rows.size() > 1) room -= d.hintWidth("L1", "") + 6 * dp + d.hintWidth("R1", "System") + gap;
-        float page = d.hintWidth("L2", "") + 6 * dp + d.hintWidth("R2", "Page") + gap, letters = d.updownWidth("Letter") + gap;
+        if (other) room -= d.hintWidth(w.select_, w.apps) + gap;
+        if (rows.size() > 1) room -= d.hintWidth(w.l1, "") + 6 * dp + d.hintWidth(w.r1, w.system) + gap;
+        float page = d.hintWidth(w.l2, "") + 6 * dp + d.hintWidth(w.r2, w.page) + gap, letters = d.updownWidth(w.letter) + gap;
         pageHint = room >= page;
         letterHint = pageHint && lettered(r) && room >= page + letters;
     }
@@ -1132,9 +1341,12 @@ public class TopView extends View {
     private float dayW() { return day.isEmpty() ? 0f : dc.width(day, Tokens.LABEL_LARGE, dc.medium) + 10 * dc.dp; }
 
     /** where the strip of tabs starts, and how wide it may be (to the status, less R1's place) */
-    private float stripLeft() { return (SIDE + 48) * dc.dp + (rows.size() > 1 ? dc.width("L1", Tokens.LABEL_MEDIUM, dc.medium) + 24 * dc.dp : 0); }
+    // (the room for L1 at one end of the strip and R1 at the other: the wider of the two, so the strip is laid out the
+    // same whichever end each is at, left to right or right to left)
+    private float shoulderW() { return Math.max(dc.width(w.l1, Tokens.LABEL_MEDIUM, dc.medium), dc.width(w.r1, Tokens.LABEL_MEDIUM, dc.medium)); }
+    private float stripLeft() { return (SIDE + 48) * dc.dp + (rows.size() > 1 ? shoulderW() + 24 * dc.dp : 0); }
     private float stripAvail() {
-        float r1 = rows.size() > 1 ? dc.width("R1", Tokens.LABEL_MEDIUM, dc.medium) + 24 * dc.dp : 0;
+        float r1 = rows.size() > 1 ? shoulderW() + 24 * dc.dp : 0;
         return getWidth() - (SIDE + 52 + 16) * dc.dp - statusW() - r1 - stripLeft();
     }
 
@@ -1184,7 +1396,7 @@ public class TopView extends View {
         rowIn.to(1);
         rowSlide.snap(dir);
         rowSlide.to(0);
-        Integer kept = cols.get(rows.get(to).title);
+        Integer kept = cols.get(rows.get(to).id);
         col = kept == null ? 0 : kept;
         clampFocus();
         pos.snap(col);
@@ -1246,8 +1458,30 @@ public class TopView extends View {
     /** Start and the menu key (no constant for them in every SDK the sources build against) */
     private static final int KEY_START = 108, KEY_MENU = 82, KEY_L2 = 104, KEY_R2 = 105;
 
+    /**
+     * Right to left the screen is drawn mirrored, so a key that means a side of the screen means the other side of
+     * the layout: left and right on the D-pad, L1 and R1, L2 and R2 keep meaning the screen's left and right (as
+     * Android's focus search does), so right still goes to the card on the right, now the one before.
+     */
+    private int visual(int code) {
+        if (!rtl) return code;
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_LEFT: return KeyEvent.KEYCODE_DPAD_RIGHT;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return KeyEvent.KEYCODE_DPAD_LEFT;
+            case KeyEvent.KEYCODE_BUTTON_L1: return KeyEvent.KEYCODE_BUTTON_R1;
+            case KeyEvent.KEYCODE_BUTTON_R1: return KeyEvent.KEYCODE_BUTTON_L1;
+            case KEY_L2: return KEY_R2;
+            case KEY_R2: return KEY_L2;
+            default: return code;
+        }
+    }
+
+    /** a touch's x in the layout (mirrored right to left, as the frame is drawn) */
+    private float touchX(MotionEvent e) { return rtl ? getWidth() - e.getX() : e.getX(); }
+
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
+        code = visual(code);
         // (a key: the ring a touch hid comes back)
         if (touchHid) { touchHid = false; ringAlpha.to(1); invalidate(); }
         if (page) {
@@ -1319,6 +1553,7 @@ public class TopView extends View {
 
     @Override
     public boolean onKeyUp(int code, KeyEvent e) {
+        code = visual(code);
         // the held key let go: the row glides on to where the focus is, then that tile grows (see flat)
         if (held && code == heldCode) { held = false; invalidate(); }
         return super.onKeyUp(code, e);
@@ -1385,9 +1620,9 @@ public class TopView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         float dp = d.dp;
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = e.getX(); downY = e.getY(); return true; }
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = touchX(e); downY = e.getY(); return true; }
         if (e.getActionMasked() != MotionEvent.ACTION_UP) return true;
-        float x = e.getX(), y = e.getY(), dx = x - downX, dy = y - downY;
+        float x = touchX(e), y = e.getY(), dx = x - downX, dy = y - downY;
         // touch: no focus ring until a key comes (kept hidden through reloads and refills: focusChanged asks touchHid)
         touchHid = true;
         ringAlpha.to(0);
@@ -1542,8 +1777,9 @@ public class TopView extends View {
                 addNode(N_RESCAN, 0, Nodes.HOST);
             } else {
                 if (f.hero == null) heroLayout(f);
-                heroRight = SIDE * dp + Math.max(d.width(f.hero, f.heroSize, d.medium), f.hero2 == null ? 0f : d.width(f.hero2, f.heroSize, d.medium));
-                String sys = f.subtitle != null ? f.subtitle : r.apps ? "Pinned to the dock" : "";
+                heroRight = SIDE * dp + Math.max(d.width(f.hero, f.heroSize, d.medium), Math.max(f.hero2 == null ? 0f : d.width(f.hero2, f.heroSize, d.medium),
+                        f.hero3 == null ? 0f : d.width(f.hero3, f.heroSize, d.medium)));
+                String sys = f.subtitle != null ? f.subtitle : r.apps ? w.pinned : "";
                 heroRight = Math.max(heroRight, SIDE * dp + d.width(sys, Tokens.TITLE_MEDIUM, d.medium) + 60 * dp);
                 addNode(N_HERO, 0, Nodes.HOST);
                 addNode(N_ACTION, 0, Nodes.HOST);
@@ -1555,7 +1791,7 @@ public class TopView extends View {
                     float e = cx;
                     if (!place.isEmpty()) e += d.width(place, Tokens.LABEL_LARGE, d.medium) + 32 * dp;
                     if (f.meta != null) e += d.width(f.meta, Tokens.LABEL_LARGE, d.medium) + 32 * dp;
-                    if (f.favourite) e += d.width("Favourite", Tokens.LABEL_LARGE, d.medium) + 54 * dp;
+                    if (f.favourite) e += d.width(w.favourite, Tokens.LABEL_LARGE, d.medium) + 54 * dp;
                     factsRight = e - 8 * dp;
                     if (factsRight > cx) addNode(N_FACTS, 0, Nodes.HOST);
                 }
@@ -1572,11 +1808,17 @@ public class TopView extends View {
         nodes.padMoved();
         nodes.changed();
         Row r = row();
-        nodes.pane(page && pageTile != null ? "Details" : sheet == OPTIONS ? "Options" : r == null ? null : r.title);
+        nodes.pane(page && pageTile != null ? w.detailsTitle : sheet == OPTIONS ? w.options : r == null ? null : r.title);
     }
 
     /** the node's rectangle where it is drawn (px); allocates nothing (the ring asks from onDraw) */
     private void nodeBounds(int id, Rect out) {
+        nodeBoundsLtr(id, out);
+        // (right to left: on the screen as it is drawn, mirrored)
+        if (rtl) out.set(getWidth() - out.right, out.top, getWidth() - out.left, out.bottom);
+    }
+
+    private void nodeBoundsLtr(int id, Rect out) {
         float dp = d.dp, W = getWidth(), H = getHeight(), touch = 48 * dp;
         int k = nodeIndex[id];
         switch (nodeKind[id]) {
@@ -1657,27 +1899,29 @@ public class TopView extends View {
             Tile f = focusedTile();
             switch (nodeKind[id]) {
                 case N_STRIP:
-                    n.role = Nodes.TABS; n.text = "Tabs"; n.rows = 1; n.cols = rows.size();
+                    n.role = Nodes.TABS; n.text = w.tabs; n.rows = 1; n.cols = rows.size();
                     if (rows.size() > 1) n.flags |= Nodes.SCROLL_FORWARD | Nodes.SCROLL_BACKWARD;
                     break;
                 case N_TAB: {
                     Row s = rows.get(k);
                     n.role = Nodes.TAB; n.text = s.title; n.row = 0; n.col = k;
-                    n.state = s.tiles.isEmpty() ? null : s.tiles.size() == 1 ? (s.apps ? "1 app" : "1 game") : s.tiles.size() + (s.apps ? " apps" : " games");
+                    n.state = s.tiles.isEmpty() ? null : getResources().getQuantityString(s.apps ? R.plurals.count_apps : R.plurals.count_games,
+                            s.tiles.size(), Lang.number(getContext(), s.tiles.size()));
                     n.flags = Nodes.CLICK | (k == tab ? Nodes.SELECTED : 0);
                     break;
                 }
                 case N_STATUS: {
                     StringBuilder b = new StringBuilder(time);
-                    if (!day.isEmpty()) b.append(", ").append(day);
-                    b.append(wifi < 0 ? ", no Wi-Fi" : ", Wi-Fi signal " + (wifi + 1) + " of 4");
-                    if (battery >= 0) b.append(", battery ").append(battery).append('%').append(charging ? ", charging" : "");
+                    if (!day.isEmpty()) b.append(w.sep).append(day);
+                    b.append(w.sep).append(wifi < 0 ? w.noWifi : getContext().getString(R.string.top_status_wifi, Lang.number(getContext(), wifi + 1), Lang.number(getContext(), 4)));
+                    if (battery >= 0) b.append(w.sep).append(getContext().getString(R.string.top_status_battery, pct)).append(charging ? w.sep + w.charging : "");
                     n.text = b.toString();
                     break;
                 }
                 case N_HERO:
                     n.flags = Nodes.HEADING;
-                    n.text = f == null ? "" : f.title + (f.subtitle != null ? ", " + f.subtitle : r != null && r.apps ? ", pinned to the dock" : "");
+                    n.text = f == null ? "" : f.subtitle != null ? getContext().getString(R.string.top_spoken_name, f.title, f.subtitle)
+                            : r != null && r.apps ? getContext().getString(R.string.top_spoken_name, f.title, w.pinned) : f.title;
                     break;
                 case N_ACTION:
                     n.role = Nodes.BUTTON; n.text = actionShown(); n.flags = Nodes.CLICK;
@@ -1687,9 +1931,10 @@ public class TopView extends View {
                     break;
                 case N_FACTS: {
                     StringBuilder b = new StringBuilder();
-                    if (r != null && r.tiles.size() > 1) b.append(col + 1).append(" of ").append(r.tiles.size());
-                    if (f != null && f.meta != null) b.append(b.length() > 0 ? ", " : "").append(f.meta);
-                    if (f != null && f.favourite) b.append(b.length() > 0 ? ", " : "").append("favourite");
+                    if (r != null && r.tiles.size() > 1)
+                        b.append(getContext().getString(R.string.top_spoken_place, Lang.number(getContext(), col + 1), Lang.number(getContext(), r.tiles.size())));
+                    if (f != null && f.meta != null) b.append(b.length() > 0 ? w.sep : "").append(f.meta);
+                    if (f != null && f.favourite) b.append(b.length() > 0 ? w.sep : "").append(w.favState);
                     n.text = b.toString();
                     break;
                 }
@@ -1702,26 +1947,25 @@ public class TopView extends View {
                     if (r == null || k >= r.tiles.size()) { n.flags = Nodes.HIDDEN; break; }
                     Tile t = r.tiles.get(k);
                     StringBuilder b = new StringBuilder(t.title == null ? "" : t.title);
-                    if (r.big && t.subtitle != null) b.append(", ").append(t.subtitle);
-                    if (t.meta != null) b.append(", ").append(t.meta);
-                    if (t.favourite) b.append(", favourite");
+                    if (r.big && t.subtitle != null) b.append(w.sep).append(t.subtitle);
+                    if (t.meta != null) b.append(w.sep).append(t.meta);
+                    if (t.favourite) b.append(w.sep).append(w.favState);
                     n.role = Nodes.BUTTON; n.text = b.toString(); n.row = 0; n.col = k;
                     n.flags = Nodes.CLICK | Nodes.FOCUS | (k == col ? Nodes.SELECTED : 0);
-                    n.clickLabel = r.apps ? "Open" : Systems.RECENTS.equals(r.title) ? "Resume" : "Play";
-                    if (!r.apps) { n.custom[0] = "Details"; n.custom[1] = t.favourite ? "Unfavourite" : "Favourite"; }
+                    n.clickLabel = actionFor(r);
+                    if (!r.apps) { n.custom[0] = w.details; n.custom[1] = t.favourite ? w.unfavourite : w.favourite; }
                     break;
                 }
                 case N_EMPTY:
                     n.flags = Nodes.HEADING;
-                    n.text = "No games yet. Copy games to the roms folder on the SD card or the internal storage: one folder per system."
-                            + (folder.isEmpty() ? "" : " " + folder + ".");
+                    n.text = folder.isEmpty() ? w.emptySpoken : getContext().getString(R.string.top_empty_spoken, w.emptySpoken, folder);
                     break;
-                case N_RESCAN: n.role = Nodes.BUTTON; n.text = "Rescan"; n.flags = Nodes.CLICK | Nodes.FOCUS; break;
+                case N_RESCAN: n.role = Nodes.BUTTON; n.text = w.rescan; n.flags = Nodes.CLICK | Nodes.FOCUS; break;
                 case N_FOOT: n.text = hintLine(); break;
                 case N_PAGE: {
                     Tile t = pageTile;
                     n.role = Nodes.GROUP; n.flags = Nodes.HEADING | Nodes.DISMISS;
-                    n.text = t == null ? "" : t.title + (t.subtitle != null ? ", " + t.subtitle : "") + (pageFacts1.isEmpty() ? "" : ", " + pageFacts1);
+                    n.text = t == null ? "" : t.title + (t.subtitle != null ? w.sep + t.subtitle : "") + (pageFacts1.isEmpty() ? "" : w.sep + pageFacts1);
                     break;
                 }
                 case N_PILL: {
@@ -1729,20 +1973,20 @@ public class TopView extends View {
                     n.row = 0; n.col = k;
                     n.flags = Nodes.CLICK | Nodes.FOCUS | (k == pill ? Nodes.SELECTED : 0);
                     n.role = Nodes.BUTTON;
-                    if (what == PILL_FAV) { n.role = Nodes.CHECKBOX; n.text = "Favourite"; n.flags |= Nodes.CHECKABLE | (pageTile != null && pageTile.favourite ? Nodes.CHECKED : 0); }
-                    else if (what == PILL_PERF) { n.text = "Performance"; n.state = pageFacts == null ? null : pageFacts.perf; }
-                    else if (what == PILL_EMU) { n.text = "Emulator"; n.state = pageFacts == null ? null : pageFacts.emulator; }
+                    if (what == PILL_FAV) { n.role = Nodes.CHECKBOX; n.text = w.favourite; n.flags |= Nodes.CHECKABLE | (pageTile != null && pageTile.favourite ? Nodes.CHECKED : 0); }
+                    else if (what == PILL_PERF) { n.text = w.performance; n.state = pageFacts == null ? null : pageFacts.perf; }
+                    else if (what == PILL_EMU) { n.text = w.emulator; n.state = pageFacts == null ? null : pageFacts.emulator; }
                     else n.text = pillLabel[k];
                     break;
                 }
-                case N_SHEET: n.role = Nodes.LIST; n.text = "Options"; n.hint = date; n.rows = sheetCount; n.cols = 1; n.flags = Nodes.DISMISS; break;
+                case N_SHEET: n.role = Nodes.LIST; n.text = w.options; n.hint = date; n.rows = sheetCount; n.cols = 1; n.flags = Nodes.DISMISS; break;
                 case N_OPTION: {
                     String s = sheetRows[k] == null ? "" : sheetRows[k];
                     n.row = k; n.col = 0; n.role = Nodes.BUTTON;
                     n.flags = Nodes.CLICK | Nodes.FOCUS | (k == sheetSel ? Nodes.SELECTED : 0);
-                    // ("Game backdrops: On": a switch)
-                    boolean on = s.endsWith(": On");
-                    if (on || s.endsWith(": Off")) { n.role = Nodes.SWITCH; n.text = s.substring(0, s.lastIndexOf(':')); n.flags |= Nodes.CHECKABLE | (on ? Nodes.CHECKED : 0); }
+                    // (a switch, "Game backdrops: On": its name, and its state as a switch's)
+                    int sw = k < optionSwitch.length ? optionSwitch[k] : -1;
+                    if (sw >= 0) { n.role = Nodes.SWITCH; n.text = k < optionName.length && optionName[k] != null ? optionName[k] : s; n.flags |= Nodes.CHECKABLE | (sw == 1 ? Nodes.CHECKED : 0); }
                     else n.text = s;
                     break;
                 }
@@ -1830,6 +2074,8 @@ public class TopView extends View {
     float pageRoom() { return (PAGE_PANEL_H - 24 - PAGE_PILL_H) * d.dp + pageTaller - pageFactsY; }
     /** the empty panel's sentence as laid out (null: not drawn yet) and the room it had */
     String[] emptyLines() { return emptyLines; }
+    /** a word's width at a size (sp) in the medium face, as the hero draws it */
+    float textWidth(String s, float sp) { return d.width(s, sp, d.medium); }
     float emptyRoom() { return emptyFor; }
     /** a text size at this view's font scale (px) */
     float textPx(float sp) { return d.px(sp); }
@@ -1844,8 +2090,8 @@ public class TopView extends View {
     /** the page's pills as "Play, Favourite, Performance · Balanced, Hide", and the chosen one */
     String pillLine() {
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < pillCount; i++) b.append(i > 0 ? ", " : "").append(pillLabel[i]);
-        return b.toString();
+        for (int i = 0; i < pillCount; i++) b.append(i > 0 ? w.sep : "").append(pillLabel[i]);
+        return b.toString().replace("\u2068", "").replace("\u2069", "");	// (as said: no isolates)
     }
     int pill() { return pill; }
     /** the error chip's words while it shows, else null; and what the action pill says */
@@ -1882,11 +2128,12 @@ public class TopView extends View {
     /** the foot's words, as "A Resume, X Details, ..., L1 R1 System" */
     String hintLine() {
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < hintCount; i++) b.append(i > 0 ? ", " : "").append(hintButton[i]).append(' ').append(hintWord[i]);
-        if (letterHint) b.append(b.length() > 0 ? ", " : "").append("UP DOWN Letter");
-        if (pageHint) b.append(b.length() > 0 ? ", " : "").append("L2 R2 Page");
-        if (!overlay() && other) b.append(b.length() > 0 ? ", " : "").append("SELECT Apps");
-        if (!overlay() && rows.size() > 1) b.append(b.length() > 0 ? ", " : "").append("L1 R1 System");
+        android.content.res.Resources res = getResources();
+        for (int i = 0; i < hintCount; i++) b.append(i > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair, hintButton[i], hintWord[i]));
+        if (letterHint) b.append(b.length() > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair, w.updown, w.letter));
+        if (pageHint) b.append(b.length() > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair2, w.l2, w.r2, w.page));
+        if (!overlay() && other) b.append(b.length() > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair, w.select_, w.apps));
+        if (!overlay() && rows.size() > 1) b.append(b.length() > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair2, w.l1, w.r1, w.system));
         return b.toString();
     }
 
@@ -1895,7 +2142,7 @@ public class TopView extends View {
 
     // ---- drawing -----------------------------------------------------------------------------------------------
     @Override
-    protected void onSizeChanged(int w, int h, int ow, int oh) { focusChanged(false); stripTarget(false); if (page) pageRows(); a11y(); }
+    protected void onSizeChanged(int w, int h, int ow, int oh) { focusChanged(false); stripTarget(false); if (page) pageRows(); hints(); a11y(); }
 
     private float loadT;	// (seconds the loading indicator has been showing, for this frame)
 
@@ -1944,7 +2191,7 @@ public class TopView extends View {
         land();
         moving |= flat.step(dt) | held;
         if (error != null && errorIn.target == 0 && !errorIn.moving()) error = null;
-        if (!page && pageTile != null && !pageIn.moving() && !pageFade.moving()) { pageTile = null; pageGone = false; }
+        if (!page && pageTile != null && !pageIn.moving() && !pageFade.moving()) { pageTile.pageImage = null; pageTile = null; pageGone = false; }
         if (loadTile != null) {
             // the loading indicator: a function of the time since it came (it moves for as long as it shows)
             if (loadStart == 0) loadStart = now;
@@ -1956,6 +2203,11 @@ public class TopView extends View {
 
         Tokens t = d.t;
         float W = getWidth(), H = getHeight(), dp = d.dp;
+        // right to left: the frame drawn mirrored about the middle (the bar, the hero, the row and the foot run from
+        // the right; text and pictures are turned back where they land: Draw.mirrored). TalkBack's ring after, as is
+        int mirror = c.save();
+        if (rtl) { c.translate(W, 0); c.scale(-1, 1); }
+        d.mirrored = dc.mirrored = rtl;
         // the scene: the focused picture's colour, the picture over it (the one before fading out under it), then
         // the scrims: the surface under the hero's words, under the bar, and rising to solid under the row
         c.drawColor(t.surface);
@@ -2009,7 +2261,10 @@ public class TopView extends View {
         drawBar(c);
         drawFoot(c);
         drawSheet(c);
-        // TalkBack's focus where the pad's is not (a tab, the hero's words): its own ring, in the text's colour
+        c.restoreToCount(mirror);
+        d.mirrored = dc.mirrored = false;
+        // TalkBack's focus where the pad's is not (a tab, the hero's words): its own ring, in the text's colour (its
+        // bounds are the nodes', on the screen as it is seen)
         nodes.drawRing(c, a11yRing, 2 * dp, 12 * dp);
 
         if (moving) postInvalidateOnAnimation();
@@ -2236,7 +2491,7 @@ public class TopView extends View {
         int save = c.save();
         c.translate(0, in.rise(ENTER_CHROME) * ENTER_CHROME_RISE * dp);
         boolean many = rows.size() > 1;
-        if (many) d.button(c, "L1", (SIDE + 48) * dp, cy, 24 * dp, t.surfaceContainerHigh, t.onSurfaceVariant);
+        if (many) d.button(c, rtl ? w.r1 : w.l1, (SIDE + 48) * dp, cy, 24 * dp, t.surfaceContainerHigh, t.onSurfaceVariant);
         d.avatar(c, W - (SIDE + 20) * dp, cy, 17 * dp, player);
         drawStatus(c, W - (SIDE + 52) * dp, top);
         drawnTabs = drawnOpenTabs = 0;
@@ -2285,13 +2540,19 @@ public class TopView extends View {
             x += w + TAB_GAP * dp;
         }
         // R1 after the last tab, or at the strip's end: outside the strip, gliding when the strip changes
-        if (rows.size() > 1) d.button(c, "R1", r1, cy, 24 * dp, t.surfaceContainerHigh, t.onSurfaceVariant);
+        if (rows.size() > 1) d.button(c, rtl ? w.l1 : w.r1, r1, cy, 24 * dp, t.surfaceContainerHigh, t.onSurfaceVariant);
     }
 
     /** the hero's name at its place: one line in its size, or two lines of the headline size */
     private void heroName(Canvas c, Tile f, float x) {
         float dp = d.dp;
         if (f.hero2 == null) { d.label(c, f.hero, x, TITLE_BASE * dp, f.heroSize, d.medium, d.t.onSurface); return; }
+        if (f.hero3 != null) {
+            d.label(c, f.hero, x, (TITLE_BASE - 80) * dp, f.heroSize, d.medium, d.t.onSurface);
+            d.label(c, f.hero2, x, (TITLE_BASE - 40) * dp, f.heroSize, d.medium, d.t.onSurface);
+            d.label(c, f.hero3, x, TITLE_BASE * dp, f.heroSize, d.medium, d.t.onSurface);
+            return;
+        }
         d.label(c, f.hero, x, (TITLE_BASE - 40) * dp, f.heroSize, d.medium, d.t.onSurface);
         d.label(c, f.hero2, x, TITLE_BASE * dp, f.heroSize, d.medium, d.t.onSurface);
     }
@@ -2301,8 +2562,8 @@ public class TopView extends View {
         float dp = d.dp;
         d.system(f);
         // (an app: an "APP" badge in primary, and where it is: pinned to the dock)
-        float bw = d.badge(c, apps ? "APP" : f.code, x, BADGE_TOP * dp + y, apps ? d.t.primary : f.accent);
-        d.label(c, f.subtitle != null ? f.subtitle : apps ? "Pinned to the dock" : "", x + (bw > 0 ? bw + 10 * dp : 0), SYS_BASE * dp + y,
+        float bw = d.badge(c, apps ? w.badgeApp : f.code, x, BADGE_TOP * dp + y, apps ? d.t.primary : f.accent);
+        d.label(c, f.subtitle != null ? f.subtitle : apps ? w.pinned : "", x + (bw > 0 ? bw + 10 * dp : 0), SYS_BASE * dp + y,
                 Tokens.TITLE_MEDIUM, d.medium, d.t.onSurfaceVariant);
     }
 
@@ -2312,11 +2573,11 @@ public class TopView extends View {
         int chip = Draw.withAlpha(d.t.onSurface, 0.12f);
         if (f.meta != null) cx += d.chip(c, f.meta, cx, cy, CHIP_H * dp, chip, d.t.onSurface) + 8 * dp;
         if (f.favourite) {
-            float w = d.width("Favourite", Tokens.LABEL_LARGE, d.medium) + 46 * dp;
-            d.round(c, cx, cy, cx + w, cy + CHIP_H * dp, Tokens.CORNER_SMALL * dp, chip);
+            float fw = d.width(w.favourite, Tokens.LABEL_LARGE, d.medium) + 46 * dp;
+            d.round(c, cx, cy, cx + fw, cy + CHIP_H * dp, Tokens.CORNER_SMALL * dp, chip);
             d.star(c, cx + 19 * dp, cy + CHIP_H * dp / 2 + 0.5f * dp, 8 * dp, d.t.primary);
-            d.label(c, "Favourite", cx + 34 * dp, cy + CHIP_H * dp / 2 + 5 * dp, Tokens.LABEL_LARGE, d.medium, d.t.onSurface);
-            cx += w + 8 * dp;
+            d.label(c, w.favourite, cx + 34 * dp, cy + CHIP_H * dp / 2 + 5 * dp, Tokens.LABEL_LARGE, d.medium, d.t.onSurface);
+            cx += fw + 8 * dp;
         }
         return cx;
     }
@@ -2375,7 +2636,7 @@ public class TopView extends View {
         c.scale(k, k);
         c.translate(-(x + pw / 2), -(y + h / 2));
         d.round(c, x, y, x + pw, y + h, Tokens.PILL, t.primary);
-        d.button(c, "A", x + 8 * dp, y + h / 2, 24 * dp, t.onPrimary, t.primary);
+        d.button(c, w.a, x + 8 * dp, y + h / 2, 24 * dp, t.onPrimary, t.primary);
         int clip = c.save();
         c.clipRect(x + 36 * dp, y, x + pw - 8 * dp, y + h);
         if (actionWas != null && heroOutAlpha(av) > 0.004f) {
@@ -2419,31 +2680,34 @@ public class TopView extends View {
         Draw d = dc;
         float dp = d.dp, cy = getHeight() - (HINT_H / 2 + 2) * dp, x = SIDE * dp, right = getWidth() - SIDE * dp;
         d.fade = in.alpha(ENTER_CHROME);
-        for (int i = 0; i < hintCount; i++) x += d.hint(c, hintButton[i], hintWord[i], x, cy, i == 0) + 28 * dp;
+        for (int i = 0; i < hintShown; i++) x += d.hint(c, hintButton[i], hintWord[i], x, cy, i == 0) + 28 * dp;
         drawnFootLeft = x - 28 * dp;
         if (!overlay() && rows.size() > 1) {
             // (L1 and R1 together: one word for the pair)
-            right -= d.hintWidth("R1", "System");
-            d.hint(c, "R1", "System", right, cy, false);
-            right -= d.hintWidth("L1", "") + 6 * dp;
-            d.hint(c, "L1", "", right, cy, false);
+            String word = footBare ? "" : w.system;
+            right -= d.hintWidth(w.r1, word);
+            d.hint(c, w.r1, word, right, cy, false);
+            right -= d.hintWidth(w.l1, "") + 6 * dp;
+            d.hint(c, w.l1, "", right, cy, false);
             right -= 28 * dp;
         }
         if (!overlay() && other) {
-            right -= d.hintWidth("SELECT", "Apps");
-            d.hint(c, "SELECT", "Apps", right, cy, false);
+            String word = footBare ? "" : w.apps;
+            right -= d.hintWidth(w.select_, word);
+            d.hint(c, w.select_, word, right, cy, false);
             right -= 28 * dp;
         }
         if (pageHint) {
-            right -= d.hintWidth("R2", "Page");
-            d.hint(c, "R2", "Page", right, cy, false);
-            right -= d.hintWidth("L2", "") + 6 * dp;
-            d.hint(c, "L2", "", right, cy, false);
+            String word = footBare ? "" : w.page;
+            right -= d.hintWidth(w.r2, word);
+            d.hint(c, w.r2, word, right, cy, false);
+            right -= d.hintWidth(w.l2, "") + 6 * dp;
+            d.hint(c, w.l2, "", right, cy, false);
             right -= 28 * dp;
         }
         if (letterHint) {
-            right -= d.updownWidth("Letter");
-            d.updown(c, "Letter", right, cy);
+            right -= d.updownWidth(w.letter);
+            d.updown(c, w.letter, right, cy);
         }
         drawnFootRight = right;
         d.fade = 1f;
@@ -2460,7 +2724,7 @@ public class TopView extends View {
         float b = getHeight() - (HINT_H + 24) * dp, cx = (l + rt) / 2, cy = (tp + b) / 2;
         d.round(c, l, tp, rt, b, Tokens.CONTAINER * dp, t.surfaceContainerLow);
         d.outline(c, l, tp, rt, b, Tokens.CONTAINER * dp, dp, t.outlineVariant);
-        String a = "No games yet", s = "Copy games to the roms folder on the SD card or the internal storage: one folder per system.";
+        String a = w.emptyTitle, s = w.emptyBody;
         cy -= 36 * dp;
         d.fill.setColor(d.f(t.surfaceContainerHighest));
         c.drawCircle(cx, cy - 44 * dp, 32 * dp, d.fill);
@@ -2487,12 +2751,12 @@ public class TopView extends View {
         if (!folder.isEmpty())
             d.label(c, folder, cx - d.width(folder, Tokens.BODY_MEDIUM, d.medium) / 2, cy + 76 * dp, Tokens.BODY_MEDIUM, d.medium, t.onSurfaceVariant);
         cy += grown(Tokens.BODY_MEDIUM);
-        float lw = d.width("Rescan", Tokens.TITLE_MEDIUM, d.medium), pw = 40 * dp + lw + 20 * dp, ph = ACTION_H * dp;
-        float k = pressScale(), w = pw * k, h = ph * k, py = cy + 100 * dp + (ph - h) / 2;
-        rescanL = cx - w / 2; rescanT = py; rescanR = cx + w / 2; rescanB = py + h;
+        float lw = d.width(w.rescan, Tokens.TITLE_MEDIUM, d.medium), pw = 40 * dp + lw + 20 * dp, ph = ACTION_H * dp;
+        float k = pressScale(), pk = pw * k, h = ph * k, py = cy + 100 * dp + (ph - h) / 2;
+        rescanL = cx - pk / 2; rescanT = py; rescanR = cx + pk / 2; rescanB = py + h;
         d.round(c, rescanL, rescanT, rescanR, rescanB, Tokens.PILL, t.primary);
-        d.button(c, "A", rescanL + 8 * dp * k, py + h / 2, 24 * dp * k, t.onPrimary, t.primary);
-        d.label(c, "Rescan", rescanL + 40 * dp * k, py + h / 2 + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium, t.onPrimary);
+        d.button(c, w.a, rescanL + 8 * dp * k, py + h / 2, 24 * dp * k, t.onPrimary, t.primary);
+        d.label(c, w.rescan, rescanL + 40 * dp * k, py + h / 2 + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium, t.onPrimary);
     }
 
     /**
@@ -2574,7 +2838,13 @@ public class TopView extends View {
         if (coverHome() && !pageGone) { d.fade = 1f; return; }	// (back in the row: the tile is drawn there)
         d.fade = pageGone ? e : 1f;
         d.lift(c, L, T, R, B, rad, 1f);
-        if (f.image != null) d.cover(c, f, L, T, R, B, rad);
+        if (f.image != null) {
+            // (the page's own decode once it is there: Draw.cover draws the tile's image, so it stands in for it)
+            Bitmap card = f.image;
+            if (f.pageImage != null) f.image = f.pageImage;
+            d.cover(c, f, L, T, R, B, rad);
+            f.image = card;
+        }
         else d.plate(c, f, L, T, R, B, rad, (L + R) / 2, (T + B) / 2, Math.min(R - L, B - T) * 0.3f);
         if (f == loadTile && loadIn.value > 0.01f) {
             // (Play on the page: the indicator is on the cover as it flies home, as it will be on the tile)
@@ -2612,7 +2882,7 @@ public class TopView extends View {
         d.fade = a;
         d.lift(c, l, m, l + pw, sheetB, Tokens.CONTAINER * dp, 1f);
         d.round(c, l, m, l + pw, sheetB, Tokens.CONTAINER * dp, t.surfaceContainer);
-        d.label(c, "Options", x, sheetHeadBase(), Tokens.HEADLINE_SMALL, d.medium, t.onSurface);
+        d.label(c, w.options, x, sheetHeadBase(), Tokens.HEADLINE_SMALL, d.medium, t.onSurface);
         d.label(c, date, x, sheetDateBase(), Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
         float top = sheetRowsTop(), rh = sheetRowH(), sy = top + sheetSelY.value * rh;
         d.round(c, l + 12 * dp, sy + 2 * dp, l + pw - 12 * dp, sy + rh - 2 * dp, Tokens.PILL, t.secondaryContainer);

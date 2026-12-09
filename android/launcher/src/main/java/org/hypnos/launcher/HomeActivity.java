@@ -44,7 +44,7 @@ public class HomeActivity extends Activity {
         Core.paletteAgain(this);
         view = new TopView(this, Core.tokens, getResources().getDisplayMetrics().density, getResources().getConfiguration().fontScale);
         view.setListener(listener(this, view));
-        view.setOptions(options(this));
+        setOptions(this, view);
         setContentView(view);
         view.requestFocus();
         immersive(this);
@@ -161,7 +161,7 @@ public class HomeActivity extends Activity {
                     // (why, on the hero for 5 s: an error chip, and "Set up" where there is a way)
                     v.loaded(true);
                     setupWay = Games.setup;
-                    v.failed(Games.chip != null ? Games.chip : "Didn't start", setupWay != null);
+                    v.failed(Games.chip != null ? Games.chip : a.getString(R.string.top_error_start), setupWay != null);
                 };
                 if (t.payload instanceof Library.Game) Games.launch(a, (Library.Game) t.payload, display, done);
                 else if (t.payload instanceof Apps.Entry) Games.app(a, (Apps.Entry) t.payload, display, done);
@@ -215,39 +215,42 @@ public class HomeActivity extends Activity {
                 catch (RuntimeException e) { Log.w(Core.TAG, "set-up page", e); }
             }
             @Override public TopView.Page page(Tile t) { return t.payload instanceof Library.Game ? GamePage.facts(a, v, (Library.Game) t.payload) : null; }
+            @Override public void pageCover(Tile t, int w, int h) {
+                if (t.payload instanceof Library.Game) Art.page(((Library.Game) t.payload).cover, w, h, b -> v.setPageCover(t, b));
+            }
             @Override public void pageAction(Tile t, int pill) {
                 if (!(t.payload instanceof Library.Game)) return;
                 Library.Game g = (Library.Game) t.payload;
                 if (pill == TopView.PILL_HIDE) {
                     GamePage.hide(a, g, true);
                     fill(a, v);
-                    v.setOptions(options(a));
+                    setOptions(a, v);
                     if (BottomActivity.current != null) BottomActivity.current.games();
                 }
                 else if (pill == TopView.PILL_PERF) GamePage.nextPerf(a, v, g);
                 else if (pill == TopView.PILL_EMU) GamePage.nextEmulator(a, v, g);
             }
             @Override public boolean option(int index) {
-                // (by the row's words, not its place: a row added to the sheet moves no other row's meaning)
-                String[] rows = options(a);
-                String row = index >= 0 && index < rows.length ? rows[index] : "";
-                if (row.equals(RESCAN)) { Core.reload(); return false; }
-                if (row.startsWith(SHOW_HIDDEN)) {
+                // (by what the row is, not its place: a row added to the sheet moves no other row's meaning)
+                int[] ids = optionIds(a);
+                int row = index >= 0 && index < ids.length ? ids[index] : OPTION_ANDROID;
+                if (row == OPTION_RESCAN) { Core.reload(); return false; }
+                if (row == OPTION_SHOW_HIDDEN) {
                     GamePage.unhideAll(a);
                     fill(a, v);
                     if (BottomActivity.current != null) BottomActivity.current.games();
-                    v.setOptions(options(a));
+                    setOptions(a, v);
                     return false;
                 }
-                if (row.startsWith(BACKDROPS)) {
+                if (row == OPTION_BACKDROPS) {
                     SharedPreferences p = a.getSharedPreferences("hypnos", MODE_PRIVATE);
                     p.edit().putBoolean("backdrop", !p.getBoolean("backdrop", true)).apply();
                     fill(a, v);
-                    v.setOptions(options(a));
+                    setOptions(a, v);
                     focused(v.focusedTile());
                     return true;
                 }
-                if (row.equals(HUB)) { HubBridge.open(a); return false; } // (HypnOS settings: ThorMenu's hub, on the bottom screen)
+                if (row == OPTION_HUB) { HubBridge.open(a); return false; } // (HypnOS settings: ThorMenu's hub, on the bottom screen)
                 try {
                     a.startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } catch (RuntimeException e) {
@@ -263,30 +266,59 @@ public class HomeActivity extends Activity {
         return failed -> {
             if (failed == null) return;
             setupWay = Games.setup;
-            view.failed(Games.chip != null ? Games.chip : "Didn't start", setupWay != null);
+            view.failed(Games.chip != null ? Games.chip : getString(R.string.top_error_start), setupWay != null);
         };
     }
 
     /** the way to set up the emulator of the last failed start (its store page), for the hero's "Set up" */
     static Intent setupWay;
 
-    static final String RESCAN = "Rescan games", BACKDROPS = "Game backdrops", SHOW_HIDDEN = "Show hidden games",
-            HUB = "HypnOS settings";
+    /** the options sheet's rows, by what they are (optionIds) */
+    static final int OPTION_RESCAN = 0, OPTION_BACKDROPS = 1, OPTION_SHOW_HIDDEN = 2, OPTION_HUB = 3, OPTION_ANDROID = 4;
+
+    /** the options sheet's rows (Start on the top screen), what each is: Listener.option reads a row by it */
+    static int[] optionIds(Context c) {
+        boolean hidden = !GamePage.hidden(c).isEmpty();
+        return hidden ? new int[] { OPTION_RESCAN, OPTION_BACKDROPS, OPTION_SHOW_HIDDEN, OPTION_HUB, OPTION_ANDROID }
+                : new int[] { OPTION_RESCAN, OPTION_BACKDROPS, OPTION_HUB, OPTION_ANDROID };
+    }
 
     /**
-     * the options sheet's rows (Start on the top screen); Listener.option reads a row by its words. "Show hidden
-     * games (n)" only while games are hidden (a game page's Hide): A on it shows them all again.
+     * the options sheet's rows in the person's language (res/values: top_option_*). "Show hidden games (n)" only while
+     * games are hidden (a game page's Hide): A on it shows them all again.
      */
     static String[] options(Context c) {
-        boolean on = c.getSharedPreferences("hypnos", MODE_PRIVATE).getBoolean("backdrop", true);
-        int hidden = GamePage.hidden(c).size();
-        List<String> l = new ArrayList<>();
-        l.add(RESCAN);
-        l.add(on ? BACKDROPS + ": On" : BACKDROPS + ": Off");
-        if (hidden > 0) l.add(SHOW_HIDDEN + " (" + hidden + ")");
-        l.add(HUB);
-        l.add("Android settings");
-        return l.toArray(new String[0]);
+        int[] ids = optionIds(c);
+        String[] l = new String[ids.length];
+        for (int i = 0; i < ids.length; i++) l[i] = option(c, ids[i]);
+        return l;
+    }
+
+    private static boolean backdropsOn(Context c) { return c.getSharedPreferences("hypnos", MODE_PRIVATE).getBoolean("backdrop", true); }
+
+    private static String option(Context c, int id) {
+        switch (id) {
+            case OPTION_RESCAN: return c.getString(R.string.top_option_rescan);
+            case OPTION_BACKDROPS: return c.getString(R.string.top_option_state, c.getString(R.string.top_option_backdrops),
+                    c.getString(backdropsOn(c) ? R.string.state_on : R.string.state_off));
+            case OPTION_SHOW_HIDDEN: {
+                int n = GamePage.hidden(c).size();
+                return c.getResources().getQuantityString(R.plurals.top_option_show_hidden, n, Lang.number(c, n));
+            }
+            case OPTION_HUB: return c.getString(R.string.top_option_hub, c.getString(R.string.product_name));
+            default: return c.getString(R.string.top_option_android);
+        }
+    }
+
+    /** the options to a top screen: the rows, which is a switch (Game backdrops) and its name for TalkBack */
+    static void setOptions(Context c, TopView v) {
+        int[] ids = optionIds(c), switches = new int[ids.length];
+        String[] names = new String[ids.length];
+        for (int i = 0; i < ids.length; i++) {
+            switches[i] = ids[i] == OPTION_BACKDROPS ? (backdropsOn(c) ? 1 : 0) : -1;
+            if (ids[i] == OPTION_BACKDROPS) names[i] = c.getString(R.string.top_option_backdrops);
+        }
+        v.setOptions(options(c), switches, names);
     }
 
     /** the emulator chosen on this game's page (a launch.conf variant, "" for its system's own), or null: none chosen */
@@ -323,12 +355,12 @@ public class HomeActivity extends Activity {
         List<TopView.Row> rows = new ArrayList<>();
         List<Tile> recent = new ArrayList<>();
         for (Library.Game g : lib.recent(10)) recent.add(tile(g));
-        rows.add(new TopView.Row("Jump back in", true, recent));
+        rows.add(new TopView.Row(Systems.RECENTS, a.getString(R.string.top_row_recents), true, recent));
         Set<String> fav = favourites(a), hidden = GamePage.hidden(a);
         for (Tile t : recent) t.favourite = fav.contains(key(t));
         // the favourites (Y on a game), in the library's order: a tab of their own after the games played last
         List<Tile> starred = new ArrayList<>();
-        rows.add(new TopView.Row("Favourites", true, starred));
+        rows.add(new TopView.Row(Systems.FAVOURITES, a.getString(R.string.top_row_favourites), true, starred));
         // Recently added: the 10 newest files, for a week after something new came (GamePage.arrived)
         if (GamePage.arrived(a, lib)) {
             List<Tile> added = new ArrayList<>();
@@ -338,7 +370,7 @@ public class HomeActivity extends Activity {
                 t.favourite = fav.contains(key(t));
                 added.add(t);
             }
-            rows.add(new TopView.Row(Systems.ADDED, true, added));
+            rows.add(new TopView.Row(Systems.ADDED, a.getString(R.string.top_row_added), true, added));
         }
         for (Library.Sys s : lib.systems) {
             if (s.games.isEmpty()) continue;
@@ -356,7 +388,7 @@ public class HomeActivity extends Activity {
             if (!l.isEmpty()) rows.add(new TopView.Row(s.name, false, l));
         }
         recent.removeIf(t -> hidden.contains(key(t)));
-        v.setFolder(Core.romsLabel());
+        v.setFolder(Core.romsLabel(a));
         v.setData(rows, dock(a, (int) (TopView.DOCK_ICON * dp), v));
         player(a, v);
     }
@@ -384,7 +416,7 @@ public class HomeActivity extends Activity {
                 android.os.UserManager um = app.getSystemService(android.os.UserManager.class);
                 String name = um == null ? null : um.getUserName();
                 int id = android.content.res.Resources.getSystem().getIdentifier("owner_name", "string", "android");
-                String stand = id != 0 ? android.content.res.Resources.getSystem().getString(id) : "Owner";
+                String stand = id != 0 ? android.content.res.Resources.getSystem().getString(id) : "Owner";	// (not shown: the system's stand-in, compared)
                 if (name != null && !name.trim().isEmpty() && !name.trim().equalsIgnoreCase(stand) && !name.trim().equalsIgnoreCase("Owner"))
                     n = name.trim();
             } catch (RuntimeException e) {
@@ -413,7 +445,7 @@ public class HomeActivity extends Activity {
     private static Tile tile(Library.Game g) {
         Tile t = new Tile(g.title, g.sys.name, g);
         // (a game with a last-played time was played, whatever its counters say: never "Not played yet" in the recent row)
-        t.meta = played(g.seconds, Math.max(g.plays, g.last > 0 ? 1 : 0));
+        t.meta = played(Core.app, g.seconds, Math.max(g.plays, g.last > 0 ? 1 : 0));
         if (g.sys.name != null) t.tone = (g.sys.name.hashCode() & 0x7fffffff) % 3;
         return t;
     }
@@ -451,16 +483,19 @@ public class HomeActivity extends Activity {
 
     @Override public void onTrimMemory(int level) { super.onTrimMemory(level); trimMemory(level); }
 
-    /** "12 h played", "40 min played", "Played once", or "Not played yet" */
-    static String played(long seconds, int plays) {
-        if (seconds >= 3600) return seconds / 3600 + " h played";
-        if (seconds >= 60) return seconds / 60 + " min played";
-        return plays > 1 ? "Played " + plays + " times" : plays == 1 ? "Played once" : "Not played yet";
+    /** "12 h played", "40 min played", "Played once", or "Not played yet", in the person's language */
+    static String played(long seconds, int plays) { return played(Core.app, seconds, plays); }
+
+    static String played(Context c, long seconds, int plays) {
+        android.content.res.Resources r = c.getResources();
+        if (seconds >= 3600) return r.getQuantityString(R.plurals.top_played_hours, (int) (seconds / 3600), Lang.number(c, seconds / 3600));
+        if (seconds >= 60) return r.getQuantityString(R.plurals.top_played_minutes, (int) (seconds / 60), Lang.number(c, seconds / 60));
+        return plays >= 1 ? r.getQuantityString(R.plurals.top_played_times, plays, Lang.number(c, plays)) : c.getString(R.string.top_not_played);
     }
 
     // ---- the dock: pinned apps (BottomActivity's Apps tab pins and unpins with X or a long press) -----------------
-    static final String[] DEFAULT_DOCK = { "com.android.settings", "com.android.documentsui", "org.lineageos.aperture",
-            "com.android.camera2", "org.lineageos.eleven", "com.android.vending", "com.retroarch.aarch64" };
+    static final String[] DEFAULT_DOCK = { "com.android.settings", "com.android.documentsui", "org.lineageos.aperture",	// (not shown: packages)
+            "com.android.camera2", "org.lineageos.eleven", "com.android.vending", "com.retroarch.aarch64" };	// (not shown: packages)
 
     static List<String> pins(Context c) {
         SharedPreferences p = c.getSharedPreferences("hypnos", MODE_PRIVATE);
@@ -498,6 +533,17 @@ public class HomeActivity extends Activity {
             out.add(t);
         }
         return out;
+    }
+
+    /**
+     * A language or a direction picked (locale and layoutDirection are handled here, so Home is not made again: the
+     * view resolves its own words, onConfigurationChanged): the tabs' names, the play facts and the options again.
+     */
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        setOptions(this, view);
+        fill();
     }
 
     private void status() { view.setStatus(Status.time, Status.day, Status.date, Status.battery, Status.charging, Status.wifi); }
@@ -547,11 +593,12 @@ public class HomeActivity extends Activity {
         super.onResume();
         immersive(this);
         motionScale();
+        view.contrastCheck();
         startBottom();
         Core.storageCheck();
         // (the hint for Select, only where there is a bottom screen to go to)
         view.setOther(Core.bottomDisplay(getSystemService(DisplayManager.class)) != null);
-        if (Games.earlyExitCheck(this)) view.failed("Closed as it started", false);
+        if (Games.earlyExitCheck(this)) view.failed(getString(R.string.top_error_closed), false);
         Games.launcherBack();
         Games.endCheck();
         Core.rescan();

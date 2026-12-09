@@ -55,15 +55,35 @@ public class Canvas {
         if (paint(p)) draw(new Arc2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, -start, -sweep, center ? Arc2D.PIE : Arc2D.OPEN), p);
     }
     public void drawPath(Path path, Paint p) { if (paint(p)) draw(path.p, p); }
+    /** s without the bidi isolates (FSI, LRI, RLI, PDI): Android draws them as nothing, Java2D as boxes (it knows the
+     * marks and embeddings, which en-XA and ar-XB use, and draws them as nothing) */
+    static String bidiFree(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= '\u2066' && c <= '\u2069')
+                return s.replaceAll("[\\u2066-\\u2069]", "");
+        }
+        return s;
+    }
     public void drawText(String s, float x, float y, Paint p) {
         if (paint(p)) {
+            s = bidiFree(s);
             g.setFont(p.font());
+            if (p.style == Paint.Style.STROKE) {
+                // (text's outline, as a stroke paint draws it: high contrast text's halo; the words are logged by their fill)
+                if (!s.isEmpty()) g.draw(new java.awt.font.TextLayout(s, p.font(), Paint.FRC).getOutline(AffineTransform.getTranslateInstance(x, y)));
+                return;
+            }
             g.drawString(s, x, y);
             if (log != null && (p.color >>> 24) > 8 && !s.isEmpty()) {
                 // (the ink's own bounds, on the screen: the robustness checks look for words over words or off it)
                 Rectangle2D b = p.font().createGlyphVector(Paint.FRC, s).getVisualBounds();
                 b.setRect(b.getX() + x, b.getY() + y, b.getWidth(), b.getHeight());
-                log.add(new Logged(s, g.getTransform().createTransformedShape(b).getBounds2D(), false, (p.color >>> 24) / 255f));
+                Logged l = new Logged(s, g.getTransform().createTransformedShape(b).getBounds2D(), false, (p.color >>> 24) / 255f, g.getTransform().getScaleX() < 0, p.color);
+                Rectangle2D adv = p.font().getStringBounds(s, Paint.FRC);
+                adv.setRect(x, adv.getY() + y, adv.getWidth(), adv.getHeight());
+                l.advance = g.getTransform().createTransformedShape(adv).getBounds2D();
+                log.add(l);
             }
         }
     }
@@ -72,7 +92,14 @@ public class Canvas {
     /** one text drawn (its ink's bounds on the screen) or an opaque rectangle over what was drawn before */
     public static final class Logged {
         public final String text; public final Rectangle2D box; public final boolean cover; public final float alpha;
-        public Logged(String t, Rectangle2D b, boolean c, float a) { text = t; box = b; cover = c; alpha = a; }
+        /** drawn mirrored (the canvas's transform turns x around): text or a picture shown back to front */
+        public final boolean flipped;
+        /** the text's colour (0 for a picture or a cover) */
+        public final int color;
+        /** text: its advance box (from the pen's start by its width, ascent to descent) on the screen; else box */
+        public Rectangle2D advance;
+        public Logged(String t, Rectangle2D b, boolean c, float a) { this(t, b, c, a, false, 0); }
+        public Logged(String t, Rectangle2D b, boolean c, float a, boolean f, int color) { text = t; box = b; cover = c; alpha = a; flipped = f; this.color = color; }
     }
     /** non-null: every text and opaque fill drawn is added (drawn with a Graphics2D only) */
     public java.util.List<Logged> log;
@@ -80,8 +107,13 @@ public class Canvas {
         if (log != null && p.shader == null && p.style == Paint.Style.FILL && (p.color >>> 24) == 255)
             log.add(new Logged(null, g.getTransform().createTransformedShape(new Rectangle2D.Float(l, t, r - l, b - t)).getBounds2D(), true, 1f));
     }
+    /** a picture to watch: watchScale, the most it was drawn scaled up (drawn size over its pixels; 0: not drawn) */
+    public Bitmap watch;
+    public float watchScale;
     public void drawBitmap(Bitmap b, Rect src, RectF dst, Paint p) {
         calls++;
+        if (b == watch && b != null) watchScale = Math.max(watchScale, Math.max(Math.abs(dst.right - dst.left) / Math.max(1, src.right - src.left),
+                Math.abs(dst.bottom - dst.top) / Math.max(1, src.bottom - src.top)));
         if (g == null) return;
         Composite old = g.getComposite();
         int a = p == null ? 255 : (p.color >>> 24);
@@ -92,7 +124,7 @@ public class Canvas {
         g.drawImage(b.img.getSubimage(src.left, src.top, src.right - src.left, src.bottom - src.top), 0, 0, null);
         g.setTransform(t);
         // (a picture: text over it is checked apart from text over plain surfaces)
-        if (log != null && a > 8) log.add(new Logged(null, t.createTransformedShape(new Rectangle2D.Float(dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top)).getBounds2D(), false, a / 255f));
+        if (log != null && a > 8) log.add(new Logged(null, t.createTransformedShape(new Rectangle2D.Float(dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top)).getBounds2D(), false, a / 255f, t.getScaleX() < 0, 0));
         g.setComposite(old);
     }
     public int save() {

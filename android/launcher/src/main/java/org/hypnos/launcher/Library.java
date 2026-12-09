@@ -182,7 +182,7 @@ final class Library {
             else if ((c == ')' || c == ']') && depth > 0) depth--;
             else if (depth == 0) b.append(c == '_' ? ' ' : c);
         }
-        String t = b.toString().replaceAll("\\s+", " ").trim();
+        String t = b.toString().replaceAll("\\s+", " ").trim();	// (not shown: a pattern)
         return t.isEmpty() ? stem : t;
     }
 
@@ -214,7 +214,7 @@ final class Library {
         return m;
     }
 
-    private static final String[] COVER_EXTS = { ".png", ".jpg", ".jpeg", ".webp" };
+    private static final String[] COVER_EXTS = { ".png", ".jpg", ".jpeg", ".webp" };	// (not shown: files' endings)
 
     /** the game's box art in media/box (names: names(box)), png first, or null */
     private static File cover(File box, Map<String, String> names, String stem) {

@@ -1,1 +1,4 @@
 persist.hypnos.navbar    u:object_r:hypnos_homeboot_prop:s0 exact enum hidden shown
+# the boot animation decodes its opaque frames to RGB_565 (android/product/gaming/home-boot.mk): readable by bootanim,
+# which reads bootanim_config_prop (system/sepolicy bootanim.te); set only from the build.prop
+persist.sys.bootanim.decode.rgb565    u:object_r:bootanim_config_prop:s0 exact bool
