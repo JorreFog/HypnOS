@@ -207,6 +207,12 @@ frameworks/base `core/res/AndroidManifest.xml` at the pinned revision. No SELinu
 
 ## Tests and renders
 
+- The tray honours the system's font scale (chips, header and hint grow; the chips shrink back to fit a full tray
+  under the top at 2.0) and is an `AccessibilityNodeProvider`: the sheet ("Minimized", a list; dismiss puts it
+  away) and its chips (name and screen; a click restores one here, actions open it on the other screen or close
+  it, as a tap, a drag to the hinge and a drag away do), the pad's selection the focus. `BottomA11y` (preview.sh)
+  checks the tree at font scale 1 and 2 and the actions; `Robust` checks the tray's words at each scale.
+
 - `android/launcher/tests/java/run.sh` also runs `GestureTest`: the edge recogniser (zones, the grab distance, which
   way a release goes by position and velocity, two fingers, side swipes, a tap that stays the game's, a slow drag
   along the edge that is let go, which display is the other one) and the tray model (order, limit, dedupe, pruning,

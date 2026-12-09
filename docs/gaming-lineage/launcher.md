@@ -147,14 +147,38 @@ The focused game's picture is the whole scene. Over it, from the top:
   with the game's name, its system's badge and its play time), "LAST OPENED" for anything else: its snapshot
   under a scrim, the title, and a filled "A Resume" pill. Under it "Also running": the other tasks as small cards
   with their snapshot, label and a close X, and a "Close all" pill beside the header. A brings a task back on the
-  display it was on; X closes the focused one; START closes all. The list is polled every 3 s, but only while the
-  tab is visible. With nothing running, a glyph and two lines say so. A card closed (X, its close button, or gone
+  display it was on; X closes the focused one; START closes all. The list is polled while the tab is visible: 3 s
+  after a change or an input, then 6, 12, 24 and 30 s while it comes back the same, and not at all 5 minutes after
+  the last input (`TaskRules.pollDelay`: an idle hour wakes 13 times, not 1200; the next key, touch, resume or the
+  tab opened polls again). With nothing running, a glyph and two lines say so. A card closed (X, its close button, or gone
   by the next poll) shrinks and fades where it was while the cards after it slide into its place; a task new to
   the list fades and grows in.
 - The foot names the buttons: A Open, X Pin to dock, Y Search on Apps (A Play on a game the search found), L2 R2
   Page where the grid is longer than the screen; A Resume, X Close, START Close all on Running; SELECT Games at
   the right; a button is never named twice (on the search pill only A Search, on Close all only A Close all).
   L1/R1 switch the tabs (the focus goes into the tab); left and right on the tabs switch them and stay there.
+- The system's font scale (0.85 to 2.0) is honoured: the words grow and the rows, tabs, pills and cards that hold
+  them grow with them (`g = clamp(fontScale - 1, 0, 1)`); the large card's name grows less (at most 1.35x, as
+  Android scales large type). Long names, searches and facts are cut to their room with an ellipsis, a word wider
+  than its cell is ellipsized, never broken mid-word, and no cut falls inside a surrogate pair, an emoji's ZWJ
+  sequence or a combining mark (`Draw.whole`). Checked by `Robust` (below).
+- Accessibility: `BottomView` is an `AccessibilityNodeProvider` (`Nodes`, shared with the top screen): the tabs (a
+  tab strip; Running says how many run), the status in words, the search field, the grid (a collection of all its
+  rows and columns; scroll forward and back a page) and its items in view (a click opens an app or plays a found
+  game; a long click or the action pins an app), the large card and the "Also running" row of small cards (click
+  resumes, dismiss or the Close action closes), Close all, and the foot's words. Bounds follow the scroll as drawn
+  and are at least 48 dp (the tabs' touch area is 48 dp too); items cut under 48 dp by the grid's edges are not
+  shown. The pad's focus and TalkBack's move together; where TalkBack's focus is on something the pad cannot reach
+  (the status, the foot), the view draws a ring of its own there. The pane title is the tab's name. Remove
+  animations snaps every spring (`Spring.durationScale` 0).
+- Memory: the drawer holds icons only for the grid's window and half a window either side (`appsShown`; 49 icons at
+  most for 300 apps, 3.1 MB, were all 300, 18 MB); `Apps`' icon cache is bounded at 4 MB as well as 160 entries;
+  a found game's cover is decoded at its card's size (48 x 64 dp at the focus's growth, not 88 dp square) and
+  `Art.fill` scales a cover the power-of-two sampling left over 1.5x too large; a Running card's picture is as
+  wide as its card (the large card's 1167 px, a small card's 348 px; all were 640 px). At `onTrimMemory`
+  (`UI_HIDDEN` and past it) the drawer's icons, the Running pictures and the found covers are let go; the grid's
+  window asks again as it is drawn, the tab on resume. The app list (`Apps.list`, a binder call per profile and a
+  sort) is made off the main thread. A status broadcast with nothing changed draws nothing.
 - On a TV (display aspect above 1.5) BottomActivity shows the top screen's layout instead, with the same options
   sheet (START) and avatar, and the pad's Home pressed again there takes the player back to the game, as on the
   top screen (`BottomActivity.onNewIntent`).
@@ -279,8 +303,8 @@ reference): Android 17's Material 3 Expressive motion as Compose Material 3 impl
 |---|---|
 | No allocation per frame | `onDraw` uses only fields: cached `Paint`, `Path` and `RectF`. Titles are cut to width once and cached on the `Tile` (`cut`/`cutFor`), as are the hero's lines, a tile's system code, glyph and accent (worked out in `setData`), the hints and a sheet's rows. The clock, battery percentage, place in the row and tab labels are strings built when they change, not when drawn. Springs are plain floats. |
 | Nothing drawn at idle | `postInvalidateOnAnimation()` is called only while a spring moves (and while the loading indicator shows, at most 10 s). In the host render the springs settle in 7 to 42 frames, the entrance in 0.87 s, then no frame is asked for. While the entrance waits for the boot animation no frame is asked for either. The clock changes on `TIME_TICK`, once a minute. |
-| No work at idle | There is no timer except the Running tab's 3 s poll, and that only while the tab is shown. Status comes from broadcasts and a network callback. |
-| Bounded memory | Covers are decoded only for the cards near the view (`TopView.Listener.showing`: two screens' width of the shown row each side of the focus), with `inSampleSize` to the card size, at the focused tile's size (184dp), on one background-priority thread, into a 24 MB `LruCache`; at most 160 cards hold a cover (the least recently near the view lets go first; a cover decoded after its card let go is not given to it), whatever the library's size. A card asked for again while its cover is on the way waits on the same decode (`Art.cover`), so a fast scroll queues no duplicates. Icons are held by agent 3's `Apps` model. A Running card's snapshot is kept at most 320dp wide (`Switcher.Task.thumbnail(maxW)`: the low-resolution snapshot of a top-screen task is half of 1920 pixels, about 2 MB, for a 264dp card). The hero's screenshot is not in that cache: it is decoded in RGB_565 and sampled down to at most the view's width by 270dp (`TopView.BACKDROP_H`), so 1920 x 540 x 2 bytes = 2.1 MB at most on the Thor's top panel; the view holds the one shown and, while they crossfade, the one before (4.1 MB at worst), and recycles the rest. A cover standing in for a missing screenshot is the tile's own bitmap: no second copy. No WebView, no Compose, no AndroidX. |
+| No work at idle | There is no timer except the Running tab's poll, only while the tab is shown, backing off from 3 to 30 s and stopping 5 minutes after the last input (13 wakeups in an idle hour, checked by `SwitcherRulesTest`). Status comes from broadcasts and a network callback; an unchanged status draws nothing (`LeanTime`). |
+| Bounded memory | Covers are decoded only for the cards near the view (`TopView.Listener.showing`: two screens' width of the shown row each side of the focus), with `inSampleSize` to the card size, at the focused tile's size (184dp), on one background-priority thread, into a 24 MB `LruCache`; at most 160 cards hold a cover (the least recently near the view lets go first; a cover decoded after its card let go is not given to it), whatever the library's size. A card asked for again while its cover is on the way waits on the same decode (`Art.cover`), so a fast scroll queues no duplicates. Icons are held by agent 3's `Apps` model. A Running card's snapshot is kept as wide as its card draws it (`BottomView.thumbW`: the large card's width, a small card's 174dp; `Switcher.Task.thumbnail(maxW)`). The bottom screen's worst case (300 apps, 2000 games, 12 tasks, 10 found covers), counted by `Lean`: 34 MB before round 3, 14 MB now (icons 18 to 7.1 MB with the cache, covers 4.7 to 0.8 MB, pictures 10 to 5.8 MB; 2000 games' tiles 0.5 MB, no pictures). The hero's screenshot is not in that cache: it is decoded in RGB_565 and sampled down to at most the view's width by 270dp (`TopView.BACKDROP_H`), so 1920 x 540 x 2 bytes = 2.1 MB at most on the Thor's top panel; the view holds the one shown and, while they crossfade, the one before (4.1 MB at worst), and recycles the rest. A cover standing in for a missing screenshot is the tile's own bitmap: no second copy. No WebView, no Compose, no AndroidX. |
 | Few waits on the main thread | The library, covers, icons and snapshots are made on workers. Back to the game (B, Home, the Thor button), a Running card brought back or closed, the game's end check and the Running list read the task list and move tasks on threads of their own, and take the outcome on the main thread. Starting a game or an app from a card is on one thread of its own too (`Games.starts`: the launch table's entry, the game's file looked at on the card, its running task looked for and brought back, the URI grant, `startActivity`); the card's loading indicator shows from the press, a failure's toast and the indicator's fade come back on the main thread, and what the start decides (the game now played, its clock, GAME START) is set there. While a start is on its way another press is not taken (`Games.starting`). The player's name is read once on a thread. |
 | Fast start | It is compiled with `speed` (`PRODUCT_DEXPREOPT_SPEED_APPS`) and not shrunk (a few dozen classes). |
 
@@ -451,6 +475,15 @@ Each script builds into a folder of its own (`mktemp -d`), removed when it ends,
 
 ## Verified
 
+- `android/launcher/tests/preview.sh`, the bottom screen's round 3: `Robust` 82 checks (font scale 0.85, 1, 1.3, 2;
+  long names, emoji and combining marks; 0, 1 and 300 apps, 2000 games; nothing found; nothing running; the clock
+  and the battery at 0, 5 and 100 and charging; the tray at each scale: no words over words, off the screen, over a
+  picture or cut mid-character); `BottomA11y` 35 checks (the node trees of eight states at font scale 1 and 2 and of
+  the tray, 48 dp targets, the actions, the focus in step, the events, nothing sent with TalkBack off); `Lean` 7
+  checks (the icons' window, the pictures' sizes, a resting icon's circle four cubics, the worst case in bytes);
+  `LeanTime` (onDraw over a 502-frame film of the drawer with 300 apps and 2000 games: median 110 us and p99 175 us
+  before, 22 us and 65 us now on the host, the resting icons' 180-point circles being the hotspot; no frame idle).
+  `PREVIEW_ROBUST=<dir>` and `PREVIEW_A11Y=<dir>` write the renders and the node trees.
 - `android/launcher/tests/preview.sh`: 224 checks of the views driven with the pad pass (among them the game page's
   pills, values, Hide and B back to the focus, the cover's flight from the tile's size past its place and back,
   the error chip's 5 s and Set up, the empty panel's Rescan by key and by tap, Recently added, the bottom screen's
