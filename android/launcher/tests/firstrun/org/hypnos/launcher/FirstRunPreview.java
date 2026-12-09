@@ -682,7 +682,7 @@ public final class FirstRunPreview {
         final List<android.graphics.Rect> nodes = new ArrayList<>();
         Frame(String locale, int page, float fs, int[] pal, String dir) throws Exception {
             android.content.res.Resources.hostLocale(locale.equals("en-rtl") ? "en" : locale);
-            if (locale.equals("en-rtl")) android.content.res.Resources.hostLayoutDirection(1);
+            if (locale.equals("en-rtl")) android.content.res.Resources.hostForceRtl(true);
             log = page(page, fs, dir, pal, img, "firstrun-" + locale + "-");
             for (android.view.accessibility.AccessibilityNodeInfo i : NodeCheck.tree(lastView)) {
                 if (i.hostVirtualId == -1 || !i.isVisibleToUser()) continue;

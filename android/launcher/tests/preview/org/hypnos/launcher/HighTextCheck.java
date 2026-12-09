@@ -37,15 +37,12 @@ final class HighTextCheck {
             if (l.text == null || l.text.trim().isEmpty() || l.alpha < 0.99f) continue;
             Rectangle2D b = l.box;
             if (b.getMaxX() < 0 || b.getMinX() > img.getWidth() || b.getMaxY() < 0 || b.getMinY() > img.getHeight()) continue;
-            // (the outline is drawn first, the same words at the same place: the fill is the one after it)
-            Canvas.Logged next = i + 1 < log.size() ? log.get(i + 1) : null;
-            if (next != null && next.text != null && next.text.equals(l.text) && next.box.equals(b)) continue;
-            Canvas.Logged before = i > 0 ? log.get(i - 1) : null;
             words++;
             int c = l.color | 0xFF000000;
             boolean p = c == 0xFFFFFFFF || c == 0xFF000000;
             if (p) pure++;
-            boolean o = before != null && before.text != null && before.text.equals(l.text) && (before.color | 0xFF000000) == (c ^ 0x00FFFFFF);
+            // (its outline: a stroke of the same words at the same place, drawn just before it, the other color)
+            boolean o = l.outline != 0 && (l.outline | 0xFF000000) == (c ^ 0x00FFFFFF);
             if (o) outlined++;
             if (!p || !o) {
                 if (first.isEmpty()) first = what + ": \"" + l.text + "\" " + String.format("#%08X", l.color) + (o ? "" : ", no outline");

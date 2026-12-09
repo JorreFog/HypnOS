@@ -28,7 +28,7 @@ public final class Literals {
             "\\.remove\\(\"", "\\bnew Thread\\(", "\\}, \"hypnos-", "Class\\.forName\\(", "\\.getMethod\\(", "getIdentifier\\(",
             "Uri\\.parse\\(", "new File\\(", "\\.equals\\(\"", "\"\\.equals\\(", "\\.equalsIgnoreCase\\(\"", "startsWith\\(\"", "endsWith\\(\"",
             "contains\\(\"", "\\.split\\(\"", "getOrDefault\\(\"", "\\bHwd\\.", "Core\\.setting\\(", "String\\.format\\(\"%",
-            "getAssets\\(\\)\\.open\\(", "@SuppressWarnings\\(", "Typeface\\.create\\(", "putExtra\\(", "\\.replace\\(\"%",
+            "getAssets\\(\\)\\.open\\(", "@SuppressWarnings\\(", "getBestDateTimePattern\\(", "\\bfault\\(c, ", "Typeface\\.create\\(", "putExtra\\(", "\\.replace\\(\"%",
             "\\bget\\.invoke\\(", "\\.getInt\\(", "\\.getLong\\(", "putLong\\(", "putBoolean\\(", "putStringSet\\("));
     private static final Pattern LITERAL = Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"");
 

@@ -72,11 +72,11 @@ public final class Locales {
         final BufferedImage img = new BufferedImage(Preview.BOTTOM_W, Preview.BOTTOM_H, BufferedImage.TYPE_INT_RGB);
         final List<Canvas.Logged> log;
         final List<Rect> nodes = new ArrayList<>();
-        /** locale "en-rtl": the en words laid out right to left (Resources.hostLayoutDirection, Force RTL layout direction) */
+        /** locale "en-rtl": the en words laid out right to left (Resources.hostForceRtl, Force RTL layout direction) */
         Frame(String locale, String s, float fs, int[] palette, int[] keys) {
             boolean rtl = !locale.equals("en") && !locale.equals("en-XA");
             Resources.hostLocale(locale.equals("en-rtl") ? "en" : locale);
-            if (locale.equals("en-rtl")) Resources.hostLayoutDirection(1);
+            if (locale.equals("en-rtl")) Resources.hostForceRtl(true);
             Robust.rtlKeys = rtl;
             v = view(s, fs, palette);
             Robust.rtlKeys = false;
