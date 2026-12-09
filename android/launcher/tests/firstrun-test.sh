@@ -25,7 +25,7 @@ java -cp "$out/model" org.hypnos.launcher.FirstRunTest
 # (the stand-ins and FirstRunPreview only: nothing of tests/preview's own previews, so the two change apart)
 javac --release 17 -nowarn -d "$out/view" $(find "$here/preview/shim" "$here/firstrun" -name '*.java') \
 	"$src/FirstRun.java" "$src/FirstRunView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
-	"$src/Shapes.java" "$src/Systems.java"
+	"$src/Shapes.java" "$src/Systems.java" "$src/Nodes.java" "$here/preview/org/hypnos/launcher/NodeCheck.java"
 java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview checks
 java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview alloc
 java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview control

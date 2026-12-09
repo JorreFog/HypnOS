@@ -47,7 +47,10 @@ trap 'rm -rf "$out"' EXIT
 trap 'exit 130' INT TERM
 javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') \
 	"$src/TopView.java" "$src/BottomView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
-	"$src/Shapes.java" "$src/Entrance.java" "$src/Systems.java" "$src/GestureView.java" "$src/EdgeGesture.java" "$src/Tray.java"
+	"$src/Shapes.java" "$src/Entrance.java" "$src/Systems.java" "$src/GestureView.java" "$src/EdgeGesture.java" "$src/Tray.java" \
+	"$src/Nodes.java"
+# the accessibility helper (Nodes) on its own, with a made-up view
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.NodesTest
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview checks
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview alloc
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview control

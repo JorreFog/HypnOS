@@ -3,7 +3,7 @@
 // check's taps).
 package android.view;
 public class MotionEvent {
-    public static final int ACTION_DOWN = 0, ACTION_UP = 1, ACTION_MOVE = 2;
+    public static final int ACTION_DOWN = 0, ACTION_UP = 1, ACTION_MOVE = 2, ACTION_CANCEL = 3, ACTION_HOVER_MOVE = 7, ACTION_HOVER_ENTER = 9, ACTION_HOVER_EXIT = 10;
     private final int action;
     private final float x, y;
     public MotionEvent() { this(ACTION_DOWN, 0, 0); }

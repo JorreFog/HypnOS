@@ -2,9 +2,60 @@
 // Java2D, so their onDraw runs unchanged on the host (the preview renders and the allocation check).
 package android.view;
 public class View {
+    public static final int NO_ID = -1;
     private int w, h;
     public int invalidations, animationFrames;
-    public View(android.content.Context c) {}
+    private final android.content.Context context;
+    public View(android.content.Context c) { context = c; }
+    public android.content.Context getContext() { return context; }
+    // accessibility: the events the view sends are kept in sent (the host's stand-in for the window), the pane title,
+    // where the view is on the screen (hostScreenX/Y: the top screen at 0, 0)
+    public final java.util.List<android.view.accessibility.AccessibilityEvent> sent = new java.util.ArrayList<>();
+    public int hostScreenX, hostScreenY;
+    private CharSequence paneTitle, description;
+    private final ViewParent parent = (child, event) -> {
+        if (!android.view.accessibility.AccessibilityManager.enabled) return false;
+        sent.add(event);
+        return true;
+    };
+    public ViewParent getParent() { return parent; }
+    public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() { return null; }
+    public void sendAccessibilityEvent(int type) {
+        android.view.accessibility.AccessibilityEvent e = new android.view.accessibility.AccessibilityEvent(type);
+        e.setSource(this);
+        parent.requestSendAccessibilityEvent(this, e);
+    }
+    public void setAccessibilityPaneTitle(CharSequence t) {
+        if (t == null ? paneTitle == null : t.equals(paneTitle)) return;
+        paneTitle = t;
+        android.view.accessibility.AccessibilityEvent e = new android.view.accessibility.AccessibilityEvent(
+            android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+        e.setSource(this);
+        e.setContentChangeTypes(android.view.accessibility.AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_TITLE);
+        if (t != null) e.getText().add(t);
+        parent.requestSendAccessibilityEvent(this, e);
+    }
+    public CharSequence getAccessibilityPaneTitle() { return paneTitle; }
+    public void setContentDescription(CharSequence d) { description = d; }
+    public CharSequence getContentDescription() { return description; }
+    public void setImportantForAccessibility(int mode) {}
+    public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+        android.graphics.Rect r = new android.graphics.Rect();
+        r.set(0, 0, w, h);
+        info.setBoundsInParent(r);
+        r.set(hostScreenX, hostScreenY, hostScreenX + w, hostScreenY + h);
+        info.setBoundsInScreen(r);
+        info.setClassName(getClass().getName());
+        info.setContentDescription(description);
+        info.setPaneTitle(paneTitle);
+        info.setVisibleToUser(true);
+        info.setEnabled(true);
+    }
+    public boolean performAccessibilityAction(int action, android.os.Bundle args) { return false; }
+    public void getLocationOnScreen(int[] out) { out[0] = hostScreenX; out[1] = hostScreenY; }
+    public boolean isAttachedToWindow() { return true; }
+    public boolean dispatchHoverEvent(MotionEvent e) { return onHoverEvent(e); }
+    public boolean onHoverEvent(MotionEvent e) { return false; }
     public void hostLayout(int w, int h) { int ow = this.w, oh = this.h; this.w = w; this.h = h; onSizeChanged(w, h, ow, oh); }
     public final int getWidth() { return w; }
     public final int getHeight() { return h; }
