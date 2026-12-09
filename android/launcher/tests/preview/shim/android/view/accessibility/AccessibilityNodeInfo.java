@@ -126,6 +126,9 @@ public class AccessibilityNodeInfo {
     public boolean isHeading() { return heading; }
     public void setVisibleToUser(boolean b) { visible = b; }
     public boolean isVisibleToUser() { return visible; }
+    private int live;
+    public void setLiveRegion(int mode) { live = mode; }
+    public int getLiveRegion() { return live; }
     public void setDismissable(boolean b) { dismissable = b; }
     public boolean isDismissable() { return dismissable; }
     public void addAction(AccessibilityAction a) { actions.add(a); }

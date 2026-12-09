@@ -42,7 +42,7 @@ final class Nodes extends AccessibilityNodeProvider {
     // a node's flags
     static final int CLICK = 1, LONG_CLICK = 1 << 1, CHECKABLE = 1 << 2, CHECKED = 1 << 3, SELECTED = 1 << 4, DISABLED = 1 << 5,
             HEADING = 1 << 6, FOCUS = 1 << 7, SCROLL_FORWARD = 1 << 8, SCROLL_BACKWARD = 1 << 9, DISMISS = 1 << 10, RANGE = 1 << 11,
-            HIDDEN = 1 << 12;
+            HIDDEN = 1 << 12, LIVE = 1 << 13;
     /** how often a change of what the view shows is told at most */
     static final long CHANGE_MS = 100;
     /** the custom actions' ids (Node.custom): CUSTOM + 0, + 1, ... (outside the platform's standard ids) */
@@ -146,6 +146,8 @@ final class Nodes extends AccessibilityNodeProvider {
         if (IMAGE.equals(n.role)) info.setContentDescription(n.text); else info.setText(n.text);
         if (n.state != null) info.setStateDescription(n.state);
         if (n.hint != null) info.setHintText(n.hint);
+        // (a live region: TalkBack says its words when they change, an error that came, without moving its focus)
+        if (n.has(LIVE)) info.setLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         bounds(info, n.r);
         info.setEnabled(!n.has(DISABLED));
         info.setHeading(n.has(HEADING));

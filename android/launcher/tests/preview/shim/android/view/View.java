@@ -2,7 +2,7 @@
 // Java2D, so their onDraw runs unchanged on the host (the preview renders and the allocation check).
 package android.view;
 public class View {
-    public static final int NO_ID = -1;
+    public static final int NO_ID = -1, ACCESSIBILITY_LIVE_REGION_NONE = 0, ACCESSIBILITY_LIVE_REGION_POLITE = 1;
     private int w, h;
     public int invalidations, animationFrames;
     private final android.content.Context context;
@@ -64,20 +64,34 @@ public class View {
     public void invalidate() { invalidations++; }
     public void postInvalidateOnAnimation() { animationFrames++; }
     public boolean post(Runnable r) { r.run(); return true; }
-    // (delayed runnables: run by hostDraw once the host clock, SystemClock.now, has passed their time)
-    private final java.util.List<Runnable> later = new java.util.ArrayList<>();
-    private final java.util.List<Long> laterAt = new java.util.ArrayList<>();
-    public boolean postDelayed(Runnable r, long ms) { later.add(r); laterAt.add(android.os.SystemClock.now + ms * 1_000_000L); return true; }
-    public boolean removeCallbacks(Runnable r) {
-        for (int i = later.size() - 1; i >= 0; i--) if (later.get(i) == r) { later.remove(i); laterAt.remove(i); }
+    // (delayed runnables: run by hostDraw once the host clock, SystemClock.now, has passed their time; kept in arrays,
+    // so posting one allocates nothing, as on a device)
+    private final Runnable[] later = new Runnable[64];
+    private final long[] laterAt = new long[64];
+    private int laterN;
+    public boolean postDelayed(Runnable r, long ms) {
+        if (laterN == later.length) throw new IllegalStateException("64 runnables waiting");
+        later[laterN] = r;
+        laterAt[laterN++] = android.os.SystemClock.now + ms * 1_000_000L;
         return true;
     }
+    public boolean removeCallbacks(Runnable r) {
+        for (int i = laterN - 1; i >= 0; i--) if (later[i] == r) remove(i);
+        return true;
+    }
+    private void remove(int i) {
+        System.arraycopy(later, i + 1, later, i, laterN - i - 1);
+        System.arraycopy(laterAt, i + 1, laterAt, i, laterN - i - 1);
+        later[--laterN] = null;
+    }
+    /** how many runnables wait (the idle check counts them) */
+    public int hostWaiting() { return laterN; }
     /** the delayed runnables due by now (the host's stand-in for the main thread's queue) */
     public void hostRunDue() {
-        for (int i = 0; i < later.size(); i++) {
-            if (laterAt.get(i) > android.os.SystemClock.now) continue;
-            Runnable r = later.remove(i);
-            laterAt.remove(i);
+        for (int i = 0; i < laterN; i++) {
+            if (laterAt[i] > android.os.SystemClock.now) continue;
+            Runnable r = later[i];
+            remove(i);
             r.run();
             i = -1;
         }
@@ -88,5 +102,5 @@ public class View {
     protected void onSizeChanged(int w, int h, int ow, int oh) {}
     public void onWindowFocusChanged(boolean hasWindowFocus) {}
     protected void onDraw(android.graphics.Canvas c) {}
-    public void hostDraw(android.graphics.Canvas c) { if (!later.isEmpty()) hostRunDue(); onDraw(c); }
+    public void hostDraw(android.graphics.Canvas c) { if (laterN > 0) hostRunDue(); onDraw(c); }
 }

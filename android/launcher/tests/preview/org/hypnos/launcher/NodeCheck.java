@@ -155,7 +155,7 @@ final class NodeCheck {
         return bad;
     }
 
-    /** the visible clickable nodes smaller than min px either way (touch targets under 48 dp) */
+    /** the visible clickable nodes smaller than min px either way (touch targets under 48 dp); one cut by the view's edge is let be */
     @SuppressWarnings("deprecation")
     static List<String> small(String name, View v, int min) {
         List<String> bad = new ArrayList<>();
@@ -163,6 +163,7 @@ final class NodeCheck {
         for (AccessibilityNodeInfo i : tree(v)) {
             if (i.hostVirtualId == -1 || !i.isVisibleToUser() || !i.isClickable()) continue;
             i.getBoundsInParent(r);
+            if (r.left <= 0 || r.top <= 0 || r.right >= v.getWidth() || r.bottom >= v.getHeight()) continue;
             if (r.right - r.left < min || r.bottom - r.top < min)
                 bad.add(name + " #" + i.hostVirtualId + " \"" + label(i) + "\": " + (r.right - r.left) + "x" + (r.bottom - r.top) + " px, under " + min);
         }
