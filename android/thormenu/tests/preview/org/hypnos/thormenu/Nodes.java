@@ -290,6 +290,29 @@ public final class Nodes {
 
     static boolean act(MenuView v, int id, int action) { return v.nodes.performAction(id, action, null); }
 
+    /**
+     * An idle minute: the menu and a HypnOS settings page open and at rest, a screen reader on and off. Nothing may ask
+     * for a frame, invalidate, post or leave anything posted (the device would wake for each).
+     */
+    static void idleChecks() {
+        for (boolean on : new boolean[] { false, true }) {
+            for (int which = 0; which < 3; which++) {
+                Shot s = which == 0 ? menu(0, KeyEvent.KEYCODE_DPAD_DOWN, 2) : which == 1 ? menu(1, KeyEvent.KEYCODE_DPAD_DOWN, 1) : hub(HubModel.CONTROLLER);
+                MenuView v = s.v;
+                reader(v, on);
+                s.settle();
+                s.settle();
+                final int frames = v.animationFrames, inval = v.invalidations, posts = v.posts, queued = v.delayed.size();
+                for (int t = 0; t < 60; t++) { SystemClock.now += 1000; v.runDelayed(); }
+                final String what = (which == 0 ? "the menu" : which == 1 ? "the Apps tab" : "HypnOS settings") + (on ? ", a screen reader on" : "");
+                check(v.animationFrames == frames && v.invalidations == inval, "idle minute, " + what + ": no frame asked for ("
+                    + (v.animationFrames - frames) + " frames, " + (v.invalidations - inval) + " invalidations)");
+                check(v.posts == posts && queued == 0 && v.delayed.isEmpty(), "idle minute, " + what + ": nothing posted ("
+                    + (v.posts - posts) + ", " + queued + " left from before)");
+            }
+        }
+    }
+
     static void actionChecks() {
         // the pad's focus follows the accessibility focus, and back
         Shot s = menu(2, 0, 0);
@@ -549,6 +572,7 @@ public final class Nodes {
         if (a.length > 0 && a[0].equals("alloc")) { alloc(); return; }
         for (Map.Entry<String, Supplier<Shot>> e : screens().entrySet()) screenChecks(e.getKey(), e.getValue().get());
         actionChecks();
+        idleChecks();
         touchChecks();
         System.out.println("nodes: " + checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
