@@ -166,6 +166,8 @@ public final class BottomA11y {
         for (AccessibilityEvent e : v.sent) told |= e.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || e.getEventType() == AccessibilityEvent.TYPE_VIEW_FOCUSED;
         check(told, "the tab's change is told");
 
+        tray();
+
         // off: nothing sent; onDraw with TalkBack on allocates nothing (Preview's alloc check runs with it off)
         on(false);
         v = state("apps");
@@ -176,10 +178,52 @@ public final class BottomA11y {
         System.out.println("bottom a11y: " + passed + " checks passed, " + fails + " failed");
     }
 
+    /** the tray of minimized apps: the sheet and its chips, the pad's selection, the actions as the touches */
+    static void tray() {
+        float dp = Preview.DENSITY;
+        for (float fs : new float[] { 1f, 2f }) {
+            GestureView g = Robust.tray(fs, null);
+            Preview.drawn(g);
+            for (String b : NodeCheck.problems("tray @" + fs, g)) check(false, b);
+            for (String b : NodeCheck.small("tray @" + fs, g, (int) (48 * dp))) check(false, b);
+        }
+        GestureView g = Robust.tray(1f, null);
+        Preview.drawn(g);
+        String[] did = { "" };
+        g.setChooser(new GestureView.Chooser() {
+            @Override public void restore(int i, boolean other) { did[0] = (other ? "other " : "here ") + i; }
+            @Override public void close(int i) { did[0] = "close " + i; }
+            @Override public void away() { did[0] = "away"; }
+        });
+        AccessibilityNodeInfo sheet = find(g, "ListView", "Minimized");
+        check(sheet != null && sheet.hostChildren.size() == 7 && sheet.getCollectionInfo() != null, "the tray: a list of its 7 chips");
+        AccessibilityNodeInfo pad = g.nodes().findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        check(pad != null && pad.hostVirtualId == 1, "the pad's selection is the first chip's node");
+        AccessibilityNodeInfo third = g.nodes().createAccessibilityNodeInfo(3);
+        g.nodes().performAction(3, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        pad = g.nodes().findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        check(pad != null && pad.hostVirtualId == 3, "TalkBack on the third chip: the pad's selection follows");
+        g.nodes().performAction(3, AccessibilityNodeInfo.ACTION_CLICK, null);
+        check(did[0].equals("here 2"), "a click restores it here (" + did[0] + ")");
+        g.nodes().performAction(3, Nodes.CUSTOM, null);
+        check(did[0].equals("other 2"), "its action: on the other screen (" + did[0] + ")");
+        g.nodes().performAction(3, AccessibilityNodeInfo.ACTION_DISMISS, null);
+        check(did[0].equals("close 2"), "dismiss closes it (" + did[0] + ")");
+        g.nodes().performAction(sheet == null ? 0 : sheet.hostVirtualId, AccessibilityNodeInfo.ACTION_DISMISS, null);
+        check(did[0].equals("away"), "the sheet dismissed: the tray away");
+        check(third != null && NodeCheck.label(third).contains(","), "a chip says its name and its screen");
+        g.hideTray();
+        Preview.drawn(g);
+        check(NodeCheck.tree(g).size() == 1, "the tray away: no nodes");
+    }
+
     static void evidence(File dir) throws Exception {
         on(true);
         dir.mkdirs();
         for (String s : STATES) write(dir, s, state(s));
+        GestureView g = Robust.tray(1f, null);
+        Preview.drawn(g);
+        write(dir, "tray", g);
     }
 
     static void write(File dir, String name, View v) throws Exception {

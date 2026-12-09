@@ -4,8 +4,12 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeProvider;
 
 /**
  * What the window gestures look like on one screen (docs/gaming-lineage/gestures.md, "Motion"): the drag handle at
@@ -21,6 +25,13 @@ import android.view.View;
 public final class GestureView extends View {
     /** told when nothing shows any more (the overlay window can go) */
     public interface Listener { void idle(GestureView v); }
+
+    /** what TalkBack's actions on the tray do (Gestures: as a tap, a drag to the hinge, a drag away, a tap above) */
+    public interface Chooser {
+        void restore(int chip, boolean otherScreen);
+        void close(int chip);
+        void away();
+    }
 
     public static final int MAX_CHIPS = Tray.MAX;
     // (the handle: a 32x6dp pill, HANDLE_R its half height and HANDLE_STRETCH its width over its height)
@@ -99,6 +110,11 @@ public final class GestureView extends View {
         headerH = HEADER_H + 16 * g;
         hintH = HINT_H + 14 * g;
         d = new Draw(t, density, fs);
+        nodes = new Nodes(this, nodeHost);
+        a11yRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+        a11yRing.setStyle(Paint.Style.STROKE);
+        a11yRing.setStrokeWidth(Tokens.FOCUS_OUTLINE * density);
+        a11yRing.setColor(t.onSurface);
         hinge = hingeSide;
         glowPaint = Draw.gradient(0, 1, new int[] { Draw.withAlpha(t.primary, 0.55f), Draw.withAlpha(t.primary, 0.16f), Draw.withAlpha(t.primary, 0f) },
                 new float[] { 0f, 0.35f, 1f });
@@ -108,6 +124,68 @@ public final class GestureView extends View {
     }
 
     public void setListener(Listener l) { listener = l; }
+    public void setChooser(Chooser c) { chooser = c; }
+
+    // ---- accessibility: the tray as TalkBack sees it (Nodes): the sheet ("Minimized", a list: dismiss puts it away)
+    // and its chips (a click restores one here; actions: on the other screen, close), the pad's selection the focus.
+    // Nothing while the tray is away (the card and the handle are a gesture's feedback, not things to act on).
+    private final Nodes nodes;
+    private final Paint a11yRing;
+    private Chooser chooser;
+
+    @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() { return nodes; }
+    @Override public boolean dispatchHoverEvent(MotionEvent e) { return nodes.hover(e) || super.dispatchHoverEvent(e); }
+    Nodes nodes() { return nodes; }
+
+    private void a11y() { nodes.padMoved(); nodes.changed(); nodes.pane(trayShown ? MINIMIZED : null); }
+
+    private final Nodes.Host nodeHost = new Nodes.Host() {
+        @Override public int nodeCount() { return trayShown && getWidth() > 0 ? 1 + chipCount : 0; }
+
+        @Override public void bounds(int id, Rect r) {
+            if (id == 0) { r.set(0, Math.round(Math.max(0f, sheetTop())), getWidth(), Math.round(getHeight() - farInset)); return; }
+            chipRect(id - 1, 0);
+            r.set(Math.round(slot[0]), Math.round(slot[1]), Math.round(slot[2]), Math.round(slot[3]));
+            Nodes.atLeast(r, Math.round(48 * d.dp));
+        }
+
+        @Override public void node(int id, Nodes.Node n) {
+            bounds(id, n.r);
+            if (id == 0) {
+                n.role = Nodes.LIST; n.text = MINIMIZED; n.state = count;
+                n.rows = rows(); n.cols = 2; n.flags = Nodes.DISMISS;
+                return;
+            }
+            Tile t = chips[id - 1];
+            n.role = Nodes.BUTTON; n.parent = 0; n.row = (id - 1) / 2; n.col = (id - 1) % 2;
+            n.text = t == null ? "" : t.subtitle == null ? t.title : t.title + ", " + t.subtitle;
+            n.clickLabel = "Open here";
+            n.flags = Nodes.CLICK | Nodes.FOCUS | Nodes.DISMISS | (id - 1 == selected ? Nodes.SELECTED : 0);
+            n.custom[0] = "Open on the other screen";
+            n.custom[1] = "Close";
+        }
+
+        @Override public int nodeAt(float x, float y) {
+            int i = chipAt(x, y);
+            return i >= 0 ? 1 + i : trayShown && y >= sheetTop() ? 0 : Nodes.HOST;
+        }
+
+        @Override public int padFocus() { return trayShown && selected >= 0 && selected < chipCount ? 1 + selected : Nodes.HOST; }
+
+        @Override public boolean act(int id, int action, float value) {
+            if (chooser == null) return false;
+            if (id == 0) { if (action != AccessibilityNodeInfo.ACTION_DISMISS) return false; chooser.away(); return true; }
+            int i = id - 1;
+            switch (action) {
+                case AccessibilityNodeInfo.ACTION_FOCUS: select(i); return true;
+                case AccessibilityNodeInfo.ACTION_CLICK: chooser.restore(i, false); return true;
+                case Nodes.CUSTOM: chooser.restore(i, true); return true;
+                case AccessibilityNodeInfo.ACTION_DISMISS:
+                case Nodes.CUSTOM + 1: chooser.close(i); return true;
+                default: return false;
+            }
+        }
+    };
 
     /** system bars: on the hinge side (the strip is inside it) and on the far side (the tray sits above it) */
     public void insets(float hingeSide, float farSide) { hingeInset = hingeSide; farInset = farSide; fitChips(); invalidate(); }
@@ -383,6 +461,7 @@ public final class GestureView extends View {
         }
         for (int i = 0; i < had; i++) before[i] = null;
         count = Integer.toString(chipCount);
+        a11y();
         if (selected >= chipCount) select(chipCount - 1);
         sheetTo();
         invalidate();
@@ -403,12 +482,14 @@ public final class GestureView extends View {
         trayShown = true;
         sheet.to(1);
         trayScrim.to(1);
+        a11y();
         invalidate();
     }
 
     /** the pad's selection (-1: none, as for touch) */
     public void select(int i) {
         selected = i;
+        a11y();
         sheetTo();	// (the pad's keys under the chips only while it holds the tray)
         if (i < 0) { ringIn.to(0); invalidate(); return; }
         chipRect(i, 0);
@@ -418,7 +499,7 @@ public final class GestureView extends View {
         invalidate();
     }
 
-    public void hideTray() { trayShown = false; sheet.to(0); trayScrim.to(0); ringIn.to(0); slotOpen.to(0); invalidate(); }
+    public void hideTray() { trayShown = false; sheet.to(0); trayScrim.to(0); ringIn.to(0); slotOpen.to(0); a11y(); invalidate(); }
 
     public boolean trayShown() { return trayShown; }
 
@@ -522,6 +603,8 @@ public final class GestureView extends View {
         drawTop = getHeight() - farInset - sheetH.value;	// (the chips and the card's way into one: where the sheet is drawn)
         drawTrayScrim(c);
         drawTray(c, trayT);
+        // TalkBack's focus on a chip the pad's selection is not on (or with no pad selection): its own ring
+        if (trayShown) nodes.drawRing(c, a11yRing, 4 * d.dp, Tokens.CORNER_LARGE * d.dp);
         drawCard(c);
         drawTop = Float.NaN;
         drawTv(c);

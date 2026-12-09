@@ -37,6 +37,9 @@ roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
 # cut mid-character or into the rows (PREVIEW_ROBUST=<dir>: each as a PNG there)
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview robust ${PREVIEW_ROBUST:-}
+# the pages as TalkBack sees them (FirstRunPreview a11y; PREVIEW_A11Y=<dir>: each page's tree and outlined render)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview a11y ${PREVIEW_A11Y:-}
 if [ -n "${ANDROID_JAR:-}" ]; then
 	mkdir -p "$out/app" "$out/gen/org/hypnos/launcher"
 	printf 'package org.hypnos.launcher;\npublic final class R { public static final class drawable { public static final int icon = 0; } public static final class style { public static final int Hypnos = 0; } }\n' \

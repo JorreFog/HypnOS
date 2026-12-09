@@ -649,6 +649,71 @@ public final class FirstRunPreview {
         if (failed > 0) System.exit(1);
     }
 
+    /**
+     * The first run as TalkBack sees it: each page's node tree at font scale 1 and 2 (NodeCheck: roles, words, parents,
+     * bounds, 48 dp targets), the rows' roles and states (a switch, a choice), TalkBack's focus and the pad's in step,
+     * a click doing what A does, Skip and Back. dir: each page's tree as text and a render with the nodes outlined.
+     */
+    static void a11y(String dir) throws Exception {
+        android.view.accessibility.AccessibilityManager.enabled = true;
+        android.view.accessibility.AccessibilityManager.touchExploration = true;
+        int before = failed;
+        for (float fs : new float[] { 1f, 2f })
+            for (int p = 0; p <= FirstRun.DONE; p++) {
+                Scene sc = new Scene(tokens(null), p, fs);
+                sc.settle();
+                sc.frame(new Canvas(null, 0, 0));
+                for (String b : NodeCheck.problems("first run page " + p + " @" + fs, sc.v)) check(false, b);
+                for (String b : NodeCheck.small("first run page " + p + " @" + fs, sc.v, (int) (48 * DP))) check(false, b);
+                if (dir != null && fs == 1f) {
+                    new File(dir).mkdirs();
+                    java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(W, H, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                    java.awt.Graphics2D g = img.createGraphics();
+                    SystemClock.now += 8_333_333L;
+                    sc.v.hostDraw(new Canvas(g, W, H));
+                    g.dispose();
+                    NodeCheck.outline(img, sc.v, 0, 0);
+                    javax.imageio.ImageIO.write(img, "png", new File(dir, "a11y-firstrun-" + p + ".png"));
+                    java.nio.file.Files.writeString(new File(dir, "a11y-firstrun-" + p + ".txt").toPath(), NodeCheck.dump(sc.v));
+                }
+            }
+        // the Wi-Fi page: its switch says on or off; a click on it does what A does there
+        Scene sc = new Scene(tokens(null), FirstRun.WIFI, 1f);
+        sc.settle();
+        sc.frame(new Canvas(null, 0, 0));
+        android.view.accessibility.AccessibilityNodeInfo sw = null, title = null, skip = null;
+        for (android.view.accessibility.AccessibilityNodeInfo i : NodeCheck.tree(sc.v)) {
+            if (i.hostVirtualId < 0) continue;
+            if (sw == null && "Switch".equals(NodeCheck.role(i))) sw = i;
+            if (title == null && i.isHeading()) title = i;
+            if ("Skip".equals(NodeCheck.label(i))) skip = i;
+        }
+        check(sw != null && sw.isCheckable() && !sw.isChecked(), "first run a11y: Wi-Fi's switch, off");
+        check(title != null && "Wi-Fi".equals(NodeCheck.label(title)) && String.valueOf(title.getStateDescription()).startsWith("Step 2 of"), "first run a11y: the title a heading, with its step");
+        boolean clicked = sw != null && sc.v.nodes().performAction(sw.hostVirtualId, android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null);
+        check(clicked && sc.host.wifiOn, "first run a11y: a click on the switch turns Wi-Fi on");
+        // TalkBack to the time zone page's sixth row: the pad's focus follows; the pad moves: TalkBack's goes with it
+        sc = new Scene(tokens(null), FirstRun.TIMEZONE, 1f);
+        sc.settle();
+        sc.frame(new Canvas(null, 0, 0));
+        int row = -1, want = sc.m.focus() - 2;
+        for (android.view.accessibility.AccessibilityNodeInfo i : NodeCheck.tree(sc.v))
+            if (i.isVisibleToUser() && i.getCollectionItemInfo() != null && i.getCollectionItemInfo().getRowIndex() == want) row = i.hostVirtualId;
+        sc.v.nodes().performAction(row, android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        check(row >= 0 && sc.m.focus() == want, "first run a11y: TalkBack on a row moves the pad's focus there (" + sc.m.focus() + ")");
+        sc.key(KeyEvent.KEYCODE_DPAD_DOWN);
+        android.view.accessibility.AccessibilityNodeInfo a = sc.v.nodes().findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+        check(a != null && a.getCollectionItemInfo() != null && a.getCollectionItemInfo().getRowIndex() == want + 1, "first run a11y: the pad moves, TalkBack's focus goes with it");
+        int page = sc.m.page();
+        if (skip == null) check(false, "first run a11y: Skip is a node");
+        for (android.view.accessibility.AccessibilityNodeInfo i : NodeCheck.tree(sc.v))
+            if ("Skip".equals(NodeCheck.label(i))) sc.v.nodes().performAction(i.hostVirtualId, android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null);
+        check(sc.m.page() == page + 1, "first run a11y: Skip's click goes on");
+        android.view.accessibility.AccessibilityManager.enabled = false;
+        android.view.accessibility.AccessibilityManager.touchExploration = false;
+        System.out.println("first run a11y: " + (failed == before ? "all passed" : (failed - before) + " failed"));
+    }
+
     public static void main(String[] a) throws Exception {
         String mode = a.length > 0 ? a[0] : "checks";
         if (mode.equals("checks")) checks();
@@ -657,6 +722,7 @@ public final class FirstRunPreview {
         else if (mode.equals("film")) film(a[1]);
         else if (mode.equals("film-states")) filmStates(a[1]);
         else if (mode.equals("robust")) robust(a.length > 1 ? a[1] : null);
+        else if (mode.equals("a11y")) { a11y(a.length > 1 ? a[1] : null); if (failed > 0) System.exit(1); }
         else alloc(mode.equals("control"));
     }
 }

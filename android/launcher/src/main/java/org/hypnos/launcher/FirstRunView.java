@@ -2,10 +2,14 @@ package org.hypnos.launcher;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeProvider;
 
 /**
  * The first run's pages on one screen (docs/gaming-lineage/firstrun.md), drawn with the launcher's own kit (Draw,
@@ -139,6 +143,11 @@ public final class FirstRunView extends View {
         pillH = PILL_H + 16 * g;
         wordsTop = 168 - 48 * g;
         d = new Draw(t, density, fs);
+        nodes = new Nodes(this, nodeHost);
+        a11yRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+        a11yRing.setStyle(Paint.Style.STROKE);
+        a11yRing.setStrokeWidth(Tokens.FOCUS_OUTLINE * density);
+        a11yRing.setColor(t.onSurface);
         m = model;
         edge = Draw.gradient(0, 1, new int[] { Draw.withAlpha(t.surfaceContainerLow, 0f), t.surfaceContainerLow }, new float[] { 0f, 1f });
         for (int i = 0; i < dot.length; i++) dot[i] = new Spring(i == m.page() ? 1 : 0, Tokens.SPATIAL_DEFAULT);
@@ -150,7 +159,111 @@ public final class FirstRunView extends View {
     }
 
     /** the model changed (the activity's reports): the text is laid out again and a frame drawn */
-    public void changed() { sync(); dirty = true; invalidate(); }
+    public void changed() { sync(); dirty = true; invalidate(); nodes.padMoved(); nodes.changed(); nodes.pane(m.title()); }
+
+    // ---- accessibility: the page as TalkBack sees it (Nodes): its title (a heading, the step), its words, the list of
+    // its rows (a switch, a choice, an action, a fact; each row's value its state) and those in the list's view, then
+    // Back and Skip (or Next, Finish). The pad's focus is the row it is on; TalkBack's follows it, and the reverse.
+    private final Nodes nodes;
+    private final Paint a11yRing;
+    private static final int N_TITLE = 0, N_BODY = 1, N_LIST = 2, N_ROWS = 3;
+
+    @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() { return nodes; }
+    @Override public boolean dispatchHoverEvent(MotionEvent e) { return nodes.hover(e) || super.dispatchHoverEvent(e); }
+    Nodes nodes() { return nodes; }
+
+    // the rows in the list's view (by its scroll's target: they hold still while it moves): the first, how many
+    // (a time zone list of 489 is 489 rows, not 489 nodes)
+    private int rowFirst() { return Math.max(0, Math.min(m.rows() - 1, (int) ((scroll.target - PAD * d.dp) / rowPitch()))); }
+    private int rowCount() { return Math.max(0, Math.min(m.rows() - rowFirst(), (int) Math.ceil((listB() - listT()) / rowPitch()) + 1)); }
+    private int nBack() { return backL >= 0 ? N_ROWS + rowCount() : -1; }
+    private int nSkip() { return N_ROWS + rowCount() + (backL >= 0 ? 1 : 0); }
+
+    private final Nodes.Host nodeHost = new Nodes.Host() {
+        @Override public int nodeCount() { return getWidth() == 0 || m.finished() ? 0 : nSkip() + 1; }
+
+        @Override public void bounds(int id, Rect r) {
+            float dp = d.dp, l = MARGIN * dp, lw = leftW * dp, h = getHeight();
+            if (id == N_TITLE) r.set(Math.round(l), Math.round(titleBase() - titleSize() * d.sp * 1.1f), Math.round(l + lw), Math.round(titleBase() + 10 * dp));
+            else if (id == N_BODY) r.set(Math.round(l), Math.round(bodyBase() - bodyPitch()), Math.round(l + lw), Math.round(Math.min(h - foot * dp, dotsTop())));
+            else if (id == N_LIST) r.set(Math.round(listL()), Math.round(listT()), Math.round(listR()), Math.round(listB()));
+            else if (id == nBack()) { r.set(Math.round(backL), Math.round(h - foot * dp), Math.round(backR), Math.round(h)); Nodes.atLeast(r, Math.round(48 * dp)); }
+            else if (id == nSkip()) {
+                float fy = h - foot * dp / 2;
+                r.set(Math.round(skipL), Math.round(fy - pillH * dp / 2), Math.round(skipR), Math.round(fy + pillH * dp / 2));
+                Nodes.atLeast(r, Math.round(48 * dp));
+            } else {
+                int i = rowFirst() + id - N_ROWS;
+                float y = listT() + PAD * dp + i * rowPitch() - scroll.value;
+                // (clipped to the list's box; under 48 dp left of it: not shown)
+                r.set(Math.round(listL()), Math.round(Math.max(y, listT())), Math.round(listR()), Math.round(Math.min(y + rowH * dp, listB())));
+                if (r.bottom - r.top < 48 * dp) r.set(0, 0, 0, 0);
+            }
+        }
+
+        @Override public void node(int id, Nodes.Node n) {
+            bounds(id, n.r);
+            if (id == N_TITLE) { n.text = m.title(); n.state = "Step " + (m.page() + 1) + " of " + FirstRun.PAGES; n.flags = Nodes.HEADING; }
+            else if (id == N_BODY) n.text = m.body();
+            else if (id == N_LIST) {
+                n.role = Nodes.LIST; n.text = m.title(); n.rows = m.rows(); n.cols = 1;
+                if (scroll.target < maxScroll() - 1) n.flags |= Nodes.SCROLL_FORWARD;
+                if (scroll.target > 1) n.flags |= Nodes.SCROLL_BACKWARD;
+            } else if (id == nBack()) { n.role = Nodes.BUTTON; n.text = m.asking() ? "Cancel" : "Back"; n.flags = Nodes.CLICK; }
+            else if (id == nSkip()) { n.role = Nodes.BUTTON; n.text = m.skipLabel(); n.flags = Nodes.CLICK; }
+            else {
+                int i = rowFirst() + id - N_ROWS;
+                FirstRun.Row r = m.row(i);
+                n.parent = N_LIST; n.row = i; n.col = 0;
+                n.text = r.label;
+                String v = r.busy ? (r.value.isEmpty() ? "Working" : r.value) : r.value;
+                n.state = v == null || v.isEmpty() ? null : v;
+                if (r.level >= 0) n.state = (n.state == null ? "" : n.state + ", ") + "signal " + r.level + " of 4";
+                n.flags = Nodes.FOCUS | (i == m.focus() ? Nodes.SELECTED : 0) | (r.enabled ? 0 : Nodes.DISABLED);
+                switch (r.kind) {
+                    case FirstRun.TOGGLE: n.role = Nodes.SWITCH; n.flags |= Nodes.CLICK | Nodes.CHECKABLE | (r.checked ? Nodes.CHECKED : 0); break;
+                    case FirstRun.PICK: n.role = "android.widget.RadioButton"; n.flags |= Nodes.CLICK | Nodes.CHECKABLE | (r.checked ? Nodes.CHECKED : 0); break;
+                    case FirstRun.INFO: n.role = Nodes.TEXT; break;
+                    default: n.role = Nodes.BUTTON; n.flags |= Nodes.CLICK;
+                }
+            }
+        }
+
+        @Override public int nodeAt(float x, float y) {
+            Rect r = new Rect();
+            for (int id = nodeCount() - 1; id >= 0; id--) {
+                if (id == N_LIST) continue;
+                bounds(id, r);
+                if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) return id;
+            }
+            return Nodes.HOST;
+        }
+
+        @Override public int padFocus() {
+            int k = m.focus() - rowFirst();
+            return m.focus() < 0 || m.finished() || k < 0 || k >= rowCount() ? Nodes.HOST : N_ROWS + k;
+        }
+
+        @Override public boolean act(int id, int action, float value) {
+            boolean click = action == AccessibilityNodeInfo.ACTION_CLICK;
+            if (id == nBack()) { if (!click) return false; m.back(); changed(); return true; }
+            if (id == nSkip()) { if (!click) return false; m.skip(); changed(); return true; }
+            if (id == N_LIST) {
+                if (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) m.move(screenful());
+                else if (action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) m.move(-screenful());
+                else return false;
+                changed();
+                return true;
+            }
+            int i = rowFirst() + id - N_ROWS;
+            if (id < N_ROWS || i >= m.rows()) return false;
+            if (action == AccessibilityNodeInfo.ACTION_FOCUS) { m.move(i - m.focus()); changed(); return true; }
+            if (!click) return false;
+            if (m.tap(i)) squeeze();
+            changed();
+            return true;
+        }
+    };
 
     /** the loading shapes' clock at which a page's shape has settled (one shape per page) */
     private static float shapeAt(int page) { return (page + 0.999f) * Tokens.MORPH_MS / 1000f; }
@@ -730,6 +843,8 @@ public final class FirstRunView extends View {
         d.fade = 1f;
 
         if (busy) time += dt / Math.max(0.01f, Spring.durationScale <= 0 ? 1f : Spring.durationScale);
+        // TalkBack's focus where the pad's is not (the title, the words, Back, Skip): its own ring
+        nodes.drawRing(c, a11yRing, 4 * d.dp, Tokens.CORNER_LARGE * d.dp);
         if (moving || busy) postInvalidateOnAnimation(); else lastFrame = 0;
     }
 

@@ -121,6 +121,12 @@ final class Gestures {
             view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
             view.layout(0, 0, w, h);
             view.setListener(v -> idle(this));
+            // (TalkBack's actions on the tray: what a tap, a drag to the hinge or away, a tap above it do)
+            view.setChooser(new GestureView.Chooser() {
+                @Override public void restore(int i, boolean other) { if (i >= 0 && i < tray.size()) Gestures.restore(tray.get(i), other); }
+                @Override public void close(int i) { if (i >= 0 && i < tray.size()) { Gestures.close(tray.get(i)); if (!tray.isEmpty()) laterHide(); } }
+                @Override public void away() { hideTray(); }
+            });
             view.setOnTouchListener((v, e) -> trayTouch(this, e));
             viewLp = params(w, h, 0, 0, false, "hypnos-gestures");
             viewLp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
