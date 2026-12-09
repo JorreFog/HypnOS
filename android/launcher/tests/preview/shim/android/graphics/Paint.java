@@ -15,6 +15,7 @@ public class Paint {
     public Paint() { }
     public Paint(int flags) { }
     public void setColor(int c) { color = c; }
+    public int getColor() { return color; }
     public void setAlpha(int a) { color = (a << 24) | (color & 0xffffff); }
     public void setStyle(Style s) { style = s; }
     public void setStrokeWidth(float w) { strokeWidth = w; }

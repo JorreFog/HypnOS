@@ -31,6 +31,11 @@ public class Resources {
         table = null;
     }
     public static String hostLocale() { return tag; }
+    /**
+     * Developer options' "Force RTL layout direction": right to left whatever the language, its words kept (the mirror
+     * checks compare the same words both ways); hostLocale clears it
+     */
+    public static void hostForceRtl(boolean on) { config.layoutDirection = on || rtl(config.locale) ? 1 : 0; }
     /** the font scale the views are told (Configuration.fontScale) */
     public static void hostFontScale(float s) { config.fontScale = s; }
     /** right to left: Arabic, Hebrew, Persian, Urdu and the ar-XB pseudo-locale (as TextUtils.getLayoutDirectionFromLocale) */
