@@ -599,10 +599,11 @@ public class BottomView extends View {
     private final Nodes.Host nodeHost = new Nodes.Host() {
         @Override public int nodeCount() { return getWidth() == 0 ? 0 : nFoot() + 1; }
 
-        @Override public void bounds(int id, Rect r) { nodeBounds(id, r); }
+        @Override public void bounds(int id, Rect r) { nodeBounds(id, r); flip(r); }
 
         @Override public void node(int id, Nodes.Node n) {
             nodeBounds(id, n.r);
+            flip(n.r);
             if (id == N_STRIP) { n.role = Nodes.TABS; n.text = wTabs; n.rows = 1; n.cols = 2; }
             else if (id == N_TAB_APPS || id == N_TAB_RUNNING) {
                 int k = id - N_TAB_APPS;
@@ -662,6 +663,7 @@ public class BottomView extends View {
         }
 
         @Override public int nodeAt(float x, float y) {
+            if (rtl) x = getWidth() - x;
             int found = Nodes.HOST;
             for (int id = nodeCount() - 1; id >= 0; id--) {
                 nodeBounds(id, nodeR);
@@ -797,9 +799,38 @@ public class BottomView extends View {
         if (h != d.highText) { d.highText = h; invalidate(); }
     }
 
+    /** right to left (Lang.rtl; with the words): the layout drawn mirrored (Draw.mirror), touches and the pad's sides with it */
+    private boolean rtl;
+
+    /** a touch's x in the layout's own terms (mirrored right to left) */
+    private float ex(MotionEvent e) { return rtl ? getWidth() - e.getX() : e.getX(); }
+
+    /**
+     * The pad's sides keep what they mean on the screen right to left: left (and L1) to what is drawn on the left,
+     * which is the layout's right then. The keys' names are swapped the same way where they are drawn (words).
+     */
+    private int side(int code) {
+        if (!rtl) return code;
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_LEFT: return KeyEvent.KEYCODE_DPAD_RIGHT;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return KeyEvent.KEYCODE_DPAD_LEFT;
+            case KeyEvent.KEYCODE_BUTTON_L1: return KeyEvent.KEYCODE_BUTTON_R1;
+            case KeyEvent.KEYCODE_BUTTON_R1: return KeyEvent.KEYCODE_BUTTON_L1;
+            default: return code;
+        }
+    }
+
+    /** r as drawn: mirrored about the middle right to left (TalkBack's boxes) */
+    private void flip(Rect r) {
+        if (!rtl) return;
+        int w = getWidth(), l = r.left;
+        r.left = w - r.right; r.right = w - l;
+    }
+
     private void words() {
         android.content.res.Resources r = getResources();
         highText();
+        rtl = Lang.rtl(getContext());
         TAB[APPS] = r.getString(R.string.apps);
         TAB[RUNNING] = r.getString(R.string.bottom_tab_running);
         wPlaceholder = r.getString(R.string.bottom_search_placeholder);
@@ -828,7 +859,7 @@ public class BottomView extends View {
         wPlayTop = r.getString(R.string.bottom_play_on_top);
         wPinSaid = r.getString(R.string.bottom_pin_said);
         bA = r.getString(R.string.button_a); bX = r.getString(R.string.button_x); bY = r.getString(R.string.button_y);
-        bL1 = r.getString(R.string.button_l1); bR1 = r.getString(R.string.button_r1);
+        bL1 = r.getString(rtl ? R.string.button_r1 : R.string.button_l1); bR1 = r.getString(rtl ? R.string.button_l1 : R.string.button_r1);
         bL2 = r.getString(R.string.button_l2); bR2 = r.getString(R.string.button_r2);
         bSelect = r.getString(R.string.button_select); bStart = r.getString(R.string.button_start);
         // (what was made from the old words is made again: the counts, the status, the cuts)
@@ -1074,6 +1105,7 @@ public class BottomView extends View {
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
+        code = side(code);
         touchHid = false;
         ringRides = false;	// (a key moves the focus: the ring glides to what it goes to)
         ringOffNext = true;
@@ -1180,12 +1212,12 @@ public class BottomView extends View {
         int action = e.getActionMasked();
         long now = SystemClock.elapsedRealtimeNanos();
         if (action == MotionEvent.ACTION_DOWN) {
-            downX = e.getX(); downY = e.getY(); downAt = now;
+            downX = ex(e); downY = e.getY(); downAt = now;
             dragging = false; flingV = 0;
             return true;
         }
         boolean apps = tab == APPS;
-        float along = apps ? e.getY() : e.getX(), along0 = apps ? downY : downX;
+        float along = apps ? e.getY() : ex(e), along0 = apps ? downY : downX;
         if (action == MotionEvent.ACTION_MOVE) {
             if (!dragging && Math.abs(along - along0) > SLOP * dp) {
                 // past the slop: the list takes the finger from here (no jump by the slop), the ring goes
@@ -1223,7 +1255,7 @@ public class BottomView extends View {
             invalidate();
             return true;
         }
-        float x = e.getX(), y = e.getY(), dx = x - downX, dy = y - downY;
+        float x = ex(e), y = e.getY(), dx = x - downX, dy = y - downY;
         ringAlpha.to(0);	// (touch: no focus ring until a key comes)
         touchHid = true;
         if (Math.abs(dx) > 16 * dp || Math.abs(dy) > 16 * dp) {
@@ -1287,6 +1319,17 @@ public class BottomView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        if (!rtl) { paint(c); return; }
+        // right to left: the layout mirrored about the middle, its words and pictures the right way round (Draw.mirror)
+        int save = c.save();
+        c.scale(-1f, 1f, getWidth() / 2f, 0f);
+        d.mirror = true;
+        paint(c);
+        d.mirror = false;
+        c.restoreToCount(save);
+    }
+
+    private void paint(Canvas c) {
         long now = SystemClock.elapsedRealtimeNanos();
         if (in.waiting()) {
             // the entrance waits for the boot animation to be gone: black, and no frame asked for
@@ -1411,7 +1454,11 @@ public class BottomView extends View {
             d.fade = 1f;
         }
         // TalkBack's focus, where it is not on the pad's (that one has the ring above)
+        // (its boxes are the screen's, mirrored already: drawn in the screen's terms)
+        int unflip = c.save();
+        if (rtl) c.scale(-1f, 1f, getWidth() / 2f, 0f);
         nodes.drawRing(c, a11yRing, (Tokens.FOCUS_GAP + Tokens.FOCUS_OUTLINE / 2) * dp, Tokens.CORNER_LARGE * dp);
+        c.restoreToCount(unflip);
         // (a finger dragging the list keeps the frame clock: its lift starts the fling that very frame, never one late)
         if (moving) postInvalidateOnAnimation(); else if (!dragging) lastFrame = 0;
     }

@@ -48,8 +48,44 @@ final class Draw {
      */
     boolean highText;
 
+    /**
+     * Right to left (Lang.rtl): the view draws its layout in a canvas mirrored about its middle, and sets this while it
+     * does. A word and a picture are drawn the right way round in their mirrored place (each flipped back about its
+     * own middle): the layout mirrors, the words and the pictures never do.
+     */
+    boolean mirror;
+
+    /**
+     * Right to left, what is drawn between straight(c, cx) and unstraight(c, k) is the right way round about cx: the
+     * things that are not mirrored (the logo, the battery, a magnifier, a tick, the systems' glyphs, a star), as the
+     * words and pictures are not. Nested calls flip once.
+     */
+    int straight(Canvas c, float cx) {
+        int save = c.save();
+        if (!mirror) return save;
+        c.scale(-1f, 1f, cx, 0f);
+        mirror = false;
+        return save | STRAIGHTENED;
+    }
+
+    void unstraight(Canvas c, int k) {
+        c.restoreToCount(k & ~STRAIGHTENED);
+        if ((k & STRAIGHTENED) != 0) mirror = true;
+    }
+
+    private static final int STRAIGHTENED = 1 << 30;
+
     /** s at (x, baseline) with the text paint as it is set; with highText, the outline and then the pure color */
     void say(Canvas c, String s, float x, float baseline) {
+        if (mirror) {
+            int save = c.save();
+            c.scale(-1f, 1f, x + text.measureText(s) / 2, 0f);
+            mirror = false;
+            say(c, s, x, baseline);
+            mirror = true;
+            c.restoreToCount(save);
+            return;
+        }
         if (!highText) { c.drawText(s, x, baseline, text); return; }
         int color = text.getColor(), a = color & 0xFF000000;
         boolean light = contrast(color | 0xFF000000, 0xFF000000) > contrast(color | 0xFF000000, 0xFFFFFFFF);
@@ -254,7 +290,16 @@ final class Draw {
         float cx = (l + rt) / 2, cy = (tp + b) / 2;
         src.set(0, 0, bm.getWidth(), bm.getHeight());
         r.set(cx - bw * s / 2, cy - bh * s / 2, cx + bw * s / 2, cy + bh * s / 2);
+        picture(c, bm);
+    }
+
+    /** bm's src into r with the image paint: the right way round in a mirrored canvas (mirror) */
+    private void picture(Canvas c, Bitmap bm) {
+        if (!mirror) { c.drawBitmap(bm, src, r, image); return; }
+        int save = c.save();
+        c.scale(-1f, 1f, (r.left + r.right) / 2, 0f);
         c.drawBitmap(bm, src, r, image);
+        c.restoreToCount(save);
     }
 
     /**
@@ -275,7 +320,7 @@ final class Draw {
         c.clipPath(path);
         r.set(l + (w - iw) / 2, tp + (h - ih) / 2, l + (w + iw) / 2, tp + (h + ih) / 2);
         image.setAlpha(imageAlpha(1f));
-        c.drawBitmap(bm, src, r, image);
+        picture(c, bm);
         image.setAlpha(255);
         c.restoreToCount(save);
     }
@@ -329,7 +374,7 @@ final class Draw {
         int save = c.save();
         c.clipPath(shape);
         image.setAlpha(imageAlpha(1f));
-        c.drawBitmap(bm, src, r, image);
+        picture(c, bm);
         image.setAlpha(255);
         c.restoreToCount(save);
     }
@@ -477,6 +522,12 @@ final class Draw {
 
     /** battery: a rounded body with the level filled, a tip; charging: the level quieter and a bolt over it */
     void battery(Canvas c, float x, float cy, float h, int percent, boolean charging, int color) {
+        int k = straight(c, x + h * 0.95f);
+        batteryDrawn(c, x, cy, h, percent, charging, color);
+        unstraight(c, k);
+    }
+
+    private void batteryDrawn(Canvas c, float x, float cy, float h, int percent, boolean charging, int color) {
         float w = h * 1.9f;
         line.setStrokeWidth(Math.max(1f, 1.4f * dp));
         line.setColor(f(color));
@@ -491,6 +542,12 @@ final class Draw {
 
     /** a lightning bolt (charging) centred on cx, cy, h tall */
     void bolt(Canvas c, float cx, float cy, float h, int color) {
+        int k = straight(c, cx);
+        boltDrawn(c, cx, cy, h, color);
+        unstraight(c, k);
+    }
+
+    private void boltDrawn(Canvas c, float cx, float cy, float h, int color) {
         float u = h / 14f;
         path.reset();
         path.moveTo(cx + 1.5f * u, cy - 7 * u);
@@ -520,6 +577,12 @@ final class Draw {
 
     /** a magnifier: ring and handle */
     void search(Canvas c, float cx, float cy, float size, int color) {
+        int k = straight(c, cx);
+        searchDrawn(c, cx, cy, size, color);
+        unstraight(c, k);
+    }
+
+    private void searchDrawn(Canvas c, float cx, float cy, float size, int color) {
         line.setColor(f(color));
         line.setStrokeWidth(2 * dp);
         float rad = size * 0.32f;
@@ -654,6 +717,12 @@ final class Draw {
      * made once in unit size; a draw only scales them, so it allocates nothing.
      */
     void mark(Canvas c, float cx, float cy, float rad) {
+        int k = straight(c, cx);
+        markDrawn(c, cx, cy, rad);
+        unstraight(c, k);
+    }
+
+    private void markDrawn(Canvas c, float cx, float cy, float rad) {
         int save = c.save();
         c.translate(cx, cy);
         c.scale(rad, rad);
@@ -743,6 +812,12 @@ final class Draw {
     }
 
     void star(Canvas c, float cx, float cy, float rad, int color) {
+        int k = straight(c, cx);
+        starDrawn(c, cx, cy, rad, color);
+        unstraight(c, k);
+    }
+
+    private void starDrawn(Canvas c, float cx, float cy, float rad, int color) {
         Shapes.morph(shape, Shapes.STAR, Shapes.STAR, 0f, cx, cy, rad, 0f);
         fill.setColor(f(color));
         c.drawPath(shape, fill);
@@ -754,6 +829,12 @@ final class Draw {
      * (running), a cog-like ring (settings), a star (favourites), a stick (arcade), a monitor (computers).
      */
     void sys(Canvas c, int kind, float cx, float cy, float s, int color) {
+        int k = straight(c, cx);
+        sysDrawn(c, kind, cx, cy, s, color);
+        unstraight(c, k);
+    }
+
+    private void sysDrawn(Canvas c, int kind, float cx, float cy, float s, int color) {
         float sw = Math.max(1.5f * dp, s * 0.09f);
         line.setStrokeWidth(sw);
         line.setColor(f(color));

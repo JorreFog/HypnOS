@@ -180,9 +180,13 @@ public final class FirstRunView extends View {
     }
 
 
+    /** right to left (Lang.rtl; with the words): the page drawn mirrored (Draw.mirror), touches with it */
+    private boolean rtl;
+
     private void words() {
         android.content.res.Resources r = getResources();
         highText();
+        rtl = Lang.rtl(getContext());
         wProduct = r.getString(R.string.product_name);
         wChoose = r.getString(R.string.firstrun_choose);
         wSelect = r.getString(R.string.action_select);
@@ -230,6 +234,12 @@ public final class FirstRunView extends View {
         @Override public int nodeCount() { return getWidth() == 0 || m.finished() ? 0 : nSkip() + 1; }
 
         @Override public void bounds(int id, Rect r) {
+            where(id, r);
+            // (right to left: the box as drawn, mirrored about the middle)
+            if (rtl) { int w = getWidth(), l = r.left; r.left = w - r.right; r.right = w - l; }
+        }
+
+        private void where(int id, Rect r) {
             float dp = d.dp, l = MARGIN * dp, lw = leftW * dp, h = getHeight();
             if (id == N_TITLE) r.set(Math.round(l), Math.round(titleBase() - titleSize() * d.sp * 1.1f), Math.round(l + lw), Math.round(titleBase() + 10 * dp));
             else if (id == N_BODY) r.set(Math.round(l), Math.round(bodyBase() - bodyPitch()), Math.round(l + lw), Math.round(Math.min(h - foot * dp, dotsTop())));
@@ -641,7 +651,7 @@ public final class FirstRunView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        float x = e.getX(), y = e.getY();
+        float x = rtl ? getWidth() - e.getX() : e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = x; downY = y; downScroll = scroll.target; dragging = false;
@@ -676,6 +686,17 @@ public final class FirstRunView extends View {
     // ---- drawing -----------------------------------------------------------------------------------------------------
     @Override
     protected void onDraw(Canvas c) {
+        if (!rtl) { paint(c); return; }
+        // right to left: the page mirrored about the middle, its words the right way round (Draw.mirror)
+        int save = c.save();
+        c.scale(-1f, 1f, getWidth() / 2f, 0f);
+        d.mirror = true;
+        paint(c);
+        d.mirror = false;
+        c.restoreToCount(save);
+    }
+
+    private void paint(Canvas c) {
         dirty = false;
         long now = SystemClock.elapsedRealtimeNanos();
         float dt = lastFrame == 0 ? 0 : (now - lastFrame) / 1e9f;
@@ -896,7 +917,11 @@ public final class FirstRunView extends View {
 
         if (busy) time += dt / Math.max(0.01f, Spring.durationScale <= 0 ? 1f : Spring.durationScale);
         // TalkBack's focus where the pad's is not (the title, the words, Back, Skip): its own ring
+        // (its boxes are the screen's, mirrored already: drawn in the screen's terms)
+        int unflip = c.save();
+        if (rtl) c.scale(-1f, 1f, getWidth() / 2f, 0f);
         nodes.drawRing(c, a11yRing, 4 * d.dp, Tokens.CORNER_LARGE * d.dp);
+        c.restoreToCount(unflip);
         if (moving || busy) postInvalidateOnAnimation(); else lastFrame = 0;
     }
 
@@ -957,13 +982,15 @@ public final class FirstRunView extends View {
                 break;
             }
             case TRAIL_TICK:
-                // a tick in a disc
+                // a tick in a disc (the right way round right to left: Draw.straight)
+                int k = d.straight(c, rx - 12 * dp);
                 d.fill.setColor(d.f(t.primary));
                 c.drawCircle(rx - 12 * dp, cy, 12 * dp, d.fill);
                 d.line.setStrokeWidth(2.2f * dp);
                 d.line.setColor(d.f(t.onPrimary));
                 c.drawLine(rx - 17.5f * dp, cy + 0.5f * dp, rx - 13.5f * dp, cy + 4.5f * dp, d.line);
                 c.drawLine(rx - 13.5f * dp, cy + 4.5f * dp, rx - 6.5f * dp, cy - 4 * dp, d.line);
+                d.unstraight(c, k);
                 break;
             case TRAIL_CHEVRON:
                 // a chevron: the row goes somewhere

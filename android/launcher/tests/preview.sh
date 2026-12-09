@@ -92,6 +92,14 @@ fi
 # outline, 7:1 from what is around it, both palettes, font scale 1 and 1.3 (HighText; PREVIEW_HIGHTEXT=<dir>: the PNGs)
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.HighText ${PREVIEW_HIGHTEXT:+render "$PREVIEW_HIGHTEXT"}
+# the pseudo-locales en-XA and ar-XB on the bottom screen and the tray: their words checked; right to left, each state
+# the left-to-right one mirrored item by item, the pad's sides keeping their place (Locales; PREVIEW_LOCALES=<dir>: PNGs)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Locales
+if [ -n "${PREVIEW_LOCALES:-}" ]; then
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Locales render "$PREVIEW_LOCALES"
+fi
 # broken and huge picture files, real ones, through the covers' decode (Decode) and drawn by the bottom screen (Pictures)
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Pictures
 # the bottom screen lean (Lean): the drawer's icons held for its window only, the pictures at their drawn sizes, a

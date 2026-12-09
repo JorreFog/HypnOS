@@ -32,7 +32,7 @@ javac --release 17 -nowarn -d "$out/view" "$here/preview/shim/android/content/re
 java -cp "$out/view" android.content.res.HostXml "$here/../src/main/res" "$out/gen" "$out/view"
 javac --release 17 -nowarn -d "$out/view" $(find "$here/preview/shim" "$here/firstrun" -name '*.java') "$out/gen/org/hypnos/launcher/R.java" \
 	"$src/Lang.java" "$src/FirstRun.java" "$src/FirstRunView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
-	"$src/Shapes.java" "$src/Systems.java" "$src/Nodes.java" "$here/preview/org/hypnos/launcher/NodeCheck.java" "$here/preview/org/hypnos/launcher/HighTextCheck.java"
+	"$src/Shapes.java" "$src/Systems.java" "$src/Nodes.java" "$here/preview/org/hypnos/launcher/NodeCheck.java" "$here/preview/org/hypnos/launcher/HighTextCheck.java" "$here/preview/org/hypnos/launcher/MirrorCheck.java"
 java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview checks
 java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview alloc
 java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview control
@@ -49,6 +49,9 @@ java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/
 # High contrast text (the system's setting): every word pure white or black with an outline, 7:1 from what is around it
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview hightext ${PREVIEW_HIGHTEXT:-}
+# the pseudo-locales en-XA and ar-XB (their words checked), right to left mirrored item by item (PREVIEW_LOCALES=<dir>: PNGs)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview locales ${PREVIEW_LOCALES:-}
 if [ -n "${ANDROID_JAR:-}" ]; then
 	# (R.java: HostXml's, made above from src/main/res)
 	mkdir -p "$out/app"

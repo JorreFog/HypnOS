@@ -146,6 +146,7 @@ public final class GestureView extends View {
         @Override public void bounds(int id, Rect r) {
             if (id == 0) { r.set(0, Math.round(Math.max(0f, sheetTop())), getWidth(), Math.round(getHeight() - farInset)); return; }
             chipRect(id - 1, 0);
+            slotDrawn();
             r.set(Math.round(slot[0]), Math.round(slot[1]), Math.round(slot[2]), Math.round(slot[3]));
             Nodes.atLeast(r, Math.round(48 * d.dp));
         }
@@ -509,6 +510,7 @@ public final class GestureView extends View {
         if (!trayShown) return -1;
         for (int i = 0; i < chipCount; i++) {
             chipRect(i, 0);
+            slotDrawn();
             if (x >= slot[0] && x <= slot[2] && y >= slot[1] && y <= slot[3]) return i;
         }
         return -1;
@@ -603,7 +605,14 @@ public final class GestureView extends View {
         drawGlow(c);
         drawTop = getHeight() - farInset - sheetH.value;	// (the chips and the card's way into one: where the sheet is drawn)
         drawTrayScrim(c);
-        drawTray(c, trayT);
+        if (rtl) {
+            int flip = c.save();
+            c.scale(-1f, 1f, getWidth() / 2f, 0f);
+            d.mirror = true;
+            drawTray(c, trayT);
+            d.mirror = false;
+            c.restoreToCount(flip);
+        } else drawTray(c, trayT);
         // TalkBack's focus on a chip the pad's selection is not on (or with no pad selection): its own ring
         if (trayShown) nodes.drawRing(c, a11yRing, 4 * d.dp, Tokens.CORNER_LARGE * d.dp);
         drawCard(c);
@@ -709,6 +718,7 @@ public final class GestureView extends View {
         if (m > 0) {
             // into the tray's first slot: the rectangle and its corners go to the chip's, the picture gives way to the chip
             chipRect(0, 0);
+            slotDrawn();
             l += (slot[0] - l) * m; tp += (slot[1] - tp) * m; r += (slot[2] - r) * m; b += (slot[3] - b) * m;
             rad += ((b - tp) / 2 - rad) * m;
         }
@@ -779,15 +789,33 @@ public final class GestureView extends View {
     }
 
 
+    /**
+     * right to left (Lang.rtl; with the words): the tray is drawn mirrored (Draw.mirror), its chips' boxes, touches and
+     * the card flying into its first slot with it. The gestures' own feedback follows the finger and the screen's
+     * edges and is not mirrored.
+     */
+    private boolean rtl;
+
+    /** slot[] as drawn: mirrored about the middle right to left */
+    private void slotDrawn() {
+        if (!rtl) return;
+        float w = getWidth(), l = slot[0];
+        slot[0] = w - slot[2]; slot[2] = w - l;
+    }
+
+    boolean rtl() { return rtl; }
+
     private void words() {
         android.content.res.Resources r = getResources();
         highText();
+        rtl = Lang.rtl(getContext());
         TV = r.getString(R.string.bottom_to_tv);
         MINIMIZED = r.getString(R.string.bottom_tray_title);
         wOpenHere = r.getString(R.string.bottom_tray_open_here);
         wOpenOther = r.getString(R.string.bottom_tray_open_other);
         wClose = r.getString(R.string.action_close);
-        HINT_KEYS[0] = r.getString(R.string.button_r1); HINT_WORDS[0] = r.getString(R.string.bottom_tray_next);
+        // (right to left the pad's sides keep their place on the screen: L1 is next, Gestures.chord)
+        HINT_KEYS[0] = r.getString(rtl ? R.string.button_l1 : R.string.button_r1); HINT_WORDS[0] = r.getString(R.string.bottom_tray_next);
         HINT_KEYS[1] = r.getString(R.string.button_a); HINT_WORDS[1] = r.getString(R.string.action_open);
         HINT_KEYS[2] = r.getString(R.string.button_x); HINT_WORDS[2] = wClose;
         HINT_KEYS[3] = r.getString(R.string.button_b); HINT_WORDS[3] = r.getString(R.string.bottom_tray_keep);

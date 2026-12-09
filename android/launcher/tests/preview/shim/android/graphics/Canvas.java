@@ -67,7 +67,12 @@ public class Canvas {
                 // (the ink's own bounds, on the screen: the robustness checks look for words over words or off it)
                 Rectangle2D b = p.font().createGlyphVector(Paint.FRC, s).getVisualBounds();
                 b.setRect(b.getX() + x, b.getY() + y, b.getWidth(), b.getHeight());
-                log.add(new Logged(s, g.getTransform().createTransformedShape(b).getBounds2D(), false, (p.color >>> 24) / 255f, p.color));
+                Logged l = new Logged(s, g.getTransform().createTransformedShape(b).getBounds2D(), false, (p.color >>> 24) / 255f, p.color);
+                // (its advance, the pen's way from x: the ink's sides are the letters' own, not mirrored right to left)
+                Rectangle2D a = p.font().createGlyphVector(Paint.FRC, s).getLogicalBounds();
+                a.setRect(a.getX() + x, b.getY(), a.getWidth(), b.getHeight());
+                l.advance = g.getTransform().createTransformedShape(a).getBounds2D();
+                log.add(l);
             }
         }
     }
@@ -78,6 +83,8 @@ public class Canvas {
         public final String text; public final Rectangle2D box; public final boolean cover; public final float alpha;
         /** a text's color (its paint's, alpha included) */
         public final int color;
+        /** a text's advance (x to x plus its width, the ink's height), on the screen */
+        public Rectangle2D advance;
         public Logged(String t, Rectangle2D b, boolean c, float a) { this(t, b, c, a, 0); }
         public Logged(String t, Rectangle2D b, boolean c, float a, int color) { text = t; box = b; cover = c; alpha = a; this.color = color; }
     }
@@ -113,6 +120,7 @@ public class Canvas {
     public void restoreToCount(int count) { while (depth >= count) restore(); }
     public void translate(float dx, float dy) { if (g != null) g.translate(dx, dy); }
     public void scale(float sx, float sy) { if (g != null) g.scale(sx, sy); }
+    public final void scale(float sx, float sy, float px, float py) { if (g != null) { g.translate(px, py); g.scale(sx, sy); g.translate(-px, -py); } }
     public boolean clipPath(Path path) { if (g != null) g.clip(path.p); return true; }
     public boolean clipRect(float l, float t, float r, float b) { if (g != null) g.clip(new Rectangle2D.Float(l, t, r - l, b - t)); return true; }
 }

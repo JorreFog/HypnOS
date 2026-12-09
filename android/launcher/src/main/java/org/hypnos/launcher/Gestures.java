@@ -607,8 +607,9 @@ final class Gestures {
         switch (what) {
             case "minimize": padMove(-2); return;	// (not shown: a name for the system)
             case "tray": openTray(0, true); return;	// (not shown: a name for the system)
-            case "tray_next": tray.next(); selectionShown(); return;	// (not shown: a name for the system)
-            case "tray_prev": tray.prev(); selectionShown(); return;	// (not shown: a name for the system)
+            // (right to left the tray is mirrored: R1 and right go to what is drawn on the right, the one before)
+            case "tray_next": if (trayRtl()) tray.prev(); else tray.next(); selectionShown(); return;	// (not shown: a name for the system)
+            case "tray_prev": if (trayRtl()) tray.next(); else tray.prev(); selectionShown(); return;	// (not shown: a name for the system)
             case "tray_pick": case "tray_release": if (trayScreen().view.trayShown()) restore(tray.selection(), false); return;	// (not shown: a name for the system)
             case "tray_close": close(tray.selection()); return;	// (not shown: a name for the system)
             case "tray_cancel": hideTray(); return;	// (not shown: a name for the system)
@@ -625,6 +626,11 @@ final class Gestures {
             default:
                 Log.w(TAG, "unknown chord " + what);
         }
+    }
+
+    private static boolean trayRtl() {
+        Screen ts = trayScreen();
+        return ts != null && ts.view.rtl();
     }
 
     private static void selectionShown() {

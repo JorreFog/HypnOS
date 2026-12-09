@@ -34,6 +34,11 @@ public final class Robust {
 
     static int failed, passed;
 
+    /** the pad's sides swapped as a person facing a right-to-left screen presses them (Locales: the same place on it) */
+    static boolean rtlKeys;
+
+    static int k(int code) { return rtlKeys ? Locales.mirrorKey(code) : code; }
+
     static void check(boolean ok, String what) {
         if (ok) passed++; else { failed++; System.out.println("FAIL " + what); }
     }
@@ -105,12 +110,12 @@ public final class Robust {
         v.hostLayout(Preview.BOTTOM_W, Preview.BOTTOM_H);
         Preview.settle(v);
         switch (s) {
-            case "long": Preview.key(v, KeyEvent.KEYCODE_DPAD_RIGHT); break;
+            case "long": Preview.key(v, k(KeyEvent.KEYCODE_DPAD_RIGHT)); break;
             case "search": v.setQuery("the"); break;
             case "nothing": v.setQuery(LONG_QUERY); break;
             case "huge": for (int i = 0; i < 40; i++) Preview.key(v, 105); break;	// (R2: a page down, to the end)
             default:
-                if (s.startsWith("running")) { Preview.key(v, KeyEvent.KEYCODE_BUTTON_R1); if (!s.equals("running-empty")) Preview.key(v, KeyEvent.KEYCODE_DPAD_DOWN); }
+                if (s.startsWith("running")) { Preview.key(v, k(KeyEvent.KEYCODE_BUTTON_R1)); if (!s.equals("running-empty")) Preview.key(v, KeyEvent.KEYCODE_DPAD_DOWN); }
         }
         Preview.settle(v);
         return v;
