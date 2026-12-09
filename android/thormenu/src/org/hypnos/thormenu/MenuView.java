@@ -671,7 +671,7 @@ final class MenuView extends View {
     private float trackAt;
     /** where a slider's track ends: before its value column, as wide as its widest value (the track never changes) */
     private float trackRight(Row r) {
-        return rowRight() - 16 * dp - Math.max(value.measureText(r.widest), value.measureText(r.valueText)) - 16 * dp;
+        return rowRight() - 16 * dp - Math.max(width(value, r.widest), width(value, r.valueText)) - 16 * dp;
     }
 
     /** the focused item's rest rectangle and corner, into rect; returns the corner */
@@ -1137,7 +1137,7 @@ final class MenuView extends View {
         final String key = footerKey[i];
         final float kw = key.isEmpty() ? 0 : 2 * badgeH + 6 * dp, room = btnW() - 24 * dp - kw, size = tabP.getTextSize();
         // (a label longer than its pill, at a large font: a little smaller, then cut with an ellipsis)
-        float tw = tabP.measureText(text);
+        float tw = width(tabP, text);
         if (tw > room) { tabP.setTextSize(size * Math.max(MIN_HELP_SIZE, room / tw)); tw = fitWidth(tabP, text, room); }
         final float tx = btnLeft(i) + (btnW() - tw - kw) / 2, bcy = btnTop() + btnH / 2;
         if (kw > 0) badge(c, key, tx + badgeH, bcy, ink(on), ink(under));
@@ -1197,7 +1197,7 @@ final class MenuView extends View {
         helpP.setColor(ink(k[Theme17.ON_SURFACE_VARIANT]));
         if ((bits & H_CLOSE) != 0) {
             // a row X closes (an app on the Apps tab): X and its word first, at the right end, then A's
-            hx -= helpP.measureText(HINT_CLOSE);
+            hx -= width(helpP, HINT_CLOSE);
             c.drawText(HINT_CLOSE, hx, ly + helpP.getTextSize() / 3, helpP);
             hx -= 6 * dp + badgeH;
             final boolean asks = (bits & H_ASKS) != 0;
@@ -1210,7 +1210,7 @@ final class MenuView extends View {
             final boolean bar = (bits & H_BAR) != 0; // (the bar: the sides move along it, A presses)
             final String word = bar ? HINT_SELECT : (bits & H_SLIDER) != 0 ? HINT_ADJUST : (bits & H_CHOICE) != 0 ? HINT_CHANGE
                 : (bits & H_TOGGLE) != 0 ? HINT_SWITCH : HINT_SELECT;
-            hx -= helpP.measureText(word);
+            hx -= width(helpP, word);
             c.drawText(word, hx, ly + helpP.getTextSize() / 3, helpP);
             hx -= 6 * dp + badgeH;
             if ((bits & H_ARROWS) != 0 && !bar) sides(c, hx, ly, ink(k[Theme17.ON_SURFACE]));
@@ -1224,7 +1224,7 @@ final class MenuView extends View {
         // word; a word with no space in it at a letter: never run on under the buttons' words)
         final float x0 = pad + 8 * dp, room = hx - x0, size = helpP.getTextSize();
         if (room <= 0) return;
-        final float tw = helpP.measureText(text);
+        final float tw = width(helpP, text);
         if (tw > room) helpP.setTextSize(size * Math.max(MIN_HELP_SIZE, room / tw));
         drawFit(c, text, x0, ly + size / 3, room, helpP);
         helpP.setTextSize(size);
@@ -1237,13 +1237,14 @@ final class MenuView extends View {
     // ---- words in a room: cut with an ellipsis, never by the edge of what they are on ---------------------------------
     // (worked out when the words, their room or their size change, and kept: a frame looks its answer up, it doesn't
     // measure the words again, nor allocate)
-    private static final int FITS = 64;
+    private static final int FITS = 128;
     private final String[] fitS = new String[FITS];
-    private final float[] fitRoom = new float[FITS], fitSize = new float[FITS], fitW = new float[FITS];
+    private final Paint[] fitP = new Paint[FITS]; // (a paint per typeface: one text's width at one size differs between them)
+    private final float[] fitRoom = new float[FITS], fitSize = new float[FITS], fitW = new float[FITS], fitCut = new float[FITS];
     private final int[] fitEnd = new int[FITS];
     private int fitNext;
-    /** the last fit's width (the words kept and the ellipsis) */
-    private float fitWidth;
+    /** the last fit's width (the words kept and the ellipsis), and the words kept's alone (where the ellipsis goes) */
+    private float fitWidth, fitCutW;
 
     /**
      * How much of s fits in room at p's size: s.length() if all of it, else where to cut it before the ellipsis (at
@@ -1253,11 +1254,14 @@ final class MenuView extends View {
     private int fit(Paint p, String s, float room) {
         final float size = p.getTextSize();
         for (int i = 0; i < FITS; i++) {
-            if (fitS[i] == s && fitRoom[i] == room && fitSize[i] == size) { fitWidth = fitW[i]; return fitEnd[i]; }
+            if (fitS[i] == s && fitP[i] == p && fitRoom[i] == room && fitSize[i] == size) {
+                fitWidth = fitW[i]; fitCutW = fitCut[i];
+                return fitEnd[i];
+            }
         }
         final int n = s.length();
         int end;
-        float w = p.measureText(s);
+        float w = p.measureText(s), cut = w;
         if (w <= room) end = n;
         else {
             final float dots = p.measureText(ELLIPSIS);
@@ -1267,12 +1271,13 @@ final class MenuView extends View {
                 if (p.measureText(s, 0, mid) + dots <= room) lo = mid; else hi = mid - 1;
             }
             end = Fit.safeEnd(s, lo);
-            w = end == 0 ? 0 : p.measureText(s, 0, end) + dots;
+            cut = end == 0 ? 0 : p.measureText(s, 0, end);
+            w = end == 0 ? 0 : cut + dots;
         }
         final int slot = fitNext;
         fitNext = (fitNext + 1) % FITS;
-        fitS[slot] = s; fitRoom[slot] = room; fitSize[slot] = size; fitEnd[slot] = end; fitW[slot] = w;
-        fitWidth = w;
+        fitS[slot] = s; fitP[slot] = p; fitRoom[slot] = room; fitSize[slot] = size; fitEnd[slot] = end; fitW[slot] = w; fitCut[slot] = cut;
+        fitWidth = w; fitCutW = cut;
         return end;
     }
 
@@ -1283,13 +1288,16 @@ final class MenuView extends View {
         if (end == s.length()) c.drawText(s, x, y, p);
         else if (end > 0) {
             c.drawText(s, 0, end, x, y, p);
-            c.drawText(ELLIPSIS, x + p.measureText(s, 0, end), y, p);
+            c.drawText(ELLIPSIS, x + fitCutW, y, p);
         }
         return w;
     }
 
     /** s's width as drawFit would draw it in room */
     private float fitWidth(Paint p, String s, float room) { fit(p, s, room); return fitWidth; }
+
+    /** s's whole width at p's size: measured once, then from the fit table (onDraw measures the same words each frame) */
+    private float width(Paint p, String s) { return fitWidth(p, s, Float.MAX_VALUE); }
 
     /** a pad button's badge centred on (cx, cy): its name on a disc (A, B, X, Y) or a short pill (L1, R1) */
     private void badge(Canvas c, String name, float cx, float cy, int bg, int fg) {
@@ -1298,7 +1306,7 @@ final class MenuView extends View {
         fill.setColor(bg);
         c.drawRoundRect(rect, hh, hh, fill);
         hintP.setColor(fg);
-        c.drawText(name, cx - hintP.measureText(name) / 2, cy + hintP.getTextSize() * 0.36f, hintP);
+        c.drawText(name, cx - width(hintP, name) / 2, cy + hintP.getTextSize() * 0.36f, hintP);
     }
 
     /** the d-pad's left and right, as two small triangles centred on (cx, cy) */
@@ -1380,7 +1388,7 @@ final class MenuView extends View {
         // (never under the value, the switch or the track); the profiled game's note only where it fits whole
         final float maxV = (right - lx) * 0.5f;
         final float vw = quiet || toggle ? 0 : fitWidth(value, shown, maxV);
-        final float aw = ask > 0 && !r.askShown.isEmpty() ? value.measureText(r.askShown) + 16 * dp : 0;
+        final float aw = ask > 0 && !r.askShown.isEmpty() ? width(value, r.askShown) + 16 * dp : 0;
         final float labelRight = r.kind == Row.SLIDER ? trackX0 - 16 * dp
             : right - (toggle ? 52 * dp : Math.max(vw, aw)) - (toggle || vw > 0 || aw > 0 ? 16 * dp : 0);
         final float by = sub.isEmpty() ? cy + label.getTextSize() / 3 : cy - 2 * sp;
@@ -1390,9 +1398,9 @@ final class MenuView extends View {
             subP.setColor(ink(onVar, 0.8f));
             drawFit(c, sub, lx, cy + 16 * sp, (quiet ? right : labelRight) - lx, subP);
         }
-        if (!r.hint.isEmpty() && lw >= label.measureText(r.label)) { // (the profiled game)
+        if (!r.hint.isEmpty() && lw >= width(label, r.label)) { // (the profiled game)
             final float hx = lx + lw + 12 * dp;
-            if (labelRight - hx >= value.measureText(r.hint)) {
+            if (labelRight - hx >= width(value, r.hint)) {
                 value.setColor(ink(onVar, alpha));
                 c.drawText(r.hint, hx, by, value);
             }
@@ -1414,7 +1422,7 @@ final class MenuView extends View {
         final float row = a;
         if (ask > 0 && !r.askShown.isEmpty()) {
             a = row * ask;
-            final float qw = value.measureText(r.askShown), ph = Math.max(14 * dp, value.getTextSize() * 0.8f);
+            final float qw = width(value, r.askShown), ph = Math.max(14 * dp, value.getTextSize() * 0.8f);
             rect.set(right - qw - 12 * dp, cy - ph, right + 4 * dp, cy + ph);
             fill.setColor(ink(k[r.prompt ? Theme17.PRIMARY : Theme17.ERROR]));
             c.drawRoundRect(rect, ph, ph, fill);

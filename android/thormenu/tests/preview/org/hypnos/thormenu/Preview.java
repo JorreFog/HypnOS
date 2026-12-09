@@ -212,6 +212,7 @@ public final class Preview {
         else if (a.length > 0 && a[0].equals("film")) film(a[1]);
         else if (a.length > 0 && a[0].equals("motion")) motionChecks();
         else if (a.length > 0 && a[0].equals("control")) alloc(true);
+        else if (a.length > 0 && a[0].equals("timing")) timing(a.length > 1 ? Integer.parseInt(a[1]) : 30);
         else alloc(false);
     }
 
@@ -274,6 +275,9 @@ public final class Preview {
         final long id = Thread.currentThread().getId();
         long probe, total;
         int frames, animated, worst;
+        /** timing instead (Preview timing): each onDraw's nanoseconds, the text measured in it */
+        long[] ns;
+        long measures;
         Meter() {
             long b0 = mx.getThreadAllocatedBytes(id);
             long b1 = mx.getThreadAllocatedBytes(id);
@@ -330,9 +334,20 @@ public final class Preview {
                 host.tick();
                 int before = v.animationFrames;
                 if (m == null) { v.hostDraw(canvas); continue; }
+                if (m.ns != null) {
+                    final long m0 = Paint.measures, t0 = System.nanoTime();
+                    v.hostDraw(canvas);
+                    final long t = System.nanoTime() - t0;
+                    if (m.frames < m.ns.length) m.ns[m.frames] = t;
+                    m.measures += Paint.measures - m0;
+                    m.frames++;
+                    continue;
+                }
+                final long m0 = Paint.measures;
                 long s = m.mx.getThreadAllocatedBytes(m.id);
                 v.hostDraw(canvas);
                 long e = m.mx.getThreadAllocatedBytes(m.id);
+                m.measures += Paint.measures - m0;
                 long d = Math.max(0, e - s - m.probe);
                 m.total += d;
                 m.worst = (int) Math.max(m.worst, d);
@@ -346,6 +361,37 @@ public final class Preview {
      * onDraw allocates nothing, even while every spring is moving and every shape morphing. control: the same with
      * Java2D's text measuring on (it allocates), to show the check does see allocations.
      */
+    /**
+     * onDraw's time on the host (the scenario's frames, Java2D's real text measuring, no pixels drawn: MenuView's own
+     * work and its text measuring): warmed up, then reps runs; the median and the 99th percentile of every frame, and
+     * the text measured per frame. Numbers to compare one change with another on one machine, not the device's.
+     */
+    static void timing(int reps) {
+        Paint.realMetrics = true;
+        Drawable icon = new Drawable() { @Override public void draw(Canvas c) { } };
+        Drawable[] icons = { icon, icon, icon, icon, icon, icon };
+        Canvas counting = new Canvas(null);
+        long[] all = new long[0];
+        long measures = 0;
+        int frames = 0;
+        for (int r = -10; r < reps; r++) {
+            SystemClock.now = 1_000_000 + 100_000L * (r + 10);
+            List<Row>[] rows = model();
+            Host host = new Host();
+            Meter m = new Meter();
+            m.ns = new long[4096];
+            scenario(view(rows, 0, icons, host), host, rows, counting, m);
+            if (r < 0) continue; // (warming up: the JIT, the font's caches)
+            all = java.util.Arrays.copyOf(all, frames + m.frames);
+            System.arraycopy(m.ns, 0, all, frames, m.frames);
+            frames += m.frames;
+            measures += m.measures;
+        }
+        java.util.Arrays.sort(all);
+        System.out.printf(java.util.Locale.ROOT, "onDraw time: %d frames, median %.1f us, p99 %.1f us, max %.1f us; measureText %.1f per frame%n",
+            frames, all[frames / 2] / 1e3, all[(int) (frames * 0.99)] / 1e3, all[frames - 1] / 1e3, measures / (double) frames);
+    }
+
     static void alloc(boolean control) {
         Paint.realMetrics = control;
         Drawable icon = new Drawable() { @Override public void draw(Canvas c) { } };
@@ -371,13 +417,16 @@ public final class Preview {
         System.out.println("onDraw: " + m.frames + " frames (" + m.animated + " mid-animation: entrance, focus, press, "
             + "tabs, choice, switch morph, slider, loading indicators, exit), " + counting.calls + " draw calls, "
             + m.total + " bytes allocated (worst frame " + m.worst + "), closed: " + host.closed
-            + ", stops asking for frames once settled: " + stops);
+            + ", stops asking for frames once settled: " + stops
+            + String.format(java.util.Locale.ROOT, ", text measured %.2f times a frame", m.measures / (double) m.frames));
         if (control) {
             if (m.total == 0) { System.out.println("FAIL: the control saw no allocation: the check is blind"); System.exit(1); }
             System.out.println("(control: allocations are seen when there are some)");
             return;
         }
         if (m.total != 0 || m.animated < m.frames / 2 || !stops || !host.closed) { System.out.println("FAIL: allocation check"); System.exit(1); }
+        // (the same words are measured once, not each frame: the fit table keeps their widths; 25 a frame before)
+        if (m.measures > m.frames) { System.out.println("FAIL: onDraw measures text each frame (" + m.measures + " in " + m.frames + " frames)"); System.exit(1); }
     }
 
     // ---- the motion checks -------------------------------------------------------------------------------------------
