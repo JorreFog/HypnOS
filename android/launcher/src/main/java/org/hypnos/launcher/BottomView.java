@@ -796,7 +796,7 @@ public class BottomView extends View {
      */
     private void highText() {
         boolean h = Lang.highTextContrast(getContext());
-        if (h != d.highText) { d.highText = h; invalidate(); }
+        if (h != d.highContrast) { d.highContrast = h; invalidate(); }
     }
 
     /** right to left (Lang.rtl; with the words): the layout drawn mirrored (Draw.mirror), touches and the pad's sides with it */
@@ -1323,9 +1323,9 @@ public class BottomView extends View {
         // right to left: the layout mirrored about the middle, its words and pictures the right way round (Draw.mirror)
         int save = c.save();
         c.scale(-1f, 1f, getWidth() / 2f, 0f);
-        d.mirror = true;
+        d.mirrored = true;
         paint(c);
-        d.mirror = false;
+        d.mirrored = false;
         c.restoreToCount(save);
     }
 
@@ -1564,8 +1564,8 @@ public class BottomView extends View {
         }
         if (on <= 0.5f) d.text.setTypeface(d.regular);
         d.text.setColor(d.f(Draw.mix(t.onSurfaceVariant, t.onSurface, on)));
-        d.say(c, tile.line1, cx - d.text.measureText(tile.line1) / 2, y + s + 8 * dp + 14 * d.sp);
-        if (tile.line2 != null) d.say(c, tile.line2, cx - d.text.measureText(tile.line2) / 2, y + s + 8 * dp + 32 * d.sp);
+        d.words(c, tile.line1, cx - d.text.measureText(tile.line1) / 2, y + s + 8 * dp + 14 * d.sp);
+        if (tile.line2 != null) d.words(c, tile.line2, cx - d.text.measureText(tile.line2) / 2, y + s + 8 * dp + 32 * d.sp);
     }
     /** the Apps tab: the grid, its edges, the search pill. current: the tab shown (the focus is in it); a: its opacity */
     private void drawApps(Canvas c, boolean current, float a) {

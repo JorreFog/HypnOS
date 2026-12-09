@@ -171,7 +171,7 @@ public final class FirstRunView extends View {
      */
     private void highText() {
         boolean h = Lang.highTextContrast(getContext());
-        if (h != d.highText) { d.highText = h; invalidate(); }
+        if (h != d.highContrast) { d.highContrast = h; invalidate(); }
     }
     @Override
     public void onWindowFocusChanged(boolean has) {
@@ -690,9 +690,9 @@ public final class FirstRunView extends View {
         // right to left: the page mirrored about the middle, its words the right way round (Draw.mirror)
         int save = c.save();
         c.scale(-1f, 1f, getWidth() / 2f, 0f);
-        d.mirror = true;
+        d.mirrored = true;
         paint(c);
-        d.mirror = false;
+        d.mirrored = false;
         c.restoreToCount(save);
     }
 
@@ -911,7 +911,7 @@ public final class FirstRunView extends View {
         d.round(c, skipL, fy - pillH * dp / 2, skipR, fy + pillH * dp / 2, Tokens.PILL, Draw.mix(t.secondaryContainer, t.primary, tone));
         int on = Draw.mix(t.onSecondaryContainer, t.onPrimary, tone);
         // (with High contrast text the key's disc stays nearer the pill's tone: its letter keeps 7:1)
-        d.button(c, bY, skipL + 20 * dp, fy, 24 * sp, Draw.withAlpha(on, d.highText ? Tokens.HIGH_TEXT_DISC : 0.16f), on);
+        d.button(c, bY, skipL + 20 * dp, fy, 24 * sp, Draw.withAlpha(on, d.highContrast ? Tokens.HIGH_TEXT_DISC : 0.16f), on);
         d.label(c, skip, skipL + 20 * dp + 24 * sp + 8 * dp, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, on);
         d.fade = 1f;
 

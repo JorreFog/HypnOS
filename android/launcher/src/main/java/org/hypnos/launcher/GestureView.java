@@ -608,9 +608,9 @@ public final class GestureView extends View {
         if (rtl) {
             int flip = c.save();
             c.scale(-1f, 1f, getWidth() / 2f, 0f);
-            d.mirror = true;
+            d.mirrored = true;
             drawTray(c, trayT);
-            d.mirror = false;
+            d.mirrored = false;
             c.restoreToCount(flip);
         } else drawTray(c, trayT);
         // TalkBack's focus on a chip the pad's selection is not on (or with no pad selection): its own ring
@@ -780,7 +780,7 @@ public final class GestureView extends View {
      */
     private void highText() {
         boolean h = Lang.highTextContrast(getContext());
-        if (h != d.highText) { d.highText = h; invalidate(); }
+        if (h != d.highContrast) { d.highContrast = h; invalidate(); }
     }
     @Override
     public void onWindowFocusChanged(boolean has) {

@@ -140,8 +140,6 @@ public final class Tokens {
     /** a pressed card or icon squeezes to this scale on SPATIAL_FAST and springs back */
     public static final float PRESS_SCALE = 0.94f;
 
-    /** High contrast text: the outline around each letter, a part of the text size (at least 1.5 dp) */
-    static final float HIGH_TEXT_OUTLINE = 0.16f;
-    /** High contrast text: a plate's emblem disc (its color over the plate; 0.12 otherwise) */
+    /** high contrast text: a plate's emblem disc (its color over the plate; 0.12 otherwise) */
     static final float HIGH_TEXT_DISC = 0.06f;
 }
