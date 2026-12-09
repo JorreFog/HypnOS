@@ -48,13 +48,15 @@ trap 'exit 130' INT TERM
 javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') \
 	"$src/TopView.java" "$src/BottomView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
 	"$src/Shapes.java" "$src/Entrance.java" "$src/Systems.java" "$src/GestureView.java" "$src/EdgeGesture.java" "$src/Tray.java" \
-	"$src/Nodes.java"
+	"$src/Nodes.java" "$src/Covers.java"
 # the accessibility helper (Nodes) on its own, with a made-up view
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.NodesTest
 # the top screen's node tree in each of its states (TopA11y: docs/gaming-lineage/launcher.md, Accessibility)
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopA11y checks
 # the top screen at font scales 0.85 to 2, with very long names, no games (TopStress)
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopStress checks
+# what it costs: covers decoded at their size and bounded in bytes, idle with no frames, no text measured again (TopLean)
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopLean
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview checks
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview alloc
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview control

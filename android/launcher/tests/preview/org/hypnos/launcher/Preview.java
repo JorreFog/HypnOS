@@ -1213,6 +1213,7 @@ public final class Preview {
         }
         settle(v);
         Paint.realMetrics = !control ? false : true;
+        Paint.hostFreshFaces = control;	// (the widths Draw keeps: measured again, so the control allocates)
         long b0 = mx.getThreadAllocatedBytes(id), b1 = mx.getThreadAllocatedBytes(id), probe = b1 - b0;
         int frames = 0, animated = 0;
         long total = 0, worst = 0;

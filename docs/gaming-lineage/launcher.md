@@ -127,6 +127,39 @@ The focused game's picture is the whole scene. Over it, from the top:
   change the tab. L2 and R2 come as keys only while the triggers send key events (the pad's trigger mode digital
   or both, `parity.md`); in analog-only mode they send axes alone and do nothing here.
 
+### Top screen: TalkBack, Switch Access and the font scale
+
+The top screen is one custom `View`, so it describes itself to accessibility services through a platform
+`AccessibilityNodeProvider` (`Nodes.java`, no AndroidX; the bottom screen's views share it): a tree of virtual nodes
+rebuilt whenever what is shown changes, never while drawing.
+
+- The tree: the strip of tabs (`TabWidget`, a 1-row collection, each tab an `ActionBar$Tab` with its count as its
+  state, the shown one selected), the status as one sentence ("9:41, Sun, Dec 6, Wi-Fi signal 4 of 4, battery 82%"),
+  the hero's name as a heading, its action button, its place ("1 of 6, 12 h played"), the shown row as a
+  `HorizontalScrollView` collection of its cards on the screen (each a button read as name, system, play time, with
+  Details and Favourite as custom actions, its index in the row), and the hint bar as one line. The game page, the
+  options sheet (switches and choices, its pane title), the dock, an error chip (a polite live region) and the
+  empty panel (its Rescan button) have theirs. `android/launcher/tests/preview.sh` writes each state's tree with
+  `PREVIEW_A11Y=<dir>` (`a11y-<state>.txt` and the screen with each node outlined).
+- Two focuses kept in step: TalkBack's focus moving onto a card moves the pad's focus there (and the carousel), and a
+  pad move moves TalkBack's. Where TalkBack stands on something the pad cannot (a tab, the hero's words) a ring of
+  its own is drawn around it, in the text's colour. Tab and page changes are announced through the pane title; a
+  list's change through one content-changed event, at most every 100 ms. Hovering (touch exploration) finds the
+  node under the finger.
+- Every node that acts is at least 48 dp each way (a tab's or action's touch box reaches past its pill, the Rescan
+  button is 48 dp tall).
+- The font scale (Settings, Display, Font size, 0.85 to 2) is read at start and applied as Android 14 does, not
+  linearly (`Draw.scaled`: small words grow by the whole scale, a 57 sp headline by much less). The bar and the hint
+  bar grow to 1.3x at most (their height is fixed); a card's name and a system's badge are capped to their card.
+  The options' rows, the game page's lines and the empty panel's sentence move apart and grow their panels as the
+  text grows. Names are cut between characters, never inside one (emoji), and a word longer than its line (German
+  names) is broken with a hyphen.
+- Checked on a PC: `TopA11y` (43 checks: every node labelled and in bounds, roles, actions, the two focuses, events,
+  48 dp targets, no allocation per frame with TalkBack on) and `TopStress` (34 checks at font scales 0.85, 1, 1.3
+  and 2 with 64-character titles, long systems and German words, 0, 1 and 2000 games, missing and 4000 px covers,
+  12 and 24 hour clocks, the battery at 0, 5 and 100 and charging). `PREVIEW_STRESS=<dir>` renders each case.
+  **Not checked with TalkBack on a device.**
+
 ### Bottom screen (BottomActivity, `BottomView`)
 
 - A status row with the HypnOS mark, the time, Wi-Fi and the battery; under it two tab pills with glyphs, Apps and
@@ -278,11 +311,27 @@ reference): Android 17's Material 3 Expressive motion as Compose Material 3 impl
 | Rule | How it is met |
 |---|---|
 | No allocation per frame | `onDraw` uses only fields: cached `Paint`, `Path` and `RectF`. Titles are cut to width once and cached on the `Tile` (`cut`/`cutFor`), as are the hero's lines, a tile's system code, glyph and accent (worked out in `setData`), the hints and a sheet's rows. The clock, battery percentage, place in the row and tab labels are strings built when they change, not when drawn. Springs are plain floats. |
-| Nothing drawn at idle | `postInvalidateOnAnimation()` is called only while a spring moves (and while the loading indicator shows, at most 10 s). In the host render the springs settle in 7 to 42 frames, the entrance in 0.87 s, then no frame is asked for. While the entrance waits for the boot animation no frame is asked for either. The clock changes on `TIME_TICK`, once a minute. |
+| Nothing drawn at idle | `postInvalidateOnAnimation()` is called only while a spring moves (and while the loading indicator shows, at most 10 s). In the host render the springs settle in 7 to 42 frames, the entrance in 0.87 s, then no frame is asked for. While the entrance waits for the boot animation no frame is asked for either. The clock changes on `TIME_TICK`, once a minute. `TopLean` counts the wakes over a simulated idle minute: one (the clock), nothing posted, with TalkBack on or off, on the row, the game page, the options and the empty panel; a start's error chip ends itself with one wake. |
+| Little work per frame | The widths of what is drawn each frame (the hints, the buttons' names, the clock, the badges, the cards' names) are kept in a small table in `Draw` (by the string, its size and its typeface; nothing allocated): text measured per frame went from about 37 to 0 at the median, 1 at p99 (`TopFilm ... logic`, every film). A settled frame drawn again measures nothing, a moving one at most 4 strings (`TopLean`). |
 | No work at idle | There is no timer except the Running tab's 3 s poll, and that only while the tab is shown. Status comes from broadcasts and a network callback. |
-| Bounded memory | Covers are decoded only for the cards near the view (`TopView.Listener.showing`: two screens' width of the shown row each side of the focus), with `inSampleSize` to the card size, at the focused tile's size (184dp), on one background-priority thread, into a 24 MB `LruCache`; at most 160 cards hold a cover (the least recently near the view lets go first; a cover decoded after its card let go is not given to it), whatever the library's size. A card asked for again while its cover is on the way waits on the same decode (`Art.cover`), so a fast scroll queues no duplicates. Icons are held by agent 3's `Apps` model. A Running card's snapshot is kept at most 320dp wide (`Switcher.Task.thumbnail(maxW)`: the low-resolution snapshot of a top-screen task is half of 1920 pixels, about 2 MB, for a 264dp card). The hero's screenshot is not in that cache: it is decoded in RGB_565 and sampled down to at most the view's width by 270dp (`TopView.BACKDROP_H`), so 1920 x 540 x 2 bytes = 2.1 MB at most on the Thor's top panel; the view holds the one shown and, while they crossfade, the one before (4.1 MB at worst), and recycles the rest. A cover standing in for a missing screenshot is the tile's own bitmap: no second copy. No WebView, no Compose, no AndroidX. |
+| Bounded memory | Covers are decoded only for the cards near the view (`TopView.Listener.showing`: two screens' width of the shown row each side of the focus), at the focused tile's size (184dp, 424 px on the top panel), on one background-priority thread, into a 24 MB `LruCache`. A cover is decoded straight to the size it is drawn at (`Covers.decoded`: a power-of-two `inSampleSize`, then `BitmapFactory`'s density scaling for the rest, which scales while decoding): a 1500x2000 scan is 424x565 (0.9 MB) instead of 750x1000 (2.9 MB); a box much wider or taller than its card, drawn whole, needs only its longer side (2000x700: 0.2 MB, was 5.3). The cards near the view hold their covers up to 40 MB (`Covers.MAX_BYTES`; the least recently near the view lets go first, never one in view; a cover decoded after its card let go is not given to it): with 2000 games of 1500x2000 scans scrolled end to end, at most 39.3 MB held (43 cards), 63.3 MB with the cache, against 458 MB held by 160 cards before, whatever the library's size. When the system asks for memory (`onTrimMemory`): Home hidden (`TRIM_MEMORY_UI_HIDDEN`, a game in front) lets go of Art's cache and every cover not on the screen; in the background (`TRIM_MEMORY_BACKGROUND`) every cover and the screenshot too; they are asked for again when Home is shown. A card asked for again while its cover is on the way waits on the same decode (`Art.cover`), so a fast scroll queues no duplicates. Icons are held by agent 3's `Apps` model. A Running card's snapshot is kept at most 320dp wide (`Switcher.Task.thumbnail(maxW)`: the low-resolution snapshot of a top-screen task is half of 1920 pixels, about 2 MB, for a 264dp card). The hero's screenshot is not in that cache: it is decoded in RGB_565 and sampled down to at most the view's width by 270dp (`TopView.BACKDROP_H`), so 1920 x 540 x 2 bytes = 2.1 MB at most on the Thor's top panel; the view holds the one shown and, while they crossfade, the one before (4.1 MB at worst), and recycles the rest. A cover standing in for a missing screenshot is the tile's own bitmap: no second copy. No WebView, no Compose, no AndroidX. |
 | Few waits on the main thread | The library, covers, icons and snapshots are made on workers. Back to the game (B, Home, the Thor button), a Running card brought back or closed, the game's end check and the Running list read the task list and move tasks on threads of their own, and take the outcome on the main thread. Starting a game or an app from a card is on one thread of its own too (`Games.starts`: the launch table's entry, the game's file looked at on the card, its running task looked for and brought back, the URI grant, `startActivity`); the card's loading indicator shows from the press, a failure's toast and the indicator's fade come back on the main thread, and what the start decides (the game now played, its clock, GAME START) is set there. While a start is on its way another press is not taken (`Games.starting`). The player's name is read once on a thread. |
-| Fast start | It is compiled with `speed` (`PRODUCT_DEXPREOPT_SPEED_APPS`) and not shrunk (a few dozen classes). |
+| Fast start | It is compiled with `speed` (`PRODUCT_DEXPREOPT_SPEED_APPS`) and not shrunk (a few dozen classes). Nothing reads the card or lists the apps on the main thread while Home is made: the storage is picked on the library's thread (its volumes are a binder call and the card's folders are looked at through FUSE, while vold may still be busy at boot) before the first read, and the apps are listed on a thread of their own (`Apps.warm`: the package manager's activity list and each app's label from its resources) while Home is made; the dock comes when they are (`Apps.ready`, the list before a change shown until the new one is made). Before: one `getStorageVolumes`, two to four FUSE stats and a `mkdirs`, then `getActivityList` and a label per launchable app (about 300 on a full device) on the main thread in `onCreate`. Home logs how long `onCreate` took on the main thread ("Home made in N ms"). |
+
+Measured on a PC (`tests/preview.sh` runs `TopLean`; the films' times with `TopFilm <dir> "" <script> logic`):
+
+| What | Before | After |
+|---|---|---|
+| Cover bytes, ten scans from 512x712 to 4000x5300 and two odd shapes, for a 424 px card | 25.3 MB | 7.2 MB |
+| Covers held, 2000 games of 1500x2000 scans scrolled end to end (with Art's 24 MB cache) | 458 MB (482) | 39.3 MB (63.3) |
+| On `TRIM_MEMORY_UI_HIDDEN` / `_BACKGROUND` | nothing let go | the cache and covers off screen / all, the screenshot |
+| Text measured per frame, the seven films (median, p99) | 35 to 39, 39 to 47 | 0 to 1, 0 to 4 |
+| `onDraw` without the rasterizer, host JIT, nav film (median, p99) | 80 us, 353 us | 63 us, 386 us |
+| Wakes in an idle minute | not counted | 1 (the clock), nothing posted |
+| Disk and package-manager calls on the main thread while Home is made | 4 to 6 + 1 per app | 0 |
+| Boot animation textures held (`home-boot.md`) | 72.8 MB | 0.39 MB for the first 98 s |
+
+Host times are for comparing two versions on one PC, not a device's frame times.
 
 Target: idle PSS at most 150 MB for both panels together. **Not measured** (no device). On a device:
 `adb shell dumpsys meminfo org.hypnos.launcher` after a minute at the home screen. Check for idle frames with
@@ -451,7 +500,8 @@ Each script builds into a folder of its own (`mktemp -d`), removed when it ends,
 
 ## Verified
 
-- `android/launcher/tests/preview.sh`: 224 checks of the views driven with the pad pass (among them the game page's
+- `android/launcher/tests/preview.sh`: `Nodes` 21 checks, `TopA11y` 43, `TopStress` 34 and `TopLean` 62 pass, then
+  224 checks of the views driven with the pad (among them the game page's
   pills, values, Hide and B back to the focus, the cover's flight from the tile's size past its place and back,
   the error chip's 5 s and Set up, the empty panel's Rescan by key and by tap, Recently added, the bottom screen's
   L2 and R2 and its search finding games first); both views allocate 0 bytes per frame

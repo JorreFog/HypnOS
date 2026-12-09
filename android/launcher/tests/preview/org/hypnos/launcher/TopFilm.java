@@ -23,7 +23,12 @@ import java.util.function.Consumer;
  * swipes, the ring hidden and back), the loading indicator and its end, the empty library and its Rescan, the
  * blue palette with the player's avatar and status changes.
  *
- *   TopFilm <dir> <media or ""> <script>     scripts: nav, letters, page, misc, empty, blue, strip
+ *   TopFilm <dir> <media or ""> <script> [time|logic]     scripts: nav, letters, page, misc, empty, blue, strip
+ *
+ * With "time" no PNG is written: each frame the view draws is timed (onDraw into Java2D, as the PNGs are made) and
+ * timing.txt gets the frames drawn, the frames skipped (nothing asked for one) and onDraw's median, p90, p99 and
+ * maximum. "logic" times onDraw on a canvas that draws nothing: the view's own work per frame (springs, layout, the
+ * nodes), without the host's rasterizer. Host times, for comparing one change with another, not a device's.
  *
  * As HomeActivity does, the focused game's screenshot is given to the view once the focus has rested
  * (Tokens.BACKDROP_DELAY_MS after a cue). PREVIEW_MEDIA's covers if given; nothing rendered from them belongs in the
@@ -199,7 +204,7 @@ public final class TopFilm {
 
     public static void main(String[] a) throws Exception {
         SystemClock.now = 1_000_000_000L;
-        String dir = a[0], script = a[2];
+        String dir = a[0], script = a[2], mode = a.length > 3 ? a[3] : "png";
         if (!a[1].isEmpty()) Preview.media = new File(a[1]);
         File out = new File(dir);
         out.mkdirs();
@@ -215,6 +220,12 @@ public final class TopFilm {
         if (entrance) v.enterWait(); else Preview.settle(v);
         Preview.Screen top = new Preview.Screen(v, W, H);
         int lead = entrance ? LEAD : 0, frames = lead + endMs * FPS / 1000, next = 0;
+        boolean png1 = mode.equals("png");
+        long[] took = new long[frames], measured = new long[frames];
+        int drawn = 0;
+        int inv = -1;
+        boolean wants = true;
+        Canvas none = new Canvas(null, 0, 0);
         long backdropAt = entrance ? 140 : -1;
         java.util.concurrent.ExecutorService png = java.util.concurrent.Executors.newFixedThreadPool(2);
         java.util.concurrent.Semaphore queued = new java.util.concurrent.Semaphore(4);
@@ -232,6 +243,27 @@ public final class TopFilm {
                     backdropAt = ms + Tokens.BACKDROP_DELAY_MS;
                 }
                 if (f >= lead && backdropAt >= 0 && ms >= backdropAt) { Preview.backdrop(v); backdropAt = -1; cw.println(f + "," + ms + ",\"backdrop (screenshot given)\""); }
+                if (!png1) {
+                    // (only the frames the view asks for or was invalidated for, as Screen.frame draws them)
+                    if (!wants && inv == v.invalidations) { sw.println(f + "," + ms + ",,,,,,,,,,"); continue; }
+                    int before = v.animationFrames;
+                    long t0;
+                    long m0 = android.graphics.Paint.hostMeasured;
+                    if (mode.equals("logic")) { t0 = System.nanoTime(); v.hostDraw(none); took[drawn] = System.nanoTime() - t0; }
+                    else {
+                        Graphics2D g = top.img.createGraphics();
+                        Canvas c = new Canvas(g, W, H);
+                        t0 = System.nanoTime();
+                        v.hostDraw(c);
+                        took[drawn] = System.nanoTime() - t0;
+                        g.dispose();
+                    }
+                    measured[drawn++] = android.graphics.Paint.hostMeasured - m0;
+                    wants = v.animationFrames > before;
+                    inv = v.invalidations;
+                    sw.println(f + "," + ms + "," + v.tab() + "," + v.column() + ",,,,,,,,");
+                    continue;
+                }
                 top.frame();
                 sw.println(f + "," + ms + "," + v.tab() + "," + v.column() + "," + v.pageOpen() + "," + v.sheetOpen() + ","
                         + v.drawnFocused + "," + v.drawnRest + "," + v.ringShown() + ",\"" + v.place() + "\",\"" + v.actionLine() + "\",\""
@@ -248,6 +280,17 @@ public final class TopFilm {
                 });
                 if (f % 120 == 0) System.out.println(script + ": frame " + f + " / " + frames);
             }
+        }
+        if (!png1) {
+            long[] t = java.util.Arrays.copyOf(took, drawn), m = java.util.Arrays.copyOf(measured, drawn);
+            java.util.Arrays.sort(t);
+            java.util.Arrays.sort(m);
+            String line = String.format("%s %s: %d frames, %d drawn, %d skipped; onDraw median %d us, p90 %d us, p99 %d us, max %d us; text measured per frame median %d, p99 %d, max %d",
+                    script, mode, frames, drawn, frames - drawn, t[drawn / 2] / 1000, t[drawn * 9 / 10] / 1000,
+                    t[Math.min(drawn - 1, drawn * 99 / 100)] / 1000, t[drawn - 1] / 1000,
+                    m[drawn / 2], m[Math.min(drawn - 1, drawn * 99 / 100)], m[drawn - 1]);
+            try (PrintWriter w = new PrintWriter(new File(out, "timing-" + script + "-" + mode + ".txt"))) { w.println(line); }
+            System.out.println(line);
         }
         png.shutdown();
         png.awaitTermination(10, java.util.concurrent.TimeUnit.MINUTES);

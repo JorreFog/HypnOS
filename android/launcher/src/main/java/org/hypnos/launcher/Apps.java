@@ -53,6 +53,8 @@ final class Apps {
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static volatile Runnable listener;
     private static List<Entry> entries;			// (null: rebuild at the next list())
+    private static List<Entry> last;			// (the list before it was dropped: shown until the new one is made)
+    private static boolean warming;
     private static final Lru<String, Icon> icons = new Lru<>(ICON_CACHE);
     /**
      * bumped (holding icons) each time icons are dropped: a render begun before is returned but not kept, since it may
@@ -145,6 +147,36 @@ final class Apps {
         }, f, null, main);
     }
 
+    /**
+     * The list without making it on the calling thread: the list (or, while it is made again after a change, the one
+     * before), else null before the first is made. When the list is to be made, it is made on a thread of its own and
+     * the listener is told on the main thread (the screens ask again). Listing asks the package manager for every
+     * launchable activity and loads each app's label from its resources: hundreds of milliseconds with many apps, never
+     * on the main thread while Home starts.
+     */
+    static List<Entry> ready() {
+        List<Entry> l;
+        boolean make;
+        synchronized (Apps.class) { l = entries != null ? entries : last; make = entries == null; }
+        if (make) warm();
+        return l;
+    }
+
+    /** the list made off the main thread now (Core.start), then the listener told */
+    static void warm() {
+        synchronized (Apps.class) {
+            if (warming || entries != null || la == null) return;
+            warming = true;
+        }
+        new Thread(() -> {
+            try { list(); }
+            catch (RuntimeException e) { Log.w(TAG, "listing the apps", e); }
+            finally { synchronized (Apps.class) { warming = false; } }
+            // (the listener read on the main thread: one set meanwhile, by a Home being made, is told too)
+            main.post(() -> { Runnable r = listener; if (r != null) r.run(); });
+        }, "hypnos-apps").start();
+    }
+
     /** onChanged runs on the main thread after any package add, remove or change (or a language change); null: none */
     static void setListener(Runnable onChanged) { listener = onChanged; }
 
@@ -161,7 +193,7 @@ final class Apps {
         }
         final Comparator<String[]> o = TaskRules.labelOrder();
         Collections.sort(l, (a, b) -> o.compare(a.order, b.order));
-        entries = Collections.unmodifiableList(l);
+        entries = last = Collections.unmodifiableList(l);
         return entries;
     }
 

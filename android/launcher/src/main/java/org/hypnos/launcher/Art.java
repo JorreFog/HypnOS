@@ -17,8 +17,8 @@ import java.util.concurrent.Executors;
  * bytes; icons and thumbnails are cached where they come from (Apps) or by the tile holding them.
  */
 final class Art {
-    /** box art cache: 24 MB, about 120 shelf covers at 192x256 or 40 big cards */
-    private static final LruCache<String, Bitmap> covers = new LruCache<String, Bitmap>(24 << 20) {
+    /** box art cache: 24 MB, about 25 covers decoded for a 424 px card (Covers.CACHE_BYTES) */
+    private static final LruCache<String, Bitmap> covers = new LruCache<String, Bitmap>(Covers.CACHE_BYTES) {
         @Override protected int sizeOf(String k, Bitmap b) { return b.getAllocationByteCount(); }
     };
     private static final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -70,10 +70,12 @@ final class Art {
                 BitmapFactory.Options o = new BitmapFactory.Options();
                 o.inJustDecodeBounds = true;
                 BitmapFactory.decodeFile(f.getPath(), o);
-                int s = 1;
-                while (o.outWidth / (s * 2) >= w && o.outHeight / (s * 2) >= h) s *= 2;
+                // (to the size it is drawn at: sampled by a power of two, then scaled while decoding, Covers.decoded)
+                int s = Covers.sample(o.outWidth, o.outHeight, w, h);
+                int[] dens = Covers.density(Math.max(1, o.outWidth / s), Math.max(1, o.outHeight / s), w, h);
                 o = new BitmapFactory.Options();
                 o.inSampleSize = s;
+                if (dens[0] != 0) { o.inScaled = true; o.inDensity = dens[0]; o.inTargetDensity = dens[1]; }
                 o.inPreferredConfig = Bitmap.Config.ARGB_8888;
                 b = BitmapFactory.decodeFile(f.getPath(), o);
             } catch (RuntimeException | OutOfMemoryError e) { b = null; }
@@ -93,6 +95,9 @@ final class Art {
             });
         });
     }
+
+    /** the decoded covers let go (the system asks for memory: HomeActivity.trimMemory); cards keep what they hold */
+    static void trim() { covers.evictAll(); }
 
     interface Got { void got(Bitmap b); }
 

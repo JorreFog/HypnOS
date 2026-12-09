@@ -59,9 +59,12 @@ public final class Core {
         started = true;
         app = ctx.getApplicationContext();
         tokens = Tokens.from(app);
-        pickStorage();
+        // (the storage picked on the loader, before the first read: its volumes are a binder call and the card's
+        // folders are looked at through FUSE, while vold may still be busy with it at boot; never the main thread's)
+        loader.execute(Core::pickStorage);
         watchStorage();
         Apps.init(app);
+        Apps.warm();	// (the apps listed off the main thread: the dock has them by the time Home is drawn)
         try { app.getPackageManager().getPackageInfo(TaskRules.THORMENU, 0); thorMenu = true; }
         catch (android.content.pm.PackageManager.NameNotFoundException e) { thorMenu = false; }
         if (!thorMenu) Hwd.listen();
@@ -82,8 +85,9 @@ public final class Core {
 
     /** the table and the games read again (start, the card mounted, a game's play time recorded) */
     static void reload() {
-        final File data = Core.data, roms = Core.roms;	// (the storage this read is for, whatever is picked meanwhile)
         loader.execute(() -> {
+            // (the storage as picked when this read starts: it is picked on this thread too, so not during it)
+            final File data = Core.data, roms = Core.roms;
             long t0 = System.currentTimeMillis();
             LaunchTable t = new LaunchTable();
             try (InputStream in = app.getAssets().open("launch.conf")) { t.load(in, "apk:launch.conf"); }
@@ -121,8 +125,8 @@ public final class Core {
      * game doesn't scan the whole card (and look for every game's cover) again.
      */
     static void played() {
-        final File data = Core.data, roms = Core.roms;
         loader.execute(() -> {
+            final File data = Core.data, roms = Core.roms;
             final Library old = library;
             if (old.scanned == null || !old.scanned.equals(roms) || old.stamp() != old.stamped) { reload(); return; }
             final Library lib = old.withStats(new File(data, "playstats.tsv"));
@@ -142,8 +146,8 @@ public final class Core {
      */
     static void rescan() {
         final Library lib = library;
-        final File roms = Core.roms;
         loader.execute(() -> {
+            final File roms = Core.roms;
             if (lib.scanned == null || !lib.scanned.equals(roms) || lib.stamp() == lib.stamped) return;
             Log.i(TAG, "the games' folders changed: the games read again");
             reload();

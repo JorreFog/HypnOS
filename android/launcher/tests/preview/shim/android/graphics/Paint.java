@@ -21,20 +21,31 @@ public class Paint {
     public void setStrokeCap(Cap c) { cap = c; }
     public void setTextSize(float s) { size = s; }
     public float getTextSize() { return size; }
+    /** the allocation check's control: each typeface asked for a new one (it allocates, and no width is found again) */
+    public static boolean hostFreshFaces;
+    public Typeface getTypeface() { return hostFreshFaces ? new Typeface(tf.font) : tf; }
     public void setTypeface(Typeface t) { tf = t; }
     public Shader setShader(Shader s) { shader = s; return s; }
     Font font() { return tf.at(size); }
+    /** text measured (measureText, breakText: each a call into the text stack on a device), counted for TopFilm */
+    public static long hostMeasured;
     public float measureText(String s) {
+        hostMeasured++;
         if (!realMetrics) return s.length() * size * 0.5f;
         return (float) font().getStringBounds(s, FRC).getWidth();
     }
     public float measureText(String s, int start, int end) {
+        hostMeasured++;
+        return width(s, start, end);
+    }
+    private float width(String s, int start, int end) {
         if (!realMetrics) return (end - start) * size * 0.5f;
         return (float) font().getStringBounds(s, start, end, FRC).getWidth();
     }
     public int breakText(String s, boolean forwards, float max, float[] measured) {
+        hostMeasured++;
         int n = 0;
-        while (n < s.length() && measureText(s, 0, n + 1) <= max) n++;
+        while (n < s.length() && width(s, 0, n + 1) <= max) n++;
         return n;
     }
 }

@@ -38,6 +38,7 @@ public class HomeActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle b) {
+        long t0 = SystemClock.uptimeMillis();
         super.onCreate(b);
         Core.start(this);
         Core.paletteAgain(this);
@@ -54,6 +55,8 @@ public class HomeActivity extends Activity {
         Apps.setListener(HomeActivity::appsChanged);
         startBottom();
         askFilesAccess();
+        // (the main thread's share of making Home: perf.md, startup)
+        Log.i(Core.TAG, "Home made in " + (SystemClock.uptimeMillis() - t0) + " ms on the main thread");
     }
 
     // ---- motion -----------------------------------------------------------------------------------------------------
@@ -164,28 +167,22 @@ public class HomeActivity extends Activity {
                 else if (t.payload instanceof Apps.Entry) Games.app(a, (Apps.Entry) t.payload, display, done);
                 else v.loaded(true);
             }
-            // the cards holding a cover, the least recently near the view first: past COVERS_HELD the oldest lets go
-            // of its picture (Art's cache may still have it), so a library's size never sets the memory used
-            private final java.util.LinkedHashMap<Tile, Boolean> held = new java.util.LinkedHashMap<Tile, Boolean>(64, 0.75f, true) {
-                @Override protected boolean removeEldestEntry(java.util.Map.Entry<Tile, Boolean> e) {
-                    if (size() <= COVERS_HELD) return false;
-                    Tile old = e.getKey();
-                    if (old.payload instanceof Library.Game) { old.image = null; old.average = 0; }
-                    return true;
-                }
-            };
+            // the cards holding a cover, bounded in bytes (Covers): a library's size never sets the memory used
+            private final Covers held = covers(a, v, () -> shown = null);
             @Override public void showing(TopView.Row row, int first, int last) {
                 float dp = a.getResources().getDisplayMetrics().density;
                 // (box art decoded for the focused tile, the largest it is drawn: the carousel grows any tile to it)
                 int w = (int) (Tokens.TILE_FOCUSED * dp), h = w;
+                held.begin();
                 for (int k = first; k <= last && k < row.tiles.size(); k++) {
                     Tile t = row.tiles.get(k);
                     if (!(t.payload instanceof Library.Game)) continue;
                     File cover = ((Library.Game) t.payload).cover;
                     if (cover == null) continue;
-                    held.put(t, Boolean.TRUE);
-                    if (t.image == null) Art.cover(t, cover, w, h, held::containsKey, v::invalidate);
+                    held.near(t);
+                    if (t.image == null) Art.cover(t, cover, w, h, held::holds, () -> { held.bound(); v.invalidate(); });
                 }
+                held.bound();
             }
             @Override public void focused(Tile t) {
                 want = t;
@@ -421,8 +418,38 @@ public class HomeActivity extends Activity {
         return t;
     }
 
-    /** how many cards keep their covers at most (the ones near the view; Art's cache keeps recent ones decoded) */
-    static final int COVERS_HELD = 160;
+    // each screen's covers (the top's, the TV's), for onTrimMemory; weak: a screen gone takes its own with it
+    private static final java.util.WeakHashMap<Activity, Covers> covers = new java.util.WeakHashMap<>();
+    private static final java.util.WeakHashMap<Activity, TopView> coverViews = new java.util.WeakHashMap<>();
+
+    private static Covers covers(Activity a, TopView v, Runnable backdropGone) {
+        Covers c = new Covers(Covers.MAX_BYTES);
+        c.backdropGone = backdropGone;
+        covers.put(a, c);
+        coverViews.put(a, v);
+        return c;
+    }
+
+    /**
+     * Memory back to the system when it asks. Home hidden (a game in front, TRIM_MEMORY_UI_HIDDEN): Art's cache goes,
+     * and every cover but those on the screen, so coming back shows the same picture at once; in the background
+     * (TRIM_MEMORY_BACKGROUND and past, the process likely to be ended): every cover and the backdrop. What goes is
+     * decoded again once its card comes near the view.
+     */
+    static void trimMemory(int level) {
+        if (level < TRIM_MEMORY_UI_HIDDEN) return;
+        Art.trim();
+        boolean all = level >= TRIM_MEMORY_BACKGROUND;
+        for (java.util.Map.Entry<Activity, Covers> e : covers.entrySet()) {
+            TopView v = coverViews.get(e.getKey());
+            e.getValue().trim(all || v == null ? null : v::onScreen);
+            if (all && v != null) { v.releaseBackdrop(); e.getValue().backdropGone.run(); }
+        }
+        trimmed = true;
+    }
+    private static boolean trimmed;
+
+    @Override public void onTrimMemory(int level) { super.onTrimMemory(level); trimMemory(level); }
 
     /** "12 h played", "40 min played", "Played once", or "Not played yet" */
     static String played(long seconds, int plays) {
@@ -458,10 +485,12 @@ public class HomeActivity extends Activity {
         return null;
     }
 
-    // (the default dock names apps an image may leave out: only the installed ones are shown)
+    // (the default dock names apps an image may leave out: only the installed ones are shown. The apps' list as
+    // Apps has it ready, never made here on the main thread: before the first is made, no dock, which comes when it is)
     private static List<Tile> dock(Context c, int iconPx, TopView v) {
         List<Tile> out = new ArrayList<>();
-        List<Apps.Entry> apps = Apps.list();
+        List<Apps.Entry> apps = Apps.ready();
+        if (apps == null) return out;
         for (String p : TaskRules.dockShown(pins(c), x -> entry(apps, x) != null)) {
             Apps.Entry e = entry(apps, p);
             Tile t = new Tile(e.label, null, e);
@@ -504,7 +533,14 @@ public class HomeActivity extends Activity {
             Games.backToGame(this);
     }
 
-    @Override protected void onStart() { super.onStart(); stopped = false; current = this; Status.listen(this, statusChanged); }
+    @Override protected void onStart() {
+        super.onStart();
+        stopped = false;
+        current = this;
+        Status.listen(this, statusChanged);
+        // (memory given back while hidden: the covers near the view and the backdrop asked for again)
+        if (trimmed) { trimmed = false; view.reportAgain(); }
+    }
 
     @Override
     protected void onResume() {

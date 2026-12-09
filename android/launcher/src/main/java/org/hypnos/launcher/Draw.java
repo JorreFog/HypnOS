@@ -392,7 +392,31 @@ final class Draw {
     float width(String s, float size, Typeface tf) {
         text.setTypeface(tf);
         text.setTextSize(px(size));
-        return text.measureText(s);
+        return measured(s);
+    }
+
+    // the widths of the strings drawn in each frame (the hints, the buttons' names, the clock, the badges, the cards'
+    // names): measuring is a call into the text stack, about 35 a frame before, now under 1 (TopFilm "logic"). A table
+    // by the string's identity, its size and its typeface (a string is never changed, so the same one with the same size
+    // and face has the same width), four places per key; the oldest of the four makes room. Nothing allocated.
+    private static final int WIDTHS = 256, WAYS = 4;
+    private final String[] widthS = new String[WIDTHS];
+    private final float[] widthSize = new float[WIDTHS], widthW = new float[WIDTHS];
+    private final Typeface[] widthTf = new Typeface[WIDTHS];
+    private final byte[] widthNext = new byte[WIDTHS / WAYS];
+
+    /** s's width in text's typeface and size, from the table when it was measured before */
+    float measured(String s) {
+        float size = text.getTextSize();
+        Typeface tf = text.getTypeface();
+        int set = (System.identityHashCode(s) * 31 + Float.floatToIntBits(size) * 17 + System.identityHashCode(tf)) & (WIDTHS / WAYS - 1);
+        int i0 = set * WAYS;
+        for (int i = i0; i < i0 + WAYS; i++) if (widthS[i] == s && widthSize[i] == size && widthTf[i] == tf) return widthW[i];
+        float w = text.measureText(s);
+        int i = i0 + widthNext[set];
+        widthNext[set] = (byte) ((widthNext[set] + 1) % WAYS);
+        widthS[i] = s; widthSize[i] = size; widthTf[i] = tf; widthW[i] = w;
+        return w;
     }
 
     /** a chip: a small tonal rectangle (corner small) with a label; returns its width */
@@ -561,7 +585,7 @@ final class Draw {
         // (a code in a 20 dp tag: its letters grow with the font scale only as far as the tag holds them)
         text.setTypeface(medium);
         text.setTextSize(Math.min(px(Tokens.LABEL_MEDIUM), Tokens.LABEL_MEDIUM * 1.1f * dp));
-        float h = 20 * dp, w = text.measureText(code) + 14 * dp;
+        float h = 20 * dp, w = measured(code) + 14 * dp;
         round(c, x, tp, x + w, tp + h, 6 * dp, accent);
         text.setColor(f(Tokens.INK));
         c.drawText(code, x + 7 * dp, tp + 14.3f * dp, text);
@@ -820,8 +844,8 @@ final class Draw {
         text.setColor(f(fg));
         lines(tile, textW);
         float ty = cy + e / 2 + 22 * dp;
-        c.drawText(tile.line1, cx - text.measureText(tile.line1) / 2, ty, text);
-        if (tile.line2 != null) c.drawText(tile.line2, cx - text.measureText(tile.line2) / 2, ty + Math.max(16 * dp, 1.33f * size), text);
+        c.drawText(tile.line1, cx - measured(tile.line1) / 2, ty, text);
+        if (tile.line2 != null) c.drawText(tile.line2, cx - measured(tile.line2) / 2, ty + Math.max(16 * dp, 1.33f * size), text);
     }
 
     /** s on up to two lines of a width, broken between words, the second cut: into out[0] and out[1] (null: one line) */

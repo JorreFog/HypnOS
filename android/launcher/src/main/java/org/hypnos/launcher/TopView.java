@@ -635,6 +635,22 @@ public class TopView extends View {
         invalidate();
     }
 
+    /** the screenshots let go at once (the system asks for memory while Home is hidden): none until setBackdrop */
+    public void releaseBackdrop() {
+        if (backPrev != null && ownPrev) backPrev.recycle();
+        if (backNow != null && ownNow) backNow.recycle();
+        backPrev = backNow = null;
+        ownPrev = ownNow = softPrev = softNow = false;
+        backIn.snap(1);
+        invalidate();
+    }
+
+    /** the focus and the cards near the view told to the listener again (Home back after memory was given back) */
+    public void reportAgain() {
+        if (listener != null && heroTile != null) listener.focused(heroTile);
+        showing();
+    }
+
     /**
      * The entrance (the first appearance after the process starts): drawn black until enterPlay(), which the activity
      * calls once the boot animation is gone (or at once when there was none).
@@ -1469,6 +1485,15 @@ public class TopView extends View {
 
     /** the accessibility helper (the checks read the tree through it) */
     Nodes nodes() { return nodes; }
+
+    /** whether t was drawn in the last frame (the activity keeps those covers when it gives memory back) */
+    public boolean onScreen(Tile t) {
+        if (t != null && (t == heroTile || t == pageTile)) return true;
+        Row r = row();
+        if (r == null || t == null) return false;
+        for (int i = 0; i < drawnN; i++) if (drawnK[i] >= 0 && drawnK[i] < r.tiles.size() && r.tiles.get(drawnK[i]) == t) return true;
+        return false;
+    }
 
     private void keepTile(int k, float l, float tp, float rt, float b) {
         if (drawnN >= TILES_KEPT) return;
