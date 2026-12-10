@@ -206,6 +206,32 @@ public final class HudTest {
         HudModel longest = new HudModel();
         longest.mode(HudModel.FULL); longest.fps(999, 0); longest.temp(-99); longest.battery(100, true); longest.time(23, 59, true);
         check(longest.format(0) && longest.fields() == 4, "en-XA: the longest text still fits the buffer");
+        // the translations (res/values-<lang>), each in its script's font: the longest strip fits the buffer and the
+        // window (its far edge clear), each glyph in the font, Arabic's strip at the window's left, nothing backwards
+        Fonts.install();
+        for (String lang : HostStr.LANGS) {
+            HostStr.use(lang);
+            HudModel lm = new HudModel();
+            lm.mode(HudModel.FULL); lm.fps(999, 0); lm.temp(-99); lm.battery(100, true); lm.time(23, 59, true);
+            check(lm.format(0) && lm.fields() == 4, lang + ": the longest text fits the buffer");
+            final java.awt.Font font = android.graphics.Typeface.hostFont(false);
+            for (int f = 0; f < 4; f++) {
+                final String t = lm.field(f);
+                check(font.canDisplayUpTo(t) < 0, lang + ": \"" + t + "\" drawn whole by its font");
+            }
+            HudView lv = view(lm);
+            final boolean rtl = Str.rtl();
+            lv.setRtl(rtl);
+            BufferedImage li = new BufferedImage(Math.round(HudView.WINDOW_W * DP), Math.round(HudView.WINDOW_H * DP), BufferedImage.TYPE_INT_ARGB);
+            Graphics2D lg = li.createGraphics();
+            Canvas lc = new Canvas(lg);
+            lv.hostDraw(lc);
+            lg.dispose();
+            final int clear = rtl ? li.getWidth() - 3 : 2;
+            check((li.getRGB(clear, li.getHeight() / 2) >>> 24) == 0, lang + ": the longest strip fits the window, its far edge clear");
+            check(lc.texts > 0 && lc.mirroredTexts == 0, lang + ": no text drawn backwards");
+        }
+        HostStr.onUse = null;
         HostStr.en();
         // right to left: the strip at the window's left (Gravity.END puts the window at the top left), time first, no
         // text backwards; high contrast: each text outlined
