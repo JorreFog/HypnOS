@@ -109,6 +109,9 @@ public class View {
     public boolean onKeyDown(int code, KeyEvent e) { return false; }
     public boolean onKeyUp(int code, KeyEvent e) { return false; }
     public boolean onTouchEvent(MotionEvent e) { return false; }
+    // (a mouse's wheel, a pad's sticks and triggers; the pointer's shape over the view)
+    public boolean onGenericMotionEvent(MotionEvent e) { return false; }
+    public PointerIcon onResolvePointerIcon(MotionEvent e, int pointerIndex) { return null; }
     protected void onSizeChanged(int w, int h, int ow, int oh) {}
     public void onWindowFocusChanged(boolean hasWindowFocus) {}
     protected void onDraw(android.graphics.Canvas c) {}
