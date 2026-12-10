@@ -110,7 +110,7 @@ public final class Lifecycle {
     static void performance(File src) throws Exception {
         final String menu = code(new File(src, "Menu.java")), controls = code(new File(src, "Controls.java")),
             hud = code(new File(src, "Hud.java"));
-        final String dismiss = method(menu, "void dismiss(boolean toGame)");
+        final String dismiss = method(menu, "void dismiss(boolean toGame)") + method(menu, "private void closed()");
         check(dismiss.contains("iconCache::clear") || dismiss.contains("iconCache.clear()"),
             "performance: the menu closing lets the Apps tab's icons go (Menu.dismiss)");
         check(menu.contains("iconCache.trim(level, up)"), "performance: onTrimMemory trims the icons knowing whether the menu is up");
@@ -128,6 +128,29 @@ public final class Lifecycle {
             "performance: the strip's battery and frame-rate listeners follow the screen (HudModel.listening)");
         check(menu.contains("MenuView.warm(") && menu.contains("ui.postDelayed(warm, WARM_MS)"),
             "performance: the menu's drawing warmed up once after the start (MenuView.warm)");
+    }
+
+    /**
+     * Round 8's audit, on the sources (the Android side, which the host can't run): the menu's activity going by itself
+     * closes it as dismiss does; the strip and Extra dim's Auto follow the screens and the colors; a configuration
+     * change that keeps the language keeps the words.
+     */
+    static void round8(File src) throws Exception {
+        final String menu = code(new File(src, "Menu.java")), hud = code(new File(src, "Hud.java")), lang = code(new File(src, "Lang.java"));
+        final String closed = method(menu, "private void closed()");
+        check(closed.contains("disarm.run()") && closed.contains("removeCallbacks(tick)"),
+            "round 8: the menu gone (closed()) withdraws Close game's question and stops the tick");
+        check(method(menu, "void detached(MenuActivity a)").contains("closed()") && method(menu, "void dismiss(boolean toGame)").contains("closed()"),
+            "round 8: the menu's activity stopped by itself (Home, an app over it) closes the menu as dismiss does: no question left armed");
+        check(count(menu, "hud\\.restyle\\(\\)") >= 2, "round 8: the strip takes new colors and \"High contrast text\" while shown");
+        check(menu.contains("hud.displaysChanged()") && method(hud, "void displaysChanged()").contains("if (armed)"),
+            "round 8: the strip looks again when the screens change (and nothing is looked up while it is Off)");
+        check(hud.contains("onTaskDisplayChanged"), "round 8: the strip follows a game moved to the other screen");
+        check(method(menu, "private void refreshScreen()").contains("controls.extraDimAuto()"),
+            "round 8: Extra dim's Auto looks again when the screen it follows changes (the top one dark: the bottom's)");
+        check(lang.contains("Str.change(") && !lang.contains("Str.use("),
+            "round 8: a configuration change keeps the words unless the language or its direction changed (Str.change)");
+        check(menu.contains("Str.generation() != rowsWords"), "round 8: the rows are made again when their words are older than Str's");
     }
 
     static void subs() {
@@ -231,6 +254,7 @@ public final class Lifecycle {
             check(n >= 10, "lifecycle: the registrations are found (" + n + ")");
         }
         if (src.isDirectory()) performance(src);
+        if (src.isDirectory()) round8(src);
         displays();
         processDeath();
         System.out.println("Lifecycle: " + run + " checks, " + failed + " failed");

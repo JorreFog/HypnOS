@@ -27,8 +27,9 @@ final class Lang implements Str.Source {
         rtl = cfg.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
     }
 
-    /** Str's words from now on: c's configuration (its locale, its direction) */
-    static void apply(Context c) { Str.use(new Lang(c)); }
+    /** Str's words from now on: c's configuration (its locale, its direction), when they are another language's
+     *  (Str.change: a font size, a display size or new colors leave the words as they are) */
+    static void apply(Context c) { Str.change(new Lang(c)); }
 
     @Override public String text(int id) { return res.getString(id); }
     @Override public String plural(int id, int n) { return res.getQuantityString(id, n); }

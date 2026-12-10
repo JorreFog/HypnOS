@@ -359,6 +359,21 @@ public final class HostTests {
         eq("", Menu.statsLine(new HashMap<>()), "no stats");
         eq("Battery 82%", Menu.statsLine(Options.kv("battery=82")), "battery only");
         eq("Fan 3%", Menu.statsLine(Options.kv("mem_used_mb=lots power_mw=? fan_pct=3")), "garbage numbers left out");
+        // (round 8) Android's "no such property" for the battery (Integer.MIN_VALUE) is no charge: left out
+        eq("Fan 3%", Menu.statsLine(Options.kv("battery=-2147483648 fan_pct=3")), "a battery charge out of 0-100 left out");
+        // (round 8) a configuration change that leaves the language as it was (a font size, new colors) leaves the
+        // words as they are: nothing made from them is made again; another language or direction moves them on
+        {
+            final Str.Source en = HostSource.of(java.util.Locale.ENGLISH, false), de = HostSource.of(java.util.Locale.GERMAN, false),
+                ar = HostSource.of(new java.util.Locale("ar"), true);
+            Str.use(en);
+            final int g0 = Str.generation();
+            check(!Str.change(HostSource.of(java.util.Locale.ENGLISH, false)) && Str.generation() == g0, "the same language again: the words kept");
+            check(Str.change(de) && Str.generation() != g0, "another language: the words again");
+            final int g1 = Str.generation();
+            check(Str.change(ar) && Str.generation() != g1 && Str.rtl(), "Arabic: the words again, right to left");
+            HostStr.en();
+        }
     }
 
     /** where the menu opens: never on a dark panel (top 0, bottom 2, external 5; dock state 3) */
@@ -720,5 +735,16 @@ public final class HostTests {
         front();
         System.out.println(checks + " checks, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    /** a Source that only says its language (Str.change's check) and gives the English words */
+    static final class HostSource implements Str.Source {
+        final java.util.Locale l; final boolean rtl;
+        private HostSource(java.util.Locale l, boolean rtl) { this.l = l; this.rtl = rtl; }
+        static HostSource of(java.util.Locale l, boolean rtl) { return new HostSource(l, rtl); }
+        @Override public String text(int id) { return "?"; }
+        @Override public String plural(int id, int n) { return "?"; }
+        @Override public java.util.Locale locale() { return l; }
+        @Override public boolean rtl() { return rtl; }
     }
 }

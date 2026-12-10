@@ -69,11 +69,13 @@ public final class HudView extends View {
     /** "High contrast text" on or off */
     public void setHighContrast(boolean on) { if (hct != on) { hct = on; invalidate(); } }
 
+    /** the colors (made, and again on a change of the system's palette while shown: drawn again at once) */
     public void setTheme(Theme17 t) {
         scrim = Theme17.alpha(t.c[Theme17.SURFACE_CONTAINER_LOWEST], 0.78f);
         ink = t.c[Theme17.ON_SURFACE];
         accent = t.c[Theme17.PRIMARY];
         error = t.c[Theme17.ERROR];
+        invalidate();
     }
 
     /** the window was just added: the strip fades in from its first frame */

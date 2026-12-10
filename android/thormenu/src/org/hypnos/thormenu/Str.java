@@ -42,6 +42,18 @@ public final class Str {
         generation++;
     }
 
+    /**
+     * The configuration changed (Lang.apply: any change, a font size or a wallpaper's colors as often as a language):
+     * s's words used only when they are another language's or run the other way (another locale, or direction), so
+     * generation() moves on only then and nothing made from the words is made again for nothing. True: they changed.
+     */
+    public static synchronized boolean change(Source s) {
+        final Source was = src;
+        if (was != null && was.locale().equals(s.locale()) && was.rtl() == s.rtl()) return false;
+        use(s);
+        return true;
+    }
+
     /** moves on each time the words change: what was made from them is made again */
     public static int generation() { return generation; }
 
