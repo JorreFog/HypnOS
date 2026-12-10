@@ -21,4 +21,5 @@ E/AndroidRuntime( 2211): java.lang.ClassCastException: java.lang.String cannot b
 W/hypnos-crash( 2390): safe mode: 2 crashes within 60 s; the window gestures, Open at startup, the first run, the backdrops and the stick lights stay off (the last report: /data/user/0/org.hypnos.launcher/files/last-crash.txt)
 I/hypnos  ( 2390): library: 0 systems, 0 games in 12 ms
 I/hypnos  ( 2390): Home made in 712 ms on the main thread
+W/hypnos  ( 2390): storage nearly full: /data/user/0/org.hypnos.launcher/files/banana or the app's folder
 W/hypnos-hwd( 2390): type=1400 audit(0.0:812): avc:  denied  { connectto } for  path="/dev/socket/hypnos-hwd" scontext=u:r:platform_app:s0:c512,c768 tcontext=u:r:hypnos_hwd:s0 tclass=unix_stream_socket permissive=0 app=org.hypnos.launcher

@@ -48,30 +48,30 @@ for f in "$kit"/*.sh "$here/fake-adb" "$here/test-bringup.sh"; do
 done
 
 # ---- a good device ---------------------------------------------------------------------------------------------------
-run good
+run good top
 [ "$(cat "$out/good.rc")" = 0 ]; check $? "good: run.sh exits 0 (it said $(cat "$out/good.rc")): $(tail -n 3 "$out/good.out")"
 expect good PASS top.installed top.privileged top.persistent top.permissions top.platform-signed top.all-files top.privapp \
 	top.home-role top.running top.home-shown top.start top.library top.start-parts top.hwd top.crashes top.selinux \
 	top.bootanimation top.boot-completed top.navbar top.firstrun-helper top.overlay.launcher.frameworks \
 	top.overlay.homeboot.frameworks top.overlay.homeboot.settingsprovider top.overlay.homeboot.lineagesdk \
-	top.overlay.homeboot.lineagesettings
+	top.overlay.homeboot.lineagesettings top.storage
 ! grep -qE '^(FAIL|WARN) ' "$out/good.out"; check $? "good: no FAIL or WARN: $(grep -E '^(FAIL|WARN) ' "$out/good.out" | head -n 2)"
 grep -q 'all 15 granted' "$out/good.out"; check $? "good: the 15 permissions counted"
 grep -q '14 systems, 812 games' "$out/good.out"; check $? "good: the library's size read from the log"
 [ ! -s "$out/good.missing" ]; check $? "good: every command the kit runs is in the recording (missing: $(cat "$out/good.missing" 2>/dev/null | tr '\n' ' '))"
-for l in 'HypnOS bring-up report' 'device:      AYN AYN Thor (odin2thor)' 'HypnOS:      thor oss' 'SELinux Enforcing' '== top' '== 25 passed, 0 failed, 0 warnings, 0 skipped'; do
+for l in 'HypnOS bring-up report' 'device:      AYN AYN Thor (odin2thor)' 'HypnOS:      thor oss' 'SELinux Enforcing' '== top' '== 26 passed, 0 failed, 0 warnings, 0 skipped'; do
 	grep -qF "$l" "$out/good.txt"; check $? "good: the report has \"$l\""
 done
 ! grep -q "$(printf '\r')" "$out/good.txt"; check $? "good: no carriage return from the device's line ends in the report"
 
 # ---- a bad device: each fault seen as what it is ---------------------------------------------------------------------
-run bad
+run bad top
 [ "$(cat "$out/bad.rc")" = 1 ]; check $? "bad: run.sh exits 1 (it said $(cat "$out/bad.rc"))"
 expect bad PASS top.installed top.persistent top.platform-signed top.running top.bootanimation top.boot-completed \
 	top.overlay.homeboot.frameworks
 expect bad FAIL top.privileged top.permissions top.all-files top.privapp top.home-role top.library top.start-parts \
 	top.safe-mode top.overlay.homeboot.lineagesdk
-expect bad WARN top.home-shown top.start top.hwd top.selinux top.navbar top.firstrun-helper top.overlay.launcher.frameworks
+expect bad WARN top.storage top.home-shown top.start top.hwd top.selinux top.navbar top.firstrun-helper top.overlay.launcher.frameworks
 grep -q 'not granted: START_ACTIVITIES_FROM_BACKGROUND MONITOR_INPUT=false' "$out/bad.out"; check $? "bad: the permissions not granted named (absent, and granted=false)"
 grep -q 'HOME resolves to com.android.settings/.FallbackHome' "$out/bad.out"; check $? "bad: what HOME resolves to instead"
 grep -q 'privateFlags: PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE SYSTEM_EXT PARTIALLY_DIRECT_BOOT_AWARE)' "$out/bad.out"; check $? "bad: the flags read without their padding"
@@ -79,7 +79,7 @@ grep -q 'Home made in 712 ms' "$out/bad.out"; check $? "bad: the last start's ti
 for l in '--- privapp allowlist violations' 'MONITOR_INPUT for package org.hypnos.launcher' '--- the crash reports (logcat -s hypnos-crash)' \
 	'ClassCastException: java.lang.String cannot be cast to java.util.Set' 'safe mode: 2 crashes within 60 s' '--- files/last-crash.txt' \
 	'--- SELinux denials' 'avc:  denied  { connectto }' 'java.lang.SecurityException: Requires MONITOR_INPUT permission' \
-	'at org.hypnos.launcher.Library.loadSystems' '== 9 passed, 9 failed, 7 warnings, 0 skipped'; do
+	'at org.hypnos.launcher.Library.loadSystems' '== 9 passed, 9 failed, 8 warnings, 0 skipped'; do
 	grep -qF -- "$l" "$out/bad.txt"; check $? "bad: the report has \"$l\""
 done
 # (a logged exception's lines follow it, and nothing of another message: the library's read shows its own stack only)
@@ -99,6 +99,36 @@ run good top
 mkdir -p "$out/alone"
 ADB="$sh_ $here/fake-adb" FAKE_ADB_DIR=$here/fixtures/good BRINGUP_DIR=$out/alone $sh_ "$kit/top.sh" > "$out/alone.out" 2>&1 || true
 grep -q '^PASS  top.installed' "$out/alone.out"; check $? "top.sh on its own: $(head -n 2 "$out/alone.out")"
+
+# ---- an area of its own (bottom.sh's contract: -s SERIAL -o REPORT, exit 0 / 1 / 2, no lib.sh) ------------------------
+# the kit copied with a stand-in area that says what it was given; its lines counted, its report the evidence
+mkdir -p "$out/own"
+cp "$kit/run.sh" "$kit/lib.sh" "$out/own/"
+cat > "$out/own/solo.sh" <<'SOLO'
+#!/bin/sh
+# a stand-in area of its own: SOLO_RC is its exit status
+report=
+while [ $# -gt 0 ]; do case $1 in -s) echo "serial $2 state [$("$ADB" get-state)]" > "$(dirname "$0")/solo.args"; shift 2 ;; -o) report=$2; shift 2 ;; *) exit 2 ;; esac; done
+[ "${SOLO_RC:-0}" = 2 ] && { echo "solo.sh: no device" >&2; exit 2; }
+printf '%-4s  %-28s %s\n' PASS installed "/system_ext/priv-app/X.apk"
+printf '%-4s  %-28s %s\n' WARN task-listener "it polls"
+[ "${SOLO_RC:-0}" = 1 ] && printf '%-4s  %-28s %s\n' FAIL secondary-home "FallbackHome"
+echo "solo evidence line" > "$report"
+echo "1 passed. The report: $report"
+exit "${SOLO_RC:-0}"
+SOLO
+for rc in 0 1 2; do
+	SOLO_RC=$rc ADB="$sh_ $here/fake-adb" FAKE_ADB_DIR=$here/fixtures/good FAKE_ADB_MISSING=$out/own.missing \
+		$sh_ "$out/own/run.sh" -s FAKE123 -o "$out/own-$rc.txt" solo > "$out/own-$rc.out" 2>&1
+	echo $? > "$out/own-$rc.rc"
+done
+grep -q 'serial FAKE123 state \[device\]$' "$out/own/solo.args"; check $? "an area of its own gets -s, and \"$ADB\" (one word) answers as the adb given: $(cat "$out/own/solo.args")"
+grep -q '^PASS  solo.installed  *.*priv-app' "$out/own-0.out" && grep -q '^WARN  solo.task-listener' "$out/own-0.out"
+check $? "its lines in the kit's layout, named by the area: $(grep solo "$out/own-0.out" | head -n 2)"
+[ "$(cat "$out/own-0.rc")" = 0 ] && grep -q '^== 1 passed, 0 failed, 1 warnings' "$out/own-0.txt"; check $? "exit 0: counted with the others ($(tail -n 1 "$out/own-0.out"))"
+grep -q '^== evidence: solo' "$out/own-0.txt" && grep -q 'solo evidence line' "$out/own-0.txt"; check $? "its report is the area's evidence"
+[ "$(cat "$out/own-1.rc")" = 1 ] && grep -q '^FAIL  solo.secondary-home' "$out/own-1.txt"; check $? "exit 1 with its FAIL line: run.sh exits 1"
+[ "$(cat "$out/own-2.rc")" = 1 ] && grep -q '^FAIL  solo.run .*exit 2.*no device' "$out/own-2.txt"; check $? "exit 2 (it stopped): a FAIL saying why, run.sh exits 1"
 
 # ---- the top area's permissions are the manifest's --------------------------------------------------------------------
 man=$repo/android/launcher/src/main/AndroidManifest.xml

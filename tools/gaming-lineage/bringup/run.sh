@@ -10,6 +10,10 @@
 # Each area's script prints "PASS|FAIL|WARN|SKIP  <area>.<item>  <what was seen>" lines and keeps the evidence a
 # reader needs (log lines, dumpsys excerpts). The report is: the device and its build, every area's lines, the
 # evidence, the counts. Exit status: 0 nothing failed, 1 something failed, 2 no device or bad options.
+# An area's script of its own (one that doesn't read lib.sh: bottom.sh) is called as it is run alone,
+#   <area>.sh [-s SERIAL] -o <its report>   (exit 0 passed, 1 a FAIL, 2 no device or bad options)
+# with ADB as given (never with -s in it, behind one path); its PASS/WARN/FAIL lines are counted with the others and its report is
+# that area's evidence.
 here=$(cd "$(dirname "$0")" && pwd)
 serial=""
 report=""
@@ -23,6 +27,8 @@ while [ $# -gt 0 ]; do
 	esac
 done
 : "${ADB:=adb}"
+# (the adb as given, for an area of its own: it takes -s itself)
+adb_given=$ADB
 [ -n "$serial" ] && ADB="$ADB -s $serial"
 export ADB
 [ -n "$report" ] || report=./hypnos-bringup-$(date +%Y%m%d-%H%M%S).txt
@@ -47,6 +53,9 @@ BRINGUP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/hypnos-bringup.XXXXXX") || exit 2
 export BRINGUP_DIR
 trap 'rm -rf "$BRINGUP_DIR"' EXIT
 trap 'exit 130' INT TERM
+# (an area of its own runs "$ADB" as one word: the adb as given, words and all, behind one script's path)
+printf '#!/bin/sh\nexec %s "$@"\n' "$adb_given" > "$BRINGUP_DIR/adb"
+chmod +x "$BRINGUP_DIR/adb"
 # shellcheck source=lib.sh
 . "$here/lib.sh"
 
@@ -69,7 +78,26 @@ fi
 
 for a in $areas; do
 	echo "== $a"
-	sh "$here/$a.sh" | tee "$BRINGUP_DIR/$a.lines"
+	if grep -q 'lib\.sh' "$here/$a.sh"; then
+		sh "$here/$a.sh" | tee "$BRINGUP_DIR/$a.lines"
+	else
+		# (an area of its own: its options, its report as the evidence, its exit status read)
+		if [ -n "$serial" ]; then ADB=$BRINGUP_DIR/adb sh "$here/$a.sh" -s "$serial" -o "$BRINGUP_DIR/$a.evidence" > "$BRINGUP_DIR/$a.out" 2>&1
+		else ADB=$BRINGUP_DIR/adb sh "$here/$a.sh" -o "$BRINGUP_DIR/$a.evidence" > "$BRINGUP_DIR/$a.out" 2>&1; fi
+		rc=$?
+		# (its lines in the kit's layout, each item named by its area: "PASS  installed  ..." is bottom.installed)
+		grep -E '^(PASS|WARN|FAIL|SKIP) ' "$BRINGUP_DIR/$a.out" |
+			awk -v a="$a" '{ st = $1; it = $2; sub(/^[A-Z]+ +[^ ]+ */, ""); printf "%-5s %-40s %s\n", st, a "." it, $0 }' > "$BRINGUP_DIR/$a.lines"
+		case $rc in
+			0) ;;
+			1) grep -q '^FAIL ' "$BRINGUP_DIR/$a.lines" ||
+				printf '%-5s %-40s %s\n' FAIL "$a.status" "its script said a check failed (exit 1)" >> "$BRINGUP_DIR/$a.lines" ;;
+			*) printf '%-5s %-40s %s\n' FAIL "$a.run" "its script stopped (exit $rc): $(grep -v -E '^(PASS|WARN|FAIL|SKIP) ' "$BRINGUP_DIR/$a.out" | head -n 1)" \
+				>> "$BRINGUP_DIR/$a.lines" ;;
+		esac
+		cat "$BRINGUP_DIR/$a.lines"
+		cat "$BRINGUP_DIR/$a.lines" >> "$BRINGUP_DIR/results"
+	fi
 	echo
 done
 

@@ -125,6 +125,13 @@ if [ -n "$fails" ]; then
 else
 	item PASS $A.start-parts "every part of the start started"
 fi
+# the storage: nearly full (Core.storageFull: the top screen's notice), the volumes not listed, a preference healed
+full=$(grep -E '^W/hypnos *\( *[0-9]+\): (storage nearly full|the storage volumes couldn.t be listed|the preference )' "$log" | tail -n 1 | sed 's/^[^:]*: //')
+case $full in
+	"") item PASS $A.storage "no storage or preference trouble logged" ;;
+	"storage nearly full"*) item WARN $A.storage "$full (the top screen's notice says play times can't be saved)" ;;
+	*) item WARN $A.storage "$full" ;;
+esac
 if grep -qE '^I/hypnos *\( *[0-9]+\): hwd: subscribed' "$log"; then
 	item PASS $A.hwd "subscribed to hypnos-hwd's Thor button"
 elif [ -n "$(prop init.svc.hypnos-hwd)" ] || grep -qE 'hwd: .*trying again' "$log"; then
