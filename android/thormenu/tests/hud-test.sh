@@ -53,3 +53,12 @@ if [ -n "${HUD_FILM:-}" ]; then
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" \
 		-cp "$out/hud" org.hypnos.thormenu.HudFilm "$HUD_FILM"
 fi
+# round 8's menu-hud-modes: the strip's half (HudFilm modes: each mode as the menu's row changes it), HUD_FILM_MODES=<dir>
+# (HUD_FILM_PALETTE=blue: the films' made-up blue palette)
+if [ -n "${HUD_FILM_MODES:-}" ]; then
+	roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
+	[ -f "$roboto/Roboto-Regular.ttf" ] || roboto=
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" \
+		-cp "$out/hud" org.hypnos.thormenu.HudFilm modes "$HUD_FILM_MODES" "${HUD_FILM_MODES_MS:-23000}" "${HUD_FILM_PALETTE:-violet}"
+fi

@@ -75,6 +75,7 @@ public final class HudFilm {
 
     void show(long now) {
         view = HudTest.view(m);
+        if (theme != null) view.setTheme(theme);
         view.fadeIn();
         ticks = 0;
         m.noFps();
@@ -156,7 +157,60 @@ public final class HudFilm {
         return img;
     }
 
+    /** menu-hud-modes' strip (round 8): the modes as Films.hudModes changes the menu's row (the same moments, ms),
+     *  over one game picture (HUD_BG's first, else the made-up dusk): Battery and time, Full, Off, Full, Battery and time */
+    static final long[] MODES_AT = { 2700, 6200, 11200, 13700, 18200 };
+    static final int[] MODES = { HudModel.BASIC, HudModel.FULL, HudModel.OFF, HudModel.FULL, HudModel.BASIC };
+    /** the strip's colors (null: the HypnOS violet fallback); "blue" is the films' made-up blue system palette (tests/preview
+     *  Films.BLUE, the same values) */
+    static Theme17 theme;
+    static final int[] BLUE = {
+        0xFF9ECAFF, 0xFF003258, 0xFF00497D, 0xFFD1E4FF, 0xFFBBC7DB, 0xFF3B4858, 0xFFD7E3F7, 0xFFD6BEE4, 0xFF523F5F,
+        0xFFF2DAFF, 0xFF101418, 0xFF101418, 0xFF0B0E13, 0xFF191C20, 0xFF1D2024, 0xFF272A2F, 0xFF32353A, 0xFFE1E2E8,
+        0xFFC3C7CF, 0xFF8D9199, 0xFF43474E, 0xFFFFB4AB, 0xFF000000 };
+
+    static void modes(String out, long endMs) throws Exception {
+        new File(out).mkdirs();
+        String list = System.getenv("HUD_BG");
+        BufferedImage bg = list != null && !list.isEmpty() ? cover(javax.imageio.ImageIO.read(new File(list.split("\\|")[0]))) : HudTest.scene();
+        HudFilm f = new HudFilm();
+        f.m.battery(64, false);
+        f.m.time(21, 41, true);
+        f.fpsValue = 59.8f;
+        int next = 0, n = 0;
+        try (PrintWriter ev = new PrintWriter(new File(out, "events.csv"))) {
+            ev.println("frame,ms,event");
+            for (int i = 0; ; i++) {
+                long ms = Math.round(i * 1000.0 / 60);
+                long now = 1_000_000 + ms;
+                while (next < MODES_AT.length && MODES_AT[next] <= ms) {
+                    ev.println(n + "," + ms + ",mode " + MODES[next]);
+                    f.setMode(MODES[next], now);
+                    next++;
+                }
+                android.os.SystemClock.now = now;
+                f.advance(now);
+                f.frame();
+                BufferedImage img = new BufferedImage(CROP_W, CROP_H, BufferedImage.TYPE_INT_RGB);
+                Graphics2D g = img.createGraphics();
+                g.drawImage(bg, -(W - CROP_W), 0, null);
+                int mg = Math.round(HudView.MARGIN * HudTest.DP);
+                if (f.fadingLayer != null) g.drawImage(f.fadingLayer, CROP_W - mg - f.fadingLayer.getWidth(), mg, null);
+                if (f.layer != null) g.drawImage(f.layer, CROP_W - mg - f.layer.getWidth(), mg, null);
+                g.dispose();
+                javax.imageio.ImageIO.write(img, "png", new File(out, String.format("frame-%04d.png", n++)));
+                if (ms >= endMs) break;
+            }
+        }
+        System.out.println(n + " frames at 60 fps (the strip's modes) in " + out);
+    }
+
     public static void main(String[] a) throws Exception {
+        if (a[0].equals("modes")) {
+            if (a.length > 3 && a[3].equals("blue")) theme = new Theme17(BLUE);
+            modes(a[1], Long.parseLong(a[2]));
+            return;
+        }
         String out = a[0];
         new File(out).mkdirs();
         List<BufferedImage> bgs = new ArrayList<>();
