@@ -64,7 +64,7 @@ javac -nowarn --release 17 -d "$OUT/preview" $(find "$here/tests/preview" -name 
     "$here/src/org/hypnos/thormenu/Remap.java" "$here/src/org/hypnos/thormenu/HubModel.java" \
     "$here/src/org/hypnos/thormenu/Fit.java" "$here/src/org/hypnos/thormenu/Str.java" \
     "$here/src/org/hypnos/thormenu/MenuRows.java" "$here/src/org/hypnos/thormenu/HudModel.java" \
-    "$here/src/org/hypnos/thormenu/ExtraDim.java" \
+    "$here/src/org/hypnos/thormenu/Inputs.java" "$here/src/org/hypnos/thormenu/ExtraDim.java" \
     "$here/tests/strings/HostStr.java" "$here/tests/strings/Fonts.java" "$R_JAVA" 2>&1 | grep -v '^Note:' || true
 [ -f "$OUT/preview/org/hypnos/thormenu/Preview.class" ] || { echo "tests/preview: did not compile" >&2; exit 1; }
 java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Preview alloc
@@ -96,6 +96,12 @@ java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Robust chec
 # (the pad's drawing kept as drawn), nothing drawn backwards; every text 7:1 against what is behind it with "High
 # contrast text" on, both palettes. With LOCALES_OUT, contact sheets: en-XA and ar-XB at 1 and 1.3, high contrast.
 java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Locales checks
+# Every kind of input (tests/preview InputChecks.java, docs/gaming-lineage/thormenu.md "Input"): real key and motion
+# events from the pad, a keyboard, a mouse, a touchpad, a finger and another controller; the same action by each lands
+# in the same state; the hints follow the last input, crossfading, nothing moving; 0 bytes a frame meanwhile
+java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.InputChecks
+java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.InputChecks alloc
+java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.InputChecks control
 if [ -n "${LOCALES_OUT:-}" ]; then
     java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-}" -Dfont.medium="${FONT_MEDIUM:-}" \
         -cp "$OUT/preview" org.hypnos.thormenu.Locales render "$LOCALES_OUT"

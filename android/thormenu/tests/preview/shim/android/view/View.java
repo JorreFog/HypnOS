@@ -34,6 +34,9 @@ public class View {
     public boolean dispatchKeyEvent(KeyEvent e) { return false; }
     public boolean onTouchEvent(MotionEvent e) { return false; }
     public boolean dispatchHoverEvent(MotionEvent e) { return false; }
+    public boolean onGenericMotionEvent(MotionEvent e) { return false; }
+    /** (the default: the window's own arrow) */
+    public PointerIcon onResolvePointerIcon(MotionEvent e, int pointerIndex) { return null; }
     protected void onDraw(android.graphics.Canvas c) {}
     public void hostDraw(android.graphics.Canvas c) { onDraw(c); }
     public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() { return null; }

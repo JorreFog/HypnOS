@@ -379,4 +379,6 @@
     <string name="menu_extra_dim_level">Stärke von Extradunkel</string>
     <string name="menu_extra_dim_level_help">Wie viel dunkler Extradunkel beide Bildschirme macht</string>
     <string name="extra_dim_auto">Automatisch</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Entf</string>
 </resources>

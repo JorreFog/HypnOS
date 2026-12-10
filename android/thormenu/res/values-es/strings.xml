@@ -384,4 +384,6 @@
     <string name="menu_extra_dim_level">Intensidad de la atenuación extra</string>
     <string name="menu_extra_dim_level_help">Cuánto oscurece ambas pantallas la atenuación extra</string>
     <string name="extra_dim_auto">Automática</string>
+    <string name="key_enter">Intro</string>
+    <string name="key_del">Supr</string>
 </resources>

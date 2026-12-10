@@ -384,4 +384,6 @@
     <string name="menu_extra_dim_level">Intensité de la luminosité ultra-réduite</string>
     <string name="menu_extra_dim_level_help">À quel point la luminosité ultra-réduite assombrit les deux écrans</string>
     <string name="extra_dim_auto">Automatique</string>
+    <string name="key_enter">Entrée</string>
+    <string name="key_del">Suppr</string>
 </resources>

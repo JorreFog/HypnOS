@@ -374,4 +374,6 @@
     <string name="menu_extra_dim_level">더 어둡게 강도</string>
     <string name="menu_extra_dim_level_help">두 화면을 얼마나 더 어둡게 할지</string>
     <string name="extra_dim_auto">자동</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

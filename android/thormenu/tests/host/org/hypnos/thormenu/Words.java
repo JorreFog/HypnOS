@@ -262,7 +262,7 @@ public final class Words {
     /** words that stay as they are in every language: product, system and button names, units, file names */
     static final Set<String> NAMES = new HashSet<>(java.util.Arrays.asList(("HypnOS Thor Android Wi-Fi Bluetooth USB ADB adb "
         + "sideload CPU GPU RAM GB MB Hz FPS TV SD W px/s Home Start Select A B X Y L1 R1 L2 R2 L3 R3 zip launch.conf "
-        + "settings.conf Movies/ThorMenu hypnos-hwd").split(" ")));
+        + "settings.conf Movies/ThorMenu hypnos-hwd Enter Esc Del").split(" ")));
 
     /**
      * Translations the same as the English on purpose: words the platform's own translation in that language keeps

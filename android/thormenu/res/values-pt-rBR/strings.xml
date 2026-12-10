@@ -384,4 +384,6 @@
     <string name="menu_extra_dim_level">Intensidade do escurecimento extra</string>
     <string name="menu_extra_dim_level_help">Quanto o escurecimento extra escurece as duas telas</string>
     <string name="extra_dim_auto">Automático</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

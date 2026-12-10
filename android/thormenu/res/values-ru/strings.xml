@@ -389,4 +389,6 @@
     <string name="menu_extra_dim_level">Сила затемнения</string>
     <string name="menu_extra_dim_level_help">Насколько дополнительное затемнение делает оба экрана темнее</string>
     <string name="extra_dim_auto">Авто</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

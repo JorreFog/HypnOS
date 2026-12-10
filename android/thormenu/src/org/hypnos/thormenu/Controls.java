@@ -35,7 +35,7 @@ import java.util.TreeSet;
 final class Controls {
     private static final String TAG = "ThorMenu";
     /** the Thor's controller (AynParts' DisplayUtils.CONTROLLER_DESCRIPTOR, hardware/ayn) */
-    static final String PAD_DESCRIPTOR = "90dfbbe0bbbab74642c53cae4ae0aa640d40ec21";
+    static final String PAD_DESCRIPTOR = Inputs.THOR_PAD;
 
     /** what the menu shows; null/-1 fields are "unavailable" rows */
     static final class Snapshot {

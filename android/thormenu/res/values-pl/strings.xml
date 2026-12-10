@@ -389,4 +389,6 @@
     <string name="menu_extra_dim_level">Siła przyciemnienia</string>
     <string name="menu_extra_dim_level_help">Jak bardzo dodatkowe przyciemnienie ściemnia oba ekrany</string>
     <string name="extra_dim_auto">Automatycznie</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

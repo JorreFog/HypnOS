@@ -399,4 +399,6 @@
     <string name="menu_extra_dim_level">قوة التعتيم الإضافي</string>
     <string name="menu_extra_dim_level_help">مقدار ما يُعتِّمه التعتيم الإضافي في الشاشتين</string>
     <string name="extra_dim_auto">تلقائي</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

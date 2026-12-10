@@ -523,7 +523,118 @@ public final class HostTests {
         } catch (java.io.IOException e) { check(false, "Menu.java: " + e); }
     }
 
-    // ---- round 6: Extra dim (ExtraDim) ------------------------------------------------------------------------------------
+    // ---- round 6: every kind of input (Inputs) and Extra dim (ExtraDim) ------------------------------------------------
+    /** Inputs' copied numbers are Android's own (android.jar's constants, read by reflection) */
+    static void androidNumbers() {
+        try {
+            final Class<?> d = Class.forName("android.view.InputDevice"), m = Class.forName("android.view.MotionEvent"),
+                k = Class.forName("android.view.KeyEvent"), kcm = Class.forName("android.view.KeyCharacterMap");
+            eq(d.getField("SOURCE_KEYBOARD").getInt(null), Inputs.SOURCE_KEYBOARD, "SOURCE_KEYBOARD");
+            eq(d.getField("SOURCE_DPAD").getInt(null), Inputs.SOURCE_DPAD, "SOURCE_DPAD");
+            eq(d.getField("SOURCE_GAMEPAD").getInt(null), Inputs.SOURCE_GAMEPAD, "SOURCE_GAMEPAD");
+            eq(d.getField("SOURCE_TOUCHSCREEN").getInt(null), Inputs.SOURCE_TOUCHSCREEN, "SOURCE_TOUCHSCREEN");
+            eq(d.getField("SOURCE_MOUSE").getInt(null), Inputs.SOURCE_MOUSE, "SOURCE_MOUSE");
+            eq(d.getField("SOURCE_STYLUS").getInt(null), Inputs.SOURCE_STYLUS, "SOURCE_STYLUS");
+            eq(d.getField("SOURCE_TOUCHPAD").getInt(null), Inputs.SOURCE_TOUCHPAD, "SOURCE_TOUCHPAD");
+            eq(d.getField("SOURCE_MOUSE_RELATIVE").getInt(null), Inputs.SOURCE_MOUSE_RELATIVE, "SOURCE_MOUSE_RELATIVE");
+            eq(d.getField("SOURCE_JOYSTICK").getInt(null), Inputs.SOURCE_JOYSTICK, "SOURCE_JOYSTICK");
+            eq(d.getField("SOURCE_CLASS_POINTER").getInt(null), Inputs.SOURCE_POINTER, "SOURCE_CLASS_POINTER");
+            eq(m.getField("TOOL_TYPE_FINGER").getInt(null), Inputs.TOOL_FINGER, "TOOL_TYPE_FINGER");
+            eq(m.getField("TOOL_TYPE_STYLUS").getInt(null), Inputs.TOOL_STYLUS, "TOOL_TYPE_STYLUS");
+            eq(m.getField("TOOL_TYPE_MOUSE").getInt(null), Inputs.TOOL_MOUSE, "TOOL_TYPE_MOUSE");
+            eq(m.getField("CLASSIFICATION_TWO_FINGER_SWIPE").getInt(null), MenuView.CLASSIFICATION_TWO_FINGER_SWIPE, "CLASSIFICATION_TWO_FINGER_SWIPE");
+            eq(k.getField("KEYCODE_BUTTON_MODE").getInt(null), Inputs.KEYCODE_BUTTON_MODE, "KEYCODE_BUTTON_MODE");
+            eq(k.getField("KEYCODE_DPAD_UP").getInt(null), Inputs.UP, "KEYCODE_DPAD_UP");
+            eq(k.getField("KEYCODE_DPAD_DOWN").getInt(null), Inputs.DOWN, "KEYCODE_DPAD_DOWN");
+            eq(k.getField("KEYCODE_DPAD_LEFT").getInt(null), Inputs.LEFT, "KEYCODE_DPAD_LEFT");
+            eq(k.getField("KEYCODE_DPAD_RIGHT").getInt(null), Inputs.RIGHT, "KEYCODE_DPAD_RIGHT");
+            eq(kcm.getField("VIRTUAL_KEYBOARD").getInt(null), Inputs.VIRTUAL, "KeyCharacterMap.VIRTUAL_KEYBOARD");
+            // KeyEvent.isGamepadButton's range, as Inputs.gamepadButton has it
+            for (String n : new String[] { "KEYCODE_BUTTON_A", "KEYCODE_BUTTON_B", "KEYCODE_BUTTON_X", "KEYCODE_BUTTON_Y",
+                    "KEYCODE_BUTTON_L1", "KEYCODE_BUTTON_R1", "KEYCODE_BUTTON_L2", "KEYCODE_BUTTON_R2", "KEYCODE_BUTTON_START",
+                    "KEYCODE_BUTTON_SELECT", "KEYCODE_BUTTON_THUMBL", "KEYCODE_BUTTON_MODE", "KEYCODE_BUTTON_1", "KEYCODE_BUTTON_16" })
+                check(Inputs.gamepadButton(k.getField(n).getInt(null)), n + " is a gamepad button");
+            for (String n : new String[] { "KEYCODE_ENTER", "KEYCODE_TAB", "KEYCODE_DPAD_UP", "KEYCODE_ESCAPE", "KEYCODE_SPACE" })
+                check(!Inputs.gamepadButton(k.getField(n).getInt(null)), n + " is not a gamepad button");
+        } catch (ReflectiveOperationException e) {
+            check(false, "android.jar's constants: " + e);
+        }
+    }
+
+    static void inputs() {
+        // which kind of input a key came from: the Thor's pad (keyboard | gamepad), another controller's d-pad
+        // (keyboard | dpad | gamepad), a USB keyboard's arrows (keyboard | dpad), a keyboard's letter, no device
+        eq(Inputs.PAD, Inputs.ofKey(Inputs.DOWN, 0x501, 3), "the Thor pad's d-pad is the pad");
+        eq(Inputs.PAD, Inputs.ofKey(Inputs.DOWN, 0x701, 7), "a controller's d-pad is the pad");
+        eq(Inputs.PAD, Inputs.ofKey(96, 0x101, 7), "BUTTON_A from any source is the pad");
+        eq(Inputs.KEYS, Inputs.ofKey(Inputs.DOWN, 0x301, 9), "a keyboard's arrow is the keyboard");
+        eq(Inputs.KEYS, Inputs.ofKey(66, 0x101, 9), "Enter is the keyboard");
+        eq(-1, Inputs.ofKey(4, 0x101, Inputs.VIRTUAL), "the back gesture's key changes nothing");
+        // a pointer: a finger on a touch screen, a mouse, a touchpad, a pen
+        eq(Inputs.TOUCH, Inputs.ofPointer(Inputs.SOURCE_TOUCHSCREEN, Inputs.TOOL_FINGER), "a finger");
+        eq(Inputs.POINTER, Inputs.ofPointer(Inputs.SOURCE_MOUSE, Inputs.TOOL_MOUSE), "a mouse");
+        eq(Inputs.POINTER, Inputs.ofPointer(Inputs.SOURCE_MOUSE, Inputs.TOOL_FINGER), "a touchpad's two fingers (mouse source)");
+        eq(Inputs.POINTER, Inputs.ofPointer(Inputs.SOURCE_TOUCHPAD, Inputs.TOOL_FINGER), "a touchpad captured");
+        eq(Inputs.POINTER, Inputs.ofPointer(Inputs.SOURCE_STYLUS, Inputs.TOOL_STYLUS), "a pen");
+
+        // a stick held: one press past half way, Android's key repeat while held (400 ms, then every 50 ms), let go
+        // under 0.35 (no chatter at the edge), a turn taking a full push
+        FakeTime t = new FakeTime();
+        final List<String> steps = new ArrayList<>();
+        final Inputs.Timer timer = new Inputs.Timer() {
+            @Override public void schedule(Runnable r, long ms) { t.schedule(r, ms); }
+            @Override public void cancel(Runnable r) { t.cancel(r); }
+        };
+        Inputs.Stick s = new Inputs.Stick(timer, (code, rep) -> steps.add(code + ":" + rep));
+        s.move(0.3f, 0.2f);
+        eq(0, steps.size(), "a stick resting near the middle does nothing");
+        s.move(0.1f, 0.8f);
+        eq(Arrays.asList(Inputs.DOWN + ":0"), steps, "pushed down: DOWN once");
+        s.move(0.1f, 0.9f);
+        eq(1, steps.size(), "still down: no second press (only the repeat)");
+        t.advance(399);
+        eq(1, steps.size(), "no repeat before 400 ms");
+        t.advance(1);
+        eq(Inputs.DOWN + ":1", steps.get(1), "the first repeat at 400 ms");
+        for (int i = 0; i < 3; i++) t.advance(50); // (the fake clock runs what is due once per step)
+        eq(5, steps.size(), "then every 50 ms");
+        s.move(0.1f, 0.4f);
+        t.advance(50);
+        eq(6, steps.size(), "between 0.35 and 0.5: still held, still repeating");
+        s.move(0.45f, 0.1f);
+        eq(Inputs.DOWN, s.held(), "turned right but not past half way: still DOWN");
+        s.move(0.9f, 0.1f);
+        eq(Inputs.RIGHT + ":0", steps.get(steps.size() - 1), "pushed right: RIGHT, a press of its own");
+        final int n = steps.size();
+        s.move(0.2f, 0.1f);
+        for (int i = 0; i < 20; i++) t.advance(50);
+        eq(n, steps.size(), "let go under 0.35: no more repeats");
+        s.move(-0.7f, 0f); s.move(0f, -0.7f);
+        eq(Inputs.UP + ":0", steps.get(steps.size() - 1), "left, then up");
+        eq(Inputs.LEFT + ":0", steps.get(steps.size() - 2), "left first");
+        s.reset();
+        t.advance(1000);
+        eq(0, s.held(), "reset: nothing held, nothing repeats");
+
+        // an analog trigger: a press past 0.5, released under 0.3, nothing in between
+        Inputs.Trigger tr = new Inputs.Trigger();
+        eq(0, tr.move(0.45f), "trigger 0.45: nothing");
+        eq(1, tr.move(0.6f), "trigger 0.6: pressed");
+        eq(0, tr.move(1f), "held: no second press");
+        eq(0, tr.move(0.35f), "0.35: still held");
+        eq(-1, tr.move(0.2f), "0.2: released");
+        eq(1, tr.move(0.55f), "pressed again");
+
+        // a controller's Guide (Home, PS) button opens the menu, not the Thor's own pad's (its own Home is KEY_HOME)
+        check(Inputs.isGuide(110, 0x501, true, "abc"), "an external controller's Guide");
+        check(Inputs.isGuide(110, Inputs.SOURCE_JOYSTICK, true, "abc"), "a joystick's Guide");
+        check(!Inputs.isGuide(110, 0x501, false, "abc"), "a built-in device's BUTTON_MODE is not");
+        check(!Inputs.isGuide(110, 0x501, true, Inputs.THOR_PAD), "the Thor's own pad's is not");
+        check(!Inputs.isGuide(110, 0x101, true, "abc"), "a keyboard's is not");
+        check(!Inputs.isGuide(96, 0x501, true, "abc"), "BUTTON_A is not");
+        eq(Controls.PAD_DESCRIPTOR, Inputs.THOR_PAD, "one descriptor for the Thor's pad");
+    }
+
     static void extraDim() {
         // the strength slider and Android's level, within the framework's range
         eq(0, ExtraDim.level(0f, 0, 100), "level at 0");
@@ -576,6 +687,8 @@ public final class HostTests {
     }
 
     public static void main(String[] args) {
+        androidNumbers();
+        inputs();
         extraDim();
         thorKey();
         options();

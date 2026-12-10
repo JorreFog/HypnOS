@@ -374,4 +374,6 @@
     <string name="menu_extra_dim_level">輝度を下げる強さ</string>
     <string name="menu_extra_dim_level_help">両方の画面をどれだけ暗くするか</string>
     <string name="extra_dim_auto">自動</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

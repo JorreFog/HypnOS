@@ -834,4 +834,8 @@
     <string name="menu_extra_dim_level_help">How much darker Extra dim makes both screens</string>
     <!-- Extra dim row's choice: on by itself while the brightness is low -->
     <string name="extra_dim_auto">Auto</string>
+    <!-- a keyboard key's name as printed on the key (the foot's hint while a keyboard is used); room about 6 -->
+    <string name="key_enter">Enter</string>
+    <!-- a keyboard key's name as printed on the key: Delete (forward delete); room about 6 -->
+    <string name="key_del">Del</string>
 </resources>

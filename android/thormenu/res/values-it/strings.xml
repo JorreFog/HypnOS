@@ -384,4 +384,6 @@
     <string name="menu_extra_dim_level">Intensità dell\'attenuazione extra</string>
     <string name="menu_extra_dim_level_help">Quanto l\'attenuazione extra scurisce entrambi gli schermi</string>
     <string name="extra_dim_auto">Automatica</string>
+    <string name="key_enter">Invio</string>
+    <string name="key_del">Canc</string>
 </resources>

@@ -11,6 +11,7 @@ import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.PointerIcon;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeProvider;
 
@@ -54,8 +55,15 @@ import java.util.List;
  * R1 beside the tabs, B, Y and X in the bar's buttons, and what the d-pad, A (and X on an app's row) do to the focused
  * item in the line at the foot, beside one plain sentence on what the item is (Row.help). A dimmed row says why on a
  * second line under its label (Row.offShort), and in a whole sentence at the foot while focused (Row.off).
- * The sticks and the d-pad's hat arrive as d-pad keys (ViewRootImpl turns joystick motion into them). Touch: tap a
- * tab, a row (a choice moves on) or a button; drag a slider.
+ * Any controller (Xbox, PlayStation, Switch layouts: Android's KEYCODE_BUTTON_* and axes): its left stick and its
+ * d-pad's hat move as the d-pad does, repeating while held (Inputs.Stick), L2 and R2 (analog past half way, or
+ * digital) move a page. Touch: tap a tab, a row (a choice moves on) or a button; drag a slider; drag the list.
+ * A keyboard: the arrows as the d-pad, Tab and Shift+Tab through every item, Enter or Space as A, Esc as B, Page Up
+ * and Page Down a page, Home and End the first and last row, Ctrl+Tab (and Ctrl+Page Down) the next tab, Delete as
+ * X on an app's row. A mouse or touchpad: the item under the pointer is lit (a hover state layer, not the focus,
+ * until clicked), a click is a tap, the wheel or two fingers scroll the list (sprung), a right click is X on an
+ * app's row, the pointer is a hand over what acts. The hints follow the last input (Inputs.ofKey, ofPointer): the
+ * pad's buttons for a pad, the keys for a keyboard, none for a mouse, crossfading, nothing moving.
  */
 final class MenuView extends View {
     interface Callbacks {
@@ -124,7 +132,32 @@ final class MenuView extends View {
     private String[] menuFooter, menuKeys, menuHelp;
     // the words drawn and said (words()): with no game behind the menu, Close game asking, the foot's hints, badges
     private String noGame, noGameHelp, confirmWord, confirmHelp, offNoGame, hAdjust, hChange, hSwitch, hSelect, hClose,
-        pane, kL1, kR1, kX, kA;
+        pane, kL1, kR1, kX, kA, kEnter, kDel;
+
+    // ---- every kind of input (Inputs) ----------------------------------------------------------------------------
+    /** what the last input came from (Inputs.PAD, KEYS, POINTER; a finger changes nothing): the hints are its */
+    private int inputKind = Inputs.PAD;
+    /** the pad's badges (the bar's, the tabs' shoulders) fade with the kind: their opacity when it changed, and when */
+    private float glyphFrom = 1;
+    private long glyphAt = -1;
+    /** the item under the mouse (a row, n + a bar button, TAB_HOVER + a tab; NO_HOVER), the one it left, since when,
+     *  and how lit that one was then (each fades on effects fast: the M3 hover state layer) */
+    static final int NO_HOVER = -1, TAB_HOVER = 10000;
+    private int hover = NO_HOVER, hoverOld = NO_HOVER;
+    private long hoverAt = -1;
+    private float hoverOldA;
+    /** the M3 hover state layer's opacity (on onSurface) */
+    static final float HOVER_LAYER = 0.08f;
+    /** a mouse wheel's notch scrolls this far (dp: ViewConfiguration's own scroll factor) */
+    static final float WHEEL_DP = 64;
+    private final Inputs.Timer repeatTimer = new Inputs.Timer() {
+        @Override public void schedule(Runnable r, long ms) { postDelayed(r, ms); }
+        @Override public void cancel(Runnable r) { removeCallbacks(r); }
+    };
+    /** a controller's left stick and its d-pad's hat (each a held direction, repeating), its analog triggers */
+    private final Inputs.Stick stick = new Inputs.Stick(repeatTimer, this::padStep), hat = new Inputs.Stick(repeatTimer, this::padStep);
+    private final Inputs.Trigger l2 = new Inputs.Trigger(), r2 = new Inputs.Trigger();
+    private PointerIcon hand;
     private int wordsOf = -1;
     /**
      * The layout runs right to left (the configuration's direction: Arabic, Hebrew, ar-XB): the whole view is drawn
@@ -344,6 +377,7 @@ final class MenuView extends View {
         hClose = Str.t(HINT_CLOSE);
         pane = Str.t(R.string.menu_pane);
         kL1 = Str.t(R.string.btn_l1); kR1 = Str.t(R.string.btn_r1); kX = Str.t(R.string.btn_x); kA = Str.t(R.string.btn_a);
+        kEnter = Str.t(R.string.key_enter); kDel = Str.t(R.string.key_del);
         rtl = Str.rtl();
     }
 
@@ -521,6 +555,7 @@ final class MenuView extends View {
             rowsDir = t > tab ? 1 : -1;
         } else { tabFrom = t; segFrom = t; segV = 0; }
         tab = t; sel = 0; scrollTo(0, false); focusMoved(false);
+        hover = hoverOld = NO_HOVER; // (the rows under the mouse are another page's)
         selN = nRows();
         iconsAt = -1;
         nodes.tabChanged();
@@ -598,6 +633,7 @@ final class MenuView extends View {
      */
     void animateOut(Runnable done) {
         if (closeAt >= 0) return;
+        letGo();
         onClosed = done;
         closeAt = SystemClock.uptimeMillis();
         nodes.detach();
@@ -1081,6 +1117,7 @@ final class MenuView extends View {
             rect.set(rowLeft(), y, rowRight(), y + rowH);
             fill.setColor(ink(k[Theme17.SURFACE_CONTAINER_HIGH]));
             c.drawRoundRect(rect, Theme17.CARD_REST * dp, Theme17.CARD_REST * dp, fill);
+            hoverLayer(c, k, i, Theme17.CARD_REST * dp); // (the mouse over it: the hover state layer)
             c.restore();
         }
         for (int i = n; i < nDrawn; i++) drawn[i] = null;
@@ -1184,6 +1221,10 @@ final class MenuView extends View {
             for (int i = 0; i < tabs.length; i++) {
                 final float l = tabLeft(i, selAt);
                 if (i > 0) { stroke.setColor(ink(k[Theme17.OUTLINE_VARIANT])); stroke.setStrokeWidth(dp); c.drawLine(l, tabTop + 10 * dp, l, tabTop + tabH - 10 * dp, stroke); }
+                if (hover == TAB_HOVER + i || hoverOld == TAB_HOVER + i) {
+                    rect.set(l + 4 * dp, tabTop + 4 * dp, l + tabWs[i] - 4 * dp, tabTop + tabH - 4 * dp);
+                    hoverLayer(c, k, TAB_HOVER + i, rect.height() / 2);
+                }
                 float on = i == tab ? te : i == tabFrom ? 1 - te : 0;
                 tabP.setColor(ink(Theme17.blend(k[Theme17.ON_SURFACE], k[Theme17.ON_SECONDARY_CONTAINER], on)));
                 final float tr = tabWs[i] - 16 * dp, tw = fitWidth(tabP, tabs[i], tr), lx = l + (tabWs[i] - tw) / 2;
@@ -1197,9 +1238,15 @@ final class MenuView extends View {
             stroke.setColor(ink(k[Theme17.OUTLINE]));
             stroke.setStrokeWidth(dp);
             c.drawRoundRect(rect, tabH / 2, tabH / 2, stroke);
-            // the shoulder buttons that change the tab, beside the tabs (as on the launcher's bottom screen)
-            badge(c, rtl ? kR1 : kL1, pad + keyW / 2, tabTop + tabH / 2, ink(k[Theme17.SURFACE_CONTAINER_HIGH]), ink(k[Theme17.ON_SURFACE_VARIANT]));
-            badge(c, rtl ? kL1 : kR1, tabsEnd() + keyGap + keyW / 2, tabTop + tabH / 2, ink(k[Theme17.SURFACE_CONTAINER_HIGH]), ink(k[Theme17.ON_SURFACE_VARIANT]));
+            // the shoulder buttons that change the tab, beside the tabs (as on the launcher's bottom screen); a
+            // keyboard's or a mouse's last: faded out where they are (nothing else moves)
+            final float tabsA = a, glyphs = padGlyphs(now, true);
+            if (glyphs > 0) {
+                a = tabsA * glyphs;
+                badge(c, rtl ? kR1 : kL1, pad + keyW / 2, tabTop + tabH / 2, ink(k[Theme17.SURFACE_CONTAINER_HIGH]), ink(k[Theme17.ON_SURFACE_VARIANT]));
+                badge(c, rtl ? kL1 : kR1, tabsEnd() + keyGap + keyW / 2, tabTop + tabH / 2, ink(k[Theme17.SURFACE_CONTAINER_HIGH]), ink(k[Theme17.ON_SURFACE_VARIANT]));
+                a = tabsA;
+            }
         }
         c.restore();
 
@@ -1358,6 +1405,7 @@ final class MenuView extends View {
             final int rest = k[i == RESUME ? Theme17.PRIMARY : Theme17.SURFACE_CONTAINER_HIGH];
             fill.setColor(ink(Theme17.blend(rest, k[Theme17.ERROR], ask)));
             c.drawRoundRect(rect, btnH / 2, btnH / 2, fill);
+            hoverLayer(c, k, item, btnH / 2);
             final float f = focusInk(item);
             if (sel == item) {
                 drawHighlight(c, k);
@@ -1389,7 +1437,12 @@ final class MenuView extends View {
         float tw = width(tabP, text);
         if (tw > room) { tabP.setTextSize(size * Math.max(MIN_HELP_SIZE, room / tw)); tw = fitWidth(tabP, text, room); }
         final float tx = btnLeft(i) + (btnW() - tw - kw) / 2, bcy = btnTop(i) + btnH / 2;
-        if (kw > 0) badge(c, key, tx + badgeH, bcy, ink(on), ink(under));
+        // (the pad's button that does the same from anywhere: faded out while a keyboard or a mouse was the last input;
+        // its room is kept, so the label never moves)
+        if (kw > 0) {
+            final float la = a, glyphs = padGlyphs(now, true);
+            if (glyphs > 0) { a = la * glyphs; badge(c, key, tx + badgeH, bcy, ink(on), ink(under)); a = la; }
+        }
         tabP.setColor(ink(on));
         drawFit(c, text, tx + kw, bcy + tabP.getTextSize() / 3, room, tabP);
         tabP.setTextSize(size);
@@ -1401,7 +1454,9 @@ final class MenuView extends View {
 
     // the foot line's hints, as bits: what the pad offers on the focused item
     private static final int H_USABLE = 1, H_ARROWS = 2, H_BAR = 4, H_CLOSE = 8, H_ASKS = 16,
-        H_SLIDER = 32, H_CHOICE = 64, H_TOGGLE = 128;
+        H_SLIDER = 32, H_CHOICE = 64, H_TOGGLE = 128,
+        // (and whose they are: a keyboard's keys, or none for a mouse; else the pad's buttons)
+        H_KEYS = 256, H_MOUSE = 512;
 
     /** the line at the foot: what the focused item is (its help) and what the pad does to it; a change crossfades */
     private void drawFoot(Canvas c, int[] k, int w, int h, List<Row> rs, int n) {
@@ -1419,6 +1474,8 @@ final class MenuView extends View {
             else if (fr.kind == Row.TOGGLE) bits |= H_TOGGLE;
             if (fr.closable) bits |= H_CLOSE | (fr.asking.isEmpty() ? 0 : H_ASKS);
         }
+        if (inputKind == Inputs.KEYS) bits |= H_KEYS;
+        else if (inputKind == Inputs.POINTER) bits |= H_MOUSE;
         if (!line.equals(help) || bits != hints) {
             if (hints >= 0 && hlValid) { helpOld = help; hintsOld = hints; helpAt = now; }
             help = line; hints = bits;
@@ -1442,7 +1499,16 @@ final class MenuView extends View {
         float hx = w - pad - 8 * dp;
         a = keys;
         helpP.setColor(ink(k[Theme17.ON_SURFACE_VARIANT]));
-        if ((bits & H_CLOSE) != 0) {
+        final boolean kb = (bits & H_KEYS) != 0;
+        if ((bits & H_MOUSE) != 0) bits &= ~(H_CLOSE | H_USABLE); // (a mouse: the sentence alone, as Android's)
+        if ((bits & H_CLOSE) != 0 && kb) {
+            // a keyboard's: Delete closes the app (asks once)
+            hx -= width(helpP, hClose);
+            text(c, hClose, hx, ly + helpP.getTextSize() / 3, helpP);
+            hx -= 6 * dp;
+            final boolean asks = (bits & H_ASKS) != 0;
+            hx -= keycap(c, kDel, hx, ly, ink(k[asks ? Theme17.ERROR : Theme17.OUTLINE]), ink(k[asks ? Theme17.ERROR : Theme17.ON_SURFACE])) + 16 * dp;
+        } else if ((bits & H_CLOSE) != 0) {
             // a row X closes (an app on the Apps tab): X and its word first, at the right end, then A's
             hx -= width(helpP, hClose);
             text(c, hClose, hx, ly + helpP.getTextSize() / 3, helpP);
@@ -1459,10 +1525,17 @@ final class MenuView extends View {
                 : (bits & H_TOGGLE) != 0 ? hSwitch : hSelect;
             hx -= width(helpP, word);
             text(c, word, hx, ly + helpP.getTextSize() / 3, helpP);
-            hx -= 6 * dp + badgeH;
-            if ((bits & H_ARROWS) != 0 && !bar) sides(c, hx, ly, ink(k[Theme17.ON_SURFACE]));
-            else badge(c, kA, hx, ly, ink(k[Theme17.SURFACE_CONTAINER_HIGHEST]), ink(k[Theme17.ON_SURFACE]));
-            hx -= badgeH + 12 * dp;
+            if (kb) {
+                // (a keyboard's: the arrows' key, or Enter)
+                hx -= 6 * dp;
+                if ((bits & H_ARROWS) != 0 && !bar) hx -= arrowsCap(c, hx, ly, ink(k[Theme17.OUTLINE]), ink(k[Theme17.ON_SURFACE])) + 12 * dp;
+                else hx -= keycap(c, kEnter, hx, ly, ink(k[Theme17.OUTLINE]), ink(k[Theme17.ON_SURFACE])) + 12 * dp;
+            } else {
+                hx -= 6 * dp + badgeH;
+                if ((bits & H_ARROWS) != 0 && !bar) sides(c, hx, ly, ink(k[Theme17.ON_SURFACE]));
+                else badge(c, kA, hx, ly, ink(k[Theme17.SURFACE_CONTAINER_HIGHEST]), ink(k[Theme17.ON_SURFACE]));
+                hx -= badgeH + 12 * dp;
+            }
         }
         if (words <= 0) return;
         a = words;
@@ -1633,6 +1706,32 @@ final class MenuView extends View {
         c.drawRoundRect(rect, hh, hh, fill);
         hintP.setColor(fg);
         text(c, name, cx - width(hintP, name) / 2, cy + hintP.getTextSize() * 0.36f, hintP);
+    }
+
+    /**
+     * A keyboard key, its right edge at right, centred on cy: its name in an outlined key (the M3 way a key is shown:
+     * outline, no fill), as wide as the name needs and never narrower than a pad's shoulder badge. Returns its width.
+     */
+    private float keycap(Canvas c, String name, float right, float cy, int edge, int fg) {
+        final float hh = badgeH, wd = Math.max(keyW, width(hintP, name) + 12 * dp);
+        rect.set(right - wd, cy - hh, right, cy + hh);
+        stroke.setColor(edge);
+        stroke.setStrokeWidth(dp);
+        c.drawRoundRect(rect, 4 * dp, 4 * dp, stroke);
+        hintP.setColor(fg);
+        text(c, name, right - wd / 2 - width(hintP, name) / 2, cy + hintP.getTextSize() * 0.36f, hintP);
+        return wd;
+    }
+
+    /** the keyboard's left and right arrows as one key (the d-pad's sides in an outlined key); returns its width */
+    private float arrowsCap(Canvas c, float right, float cy, int edge, int fg) {
+        final float hh = badgeH, wd = Math.max(keyW, 2 * 8 * dp + 2 * 2 * dp + 10 * dp);
+        rect.set(right - wd, cy - hh, right, cy + hh);
+        stroke.setColor(edge);
+        stroke.setStrokeWidth(dp);
+        c.drawRoundRect(rect, 4 * dp, 4 * dp, stroke);
+        sides(c, right - wd / 2, cy, fg);
+        return wd;
     }
 
     /** the d-pad's left and right, as two small triangles centred on (cx, cy) */
@@ -1926,18 +2025,39 @@ final class MenuView extends View {
         else { r.movedAt = t; r.dir = dir; }
     }
 
-    // ---- the pad ----------------------------------------------------------------------------------------------------
+    // ---- the pad, a keyboard, any controller --------------------------------------------------------------------------
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (rows == null || closing()) return super.dispatchKeyEvent(e);
         final int code = e.getKeyCode();
-        if (e.getAction() == KeyEvent.ACTION_UP) {
+        if (!isOurs(code)) return super.dispatchKeyEvent(e);
+        final boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        // (the hints follow what was pressed: a controller's buttons, or a keyboard's keys; a key no device pressed,
+        // the back gesture's, changes nothing)
+        if (down) { final int kind = Inputs.ofKey(code, e.getSource(), e.getDeviceId()); if (kind >= 0) setInput(kind); }
+        return key(code, down, e.getRepeatCount(), e.isShiftPressed(), e.isCtrlPressed()) || super.dispatchKeyEvent(e);
+    }
+
+    /** a controller's stick or hat held in a direction (Inputs.Stick): the d-pad's press, or its repeat */
+    private void padStep(int code, int repeat) {
+        if (rows == null || closing()) return;
+        setInput(Inputs.PAD);
+        key(code, true, repeat, false, false);
+    }
+
+    /**
+     * A key of the menu's, from whatever pressed it (the pad, a keyboard, a stick): what it does. Returns whether it
+     * was taken.
+     */
+    private boolean key(int code, boolean down, int repeat, boolean shift, boolean ctrl) {
+        if (!down) {
             if (isPress(code)) release();
-            return isOurs(code) || super.dispatchKeyEvent(e);
+            return true;
         }
-        // a held button repeats: only the d-pad's repeats move (rows, a slider); A, B, X, Y, L1 and R1 act once per
-        // press, or a held X would answer Close game's question itself, a held A flip a switch back and forth
-        if (e.getRepeatCount() > 0 && !isDirection(code)) return isOurs(code) || super.dispatchKeyEvent(e);
+        // a held button repeats: only the ways through the list repeat (the d-pad and arrows, Tab, a page); A, B, X,
+        // Y, L1 and R1 act once per press, or a held X would answer Close game's question itself, a held A flip a
+        // switch back and forth
+        if (repeat > 0 && !isDirection(code) && code != KeyEvent.KEYCODE_TAB && !isPage(code)) return true;
         final int n = nRows();
         final int was = sel, tabWas = tab;
         switch (code) {
@@ -1963,9 +2083,32 @@ final class MenuView extends View {
                 if (r.nudge(dir)) { stepped(r, dir); cb.changed(r); nodes.valueChanged(sel); }
                 break;
             }
+            case KeyEvent.KEYCODE_TAB:
+                // (Ctrl+Tab: the next tab, Ctrl+Shift+Tab the one before, as in every tabbed window; Tab alone: every
+                // item in reading order, the rows then the bar, and round again; Shift+Tab back)
+                if (ctrl) { switchTab(shift ? -1 : 1); break; }
+                sel = Options.step(sel, shift ? -1 : 1, n + footer.length);
+                break;
+            case KeyEvent.KEYCODE_PAGE_UP:
+            case KeyEvent.KEYCODE_PAGE_DOWN:
+            case KeyEvent.KEYCODE_BUTTON_L2:
+            case KeyEvent.KEYCODE_BUTTON_R2: {
+                final int dir = code == KeyEvent.KEYCODE_PAGE_UP || code == KeyEvent.KEYCODE_BUTTON_L2 ? -1 : 1;
+                if (ctrl) { switchTab(dir); break; } // (Ctrl+Page Up and Down: the tabs, as Ctrl+Tab)
+                pageBy(dir);
+                break;
+            }
+            case KeyEvent.KEYCODE_MOVE_HOME:
+                if (n > 0) sel = 0;
+                break;
+            case KeyEvent.KEYCODE_MOVE_END:
+                if (n > 0) sel = n - 1;
+                break;
             case KeyEvent.KEYCODE_BUTTON_A:
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_SPACE:
                 press(sel);
                 activate();
                 break;
@@ -1974,6 +2117,9 @@ final class MenuView extends View {
             case KeyEvent.KEYCODE_ESCAPE:
                 cb.close();
                 return true;
+            case KeyEvent.KEYCODE_FORWARD_DEL: // (a keyboard's Delete: X on an app's row only, never Close game)
+                if (!hub && sel < n && cb.closeRow(cur().get(sel))) press(sel);
+                break;
             case KeyEvent.KEYCODE_BUTTON_X: // Close game, from anywhere (it asks once: the button says so)
                 // (on an app's row of the Apps tab, X closes that app: the focused thing's second action)
                 if (hub) break;
@@ -1992,7 +2138,7 @@ final class MenuView extends View {
                 switchTab(rtl ? -1 : 1);
                 break;
             default:
-                return super.dispatchKeyEvent(e);
+                return false;
         }
         if (sel != was && tab == tabWas && n == nRows()) { selFrom = was; focusMoved(true); }
         selN = nRows();
@@ -2003,8 +2149,18 @@ final class MenuView extends View {
         return true;
     }
 
+    /** a page of rows on (dir 1) or back (-1): the focus moves that far (to the first or last row at most) */
+    private void pageBy(int dir) {
+        final int n = nRows();
+        if (n == 0) return;
+        final int page = Math.max(1, (int) ((boxBottom() - boxTop() - 2 * inset) / (rowH + gap)) - 1);
+        final int from = sel >= n ? (dir > 0 ? n - 1 : 0) : sel;
+        sel = Math.max(0, Math.min(n - 1, from + dir * page));
+    }
+
     private static boolean isPress(int code) {
         return code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+            || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_FORWARD_DEL
             || code == KeyEvent.KEYCODE_BUTTON_X || code == KeyEvent.KEYCODE_BUTTON_Y;
     }
 
@@ -2013,6 +2169,12 @@ final class MenuView extends View {
             || code == KeyEvent.KEYCODE_DPAD_RIGHT;
     }
 
+    private static boolean isPage(int code) {
+        return code == KeyEvent.KEYCODE_PAGE_UP || code == KeyEvent.KEYCODE_PAGE_DOWN || code == KeyEvent.KEYCODE_BUTTON_L2
+            || code == KeyEvent.KEYCODE_BUTTON_R2;
+    }
+
+    /** the keys the menu acts on; any other (a volume key, a letter) is left to the window, the system */
     private static boolean isOurs(int code) {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_DPAD_LEFT:
@@ -2020,11 +2182,73 @@ final class MenuView extends View {
             case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_BACK:
             case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_BUTTON_R1:
             case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y:
+            case KeyEvent.KEYCODE_TAB: case KeyEvent.KEYCODE_SPACE: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_PAGE_UP: case KeyEvent.KEYCODE_PAGE_DOWN: case KeyEvent.KEYCODE_MOVE_HOME:
+            case KeyEvent.KEYCODE_MOVE_END: case KeyEvent.KEYCODE_FORWARD_DEL:
+            case KeyEvent.KEYCODE_BUTTON_L2: case KeyEvent.KEYCODE_BUTTON_R2:
                 return true;
             default:
                 return false;
         }
     }
+
+    /**
+     * The last input's kind changed (Inputs): the foot's hints crossfade to its own (drawFoot), the pad's badges fade
+     * in or out from where they are (padGlyphs); nothing moves.
+     */
+    private void setInput(int kind) {
+        if (kind == inputKind || kind == Inputs.TOUCH) return;
+        final long t = SystemClock.uptimeMillis();
+        glyphFrom = padGlyphs(t, false);
+        glyphAt = t;
+        inputKind = kind;
+        invalidate();
+    }
+    int inputKind() { return inputKind; }
+
+    /** the pad's badges' opacity at t (1 with a pad, 0 with a keyboard or mouse), on effects default from glyphFrom */
+    private float padGlyphs(long t, boolean frame) {
+        final float to = inputKind == Inputs.PAD ? 1 : 0;
+        if (glyphAt < 0) return to;
+        final float st = since(glyphAt, t);
+        return glyphFrom + (to - glyphFrom) * (frame ? spring(Theme17.EFFECTS_DEFAULT, st) : Theme17.EFFECTS_DEFAULT.value(st));
+    }
+
+    /**
+     * A controller's axes (Inputs): the left stick and the d-pad's hat move as the d-pad, repeating while held; the
+     * analog triggers past half way are L2 and R2 (a page); a mouse's wheel or a touchpad's scroll moves the list.
+     */
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent e) {
+        if (rows == null || closing()) return super.onGenericMotionEvent(e);
+        final int src = e.getSource();
+        if (Inputs.has(src, Inputs.SOURCE_JOYSTICK) && e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+            stick.move(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y));
+            hat.move(e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+            // (a trigger is LTRIGGER on some controllers and BRAKE on others: whichever is further)
+            final int l = l2.move(Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)));
+            final int r = r2.move(Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS)));
+            if (l > 0) padStep(KeyEvent.KEYCODE_BUTTON_L2, 0);
+            if (r > 0) padStep(KeyEvent.KEYCODE_BUTTON_R2, 0);
+            return true;
+        }
+        if (Inputs.has(src, Inputs.SOURCE_POINTER) && e.getActionMasked() == MotionEvent.ACTION_SCROLL) {
+            setInput(Inputs.POINTER);
+            wheel(e.getAxisValue(MotionEvent.AXIS_VSCROLL));
+            return true;
+        }
+        return super.onGenericMotionEvent(e);
+    }
+
+    /** the wheel turned by v notches (up positive, Android's way): the list scrolls, sprung; the focus stays */
+    private void wheel(float v) {
+        if (v == 0 || nRows() == 0) return;
+        final float to = clampScroll(scroll - v * WHEEL_DP * dp);
+        if (to != scroll) { scrollTo(to, true); invalidate(); }
+    }
+
+    /** a held direction, a trigger let go: the menu closing, or the window losing the focus */
+    private void letGo() { stick.reset(); hat.reset(); l2.reset(); r2.reset(); }
 
     private void switchTab(int dir) {
         if (tabs.length < 2) return;
@@ -2066,6 +2290,16 @@ final class MenuView extends View {
                 dragRow = -1;
                 downRow = -1;
                 downY = y;
+                listDown = false;
+                scrolling = false;
+                // (a mouse's click: the hints are the mouse's, none; a finger changes nothing)
+                setInput(Inputs.ofPointer(e.getSource(), e.getToolType(0)));
+                if (e.getClassification() == CLASSIFICATION_TWO_FINGER_SWIPE) {
+                    // (a touchpad's two fingers: the list scrolls with them, nothing is pressed)
+                    if (y >= headerH && y <= h - footH()) { listDown = true; startScroll(y); }
+                    return true;
+                }
+                if ((e.getButtonState() & MotionEvent.BUTTON_SECONDARY) != 0) { options(hit(x, y)); return true; }
                 if (y < headerH) {
                     // (a tab's touch target is 48 dp tall at least, more than it is drawn)
                     final float grow = Math.max(0, (TOUCH_MIN * dp - tabH) / 2);
@@ -2083,6 +2317,7 @@ final class MenuView extends View {
                     if (y < h - hintH && i >= 0 && i < footer.length && (hub || i != CLOSE_GAME || hasGame)) { moveFocus(nRows() + i); press(nRows() + i); cb.footer(i); }
                     return true;
                 }
+                listDown = true;
                 int i = rowAt(y);
                 if (i < 0) return true;
                 downRow = i;
@@ -2092,21 +2327,152 @@ final class MenuView extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE:
-                if (dragRow >= 0 && dragRow < nRows()) slide(cur().get(dragRow), x);
+                if (dragRow >= 0 && dragRow < nRows()) { slide(cur().get(dragRow), x); return true; }
+                // (a finger, or a touchpad's two, dragged along the list past the tap's slop: the list follows it,
+                // and what went down is not pressed)
+                if (listDown && !scrolling && Math.abs(y - downY) >= TAP_SLOP * dp) { startScroll(downY); release(); downRow = -1; }
+                if (scrolling) {
+                    final float to = clampScroll(scrollBase - (y - scrollY0));
+                    if (to != scroll) { scrollTo(to, false); invalidate(); }
+                }
                 return true;
             case MotionEvent.ACTION_UP: {
                 release();
                 // a tap: the row touched, the finger still where it went down (the row may have scrolled under it
                 // into view meanwhile)
-                if (dragRow < 0 && downRow >= 0 && downRow == sel && Math.abs(y - downY) < 12 * dp) activate();
+                if (dragRow < 0 && downRow >= 0 && downRow == sel && Math.abs(y - downY) < TAP_SLOP * dp) activate();
                 dragRow = -1;
                 downRow = -1;
+                listDown = false;
+                scrolling = false;
                 invalidate();
                 return true;
             }
+            case MotionEvent.ACTION_CANCEL:
+                release();
+                dragRow = -1;
+                downRow = -1;
+                listDown = false;
+                scrolling = false;
+                return true;
             default:
                 return true;
         }
+    }
+
+    /** MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE (API 34): a touchpad's two-finger scroll, as one moving pointer */
+    static final int CLASSIFICATION_TWO_FINGER_SWIPE = 3;
+    /** a touch moved further than this (dp) is a drag, not a tap */
+    static final float TAP_SLOP = 12;
+    /** the list followed a drag from scrollBase, the finger then at scrollY0 */
+    private boolean listDown, scrolling;
+    private float scrollBase, scrollY0;
+
+    private void startScroll(float y) {
+        scrolling = true;
+        scrollBase = shownScroll(SystemClock.uptimeMillis());
+        scrollY0 = y;
+        if (scrollBase != scroll) scrollTo(scrollBase, false); // (a sprung scroll caught where it is)
+    }
+
+    /**
+     * What is at (x, y) as drawn (mirrored already): a row, n + a bar button, TAB_HOVER + a tab; NO_HOVER: nothing
+     * that acts (the chip, the title, a gap). The same places a tap finds.
+     */
+    int hit(float x, float y) {
+        if (rows == null) return NO_HOVER;
+        final int h = getHeight();
+        if (y < headerH) {
+            final float grow = Math.max(0, (TOUCH_MIN * dp - tabH) / 2);
+            if (tabs.length > 0 && y >= tabTop - grow && y <= tabTop + tabH + grow && x >= tabsStart() && x < tabsEnd()) {
+                int i = 0;
+                while (i < tabs.length - 1 && x >= tabLeft(i + 1, tab)) i++;
+                return TAB_HOVER + i;
+            }
+            return NO_HOVER;
+        }
+        if (y > h - footH()) {
+            final int col = (int) ((x - pad / 2) / (btnW() + pad));
+            final int row = barRows < 2 || y < btnTop(0) + btnH + BAR_GAP * dp / 2 ? 0 : 1;
+            final int i = col < 0 || col >= barCols() ? -1 : row * barCols() + col;
+            return y < h - hintH && i >= 0 && i < footer.length && x >= btnLeft(i) && x <= btnLeft(i) + btnW() ? nRows() + i : NO_HOVER;
+        }
+        final int i = rowAt(y);
+        return i >= 0 && x >= rowLeft() && x <= rowRight() ? i : NO_HOVER;
+    }
+
+    /** the item at hit's place acts when clicked (a hand over it): an enabled row, an enabled button, a tab */
+    boolean acts(int item) {
+        if (item == NO_HOVER) return false;
+        if (item >= TAB_HOVER) return true;
+        final int n = nRows();
+        if (item >= n) return footerEnabled(item - n);
+        final Row r = cur().get(item);
+        return r.enabled && !r.info;
+    }
+
+    /** a right click: the item's second action (X on an app's row: asked once, then closed); elsewhere nothing */
+    private void options(int item) {
+        if (hub || item == NO_HOVER || item >= TAB_HOVER || item >= nRows()) return;
+        moveFocus(item);
+        if (cb.closeRow(cur().get(item))) { press(item); release(); nodes.valueChanged(item); invalidate(); }
+    }
+
+    // ---- the mouse: hover and the pointer --------------------------------------------------------------------------
+    /** explore by touch (a finger hovering says the item under it), and a mouse's hover: its item lit */
+    @Override public boolean dispatchHoverEvent(MotionEvent e) {
+        final boolean pointer = Inputs.ofPointer(e.getSource(), e.getToolType(0)) == Inputs.POINTER;
+        if (pointer && rows != null && !closing()) {
+            setInput(Inputs.POINTER);
+            final float x = rtl ? getWidth() - e.getX() : e.getX();
+            setHover(e.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT ? NO_HOVER : hit(x, e.getY()));
+        }
+        return nodes.hover(e) || pointer || super.dispatchHoverEvent(e);
+    }
+
+    /** the item under the mouse: the one it left fades its layer out as the new one's fades in (effects fast) */
+    private void setHover(int item) {
+        if (item != NO_HOVER && !acts(item)) item = NO_HOVER;
+        if (item == hover) return;
+        final long t = SystemClock.uptimeMillis();
+        hoverOldA = hover == NO_HOVER ? 0 : hoverA(hover, t, false);
+        hoverOld = hover;
+        hover = item;
+        hoverAt = t;
+        invalidate();
+    }
+    int hover() { return hover; }
+    /** (the checks) where the list rests and where it is drawn now; the pad's badges' opacity now */
+    float scrollTarget() { return scroll; }
+    float scrollShown() { return shownScroll(SystemClock.uptimeMillis()); }
+    float padGlyphsNow() { return padGlyphs(SystemClock.uptimeMillis(), false); }
+
+    /** how lit item's hover layer is at t (0..1) */
+    private float hoverA(int item, long t, boolean frame) {
+        if (item == NO_HOVER) return 0;
+        final float st = since(hoverAt, t);
+        final float e = hoverAt < 0 ? 1 : frame ? spring(Theme17.EFFECTS_FAST, st) : Theme17.EFFECTS_FAST.value(st);
+        if (item == hover) return e;
+        if (item == hoverOld) return hoverOldA * (1 - e);
+        return 0;
+    }
+
+    /** the hover state layer over an item's shape (rect, corner r), at its opacity this frame */
+    private void hoverLayer(Canvas c, int[] k, int item, float r) {
+        if (item != hover && item != hoverOld) return;
+        final float ha = hoverA(item, now, true);
+        if (ha <= 0) return;
+        fill.setColor(ink(k[Theme17.ON_SURFACE], HOVER_LAYER * ha));
+        c.drawRoundRect(rect, r, r, fill);
+    }
+
+    /** the pointer over what acts is a hand (Android's own, as over a link) */
+    @Override public PointerIcon onResolvePointerIcon(MotionEvent e, int pointerIndex) {
+        if (rows != null && !closing() && acts(hit(rtl ? getWidth() - e.getX(pointerIndex) : e.getX(pointerIndex), e.getY(pointerIndex)))) {
+            if (hand == null) hand = PointerIcon.getSystemIcon(getContext(), PointerIcon.TYPE_HAND);
+            return hand;
+        }
+        return super.onResolvePointerIcon(e, pointerIndex);
     }
 
     /** Material's (and Android's) smallest touch target (dp) */
@@ -2134,8 +2500,6 @@ final class MenuView extends View {
     // ---- the accessibility services (MenuNodes): what is drawn and where, at rest, with the list's scroll as drawn ----
     @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() { return nodes; }
 
-    /** explore by touch: a finger hovering says the item under it */
-    @Override public boolean dispatchHoverEvent(MotionEvent e) { return nodes.hover(e) || super.dispatchHoverEvent(e); }
 
     String[] tabs() { return tabs; }
     int rowCount() { return nRows(); }

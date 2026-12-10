@@ -379,4 +379,6 @@
     <string name="menu_extra_dim_level">Ekstra loş gücü</string>
     <string name="menu_extra_dim_level_help">Ekstra loşun iki ekranı ne kadar karartacağı</string>
     <string name="extra_dim_auto">Otomatik</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

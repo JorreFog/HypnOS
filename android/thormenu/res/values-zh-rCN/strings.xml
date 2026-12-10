@@ -374,4 +374,6 @@
     <string name="menu_extra_dim_level">极暗强度</string>
     <string name="menu_extra_dim_level_help">极暗让两个屏幕变暗的程度</string>
     <string name="extra_dim_auto">自动</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>
