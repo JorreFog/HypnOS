@@ -324,6 +324,34 @@ public final class ShadePreview {
             check(!fresh.isOpen(), "closed when kept: stays closed");
         }
 
+        // the switches' names whole at any font scale (round 11: at 2 four across cut them to "Blueto…"): two to a row
+        // where all across won't hold them, the pad's moves through the rows as they are then
+        for (String lang : new String[] { "en", "de", "ru", "en-XA" }) {
+            Resources.hostLocale(lang);
+            // (German's and en-XA's longest still end in an ellipsis two across at 2: the floor, never past the tile)
+            for (float fs : lang.equals("de") || lang.equals("en-XA") ? new float[] { 1f, 1.3f } : new float[] { 1f, 1.3f, 2f }) {
+                ShadeView s = make(null, fs, ShadeView.QUICK, false, 5, true);
+                Resources.hostFontScale(fs);
+                BufferedImage img = new BufferedImage(Preview.BOTTOM_W, Preview.BOTTOM_H, BufferedImage.TYPE_INT_RGB);
+                String text = Robust.drawnText(draw(s, img));
+                Resources.hostFontScale(1f);
+                String cut = null;
+                for (int id : new int[] { R.string.firstrun_wifi, R.string.bottom_bluetooth, R.string.bottom_airplane, R.string.bottom_rotate })
+                    if (!text.contains(Resources.HOST.getString(id)) && cut == null) cut = Resources.HOST.getString(id);
+                check(cut == null, "quick settings " + lang + " at font scale " + fs + ": every switch's name whole" + (cut == null ? "" : " (not " + cut + ")"));
+            }
+        }
+        Resources.hostLocale("en");
+        v = make(null, 2f, ShadeView.QUICK, false, 5, true);
+        key(v, KeyEvent.KEYCODE_DPAD_RIGHT);
+        key(v, KeyEvent.KEYCODE_DPAD_DOWN);
+        check(v.focusKind() == Shade.Q_ROTATE, "two to a row: Bluetooth, down, Auto-rotate under it (" + v.focusKind() + ")");
+        key(v, KeyEvent.KEYCODE_DPAD_DOWN);
+        check(v.focusKind() == Shade.Q_BRIGHT, "down again: brightness");
+        v = make(null, 1f, ShadeView.QUICK, false, 5, true);
+        key(v, KeyEvent.KEYCODE_DPAD_DOWN);
+        check(v.focusKind() == Shade.Q_BRIGHT, "at font scale 1, the four across: down from Wi-Fi is brightness");
+
         // right to left: the pad's right is the screen's right, the layout's left
         Resources.hostLocale("ar-XB");
         v = make(null, 1f, ShadeView.QUICK, false, 5, true);

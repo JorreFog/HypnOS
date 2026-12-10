@@ -60,7 +60,9 @@ public class ShadeView extends View {
     private final int[] state = new int[Shade.Q_COUNT];
     private int bright, brightMax = 255, vol, volMax = 15;
     private boolean safe, rotation, noticesOn = true, allowed = true;
-    private int[][] layout = Shade.layout(false, false, true);
+    private int[][] layout = Shade.layout(false, false, true, false);
+    // the switches two to a row (Shade.layout's narrow: their words don't fit four, or three, across)
+    private boolean narrow;
     private final List<Shade.Notice> notices = new ArrayList<>();
     private int clearable;
     /** the notices' words cut to the row as last laid out (made in layout(), never in onDraw) */
@@ -136,10 +138,27 @@ public class ShadeView extends View {
     public void setPlaces(boolean safe, boolean rotation, boolean notices) {
         if (safe == this.safe && rotation == this.rotation && notices == noticesOn) return;
         this.safe = safe; this.rotation = rotation; noticesOn = notices;
-        int was = page == QUICK && row < layout.length && col < layout[row].length ? layout[row][col] : -1;
-        layout = Shade.layout(safe, rotation, notices);
-        if (was >= 0) { int[] at = Shade.find(layout, was); if (at != null) { row = at[0]; col = at[1]; } }
+        relayout();
         changed();
+    }
+
+    /** the quick settings' rows made again, the focus kept on the setting it was on */
+    private void relayout() {
+        int was = page == QUICK && row < layout.length && col < layout[row].length ? layout[row][col] : -1;
+        layout = Shade.layout(safe, rotation, noticesOn, narrow);
+        if (was >= 0) { int[] at = Shade.find(layout, was); if (at != null) { row = at[0]; col = at[1]; } }
+    }
+
+    /** whether the switches' names and states fit their tiles with all of them across (w: the rows' width, px) */
+    private boolean switchesFit(float w, float gap) {
+        if (wOn == null) return true;
+        int n = rotation ? 4 : 3;
+        float room = (w - gap * (n - 1)) / n - 28 * d.dp;
+        float state = Math.max(d.width(wOn, Tokens.BODY_MEDIUM, d.regular), Math.max(d.width(wOff, Tokens.BODY_MEDIUM, d.regular), d.width(wSettings, Tokens.BODY_MEDIUM, d.regular)));
+        if (state > room) return false;
+        for (int q : new int[] { Shade.Q_WIFI, Shade.Q_BT, Shade.Q_AIRPLANE, Shade.Q_ROTATE })
+            if ((q != Shade.Q_ROTATE || rotation) && d.width(qName[q], Tokens.LABEL_LARGE, d.medium) > room) return false;
+        return true;
     }
 
     /** a switch's state (Shade.ON, OFF, NONE) */
@@ -289,6 +308,9 @@ public class ShadeView extends View {
         float dp = d.dp, w = sw() - 32 * dp, gap = 8 * dp;
         rows = cells = 0;
         float y = 0;
+        // (the words measured once per layout, never per frame: two to a row where all across would cut them)
+        boolean thin = !switchesFit(w, gap);
+        if (thin != narrow) { narrow = thin; relayout(); }
         if (page == QUICK) {
             for (int[] r : layout) {
                 float h = r[0] == Shade.Q_BRIGHT || r[0] == Shade.Q_VOLUME ? sliderH() : tileH();
@@ -907,6 +929,8 @@ public class ShadeView extends View {
         // (from under the title: the ring round a first row is whole; a list scrolled under the title is covered after)
         c.clipRect(l, top + 16 * dp, l + sw, cb);
         c.translate(l, ct - scroll.value);
+        // (what of the content shows, in its own place: a row scrolled out of it is not drawn)
+        visT = top + 16 * dp - ct + scroll.value; visB = cb - ct + scroll.value;
         float plA = plateA.value * a * pa;
         if (plA > 0.004f && (page == QUICK || allowed) && cells + (page == NOTICES && !allowed ? 1 : 0) > 0) {
             // the chosen cell's plate (and the pad's ring on it, not after a touch)
@@ -964,11 +988,15 @@ public class ShadeView extends View {
         d.fade = base;
     }
 
+    // the content's part inside the sheet's clip (content px; paint sets it each frame)
+    private float visT, visB;
+
     private void drawQuick(Canvas c) {
         Tokens t = d.t;
         float dp = d.dp;
         for (int r = 0; r < rows; r++) {
             float y = rowTop[r], h = rowH[r];
+            if (y + h < visT || y > visB) continue;
             for (int k = rowFirst[r]; k < rowFirst[r] + rowCells[r]; k++) {
                 int q = cellKind[k];
                 float l = cellL[k], rt = cellR[k];
@@ -986,10 +1014,13 @@ public class ShadeView extends View {
                     continue;
                 }
                 glyph(c, q, l + 28 * dp, y + 28 * dp, ink);
-                float base = y + 16 * dp + 24 * dp + 8 * dp + d.px(Tokens.LABEL_LARGE);
-                d.label(c, cutName(q, rt - l - 28 * dp), l + 16 * dp, base, Tokens.LABEL_LARGE, d.medium, ink);
+                float base = y + 16 * dp + 24 * dp + 8 * dp + d.px(Tokens.LABEL_LARGE), base2 = base + 1.35f * d.px(Tokens.BODY_MEDIUM);
+                // (a line wholly outside the clip, scrolled out: not drawn)
+                if (base + 0.3f * d.px(Tokens.LABEL_LARGE) >= visT && base - d.px(Tokens.LABEL_LARGE) <= visB)
+                    d.label(c, cutName(q, rt - l - 28 * dp), l + 16 * dp, base, Tokens.LABEL_LARGE, d.medium, ink);
                 String s = q == Shade.Q_NOTICES ? noticesWords() : state[q] == Shade.NONE ? wSettings : state[q] == Shade.ON ? wOn : wOff;
-                d.label(c, cutState(q, s, rt - l - 28 * dp), l + 16 * dp, base + 1.35f * d.px(Tokens.BODY_MEDIUM), Tokens.BODY_MEDIUM, d.regular, Draw.mix(ink, bg, 0.2f));
+                if (base2 + 0.3f * d.px(Tokens.BODY_MEDIUM) >= visT && base2 - d.px(Tokens.BODY_MEDIUM) <= visB)
+                    d.label(c, cutState(q, s, rt - l - 28 * dp), l + 16 * dp, base2, Tokens.BODY_MEDIUM, d.regular, Draw.mix(ink, bg, 0.2f));
             }
         }
     }

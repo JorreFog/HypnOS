@@ -155,12 +155,17 @@ final class Shade {
     /**
      * The sheet's rows, top to bottom, each a few settings side by side: Restart normally first in safe mode, the
      * switches (rotation lock only where it means something: a screen that turns), brightness, volume, then quiet while
-     * playing and the notifications (where the listener is on: not in safe mode). Never empty.
+     * playing and the notifications (where the listener is on: not in safe mode). Never empty. narrow: the switches
+     * two to a row (their names don't fit a row of all of them: a large font, a long language).
      */
-    static int[][] layout(boolean safe, boolean rotation, boolean notices) {
+    static int[][] layout(boolean safe, boolean rotation, boolean notices, boolean narrow) {
         List<int[]> rows = new ArrayList<>();
         if (safe) rows.add(new int[] { Q_SAFE });
-        rows.add(rotation ? new int[] { Q_WIFI, Q_BT, Q_AIRPLANE, Q_ROTATE } : new int[] { Q_WIFI, Q_BT, Q_AIRPLANE });
+        if (!narrow) rows.add(rotation ? new int[] { Q_WIFI, Q_BT, Q_AIRPLANE, Q_ROTATE } : new int[] { Q_WIFI, Q_BT, Q_AIRPLANE });
+        else {
+            rows.add(new int[] { Q_WIFI, Q_BT });
+            rows.add(rotation ? new int[] { Q_AIRPLANE, Q_ROTATE } : new int[] { Q_AIRPLANE });
+        }
         rows.add(new int[] { Q_BRIGHT });
         rows.add(new int[] { Q_VOLUME });
         if (notices) rows.add(new int[] { Q_QUIET, Q_NOTICES });

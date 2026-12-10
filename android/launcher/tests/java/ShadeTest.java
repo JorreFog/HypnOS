@@ -130,12 +130,12 @@ public final class ShadeTest {
     }
 
     static void layout() {
-        int[][] l = Shade.layout(false, true, true);
+        int[][] l = Shade.layout(false, true, true, false);
         check(l.length == 4 && l[0].length == 4 && l[0][3] == Shade.Q_ROTATE, "a screen that turns: four switches, Auto-rotate last");
         check(l[1][0] == Shade.Q_BRIGHT && l[2][0] == Shade.Q_VOLUME && l[3][0] == Shade.Q_QUIET && l[3][1] == Shade.Q_NOTICES, "then brightness, volume, quiet and the list");
-        int[][] f = Shade.layout(false, false, true);
+        int[][] f = Shade.layout(false, false, true, false);
         check(f[0].length == 3 && Shade.find(f, Shade.Q_ROTATE) == null, "a fixed screen: no Auto-rotate");
-        int[][] s = Shade.layout(true, true, false);
+        int[][] s = Shade.layout(true, true, false, false);
         check(s[0].length == 1 && s[0][0] == Shade.Q_SAFE, "safe mode: Restart normally first");
         check(Shade.find(s, Shade.Q_NOTICES) == null && Shade.find(s, Shade.Q_QUIET) == null, "safe mode: no notifications, no quiet (the listener is off)");
         int[] at = Shade.find(l, Shade.Q_NOTICES);
@@ -147,6 +147,12 @@ public final class ShadeTest {
         check(Shade.column(l, 1, 0, 2) == 0, "slider to slider: itself");
         for (int q = 0; q < Shade.Q_COUNT; q++) check(!(Shade.toggle(q) && Shade.slider(q)), "a setting is a switch or a slider, not both (" + q + ")");
         check(Shade.toggle(Shade.Q_QUIET) && !Shade.toggle(Shade.Q_NOTICES) && !Shade.toggle(Shade.Q_SAFE), "Quiet is a switch; the list and Restart are buttons");
+        // (narrow: a large font or a long language, the switches two to a row)
+        int[][] n = Shade.layout(false, true, true, true);
+        check(n.length == 5 && n[0].length == 2 && n[1].length == 2 && n[1][1] == Shade.Q_ROTATE && n[2][0] == Shade.Q_BRIGHT, "narrow: the four switches two to a row");
+        int[][] n3 = Shade.layout(true, false, true, true);
+        check(n3[0][0] == Shade.Q_SAFE && n3[1].length == 2 && n3[2].length == 1 && n3[2][0] == Shade.Q_AIRPLANE, "narrow, three switches: two, then Airplane mode alone");
+        check(Shade.column(n, 0, 1, 1) == 1 && Shade.column(n, 1, 1, 2) == 0, "narrow: down keeps the column, then to the slider");
     }
 
     static void sliders() {

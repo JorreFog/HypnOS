@@ -483,6 +483,8 @@ public class BottomView extends View {
         playIcon.to(playing ? 1 : 0);
         if (getWidth() == 0) { playerIn.snap(playerIn.target); playIcon.snap(playIcon.target); }
         statusLayout();
+        // (the foot on play says Pause while it plays)
+        if (area == STATUS) hints();
         status = null;
         nodes.changed();
         invalidate();
@@ -521,6 +523,12 @@ public class BottomView extends View {
             index = k >= 0 ? k : sCount - 1;
             if (!ringPlaced || focusRect()) focusChanged(true);
         }
+    }
+
+    /** what A does on the status row's button in focus (the foot: the same words TalkBack says for it) */
+    private String statusWord() {
+        int k = index < sCount ? sKind[index] : S_QUICK;
+        return k == S_QUICK ? wQuick : k == S_BELL ? wNotices : k == S_PREV ? wPrev : k == S_NEXT ? wNext : playing ? wPause : wPlayM;
     }
 
     /** the index of the status row's button kind, or -1 */
@@ -1535,7 +1543,7 @@ public class BottomView extends View {
         hintCount = 0;
         pageHint = false;
         if (sheet) { hint(nA, wChoose); hint(nB, wBack); }
-        else if (area == STATUS) hint(nA, wChoose);
+        else if (area == STATUS) hint(nA, statusWord());
         else if (tab == APPS) {
             Tile f = focusedItem();
             if (f != null && f.game) hint(nA, wPlay);
@@ -1650,6 +1658,11 @@ public class BottomView extends View {
         // (an item's options)
         n = 0; if (a != null) { fitButton[n] = a; fitWord[n++] = wChoose; } if (b != null) { fitButton[n] = b; fitWord[n++] = wBack; }
         most = Math.max(most, flow(fitButton, fitWord, n, false, l2, r2, wPage, s, sel, fitX, fitL));
+        // (the status row's buttons, from either tab: what A does on each)
+        if (a != null) for (String w : new String[] { wQuick, wNotices, wPrev, wPlayM, wPause, wNext }) {
+            fitButton[0] = a; fitWord[0] = w;
+            most = Math.max(most, flow(fitButton, fitWord, 1, false, l2, r2, wPage, s, sel, fitX, fitL));
+        }
         return most;
     }
 
