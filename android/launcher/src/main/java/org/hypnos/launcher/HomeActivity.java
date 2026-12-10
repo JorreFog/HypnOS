@@ -177,18 +177,24 @@ public class HomeActivity extends Activity {
             }
             // the cards holding a cover, bounded in bytes (Covers): a library's size never sets the memory used
             private final Covers held = covers(a, v, () -> shown = null);
+            // (the cards near the view as last reported: Art's worker skips a cover whose card the view has left)
+            private final Covers.Near near = new Covers.Near();
             @Override public void showing(TopView.Row row, int first, int last) {
                 float dp = a.getResources().getDisplayMetrics().density;
                 // (box art decoded for the focused tile, the largest it is drawn: the carousel grows any tile to it)
                 int w = (int) (Tokens.TILE_FOCUSED * dp), h = w;
+                last = Math.min(last, row.tiles.size() - 1);
+                near.set(row, first, last);
                 held.begin();
-                for (int k = first; k <= last && k < row.tiles.size(); k++) {
+                // (the focused card's cover first, then outward: the screen's before the margins')
+                for (int k : Covers.order(first, last, v.focusIndex())) {
                     Tile t = row.tiles.get(k);
                     if (!(t.payload instanceof Library.Game)) continue;
                     File cover = ((Library.Game) t.payload).cover;
                     if (cover == null) continue;
                     held.near(t);
-                    if (t.image == null) Art.cover(t, cover, w, h, held::holds, () -> { held.bound(); v.invalidate(); });
+                    final int at = k;
+                    if (t.image == null) Art.cover(t, cover, w, h, held::holds, () -> near.near(row, at), () -> { held.bound(); v.invalidate(); });
                 }
                 held.bound();
             }

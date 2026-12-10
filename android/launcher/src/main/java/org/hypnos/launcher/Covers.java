@@ -85,6 +85,58 @@ final class Covers {
 
     private static void release(Tile t) { t.image = null; t.average = 0; }
 
+    /** what a trim lets go of: nothing, the covers off the screen, or every cover (and the backdrop) */
+    static final int KEEP = 0, OFF_SCREEN = 1, ALL = 2;
+
+    /**
+     * What the system's asking for memory (ComponentCallbacks2's level) takes from a screen: while Home is in front
+     * (the RUNNING levels, not sent since Android 14) nothing, its covers are on the screen; hidden (UI_HIDDEN, 20: a
+     * game in front) the covers off the screen and Art's cache, so coming back shows the same pictures at once; in the
+     * background (BACKGROUND, 40, and past: the process may be ended) every cover and the backdrop. What goes is not
+     * decoded again until its card is near the view in a shown Home (HomeActivity.onStart: TopView.reportAgain).
+     */
+    static int plan(int level) { return level >= 40 ? ALL : level >= 20 ? OFF_SCREEN : KEEP; }
+
+    // ---- which covers first, and which no more ----------------------------------------------------------------------
+
+    /**
+     * The cards first..last in the order their covers are asked for: the focused one, then outward, one to the right
+     * and one to the left, nearer before farther. Art decodes on one worker in the order it is asked: in index order
+     * (before) a focus in the middle of a long row (a process started again on its saved place, R2's pages, a held key
+     * let go) waited for two screens of covers to its left, none of them on the screen, before its own came.
+     */
+    static int[] order(int first, int last, int focus) {
+        if (last < first) return new int[0];
+        int f = Math.max(first, Math.min(last, focus)), n = 0;
+        int[] o = new int[last - first + 1];
+        for (int d = 0; n < o.length; d++) {
+            if (f + d <= last) o[n++] = f + d;
+            if (d > 0 && f - d >= first) o[n++] = f - d;
+        }
+        return o;
+    }
+
+    /**
+     * The cards near the view now, as the view last reported them (its showing()): Art's worker asks before it
+     * decodes a cover whether its card is still near (stillNear), and a card the view has left (a held key streams
+     * past hundreds) costs no decode: before, every card the focus passed was decoded in turn, and once the key was
+     * let go the covers on the screen waited behind all of them. Written on the main thread, read on the worker.
+     */
+    static final class Near {
+        private volatile Object row;
+        private volatile int first, last = -1;
+
+        /** the view reports first..last of row (main thread) */
+        void set(Object row, int first, int last) {
+            this.first = first;
+            this.last = last;
+            this.row = row;
+        }
+
+        /** card k of row is still near the view (any thread) */
+        boolean near(Object row, int k) { return row == this.row && k >= first && k <= last; }
+    }
+
     // ---- the decoding size --------------------------------------------------------------------------------------
 
     /**

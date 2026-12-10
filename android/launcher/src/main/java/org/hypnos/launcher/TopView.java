@@ -995,6 +995,9 @@ public class TopView extends View {
         col = Math.max(0, Math.min(col, (r == null ? 0 : r.tiles.size()) - 1));
     }
 
+    /** the focused tile's place in the shown row (the listener's showing(): its covers first) */
+    public int focusIndex() { return col; }
+
     public Tile focusedTile() {
         Row r = row();
         return r != null && col >= 0 && col < r.tiles.size() ? r.tiles.get(col) : null;
