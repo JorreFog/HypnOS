@@ -93,6 +93,20 @@ public final class HudModel {
         return mode != OFF && gameOnTop && screenOn;
     }
 
+    /** what Hud listens to (listening's bits): its tick, the battery's broadcasts, the frame-rate callback, hwd's STATS */
+    public static final int LISTEN_TICK = 1, LISTEN_BATTERY = 2, LISTEN_FPS = 4, LISTEN_TEMP = 8;
+
+    /**
+     * What the strip listens to: nothing while it isn't shown or the screen is off (Hud keeps only the screen's own
+     * broadcast then, to know when it comes back on); shown and lit, its tick and the battery, and in Full the frame
+     * rate and the temperature. Before, the battery's broadcasts (a few a minute while charging) and the frame-rate
+     * callback stayed registered with the screen off, each a wakeup of ThorMenu's main thread for nothing.
+     */
+    public static int listening(int mode, boolean shown, boolean screenOn) {
+        if (mode == OFF || !shown || !screenOn) return 0;
+        return LISTEN_TICK | LISTEN_BATTERY | (wantsFps(mode) ? LISTEN_FPS : 0) | (wantsTemp(mode) ? LISTEN_TEMP : 0);
+    }
+
     /** the fields' text as of uptime `now` ms; true: something shown changed (redraw), false: nothing did */
     public boolean format(long now) {
         int n = 0;

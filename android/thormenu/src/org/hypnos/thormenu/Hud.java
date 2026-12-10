@@ -73,9 +73,15 @@ final class Hud {
     private int ticks;
     private TimeZone zone;
     private final Runnable look = this::look, tick = this::tick, readTemp = this::readTemp, refresh = this::refresh;
+    /** the screen going off and on, the clock's zone and format, the language: while the strip is shown */
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { received(i); }
     };
+    /** the battery: only while the strip is shown and the screen is on (HudModel.listening) */
+    private final BroadcastReceiver battery = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { received(i); }
+    };
+    private boolean batteryOn;
     private final TaskFpsCallback fps = new TaskFpsCallback() {
         // (a binder thread, through DIRECT: two volatile writes; the next tick shows it, or at once the first one, into
         // the place kept for it)
@@ -215,19 +221,38 @@ final class Hud {
         h24 = DateFormat.is24HourFormat(app);
         model.noFps();
         model.temp(HudModel.UNKNOWN);
-        fpsOn = HudModel.wantsFps(model.mode()) && fps(w, true, taskId);
-        expect();
-        // the battery by broadcast (sticky: the first answer comes at once); the screen and the clock's zone and format
-        IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
-        f.addAction(Intent.ACTION_SCREEN_OFF);
+        // the screen and the clock's zone and format; the battery (sticky: the first answer comes at once) and the
+        // frame rate while the screen is on (listen)
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         f.addAction(Intent.ACTION_TIME_CHANGED);
         f.addAction(Intent.ACTION_LOCALE_CHANGED);
-        Intent sticky = app.registerReceiver(receiver, f, null, ui, Context.RECEIVER_NOT_EXPORTED);
-        if (sticky != null) received(sticky);
+        app.registerReceiver(receiver, f, null, ui, Context.RECEIVER_NOT_EXPORTED);
+        listen();
+        expect();
         ui.removeCallbacks(tick);
         tick();
+    }
+
+    /**
+     * (main) the battery's broadcasts and the frame-rate callback registered or not, as HudModel.listening says for
+     * now: with the screen off, or the strip gone, neither (only the screen's broadcast, to come back on)
+     */
+    private void listen() {
+        final int want = HudModel.listening(model.mode(), view != null, screenOn);
+        final boolean bat = (want & HudModel.LISTEN_BATTERY) != 0, f = (want & HudModel.LISTEN_FPS) != 0;
+        if (bat && !batteryOn) {
+            batteryOn = true;
+            final Intent sticky = app.registerReceiver(battery, new IntentFilter(Intent.ACTION_BATTERY_CHANGED), null, ui,
+                Context.RECEIVER_NOT_EXPORTED);
+            if (sticky != null) received(sticky);
+        } else if (!bat && batteryOn) {
+            batteryOn = false;
+            try { app.unregisterReceiver(battery); } catch (RuntimeException e) { Log.w(TAG, "hud: battery", e); }
+        }
+        if (f && !fpsOn) fpsOn = fps(wm, true, shownTask);
+        else if (!f && fpsOn) { fps(wm, false, shownTask); fpsOn = false; }
     }
 
     /**
@@ -245,9 +270,7 @@ final class Hud {
 
     /** the mode changed while the strip is up: the frame rate's callback follows it, then a tick at once */
     private void remode() {
-        final boolean want = HudModel.wantsFps(model.mode());
-        if (want && !fpsOn) fpsOn = fps(wm, true, shownTask);
-        else if (!want && fpsOn) { fps(wm, false, shownTask); fpsOn = false; }
+        listen();
         ticks = 0;
         expect();
         ui.removeCallbacks(tick);
@@ -266,11 +289,11 @@ final class Hud {
         worker.removeCallbacks(readTemp);
         if (view == null) return;
         try { app.unregisterReceiver(receiver); } catch (RuntimeException e) { Log.w(TAG, "hud: receiver", e); }
-        if (fpsOn) fps(wm, false, shownTask);
-        fpsOn = false;
         // the strip fades out, then its window goes (or a little later at the latest, if no frame is drawn)
         final HudView v = view;
         final WindowManager w = wm;
+        view = null;
+        listen(); // (nothing: the battery and the frame rate go)
         final Runnable remove = new Runnable() {
             private boolean done;
             @Override public void run() {
@@ -296,10 +319,16 @@ final class Hud {
                 status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL);
             refresh(); // (at once: the tick may be most of a minute away)
         } else if (Intent.ACTION_SCREEN_OFF.equals(a)) {
+            // (dark: no tick, no temperature, no battery, no frame rate until it is lit again)
             screenOn = false;
             ui.removeCallbacks(tick);
+            worker.removeCallbacks(readTemp);
+            listen();
         } else if (Intent.ACTION_SCREEN_ON.equals(a)) {
             screenOn = true;
+            listen(); // (the battery as it is now, at once: sticky)
+            ticks = 0;
+            expect();
             ui.removeCallbacks(tick);
             tick();
         } else {

@@ -134,6 +134,26 @@ public final class HudTest {
         check(HudModel.visible(HudModel.BASIC, true, true) && HudModel.visible(HudModel.FULL, true, true), "a mode, a game on top, the screen lit: shown");
         check(!HudModel.visible(HudModel.FULL, false, true), "no game on the top screen: hidden");
         check(!HudModel.visible(HudModel.FULL, true, false), "the screen off: hidden");
+        // what it listens to (round 7): nothing hidden or dark, only what the mode shows otherwise
+        for (int mode = HudModel.OFF; mode <= HudModel.FULL; mode++) {
+            check(HudModel.listening(mode, false, true) == 0, "mode " + mode + ", not shown: listens to nothing");
+            check(HudModel.listening(mode, true, false) == 0, "mode " + mode + ", the screen off: no tick, battery, frame rate or STATS");
+        }
+        check(HudModel.listening(HudModel.OFF, true, true) == 0, "Off: listens to nothing");
+        check(HudModel.listening(HudModel.BASIC, true, true) == (HudModel.LISTEN_TICK | HudModel.LISTEN_BATTERY),
+            "Battery and time: its tick and the battery, no frame rate, no STATS");
+        check(HudModel.listening(HudModel.FULL, true, true) == (HudModel.LISTEN_TICK | HudModel.LISTEN_BATTERY
+            | HudModel.LISTEN_FPS | HudModel.LISTEN_TEMP), "Full: tick, battery, frame rate, STATS");
+        // an hour of Full with the screen off for its second half: the main thread's wakeups and hwd's reads stop
+        // with it (as Hud schedules them: a tick a second, STATS every TEMP_EVERY ticks, only while listening)
+        int ticks = 0, stats = 0;
+        for (int s = 0; s < 3600; s++) {
+            final int l = HudModel.listening(HudModel.FULL, true, s < 1800);
+            if ((l & HudModel.LISTEN_TICK) == 0) continue;
+            if ((l & HudModel.LISTEN_TEMP) != 0 && ticks % HudModel.TEMP_EVERY == 0) stats++;
+            ticks++;
+        }
+        check(ticks == 1800 && stats == 600, "Full, an hour, dark for half of it: " + ticks + " ticks, " + stats + " STATS (1800, 600)");
         check(HudModel.wantsFps(HudModel.FULL) && !HudModel.wantsFps(HudModel.BASIC) && !HudModel.wantsFps(HudModel.OFF), "only Full asks for the frame rate");
         check(HudModel.wantsTemp(HudModel.FULL) && !HudModel.wantsTemp(HudModel.BASIC), "only Full asks hwd for the temperature");
         check(HudModel.LABELS.length == 3 && Str.t(HudModel.LABELS[HudModel.BASIC]).equals("Battery and time"), "the row's three choices");
