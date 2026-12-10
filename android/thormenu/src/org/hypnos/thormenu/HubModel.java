@@ -666,17 +666,29 @@ final class HubModel {
         final Row restore = help(Row.action("restore", Str.t(R.string.hub_restore), ""), R.string.hub_restore_help);
         l.add(st.launcher || !loaded ? backup : off(backup, OFF_LAUNCHER, SHORT_LAUNCHER));
         l.add(st.launcher || !loaded ? restore : off(restore, OFF_LAUNCHER, SHORT_LAUNCHER));
+        // (how the last one went, kept over the read-again a restore makes: the rows are made anew then)
+        if (backupSaid != null) for (Row r : l) if (r.key.equals(backupSaid) && r.enabled) said(r, backupOk);
         return l;
     }
+
+    /** the row Back up or Restore last answered on (null: none while the hub is open), and whether it worked */
+    private String backupSaid;
+    private boolean backupOk;
 
     /** (the slow thread) the launcher asked to back up or restore; the row says how it went */
     private void backupDone(Row r, boolean ok) {
         port.ui(() -> {
             r.idleAt = port.now();
-            r.valueText = Str.t(ok ? R.string.menu_done : R.string.hub_backup_failed);
-            r.help = Str.t(ok ? (r.key.equals("backup") ? R.string.hub_backup_help : R.string.hub_restore_help) : R.string.hub_backup_failed_help);
+            backupSaid = r.key;
+            backupOk = ok;
+            said(r, ok);
             if (screen != null) screen.redraw();
         });
+    }
+
+    private static void said(Row r, boolean ok) {
+        r.valueText = Str.t(ok ? R.string.menu_done : R.string.hub_backup_failed);
+        r.help = Str.t(ok ? (r.key.equals("backup") ? R.string.hub_backup_help : R.string.hub_restore_help) : R.string.hub_backup_failed_help);
     }
 
     private List<Row> about() {

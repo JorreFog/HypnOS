@@ -177,6 +177,7 @@ public final class HubTests {
         hub.hold = false;
         hub.runWorker();
         eq(hub.loads, loadsBefore + 1, "a restore that worked: everything read again");
+        eq(row("restore").valueText, "Done", "and the row still says it's done after the rows are made again");
         hub.launcher = false;
         press("backup");
         eq(row("backup").valueText, "Didn't work", "the launcher doesn't answer: said");
