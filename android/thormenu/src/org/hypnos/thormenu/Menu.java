@@ -65,6 +65,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     final Hud hud;                  // the in-game strip (docs/gaming-lineage/hud.md)
     final ThorKey key;
     final ThorKey appSwitch;        // the pad's APP_SWITCH (cocoon mode): tap the switcher, hold the last app
+    final ThorKey guide;            // another controller's Guide (Home, PS) button: a tap is the Thor key's tap
 
     private List<Row>[] rows;
     /** what open() needs at once, kept fresh on the worker (Front): the game in front, the display the menu goes on */
@@ -133,6 +134,13 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             @Override public void onTap() { if (shown) dismiss(true); else open(TAB_TASK); }
             @Override public void onHold() { if (shown) dismiss(false); worker.post(tasks::lastApp); }
         }, APP_SWITCH_HOLD_MS);
+        guide = new ThorKey(new ThorKey.Scheduler() {
+            @Override public void schedule(Runnable r, long ms) { ui.postDelayed(r, ms); }
+            @Override public void cancel(Runnable r) { ui.removeCallbacks(r); }
+        }, new ThorKey.Listener() {
+            @Override public void onTap() { Menu.this.onTap(); }
+            @Override public void onHold() { } // (the Thor key's hold turns a screen off: not another controller's)
+        }, HOLD_MS);
         buildRows();
     }
 
@@ -149,6 +157,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
                 boolean down = i.getBooleanExtra(KeyHandler.EXTRA_DOWN, false);
                 if (KeyHandler.KEY_THOR_CANCEL.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) { key.cancel(); return; } // (a window chord: gestures.md)
                 if (KeyHandler.KEY_APP_SWITCH.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) appSwitch.edge(down, ThorKey.KEY_HANDLER);
+                else if (KeyHandler.KEY_GUIDE.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) guide.edge(down, ThorKey.KEY_HANDLER);
                 else key.edge(down, ThorKey.KEY_HANDLER);
             }
         }, f, KeyHandler.SENDER_PERMISSION, ui, Context.RECEIVER_EXPORTED);

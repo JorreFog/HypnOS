@@ -8,6 +8,7 @@ import android.os.PowerManager;
 import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 
 import com.android.internal.os.DeviceKeyHandler;
@@ -29,7 +30,7 @@ import com.android.internal.os.DeviceKeyHandler;
 public final class KeyHandler implements DeviceKeyHandler {
     static final String ACTION_KEY = "org.hypnos.thormenu.action.THOR_KEY";
     static final String EXTRA_DOWN = "down", EXTRA_TIME = "time", EXTRA_KEY = "key";
-    static final String KEY_THOR = "thor", KEY_APP_SWITCH = "app_switch";
+    static final String KEY_THOR = "thor", KEY_APP_SWITCH = "app_switch", KEY_GUIDE = "guide";
     static final String PACKAGE = "org.hypnos.thormenu";
     /** who may send ACTION_KEY: system_server holds it; ordinary apps can't (signature) */
     static final String SENDER_PERMISSION = "android.permission.INJECT_EVENTS";
@@ -58,6 +59,7 @@ public final class KeyHandler implements DeviceKeyHandler {
     public KeyEvent handleKeyEvent(KeyEvent event) {
         if (chordTaken(event)) return null; // (window chords: gestures.md, below)
         if (event.getKeyCode() == KeyEvent.KEYCODE_APP_SWITCH) return appSwitch(event);
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE && isGuide(event)) return guide(event);
         if (!isThorKey(event)) return event;
         final boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (down && event.getRepeatCount() > 0) return null;
@@ -85,6 +87,26 @@ public final class KeyHandler implements DeviceKeyHandler {
         if (down && event.getRepeatCount() > 0) return null;
         final long time = event.getEventTime();
         handler.post(() -> send(KEY_APP_SWITCH, down, time));
+        return null;
+    }
+
+    /** a controller's Guide (Home, PS) button, not the Thor's own pad's (Inputs.isGuide) */
+    private static boolean isGuide(KeyEvent e) {
+        final InputDevice d = e.getDevice();
+        return d != null && Inputs.isGuide(e.getKeyCode(), e.getSource(), d.isExternal(), d.getDescriptor());
+    }
+
+    /**
+     * Another controller's Guide (Home, PS) button opens and closes the menu as the Thor key's tap does (a hold does
+     * nothing: the Thor key's hold turns a screen off). Consumed: no Android game reads KEYCODE_BUTTON_MODE for
+     * itself as a rule, and the platform gives it no meaning. With the screen off it is passed on.
+     */
+    private KeyEvent guide(KeyEvent event) {
+        if (power != null && !power.isInteractive()) return event;
+        final boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (down && event.getRepeatCount() > 0) return null;
+        final long time = event.getEventTime();
+        handler.post(() -> send(KEY_GUIDE, down, time));
         return null;
     }
 
