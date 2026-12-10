@@ -2,7 +2,10 @@
 """The validator's checks other than SELinux (sepolicy_check.py). One check per sub-command:
 
   bp        Android.bp: Blueprint's parser (bpcheck), bpfmt formatting, module types Soong registers, duplicate
-            module names, files a module names exist, defaults/required/overrides resolve
+            module names, files a module names exist, defaults/required/overrides resolve; apps against the
+            platform (check_app_platform): Back with no opt-out or callback from API 36, registerReceiver with no
+            RECEIVER_ flag, a privapp allowlist on another partition than its app or naming a non-privileged
+            permission, a uses-permission capped below the platform
   mk        Android.mk and product makefiles: conditionals and define blocks balance, continuations, every
             include/inherit-product of vendor/hypnos exists, PRODUCT_PACKAGES resolve, Android.mk module blocks
   props     system properties: syntax; one property set twice with different values in the same partition (the
@@ -239,6 +242,7 @@ def check_bp():
         # privileged apps: the platform's privapp allowlist must name their privileged permissions
         if m["type"] in ("android_app", "android_app_import"):
             check_privapp(m, names)
+            check_app_platform(m)
 
 
 _priv_perms = None
@@ -324,6 +328,175 @@ def check_privapp(m, names):
                    "ro.control_privapp_permissions=enforce the device does not boot" % (p.get("name"), n, level,
                                                                                        pkg))
             (warn if platform and "signature" in level else error)("bp", f, m["line"], msg)
+    # the other way: an allowlisted permission whose level has no "privileged" (signature, signature|recents, normal...)
+    # is never read from the allowlist; the entry misleads the next reader into thinking it is what grants it
+    if privileged:
+        for n in sorted(x for x in allow if x):
+            level = perms.get(n)
+            if level is not None and "privileged" not in level.split("|"):
+                warn(C, f, m["line"], "%s's privapp allowlist names %s (protectionLevel %s): not a privileged "
+                     "permission, the allowlist plays no part in it (%s)" % (p.get("name"), n, level,
+                     "the platform signature grants it" if platform and "signature" in level else "drop the entry"))
+
+
+def partition(p):
+    """The partition a module installs to, from its *_specific properties."""
+    if p.get("system_ext_specific") is True:
+        return "system_ext"
+    if p.get("product_specific") is True:
+        return "product"
+    if p.get("device_specific") is True:
+        return "odm"
+    if p.get("vendor") is True or p.get("soc_specific") is True or p.get("proprietary") is True:
+        return "vendor"
+    return "system"
+
+
+def app_manifest(m):
+    """An android_app's manifest file (a genrule's is read from the Gradle place, src/main), or None."""
+    p, d = m["props"], os.path.dirname(m["file"])
+    man = p.get("manifest") or "AndroidManifest.xml"
+    for path in ([] if man.startswith(":") else [os.path.join(d, man)]) + [os.path.join(d, "src", "main", "AndroidManifest.xml")]:
+        if os.path.exists(path):
+            return path
+    return None
+
+
+def java_sources(m):
+    """The .java files an android_app's srcs name (globs expanded; other modules' outputs skipped)."""
+    d = os.path.dirname(m["file"])
+    out = []
+    for s in m["props"].get("srcs") or []:
+        if not isinstance(s, str) or s.startswith(":") or not s.endswith(".java"):
+            continue
+        out += [f for f in glob.glob(os.path.join(d, s), recursive=True) if os.path.isfile(f)]
+    return sorted(set(out))
+
+
+def strip_java_comments(src):
+    """The source without /* */ and // comments (string literals kept as they are: good enough to find calls)."""
+    src = re.sub(r"/\*.*?\*/", lambda mm: "\n" * mm.group(0).count("\n"), src, flags=re.S)
+    return re.sub(r"(?m)(^|[^:\"])//.*$", r"\1", src)
+
+
+def call_args(src, at):
+    """The top-level arguments of the call whose "(" is at src[at]: a list of their texts."""
+    depth, args, cur, i = 0, [], "", at
+    while i < len(src):
+        c = src[i]
+        if c == "(":
+            depth += 1
+            if depth > 1:
+                cur += c
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                args.append(cur.strip())
+                return [a for a in args if a]
+            cur += c
+        elif c == "," and depth == 1:
+            args.append(cur.strip())
+            cur = ""
+        else:
+            cur += c
+        i += 1
+    return []
+
+
+# the API level of the platform the tree builds (Android 17): an in-tree app with no target_sdk_version targets it
+PLATFORM_API = 37
+
+
+def check_app_platform(m):
+    """An app against the platform it is built for (an in-tree app targets the platform's current API level):
+    - Back (Android 16, API 36 and up): with predictive back on by default, KEYCODE_BACK is no longer dispatched and
+      Activity.onBackPressed is no longer called; an app that handles either needs the application's
+      android:enableOnBackInvokedCallback="false" or an OnBackInvokedCallback, or Back silently does nothing (a sheet
+      that doesn't close, a page that can be left);
+    - registerReceiver (Android 14, API 34 and up): without RECEIVER_EXPORTED or RECEIVER_NOT_EXPORTED it throws a
+      SecurityException unless every action is a protected broadcast (a warning: which actions are is not checked);
+    - a privileged app's privapp-permissions XML is read only from the app's own partition: one installed elsewhere
+      leaves the app's privileged permissions unallowed, and with enforce the device does not boot."""
+    C = "bp"
+    p, f, line = m["props"], rel(m["file"]), m["line"]
+    name = p.get("name")
+    tsdk = p.get("target_sdk_version")
+    target = 10000 if not isinstance(tsdk, str) or not tsdk.isdigit() else int(tsdk)
+    # the privapp XML's partition
+    if p.get("privileged") is True:
+        mods = {mm["props"].get("name"): mm for mm in bp_modules() if mm["kind"] == "module"}
+        for r in p.get("required") or []:
+            if isinstance(r, str) and r.startswith("privapp-permissions-") and r in mods:
+                pa, pb = partition(p), partition(mods[r]["props"])
+                if pa != pb:
+                    error(C, f, line, "%s is on /%s but its %s installs to /%s: PackageManager reads a priv-app's "
+                          "allowlist from its own partition only (with enforce the device does not boot)"
+                          % (name, pa, r, pb))
+    man = app_manifest(m)
+    opted_out = False
+    # (an activity's own opt-out, API 34 and up: <activity android:enableOnBackInvokedCallback="false">, by class name)
+    activity_out = set()
+    if man:
+        try:
+            app = ET.parse(man).getroot().find("application")
+            opted_out = app is not None and app.get(ANDROID_NS + "enableOnBackInvokedCallback") == "false"
+            for a in (app.findall("activity") if app is not None else []):
+                if a.get(ANDROID_NS + "enableOnBackInvokedCallback") == "false":
+                    activity_out.add((a.get(ANDROID_NS + "name") or "").rsplit(".", 1)[-1])
+        except ET.ParseError:
+            pass
+        # a uses-permission capped below the platform (maxSdkVersion): never requested on the device the app is built
+        # for; it misleads (a reader, or a check that grants runtime permissions) into thinking the app uses it
+        try:
+            for up in ET.parse(man).getroot().iter("uses-permission"):
+                cap = up.get(ANDROID_NS + "maxSdkVersion") or ""
+                if cap.isdigit() and int(cap) < min(target, PLATFORM_API):
+                    warn(C, rel(man), 0, "%s: uses-permission %s has maxSdkVersion=%s, below the platform's API %d: "
+                         "never requested here, drop it" % (name, up.get(ANDROID_NS + "name"), cap, min(target, PLATFORM_API)))
+        except ET.ParseError:
+            pass
+    back_files, callback = [], False
+    pressed, with_callback, codes = [], set(), {}
+    for src in java_sources(m):
+        try:
+            code = strip_java_comments(open(src, encoding="utf-8", errors="replace").read())
+        except OSError:
+            continue
+        cls = os.path.basename(src)[:-len(".java")]
+        codes[cls] = (src, code)
+        if re.search(r"\bvoid\s+onBackPressed\s*\(\s*\)", code):
+            pressed.append(cls)
+        if re.search(r"\bvoid\s+onBackPressed\s*\(\s*\)", code) or "KEYCODE_BACK" in code:
+            back_files.append(rel(src))
+        if re.search(r"\bOnBack(Invoked|Pressed)Callback\b", code):
+            callback = True
+            with_callback.add(cls)
+        for mm in re.finditer(r"(?<![A-Za-z])registerReceiver\s*\(", code):
+            args = call_args(code, mm.end() - 1)
+            # (registerReceiver(receiver, filter[, permission, handler]) has no flags; the 3 and 5 argument forms do)
+            if len(args) in (2, 4) and not any("RECEIVER_" in a for a in args):
+                warn(C, rel(src), code.count("\n", 0, mm.start()) + 1,
+                     "registerReceiver without RECEIVER_EXPORTED or RECEIVER_NOT_EXPORTED: on API 34 and up it throws "
+                     "unless every action of its filter is a protected broadcast")
+    if back_files and not opted_out and not callback and target >= 36:
+        error(C, f, line, "%s handles Back (%s) but its manifest's <application> has no "
+              "android:enableOnBackInvokedCallback=\"false\" and it registers no OnBackInvokedCallback: from API 36 "
+              "KEYCODE_BACK is not dispatched and onBackPressed is not called, Back does nothing"
+              % (name, ", ".join(back_files[:3]) + (" ..." if len(back_files) > 3 else "")))
+    elif callback and not opted_out and target >= 36:
+        # (the app registers a callback somewhere: each activity overriding onBackPressed must register one too,
+        # itself or through a class of the app that does (a helper such as BackKey), or opt out on its own)
+        for cls in pressed:
+            src, code = codes[cls]
+            if cls in with_callback or cls in activity_out:
+                continue
+            if any(re.search(r"\b%s\s*\." % re.escape(h), code) for h in with_callback):
+                continue
+            mm = re.search(r"\bvoid\s+onBackPressed\s*\(\s*\)", code)
+            warn(C, rel(src), code.count("\n", 0, mm.start()) + 1,
+                 "%s overrides onBackPressed but registers no OnBackInvokedCallback (itself or through %s) and has no "
+                 "enableOnBackInvokedCallback=\"false\": from API 36 it is not called, Back does nothing there"
+                 % (cls, ", ".join(sorted(with_callback))))
 
 
 # ------------------------------------------------------------------------------------------------------------- mk

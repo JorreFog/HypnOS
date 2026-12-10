@@ -1,0 +1,19 @@
+// fixture: an app wrong against the platform it is built for (validate-test.sh checks each is reported): it handles
+// Back with neither the manifest's opt-out nor a callback, registers a receiver without an export flag, and its
+// privapp allowlist installs to another partition than the app
+android_app {
+    name: "FixtureBackApp",
+    srcs: ["src/**/*.java"],
+    manifest: "AndroidManifest.xml",
+    certificate: "platform",
+    privileged: true,
+    system_ext_specific: true,
+    required: ["privapp-permissions-org.fixture.back.xml"],
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-org.fixture.back.xml",
+    src: "privapp-permissions-org.fixture.back.xml",
+    sub_dir: "permissions",
+    product_specific: true,
+}
