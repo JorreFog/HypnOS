@@ -28,6 +28,9 @@ java -cp "$out/shelf" org.hypnos.launcher.ShelfTest
 sh "$here/java/run.sh"
 # the bottom screen's system calls when the system says no: hidden calls absent, refused, broken; public ones refused
 sh "$here/hidden/run.sh"
+# the notifications' listener and the player through their lifecycle: a list read while the system unbinds, safe mode's
+# Do Not Disturb given back and the listener bound again after it, the player's sessions let go at stop (ShadeLifeTest)
+sh "$here/shade/run.sh"
 # the words (docs/gaming-lineage/launcher.md, Languages): R.java made from src/main/res as aapt2 would (HostXml: a
 # string or plural it can't read, or an apostrophe aapt2 refuses, fails here), and no word a person sees or hears
 # written into the Java (Literals; tests/strings-allowed.txt: what isn't translated). Each screen's files are listed.

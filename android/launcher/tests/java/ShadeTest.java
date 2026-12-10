@@ -78,19 +78,55 @@ public final class ShadeTest {
     }
 
     static void dnd() {
-        int ALL = Shade.FILTER_ALL, PRI = Shade.FILTER_PRIORITY, NONE = Shade.FILTER_NONE;
+        int ALL = Shade.FILTER_ALL, PRI = Shade.FILTER_PRIORITY, NONE = Shade.FILTER_NONE, ALARMS = Shade.FILTER_ALARMS;
         check(Shade.dnd(true, true, ALL, false) == Shade.DND_ON, "a game comes to the front: priority only asked for");
         check(Shade.dnd(true, true, PRI, true) == Shade.DND_KEEP, "while it plays: asked once");
         check(Shade.dnd(true, false, PRI, true) == Shade.DND_OFF, "the game goes: all again (it was ours)");
         check(Shade.dnd(true, true, NONE, false) == Shade.DND_KEEP && Shade.dnd(true, true, PRI, false) == Shade.DND_KEEP,
-                "a person's own Do Not Disturb on: left as it is");
+                "a person's own Do Not Disturb (or the Thor menu's rule) on: nothing added");
         check(Shade.dnd(true, false, PRI, false) == Shade.DND_KEEP, "a person's own priority only: never taken off");
-        check(Shade.dnd(true, false, NONE, true) == Shade.DND_KEEP, "changed by the person meanwhile (total silence): theirs kept");
+        // (round 11: the launcher's request is its own mode on Android 15+, so giving it back never touches theirs)
+        check(Shade.dnd(true, false, NONE, true) == Shade.DND_OFF && Shade.dnd(true, false, ALARMS, true) == Shade.DND_OFF,
+                "the person's own on top of ours: ours still given back (theirs stays: a mode of its own)");
         check(Shade.dnd(false, true, ALL, false) == Shade.DND_KEEP, "the setting off: nothing asked");
         check(Shade.dnd(false, true, PRI, true) == Shade.DND_OFF, "the setting turned off while playing: ours given back");
         check(Shade.dnd(true, true, Shade.FILTER_UNKNOWN, false) == Shade.DND_KEEP, "the filter unknown (no access): nothing asked");
-        check(Shade.stillOurs(true, PRI) && !Shade.stillOurs(true, NONE) && !Shade.stillOurs(true, ALL) && !Shade.stillOurs(false, PRI),
-                "ours while it is still priority only; a person's change takes it back");
+
+        // the looks over time (ShadeLink's: a game check every 3 s, a list, the setting, the filter changed)
+        List<Integer> asked = new ArrayList<>();
+        java.util.function.IntPredicate yes = f -> { asked.add(f); return true; }, no = f -> { asked.add(f); return false; };
+        Shade.Dnd d = new Shade.Dnd();
+        d.look(true, false, ALL, yes);
+        check(asked.isEmpty() && d.looked == 0 && !d.ours, "the first look, no game: nothing asked, settled");
+        d.look(true, true, ALL, no);
+        check(asked.equals(List.of(PRI)) && !d.ours && d.looked == 0, "a game came, the ask refused (the listener just went): not settled");
+        d.look(true, true, ALL, yes);
+        check(asked.equals(List.of(PRI, PRI)) && d.ours && d.looked == 1, "the next look asks again, and it is ours");
+        d.look(true, true, ALARMS, yes);
+        check(asked.size() == 2, "while it plays (the person's alarms only on top): nothing asked again");
+        d.look(true, false, ALARMS, no);
+        check(asked.equals(List.of(PRI, PRI, ALL)) && d.ours && d.looked == 1, "the game went, giving back refused: still ours, not settled");
+        d.look(true, false, ALARMS, yes);
+        check(asked.equals(List.of(PRI, PRI, ALL, ALL)) && !d.ours && d.looked == 0,
+                "the next look gives ours back, with the person's alarms only on top (round 10 kept ours on forever)");
+
+        // the Thor menu's rule (its own mode, AutomaticZenRule) and this one, on together and off in either order
+        asked.clear();
+        Shade.Dnd e = new Shade.Dnd();
+        e.look(true, true, PRI, yes);
+        check(asked.isEmpty() && !e.ours, "the Thor menu's rule on first: nothing added, not ours");
+        e.look(true, false, ALL, yes);
+        check(asked.isEmpty() && !e.ours, "the game went (and the Thor menu's rule with it): nothing to give back");
+        e.look(true, true, ALL, yes);
+        check(asked.equals(List.of(PRI)) && e.ours, "this one first: ours");
+        e.look(true, false, PRI, yes);
+        check(asked.equals(List.of(PRI, ALL)) && !e.ours, "the game went, the Thor menu's rule still on: ours given back, its own left to it");
+
+        Shade.Dnd f = new Shade.Dnd();
+        f.ours = true;
+        asked.clear();
+        f.look(true, false, PRI, yes);
+        check(asked.equals(List.of(ALL)) && !f.ours, "a process's first look, ours left by one that ended mid-game: given back");
     }
 
     static void layout() {
@@ -136,5 +172,10 @@ public final class ShadeTest {
         check(!Shade.playerShown("Song", false, now - Shade.MEDIA_KEEP_MS - 1, now), "paused long ago: gone from the row");
         check(!Shade.playerShown(null, true, 0, now) && !Shade.playerShown("  ", true, 0, now), "nothing to name: not shown");
         check(!Shade.playerShown("Song", false, 0, now), "never played: not shown");
+        // (the row's timer counts from the pause: a look at minute 5 still lets it go at minute 10, not 16)
+        long paused = now - 5 * 60_000L, left = Shade.playerLeaves(paused, now);
+        check(Shade.playerShown("Song", false, paused, now + left - 1) && !Shade.playerShown("Song", false, paused, now + left),
+                "the player leaves the row the moment its pause is long (" + left + " ms after a look 5 minutes in)");
+        check(Shade.playerLeaves(now - Shade.MEDIA_KEEP_MS - 5, now) == 0, "a pause already long: at once");
     }
 }

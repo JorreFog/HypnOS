@@ -177,6 +177,21 @@ public final class Notices extends NotificationListenerService {
         catch (RuntimeException e) { Log.w(TAG, "filter " + f + ": " + e); return false; }
     }
 
+    // (asked once a process)
+    private static boolean rebound;
+
+    /**
+     * A normal start (not safe mode): the listener bound again if the system has it unbound. Safe mode's start unbinds
+     * it (requestUnbind), and Android keeps it so until asked (requestRebind) or the next boot: Restart normally alone
+     * would leave the bell, the list and Quiet while playing without it for the rest of the boot.
+     */
+    static void rebind(Context c) {
+        if (rebound || Safe.on || on != null || !allowed(c)) return;
+        rebound = true;
+        try { requestRebind(component(c)); }
+        catch (RuntimeException e) { Log.w(TAG, "rebind: " + e); }
+    }
+
     /** memory given back: the apps' icons (they come back with the next list) */
     static void trim() { synchronized (icons) { icons.clear(); } }
 
@@ -184,8 +199,14 @@ public final class Notices extends NotificationListenerService {
     @Override
     public void onListenerConnected() {
         if (Safe.on) {
-            // (safe mode: the launcher just crashed twice; nothing read until a normal start)
+            // (safe mode: the launcher just crashed twice; nothing read until a normal start, which binds it again:
+            // rebind. A Do Not Disturb the crashed one asked for mid-game is given back first, not left on)
             Log.i(TAG, "safe mode: the listener stays idle");
+            android.content.SharedPreferences p = getSharedPreferences("hypnos", MODE_PRIVATE);	// (not shown: a preferences file's name)
+            if (Prefs.bool(p, Shade.KEY_DND_OURS, false)) {
+                try { requestInterruptionFilter(Shade.FILTER_ALL); p.edit().putBoolean(Shade.KEY_DND_OURS, false).apply(); }
+                catch (RuntimeException e) { Log.w(TAG, "filter: " + e); }
+            }
             try { requestUnbind(); } catch (RuntimeException e) { Log.w(TAG, "unbind: " + e); }
             return;
         }
@@ -238,6 +259,8 @@ public final class Notices extends NotificationListenerService {
         }
         final List<Shade.Notice> shown = Collections.unmodifiableList(Shade.shown(all));
         main.post(() -> {
+            // (disconnected while this was read: the list it cleared stays clear)
+            if (on != this) return;
             int fresh = 0;
             Set<String> now = new HashSet<>();
             for (Shade.Notice n : shown) { now.add(n.key); if (!seen.contains(n.key)) fresh++; }
@@ -253,7 +276,7 @@ public final class Notices extends NotificationListenerService {
 
     private static void tell() { for (Runnable r : new ArrayList<>(listeners)) r.run(); }
 
-    /** a StatusBarNotification as the list shows it; null: one to leave out (its own launcher's, an empty one) */
+    /** a StatusBarNotification as the list shows it; null: one that can't be read (Shade.shown leaves out the empty ones) */
     private Shade.Notice notice(StatusBarNotification s) {
         try {
             Notification n = s.getNotification();

@@ -94,19 +94,45 @@ final class Shade {
     static final int DND_KEEP = 0, DND_ON = 1, DND_OFF = 2;
 
     /**
-     * The filter to ask for now: setting on and a game in front, priority only, but only over "all" (a person's own
-     * Do Not Disturb is never changed, nor taken off); off again only if this asked for it (ours) and it is still the
-     * one in force (a person who changed it meanwhile keeps theirs).
+     * The filter to ask for now. On Android 15 and later a listener's request is its own mode (an implicit zen rule
+     * of the launcher's: Settings > Modes names it), never the person's Do Not Disturb nor the Thor menu's rule, and
+     * asking for "all" again turns off only that mode. So: setting on and a game in front, priority only, but only
+     * over "all" (with the person's own or the Thor menu's already on, nothing is added); given back whenever this
+     * asked for it (ours), whatever else is in force now (the person's or the Thor menu's stays).
      */
     static int dnd(boolean setting, boolean gameInFront, int now, boolean ours) {
         boolean want = setting && gameInFront;
         if (want && !ours && now == FILTER_ALL) return DND_ON;
-        if (!want && ours && now == FILTER_PRIORITY) return DND_OFF;
+        if (!want && ours) return DND_OFF;
         return DND_KEEP;
     }
 
-    /** whether "ours" stays true after the filter now is now: a person who changed it took it back */
-    static boolean stillOurs(boolean ours, int now) { return ours && now == FILTER_PRIORITY; }
+    /**
+     * Quiet while playing's Do Not Disturb as ShadeLink looks at it: what the last look settled (-1 none yet, so a
+     * process's first look always settles, and a mode left ours by a launcher that ended mid-game is given back; 0 not
+     * wanted, 1 wanted) and whether the mode in force is ours (kept by ShadeLink: "bottom.dndOurs").
+     */
+    static final class Dnd {
+        int looked = -1;
+        boolean ours;
+
+        /**
+         * Looks again (a game came or went, the setting, the filter changed): asks through request (true: the system
+         * took it) once per change of what is wanted. An ask that fails (the listener gone in between) is not
+         * settled: the next look asks again. true: ours changed.
+         */
+        boolean look(boolean setting, boolean gameInFront, int now, java.util.function.IntPredicate request) {
+            int w = setting && gameInFront ? 1 : 0;
+            if (w == looked) return false;
+            int act = dnd(setting, gameInFront, now, ours);
+            if (act != DND_KEEP && !request.test(act == DND_ON ? FILTER_PRIORITY : FILTER_ALL)) return false;
+            looked = w;
+            boolean was = ours;
+            if (act == DND_ON) ours = true;
+            else if (act == DND_OFF) ours = false;
+            return ours != was;
+        }
+    }
 
     // ---- when -----------------------------------------------------------------------------------------------------
     /** the time is the day's (said as a time), or another day's (said as a date) */
@@ -186,6 +212,9 @@ final class Shade {
         return playing || pausedAt > 0 && now - pausedAt <= MEDIA_KEEP_MS;
     }
     static final long MEDIA_KEEP_MS = 10 * 60_000L;
+
+    /** ms from now until a player paused at pausedAt leaves the row (playerShown false), 0 if it has */
+    static long playerLeaves(long pausedAt, long now) { return Math.max(0, pausedAt + MEDIA_KEEP_MS + 1 - now); }
 
     // ---- the settings kept (the launcher's preferences, "hypnos") and those in HypnOS's backup ----------------------------
     /** quiet while playing (on by default); whether the Do Not Disturb in force is the one this asked for */

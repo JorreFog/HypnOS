@@ -19,7 +19,8 @@ import java.util.TimeZone;
  * sheet (ShadeView) are told what Notices, Media and Quick read; what the person does on them is done through those.
  * Quiet while playing (a setting, kept: "bottom.quiet", on by default): with a game in front no notification is
  * announced on the bottom screen, and Do Not Disturb (priority only) is asked for, given back when the game goes
- * unless the person changed it meanwhile (Shade.dnd). Its settings are in the backup's "bottom" area.
+ * (Shade.dnd: the launcher's own mode, never the person's or the Thor menu's). Its settings are in the backup's
+ * "bottom" area.
  *
  * Safe mode (Safe.on): no listener, no player, no Do Not Disturb; the quick settings stay, with Restart normally first.
  */
@@ -38,8 +39,8 @@ final class ShadeLink {
     private ShadeView shade;
     private Media media;
     private boolean started;
-    // what Do Not Disturb was last looked at for (1 wanted, 0 not, -1 not yet)
-    private int dndWant = -1;
+    // what Do Not Disturb was last looked at for, and whether the mode in force is ours (Shade.Dnd)
+    private final Shade.Dnd dnd = new Shade.Dnd();
     private int arrivalsSeen;
 
     ShadeLink(Activity a) { this.a = a; }
@@ -62,6 +63,8 @@ final class ShadeLink {
         if (started) return;
         started = true;
         if (!Safe.on) {
+            // (a listener safe mode unbound is bound again: Notices.rebind)
+            Notices.rebind(a);
             Notices.listen(noticesChanged);
             if (media == null) media = new Media(a, this::mediaChanged);
             media.start();
@@ -118,7 +121,9 @@ final class ShadeLink {
         view.setPlayer(shown, media == null ? null : media.title(), media != null && media.playing());
         // (paused: the player goes from the row once the pause is long, Shade.MEDIA_KEEP_MS)
         main.removeCallbacks(mediaExpiry);
-        if (shown && !media.playing()) main.postDelayed(mediaExpiry, Shade.MEDIA_KEEP_MS + 1000);
+        // (from the pause, not from now: a look meanwhile, a start of the screen, doesn't keep it longer)
+        long left = shown ? media.leavesIn() : -1;
+        if (left >= 0) main.postDelayed(mediaExpiry, left);
     }
 
     void media(int what) { if (media != null && !media.control(what)) Log.i(TAG, "no session to tell"); }
@@ -133,19 +138,9 @@ final class ShadeLink {
     /** asks for Do Not Disturb as a game comes to the front, gives it back as it goes (only when the want changes) */
     void dnd() {
         if (Safe.on || !Notices.connected()) return;
-        boolean quiet = quiet(), game = gameInFront(), want = quiet && game;
-        // (looked at once per change of what is wanted; the first time in a process always: a filter left ours by a
-        // launcher that ended mid-game is given back)
-        int w = want ? 1 : 0;
-        if (w == dndWant) return;
-        dndWant = w;
-        boolean ours = Prefs.bool(prefs(), KEY_DND_OURS, false), was = ours;
-        int now = Notices.filter();
-        int act = Shade.dnd(quiet, game, now, ours);
-        if (act == Shade.DND_ON && Notices.requestFilter(Shade.FILTER_PRIORITY)) ours = true;
-        else if (act == Shade.DND_OFF && Notices.requestFilter(Shade.FILTER_ALL)) ours = false;
-        else if (!want) ours = false;	// (the person changed it meanwhile: theirs now)
-        if (ours != was) prefs().edit().putBoolean(KEY_DND_OURS, ours).apply();
+        // (ours as kept: a launcher that ended mid-game left its mode on, given back at this process's first look)
+        if (dnd.looked < 0) dnd.ours = Prefs.bool(prefs(), KEY_DND_OURS, false);
+        if (dnd.look(quiet(), gameInFront(), Notices.filter(), Notices::requestFilter)) prefs().edit().putBoolean(KEY_DND_OURS, dnd.ours).apply();
     }
 
     // ---- the quick settings ------------------------------------------------------------------------------------------
