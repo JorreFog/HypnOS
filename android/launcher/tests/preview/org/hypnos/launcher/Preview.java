@@ -329,10 +329,10 @@ public final class Preview {
         return rows;
     }
 
-    static final String[] OPTIONS = { "Rescan games", "Game backdrops: On", "HypnOS settings", "Android settings" };
-    // (which row is a switch, 1 on, and its name: HomeActivity.setOptions gives them so)
-    static final int[] SWITCHES = { -1, 1, -1, -1 };
-    static final String[] SWITCH_NAMES = { null, "Game backdrops", null, null };
+    static final String[] OPTIONS = { "Rescan games", "Game backdrops: On", "Screen care: On", "HypnOS settings", "Android settings" };
+    // (which row is a switch, 1 on, and its name: HomeActivity.setOptions gives them so, in HomeActivity.optionIds' order)
+    static final int[] SWITCHES = { -1, 1, 1, -1, -1 };
+    static final String[] SWITCH_NAMES = { null, "Game backdrops", "Screen care", null, null };
     /** what the listener was last told (the checks read it) */
     static Tile opened, favoured, resumed, closed, openedGame, pinnedTile, infoTile;
     /** what opens at startup in the made-up bottom screen (BottomView.Listener.startAtBoot), its title */
