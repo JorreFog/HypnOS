@@ -140,7 +140,8 @@ final class ShadeLink {
         if (Safe.on || !Notices.connected()) return;
         // (ours as kept: a launcher that ended mid-game left its mode on, given back at this process's first look)
         if (dnd.looked < 0) dnd.ours = Prefs.bool(prefs(), KEY_DND_OURS, false);
-        if (dnd.look(quiet(), gameInFront(), Notices.filter(), Notices::requestFilter)) prefs().edit().putBoolean(KEY_DND_OURS, dnd.ours).apply();
+        if (dnd.look(quiet(), gameInFront(), Notices.filter(), on -> Notices.quietRule(a, a.getString(R.string.bottom_quiet), on)))
+            prefs().edit().putBoolean(KEY_DND_OURS, dnd.ours).apply();
     }
 
     // ---- the quick settings ------------------------------------------------------------------------------------------

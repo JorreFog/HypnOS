@@ -94,7 +94,8 @@ public final class ShadeTest {
 
         // the looks over time (ShadeLink's: a game check every 3 s, a list, the setting, the filter changed)
         List<Integer> asked = new ArrayList<>();
-        java.util.function.IntPredicate yes = f -> { asked.add(f); return true; }, no = f -> { asked.add(f); return false; };
+        // (the rule turned on is logged as PRI, off as ALL: what it puts in force)
+        java.util.function.Predicate<Boolean> yes = on -> { asked.add(on ? PRI : ALL); return true; }, no = on -> { asked.add(on ? PRI : ALL); return false; };
         Shade.Dnd d = new Shade.Dnd();
         d.look(true, false, ALL, yes);
         check(asked.isEmpty() && d.looked == 0 && !d.ours, "the first look, no game: nothing asked, settled");
@@ -167,7 +168,7 @@ public final class ShadeTest {
 
     static void backup() {
         check(Shade.backedUp("bottom.quiet") && Shade.backedUp("autostart"), "the backup keeps quiet while playing and Open at startup's choice");
-        check(!Shade.backedUp("bottom.dndOurs") && !Shade.backedUp("autostart.boot") && !Shade.backedUp("backdrop") && !Shade.backedUp("pins"),
+        check(!Shade.backedUp("bottom.dndOurs") && !Shade.backedUp(Shade.KEY_DND_RULE) && !Shade.backedUp("autostart.boot") && !Shade.backedUp("backdrop") && !Shade.backedUp("pins"),
                 "but not this boot's (Do Not Disturb ours, the boot's number) nor the top screen's");
     }
 

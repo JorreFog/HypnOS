@@ -1,6 +1,7 @@
 package org.hypnos.launcher;
 
 import android.app.ActivityOptions;
+import android.app.AutomaticZenRule;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -10,11 +11,13 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.service.notification.Condition;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
@@ -34,7 +37,7 @@ import java.util.Set;
  * config_defaultListenerAccessPackages grants it on a HypnOS image; otherwise the person allows it in Android's
  * settings, which the empty list's Allow opens). It keeps the list as Shade's Notices (each read on its own thread:
  * the app's name and icon from the package manager), tells the bottom screen on the main thread, opens a notification
- * on the top screen, dismisses one or all, and asks for Do Not Disturb while a game is in front (Shade.dnd). Its
+ * on the top screen, dismisses one or all, and keeps Quiet while playing's rule (quietRule: Shade.Dnd). Its
  * component is also what MediaSessionManager wants to hand the player's sessions over (Media).
  *
  * Fail soft: every call to the system is caught (a refused access, a dead binder: the list empty, the bell still
@@ -169,12 +172,38 @@ public final class Notices extends NotificationListenerService {
         catch (RuntimeException e) { return Shade.FILTER_UNKNOWN; }
     }
 
-    /** asks for filter f (Shade.FILTER_PRIORITY while a game plays, FILTER_ALL after); false: no listener, refused */
-    static boolean requestFilter(int f) {
-        Notices s = on;
-        if (s == null) return false;
-        try { s.requestInterruptionFilter(f); return true; }
-        catch (RuntimeException e) { Log.w(TAG, "filter " + f + ": " + e); return false; }
+    /** Quiet while playing's rule's condition (only marks it the launcher's: Settings > Modes shows the rule's name) */
+    static final String CONDITION = "condition://org.hypnos.launcher/playing";	// (not shown: a name for the system)
+
+    /**
+     * Quiet while playing's Do Not Disturb: an automatic zen rule of the launcher's own (named as the setting,
+     * TYPE_IMMERSIVE, priority only as the person's Settings > Modes has it), on while a game is in front, off after.
+     * Off ends only this rule: never the person's own Do Not Disturb nor the Thor menu's "Playing games" rule (the
+     * listener's requestInterruptionFilter is not used: what asking it for "all" does to other rules is the
+     * platform's to decide). Made the first time it is wanted, its id kept (KEY_DND_RULE); needs Do Not Disturb
+     * access, which Android gives an enabled notification listener. false: refused (no access, a dead binder).
+     */
+    static boolean quietRule(Context c, String name, boolean want) {
+        try {
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            android.content.SharedPreferences p = c.getSharedPreferences("hypnos", Context.MODE_PRIVATE);	// (not shown)
+            String id = Prefs.string(p, Shade.KEY_DND_RULE, null);
+            if (id != null && nm.getAutomaticZenRule(id) == null) id = null;	// (removed in Settings > Modes)
+            if (id == null) {
+                if (!want) return true;
+                id = nm.addAutomaticZenRule(new AutomaticZenRule.Builder(name, Uri.parse(CONDITION))
+                        .setType(AutomaticZenRule.TYPE_IMMERSIVE)
+                        .setConfigurationActivity(new ComponentName(c, HomeActivity.class))
+                        .setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                        .setManualInvocationAllowed(false)
+                        .build());
+                if (id == null) return false;
+                p.edit().putString(Shade.KEY_DND_RULE, id).apply();
+            }
+            nm.setAutomaticZenRuleState(id, new Condition(Uri.parse(CONDITION), name,
+                    want ? Condition.STATE_TRUE : Condition.STATE_FALSE, Condition.SOURCE_CONTEXT));
+            return true;
+        } catch (RuntimeException | LinkageError e) { Log.w(TAG, "quiet rule " + want + ": " + e); return false; }
     }
 
     // (asked once a process)
@@ -198,15 +227,18 @@ public final class Notices extends NotificationListenerService {
     // ---- the system's side -------------------------------------------------------------------------------------------
     @Override
     public void onListenerConnected() {
+        android.content.SharedPreferences p = getSharedPreferences("hypnos", MODE_PRIVATE);	// (not shown: a preferences file's name)
+        if (Prefs.bool(p, Shade.KEY_DND_OURS, false) && Prefs.string(p, Shade.KEY_DND_RULE, null) == null) {
+            // (an older launcher asked the listener's own filter and ended mid-game: given back as it was asked)
+            try { requestInterruptionFilter(Shade.FILTER_ALL); p.edit().putBoolean(Shade.KEY_DND_OURS, false).apply(); }
+            catch (RuntimeException e) { Log.w(TAG, "filter: " + e); }
+        }
         if (Safe.on) {
             // (safe mode: the launcher just crashed twice; nothing read until a normal start, which binds it again:
-            // rebind. A Do Not Disturb the crashed one asked for mid-game is given back first, not left on)
+            // rebind. Quiet while playing's rule, left on by the crashed one mid-game, is turned off first)
             Log.i(TAG, "safe mode: the listener stays idle");
-            android.content.SharedPreferences p = getSharedPreferences("hypnos", MODE_PRIVATE);	// (not shown: a preferences file's name)
-            if (Prefs.bool(p, Shade.KEY_DND_OURS, false)) {
-                try { requestInterruptionFilter(Shade.FILTER_ALL); p.edit().putBoolean(Shade.KEY_DND_OURS, false).apply(); }
-                catch (RuntimeException e) { Log.w(TAG, "filter: " + e); }
-            }
+            if (Prefs.bool(p, Shade.KEY_DND_OURS, false) && quietRule(this, "", false))
+                p.edit().putBoolean(Shade.KEY_DND_OURS, false).apply();
             try { requestUnbind(); } catch (RuntimeException e) { Log.w(TAG, "unbind: " + e); }
             return;
         }

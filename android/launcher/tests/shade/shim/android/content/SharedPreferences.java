@@ -12,6 +12,7 @@ public interface SharedPreferences {
 
     interface Editor {
         Editor putBoolean(String key, boolean v);
+        Editor putString(String key, String v);
         Editor remove(String key);
         void apply();
     }

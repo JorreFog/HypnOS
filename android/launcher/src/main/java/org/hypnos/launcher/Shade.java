@@ -87,18 +87,17 @@ final class Shade {
      */
     static boolean quiet(boolean setting, boolean gameInFront) { return setting && gameInFront; }
 
-    // ---- Do Not Disturb while a game is in front (NotificationListenerService.requestInterruptionFilter) ---------------
+    // ---- Do Not Disturb while a game is in front (Notices.quietRule: an automatic zen rule of the launcher's) ---------
     /** the platform's interruption filters (NotificationListenerService.INTERRUPTION_FILTER_*) */
     static final int FILTER_UNKNOWN = 0, FILTER_ALL = 1, FILTER_PRIORITY = 2, FILTER_NONE = 3, FILTER_ALARMS = 4;
-    /** what to do: nothing, ask for priority only (a game came to the front), or ask for all again (it went) */
+    /** what to do: nothing, turn Quiet while playing's rule on (a game came to the front), or off (it went) */
     static final int DND_KEEP = 0, DND_ON = 1, DND_OFF = 2;
 
     /**
-     * The filter to ask for now. On Android 15 and later a listener's request is its own mode (an implicit zen rule
-     * of the launcher's: Settings > Modes names it), never the person's Do Not Disturb nor the Thor menu's rule, and
-     * asking for "all" again turns off only that mode. So: setting on and a game in front, priority only, but only
-     * over "all" (with the person's own or the Thor menu's already on, nothing is added); given back whenever this
-     * asked for it (ours), whatever else is in force now (the person's or the Thor menu's stays).
+     * What to do with the launcher's rule now (now: the interruption filter in force). Setting on and a game in front:
+     * on, but only over "all" (with the person's own Do Not Disturb or the Thor menu's rule already on, nothing is
+     * added); off whenever this turned it on (ours), whatever else is in force (the person's or the Thor menu's stays:
+     * turning the launcher's rule off touches no other).
      */
     static int dnd(boolean setting, boolean gameInFront, int now, boolean ours) {
         boolean want = setting && gameInFront;
@@ -109,23 +108,23 @@ final class Shade {
 
     /**
      * Quiet while playing's Do Not Disturb as ShadeLink looks at it: what the last look settled (-1 none yet, so a
-     * process's first look always settles, and a mode left ours by a launcher that ended mid-game is given back; 0 not
-     * wanted, 1 wanted) and whether the mode in force is ours (kept by ShadeLink: "bottom.dndOurs").
+     * process's first look always settles, and a rule left on by a launcher that ended mid-game is turned off; 0 not
+     * wanted, 1 wanted) and whether the rule is on by this (ours, kept by ShadeLink: KEY_DND_OURS).
      */
     static final class Dnd {
         int looked = -1;
         boolean ours;
 
         /**
-         * Looks again (a game came or went, the setting, the filter changed): asks through request (true: the system
-         * took it) once per change of what is wanted. An ask that fails (the listener gone in between) is not
+         * Looks again (a game came or went, the setting, the filter changed): turns the rule on or off through rule
+         * (true: the system took it) once per change of what is wanted. An ask that fails (the listener gone in between) is not
          * settled: the next look asks again. true: ours changed.
          */
-        boolean look(boolean setting, boolean gameInFront, int now, java.util.function.IntPredicate request) {
+        boolean look(boolean setting, boolean gameInFront, int now, java.util.function.Predicate<Boolean> rule) {
             int w = setting && gameInFront ? 1 : 0;
             if (w == looked) return false;
             int act = dnd(setting, gameInFront, now, ours);
-            if (act != DND_KEEP && !request.test(act == DND_ON ? FILTER_PRIORITY : FILTER_ALL)) return false;
+            if (act != DND_KEEP && !rule.test(act == DND_ON)) return false;
             looked = w;
             boolean was = ours;
             if (act == DND_ON) ours = true;
@@ -223,7 +222,7 @@ final class Shade {
 
     // ---- the settings kept (the launcher's preferences, "hypnos") and those in HypnOS's backup ----------------------------
     /** quiet while playing (on by default); whether the Do Not Disturb in force is the one this asked for */
-    static final String KEY_QUIET = "bottom.quiet", KEY_DND_OURS = "bottom.dndOurs";	// (not shown: preferences' keys)
+    static final String KEY_QUIET = "bottom.quiet", KEY_DND_OURS = "bottom.dndOurs", KEY_DND_RULE = "bottom.dndRule";	// (not shown: preferences' keys)
     /** Open at startup's choice (AutoLaunch's; its boot number is this boot's only) */
     static final String KEY_AUTOSTART = "autostart";	// (not shown: a preference's key)
 
