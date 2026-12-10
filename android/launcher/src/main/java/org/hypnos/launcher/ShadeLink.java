@@ -18,15 +18,15 @@ import java.util.TimeZone;
  * "Notifications, quick settings and the player"): BottomActivity's part. The status row's bell and player and the
  * sheet (ShadeView) are told what Notices, Media and Quick read; what the person does on them is done through those.
  * Quiet while playing (a setting, kept: "bottom.quiet", on by default): with a game in front no notification is
- * announced on the bottom screen, and Do Not Disturb (priority only) is asked for, given back when the game goes
- * (Shade.dnd: the launcher's own mode, never the person's or the Thor menu's). Its settings are in the backup's
+ * announced on the bottom screen, and the launcher's own Do Not Disturb rule comes on, off when the game goes
+ * (Shade.Dnd, Notices.quietRule: never the person's own nor the Thor menu's). Its settings are in the backup's
  * "bottom" area.
  *
  * Safe mode (Safe.on): no listener, no player, no Do Not Disturb; the quick settings stay, with Restart normally first.
  */
 final class ShadeLink {
     private static final String TAG = "HypnosShade";	// (not shown: a name for the system, a log or a check)
-    // the settings (BottomActivity's preferences file, "hypnos"): quiet while playing; whether the filter now is ours
+    // the settings (BottomActivity's preferences file, "hypnos"): quiet while playing; whether its Do Not Disturb rule is on by it
     static final String KEY_QUIET = Shade.KEY_QUIET, KEY_DND_OURS = Shade.KEY_DND_OURS;
     /** how often, while started and quiet while playing is on, the game in front is looked at again (ms) */
     static final long GAME_CHECK_MS = 3000;

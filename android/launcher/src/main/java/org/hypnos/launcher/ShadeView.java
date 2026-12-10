@@ -771,8 +771,6 @@ public class ShadeView extends View {
         nodes.pane(open ? (page == QUICK ? wQuick : wNotices) : null);
     }
 
-    private final Rect nr = new Rect();
-
     private void cellBounds(int c, Rect r) {
         float l = left(), top = sheetTop() + head() - scroll.value;
         if (c == -2) {
@@ -1238,12 +1236,8 @@ public class ShadeView extends View {
 
     // ---- what the checks read -------------------------------------------------------------------------------------
     int rows() { return rows; }
-    int focusRow() { return row; }
-    int focusCol() { return col; }
-    float plateAlpha() { return plateA.value; }
     float scrolled() { return scroll.value; }
     float sheetHeight() { return height.value; }
-    float footHeight() { return foot(); }
     /** the middle of cell c (layout px), to tap it */
     float cellX(int c) { return left() + (cellL[c] + cellR[c]) / 2; }
     float cellY(int c) { return sheetTop() + head() - scroll.value + rowTop[rowOf(c)] + rowH[rowOf(c)] / 2; }

@@ -139,8 +139,6 @@ final class Gestures {
             viewLp = params(w, h, 0, 0, false, "hypnos-gestures");	// (not shown: a name for the system)
             viewLp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         }
-
-        boolean holdsTray() { return this == trayScreen(); }
     }
 
     /** the screen the tray shows on: the bottom one, or the top when there is no bottom screen */

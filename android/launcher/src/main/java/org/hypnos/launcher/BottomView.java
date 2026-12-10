@@ -434,8 +434,8 @@ public class BottomView extends View {
         invalidate();
     }
 
-    // ---- the status row's buttons (round 10; docs/gaming-lineage/launcher.md, "Notifications, quick settings and the
-    // player"): from the right, the quick settings (the Wi-Fi, battery and time cluster as one button), the bell with
+    // ---- the status row's buttons (docs/gaming-lineage/launcher.md, "Notifications, quick settings and the
+    // player"): from the right, the quick settings (the Wi-Fi, battery and percentage cluster as one button), the bell with
     // the notifications' count, and a player while something plays (its title, the one before, play or pause, the
     // next). Up from the tabs; L3 and R3 open the notifications and the quick settings from anywhere. The player's
     // buttons keep their order right to left too (a tape's direction, as Android's own media controls)
