@@ -249,6 +249,18 @@ public class TopView extends View {
     static final long ERROR_MS = 5000;
     // no games yet: the games folder really used ("Games folder: SD card/roms"; "" not known)
     private String folder = "";
+    /**
+     * why the panel is empty (setEmpty): no games found (EMPTY_GAMES), the storage not readable for want of all-files
+     * access (EMPTY_NO_ACCESS: its pill asks for it), or the games' read failed (EMPTY_UNREAD: its pill tries again).
+     * Each says so in calm words, and A does what its pill says (the listener's rescan, which knows the reason)
+     */
+    public static final int EMPTY_GAMES = 0, EMPTY_NO_ACCESS = 1, EMPTY_UNREAD = 2;
+    private int emptyWhy = EMPTY_GAMES;
+    // a notice that stays (setNotice: safe mode, the storage full): its words, laid out once for its room
+    private String noticeTitle, noticeBody;
+    private final String[] noticeLines = new String[4];	// (four at font scale 2 in the longest languages)
+    private float noticeFor = -1, noticePx, noticeW, noticeH, noticeL, noticeT, noticeR;
+    private final Spring noticeIn = new Spring(0, Tokens.EFFECTS_DEFAULT);
     private float rescanL, rescanT, rescanR, rescanB;	// (the empty panel's Rescan pill, for a tap)
     // the foot: what the buttons do here, as pairs of a button and a word (made when the focus moves)
     private final String[] hintButton = new String[4], hintWord = new String[4];
@@ -272,6 +284,8 @@ public class TopView extends View {
         final String play, resume, open, back, select, setUp, favourite, unfavourite, favState, details, detailsTitle, options,
                 system, letter, page, apps, rescan, pinned, badgeApp, tabs, performance, emulator, hide, emptyTitle, emptyBody,
                 emptySpoken, sep, updown, rowGames, rowDock, noWifi, charging;
+        /** the empty panel's words for each EMPTY_ reason: its title, its sentence, what TalkBack says, its pill */
+        final String[] whyTitle = new String[3], whyBody = new String[3], whySpoken = new String[3], whyAction = new String[3];
         Words(Context c) {
             a = c.getString(R.string.button_a); b = c.getString(R.string.button_b); x = c.getString(R.string.button_x);
             y = c.getString(R.string.button_y); l1 = c.getString(R.string.button_l1); r1 = c.getString(R.string.button_r1);
@@ -293,6 +307,12 @@ public class TopView extends View {
             performance = c.getString(R.string.top_performance); emulator = c.getString(R.string.top_emulator); hide = c.getString(R.string.top_hide);
             emptyTitle = c.getString(R.string.top_empty_title); emptyBody = c.getString(R.string.top_empty_body);
             emptySpoken = c.getString(R.string.top_empty_spoken, emptyTitle, emptyBody);
+            whyTitle[EMPTY_GAMES] = emptyTitle; whyBody[EMPTY_GAMES] = emptyBody; whyAction[EMPTY_GAMES] = rescan;
+            whyTitle[EMPTY_NO_ACCESS] = c.getString(R.string.top_empty_access_title); whyBody[EMPTY_NO_ACCESS] = c.getString(R.string.top_empty_access_body);
+            whyAction[EMPTY_NO_ACCESS] = c.getString(R.string.top_empty_access_action);
+            whyTitle[EMPTY_UNREAD] = c.getString(R.string.top_empty_failed_title); whyBody[EMPTY_UNREAD] = c.getString(R.string.top_empty_failed_body);
+            whyAction[EMPTY_UNREAD] = c.getString(R.string.top_empty_failed_action);
+            for (int i = 0; i < 3; i++) whySpoken[i] = c.getString(R.string.top_empty_spoken, whyTitle[i], whyBody[i]);
             sep = c.getString(R.string.top_list_separator); updown = c.getString(R.string.top_hint_updown);
             rowGames = c.getString(R.string.top_row_games); rowDock = c.getString(R.string.top_row_dock);
             noWifi = c.getString(R.string.top_status_no_wifi); charging = c.getString(R.string.top_status_charging);
@@ -335,6 +355,7 @@ public class TopView extends View {
         if (before != null && sameWords(before, w) && wasRtl == rtl) return;
         setFolder(folderRaw);
         emptyFor = -1;
+        noticeFor = -1;
         pct = battery >= 0 ? Lang.percent(getContext(), battery) : "";
         actionNow = actionWas = null;
         for (Row r : rows) {
@@ -619,6 +640,54 @@ public class TopView extends View {
         invalidate();
     }
     private String folderRaw = "";
+
+    /** why the panel is empty, when it is (EMPTY_GAMES, EMPTY_NO_ACCESS, EMPTY_UNREAD): its words and pill change */
+    public void setEmpty(int why) {
+        if (why < EMPTY_GAMES || why > EMPTY_UNREAD) why = EMPTY_GAMES;
+        if (why == emptyWhy) return;
+        emptyWhy = why;
+        emptyFor = -1;
+        hints();
+        a11y();
+        invalidate();
+    }
+
+    public int emptyWhy() { return emptyWhy; }
+
+    /**
+     * A notice that stays on the screen until it is taken away (null): safe mode after a crash, the storage full. Under
+     * the status, at the right, clear of the hero's words: its title (a calm ring with an "i") and, below, what it means
+     * on up to two lines; it fades in and out (effects), and TalkBack reads it after the status.
+     */
+    public void setNotice(String title, String body) {
+        if (title != null && title.isEmpty()) title = null;
+        if (java.util.Objects.equals(title, noticeTitle) && java.util.Objects.equals(body, noticeBody)) return;
+        if (title != null) {
+            noticeTitle = title; noticeBody = body; noticeFor = -1; noticeIn.to(1);
+            // (its lines made here, not in the frame that first draws it: onDraw allocates nothing)
+            if (getWidth() > 0) noticeLayout();
+        }
+        else noticeIn.to(0);
+        a11y();
+        invalidate();
+    }
+
+    /** the notice's words while it shows (tests) */
+    String notice() { return noticeIn.target > 0 ? noticeTitle : null; }
+
+    /** the notice's box as laid out, {left, top, right, bottom} (tests) */
+    float[] noticeBox() { noticeLayout(); return new float[] { noticeL, noticeT, noticeR, noticeT + noticeH }; }
+
+    /** the notice's words all drawn: the title not cut, the body whole on its lines (tests) */
+    boolean noticeWhole() {
+        noticeLayout();
+        if (noticeTitle == null || !noticeTitle.equals(noticeTitleCut)) return false;
+        if (noticeBody == null || noticeBody.isEmpty()) return true;
+        if (noticeLines[noticeLines.length - 1] != null && noticeLines[noticeLines.length - 1].endsWith("\u2026")) return false;
+        StringBuilder drawn = new StringBuilder();
+        for (String l : noticeLines) if (l != null) drawn.append(l);
+        return drawn.toString().replace("-", "").replaceAll("\\s+", "").equals(noticeBody.replace("-", "").replaceAll("\\s+", ""));	// (not shown: a pattern, for tests)
+    }
 
     /** the error chip's ink: the error color darkened to an "on error" (the palette has no such role here) */
     static int errorInk(Tokens t) { return Draw.mix(t.error, 0xFF000000, 0.78f); }
@@ -1372,7 +1441,7 @@ public class TopView extends View {
         if (sheet != NONE) { hint(w.a, w.select); hint(w.b, w.back); return; }
         if (page) { hint(w.a, pillWord()); hint(w.y, pageTile != null && pageTile.favourite ? w.unfavourite : w.favourite); hint(w.b, w.back); return; }
         Row er = row();
-        if (f == null && er != null && er.tiles.isEmpty()) hint(w.a, w.rescan);
+        if (f == null && er != null && er.tiles.isEmpty()) hint(w.a, w.whyAction[emptyWhy]);
         if (f != null) hint(w.a, actionShown());
         if (isGame(f)) { hint(w.x, w.details); hint(w.y, f.favourite ? w.unfavourite : w.favourite); }
         if (options.length > 0) hint(w.start, w.options);
@@ -2202,7 +2271,7 @@ public class TopView extends View {
     private final Nodes nodes;
     private final Paint a11yRing;
     private static final int N_STRIP = 0, N_TAB = 1, N_STATUS = 2, N_HERO = 3, N_ACTION = 4, N_ERROR = 5, N_FACTS = 6, N_ROW = 7,
-            N_TILE = 8, N_EMPTY = 9, N_RESCAN = 10, N_FOOT = 11, N_PAGE = 12, N_PILL = 13, N_SHEET = 14, N_OPTION = 15;
+            N_TILE = 8, N_EMPTY = 9, N_RESCAN = 10, N_FOOT = 11, N_PAGE = 12, N_PILL = 13, N_SHEET = 14, N_OPTION = 15, N_NOTICE = 16;
     private static final int NODES_MAX = 128;
     private final int[] nodeKind = new int[NODES_MAX], nodeIndex = new int[NODES_MAX], nodeParent = new int[NODES_MAX];
     private int nodeN;
@@ -2270,6 +2339,7 @@ public class TopView extends View {
                 x += i == tab ? w + TAB_GAP * dp : one;
             }
             addNode(N_STATUS, 0, Nodes.HOST);
+            if (noticeTitle != null && noticeIn.target > 0) addNode(N_NOTICE, 0, Nodes.HOST);
             Row r = row();
             Tile f = focusedTile();
             if (r == null || r.tiles.isEmpty() || f == null) {
@@ -2317,7 +2387,7 @@ public class TopView extends View {
         // (the bar's and the foot's: where screen care's shift has them now, as drawn; TalkBack's ring and the hover
         // layer stay on their tab, the status or the hints)
         int k = nodeKind[id];
-        if (k == N_STRIP || k == N_TAB || k == N_STATUS || k == N_FOOT) {
+        if (k == N_STRIP || k == N_TAB || k == N_STATUS || k == N_NOTICE || k == N_FOOT) {
             int ox = Math.round(rtl ? -careX.value : careX.value), oy = Math.round(careY.value);
             out.set(out.left + ox, out.top + oy, out.right + ox, out.bottom + oy);
         }
@@ -2341,6 +2411,11 @@ public class TopView extends View {
                 out.set((int) (right - statusWidth.value), (int) ((TAB_TOP - 4) * dp), (int) right, (int) ((TAB_TOP + TAB_H + 4) * dp));
                 break;
             }
+            case N_NOTICE: {
+                noticeLayout();
+                out.set((int) noticeL, (int) noticeT, (int) Math.ceil(noticeR), (int) Math.ceil(noticeT + noticeH));
+                break;
+            }
             case N_HERO: out.set((int) (SIDE * dp), (int) ((BADGE_TOP - 4) * dp - 32 * dp * sysLift.value), (int) heroRight, (int) ((TITLE_BASE + 12) * dp)); break;
             case N_ACTION: out.set((int) (SIDE * dp), (int) ((ACTION_TOP + ACTION_H / 2) * dp - touch / 2), (int) (SIDE * dp + actionW.value), (int) ((ACTION_TOP + ACTION_H / 2) * dp + touch / 2)); break;
             case N_ERROR: case N_FACTS: {
@@ -2360,7 +2435,7 @@ public class TopView extends View {
                 out.set((int) l, (int) (rowBase() - h), (int) (l + h * aspect(r)), (int) rowBase());
                 break;
             }
-            case N_EMPTY: out.set((int) (SIDE * dp), (int) (96 * dp), (int) (W - SIDE * dp), (int) (H - (HINT_H + 24) * dp)); break;
+            case N_EMPTY: out.set((int) (SIDE * dp), (int) emptyTop(), (int) (W - SIDE * dp), (int) (H - (HINT_H + 24) * dp)); break;
             case N_RESCAN: {
                 float cy = (rescanT + rescanB) / 2;
                 out.set((int) rescanL, (int) Math.min(rescanT, cy - touch / 2), (int) Math.ceil(rescanR), (int) Math.max(rescanB, cy + touch / 2));
@@ -2469,9 +2544,12 @@ public class TopView extends View {
                 }
                 case N_EMPTY:
                     n.flags = Nodes.HEADING;
-                    n.text = folder.isEmpty() ? w.emptySpoken : getContext().getString(R.string.top_empty_spoken, w.emptySpoken, folder);
+                    n.text = folder.isEmpty() ? w.whySpoken[emptyWhy] : getContext().getString(R.string.top_empty_spoken, w.whySpoken[emptyWhy], folder);
                     break;
-                case N_RESCAN: n.role = Nodes.BUTTON; n.text = w.rescan; n.flags = Nodes.CLICK | Nodes.FOCUS; break;
+                case N_RESCAN: n.role = Nodes.BUTTON; n.text = w.whyAction[emptyWhy]; n.flags = Nodes.CLICK | Nodes.FOCUS; break;
+                case N_NOTICE:
+                    n.text = noticeBody == null || noticeBody.isEmpty() ? noticeTitle : getContext().getString(R.string.top_empty_spoken, noticeTitle, noticeBody);
+                    break;
                 case N_FOOT: n.text = hintLine(); break;
                 case N_PAGE: {
                     Tile t = pageTile;
@@ -2680,7 +2758,7 @@ public class TopView extends View {
         float dt = lastFrame == 0 ? 0f : (now - lastFrame) / 1e9f;
         lastFrame = now;
         boolean moving = in.frame(now);
-        drawnFocusTile = drawnCover = drawnEmpty = false;
+        drawnFocusTile = drawnCover = drawnEmpty = drawnNotice = false;
         String shown = actionShown();
         if (shown != actionNow && (actionNow == null || !actionNow.equals(shown))) {
             // what A does changed: the word crossfades, the pill's width glides (the first one: at once)
@@ -2698,13 +2776,15 @@ public class TopView extends View {
                 | pageFade.step(dt) | pageRise.step(dt) | pillSel.step(dt) | errorIn.step(dt)
                 | sysLift.step(dt) | actionIn.step(dt) | actionW.step(dt) | stripRoom.step(dt) | statusWidth.step(dt) | r1At.step(dt)
                 | artMorph.step(dt) | artTurn.step(dt) | artSwap.step(dt) | artShow.step(dt) | artPop.step(dt) | stripIn.step(dt)
-                | footIn.step(dt) | hoverIn.step(dt) | hoverOut.step(dt) | careX.step(dt) | careY.step(dt) | dimIn.step(dt);
+                | footIn.step(dt) | hoverIn.step(dt) | hoverOut.step(dt) | careX.step(dt) | careY.step(dt) | dimIn.step(dt)
+                | noticeIn.step(dt);
         if (!stripOld.isEmpty() && !stripIn.moving()) stripOld.clear();
         // a held key: no repeat for a while is a key let go (its up may never come: the focus gone elsewhere)
         if (held && now - heldAt > HELD_END_MS * 1_000_000L) held = false;
         land();
         moving |= flat.step(dt) | held;
         if (error != null && errorIn.target == 0 && !errorIn.moving()) error = null;
+        if (noticeTitle != null && noticeIn.target == 0 && !noticeIn.moving()) noticeTitle = noticeBody = null;
         if (!page && pageTile != null && !pageIn.moving() && !pageFade.moving()) { pageTile.pageImage = null; pageTile = null; pageGone = false; }
         if (loadTile != null) {
             // the loading indicator: a function of the time since it came (it moves for as long as it shows)
@@ -2974,6 +3054,100 @@ public class TopView extends View {
         d.focusRing(c, l, tp, rt, b, rad, ring);
     }
 
+    /** the notice's widest: past it the sentence takes a second line (dp) */
+    private static final float NOTICE_W = 400;
+
+    /**
+     * the notice's place and lines for the room it has (made again only when the room, the words or the font changed:
+     * never while it is drawn): its right edge under the status's, its left never into the hero's half of the width
+     */
+    private void noticeLayout() {
+        Draw d = dc;
+        float dp = d.dp, right = getWidth() - (SIDE + 52) * dp, room = Math.min(NOTICE_W * dp, right - (getWidth() * Tokens.SCENE_TEXT + 24 * dp));
+        // (made again for another room or another text size: the font scale may be read only as the first frame is drawn)
+        if ((noticeFor == room && noticePx == d.px(Tokens.BODY_MEDIUM)) || noticeTitle == null) return;
+        noticeFor = room;
+        noticePx = d.px(Tokens.BODY_MEDIUM);
+        float pad = 16 * dp, inner = Math.max(48 * dp, room - 2 * pad);
+        float bodyW = 0;
+        int lines = 0;
+        java.util.Arrays.fill(noticeLines, null);
+        if (noticeBody != null && !noticeBody.isEmpty()) {
+            d.text.setTypeface(d.regular);
+            d.text.setTextSize(d.px(Tokens.BODY_MEDIUM));
+            lines = wrap(d, noticeBody, inner, noticeLines);
+            for (int i = 0; i < lines; i++) bodyW = Math.max(bodyW, d.width(noticeLines[i], Tokens.BODY_MEDIUM, d.regular));
+        }
+        d.text.setTypeface(d.medium);
+        d.text.setTextSize(d.px(Tokens.LABEL_LARGE));
+        String title = d.cut(noticeTitle, inner - 28 * dp);
+        noticeTitleCut = title;
+        float titleW = 28 * dp + d.width(title, Tokens.LABEL_LARGE, d.medium);
+        noticeW = Math.min(room, Math.max(titleW, bodyW) + 2 * pad);
+        noticeH = 12 * dp + Math.max(20 * dp, 1.3f * d.px(Tokens.LABEL_LARGE)) + noticeLine() * lines + 12 * dp;
+        noticeR = right;
+        noticeL = right - noticeW;
+        noticeT = (TAB_TOP + TAB_H + 10) * dp;
+    }
+    private String noticeTitleCut;
+
+    /** the notice's line height: room for the tall scripts' ascents and descents (Arabic, Thai) */
+    private float noticeLine() { return Math.max(22 * d.dp, 1.6f * d.px(Tokens.BODY_MEDIUM)); }
+
+    private final String[] wrapPair = new String[2];
+
+    /**
+     * s in out.length lines at most of width (the text paint as set): each broken at a space, a word longer than the line
+     * with a hyphen (none between Chinese or Japanese characters, which break anywhere), the last line cut if it must;
+     * the lines used. Made again only when the room or the words change, never per frame.
+     */
+    private int wrap(Draw d, String s, float width, String[] out) {
+        java.util.Arrays.fill(out, null);
+        String rest = s == null ? "" : s.trim();
+        int n = 0;
+        while (!rest.isEmpty() && n < out.length) {
+            if (n == out.length - 1) { out[n++] = d.cut(rest, width); break; }
+            d.split(rest, width, wrapPair);
+            String head = wrapPair[0];
+            if (wrapPair[1] == null) { out[n++] = head; break; }
+            boolean hyphen = head.endsWith("-") && !rest.startsWith(head);
+            if (hyphen) head = head.substring(0, head.length() - 1);
+            if (hyphen && !head.isEmpty() && ideographic(head.codePointBefore(head.length()))) out[n++] = head;
+            else out[n++] = wrapPair[0];
+            rest = rest.substring(Math.min(rest.length(), head.length())).trim();
+        }
+        return n;
+    }
+
+    /** a character of a script written without spaces, broken anywhere (Han, kana) */
+    private static boolean ideographic(int cp) {
+        Character.UnicodeScript sc = Character.UnicodeScript.of(cp);
+        return sc == Character.UnicodeScript.HAN || sc == Character.UnicodeScript.HIRAGANA || sc == Character.UnicodeScript.KATAKANA
+                || (cp >= 0x3000 && cp <= 0x303F) || (cp >= 0xFF00 && cp <= 0xFFEF);
+    }
+
+    /** the notice (setNotice) under the status: a calm surface, an "i" in a ring, its title, then what it means */
+    private void drawNotice(Canvas c, float right, float top) {
+        Draw d = dc;
+        Tokens t = d.t;
+        noticeLayout();
+        float dp = d.dp, keep = d.fade, pad = 16 * dp;
+        d.fade = keep * noticeIn.value * (1f - Math.max(sheetIn.value, pageFade.value));
+        d.round(c, noticeL, noticeT, noticeR, noticeT + noticeH, Tokens.CORNER_LARGE * dp, t.surfaceContainerHigh);
+        float ty = noticeT + 12 * dp + Math.max(20 * dp, 1.3f * d.px(Tokens.LABEL_LARGE)) * 0.75f;
+        d.info(c, noticeL + pad + 9 * dp, ty - 5 * dp, 9 * dp, t.tertiary);
+        d.label(c, noticeTitleCut, noticeL + pad + 28 * dp, ty, Tokens.LABEL_LARGE, d.medium, t.onSurface);
+        float lh = noticeLine(), y = ty;
+        for (String l : noticeLines) {
+            if (l == null) break;
+            y += lh;
+            d.label(c, l, noticeL + pad, y, Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
+        }
+        drawnNotice = true;
+        d.fade = keep;
+    }
+    boolean drawnNotice;
+
     /** the status pill ending at right: the time, Wi-Fi, the battery and its percent; returns its left edge */
     private float drawStatus(Canvas c, float right, float top) {
         Draw d = dc;
@@ -3019,6 +3193,9 @@ public class TopView extends View {
         if (many) d.button(c, rtl ? w.r1 : w.l1, (SIDE + 48) * dp, cy, 24 * dp, t.surfaceContainerHigh, t.onSurfaceVariant);
         d.avatar(c, W - (SIDE + 20) * dp, cy, 17 * dp, player);
         drawStatus(c, W - (SIDE + 52) * dp, top);
+        // (a sheet or the game page over the screen: the notice gives way, it is back as they close)
+        if (noticeTitle != null && noticeIn.value * (1f - Math.max(sheetIn.value, pageFade.value)) > 0.004f)
+            drawNotice(c, W - (SIDE + 52) * dp, top + h + 10 * dp);
         drawnTabs = drawnOpenTabs = 0;
         float chrome = d.fade, sv = stripIn.value;
         if (!stripOld.isEmpty() && heroOutAlpha(sv) > 0.004f) {
@@ -3096,8 +3273,13 @@ public class TopView extends View {
     private float heroChips(Canvas c, Tile f, float cx, float cy) {
         float dp = d.dp;
         int chip = Draw.withAlpha(d.t.onSurface, 0.12f);
-        if (f.meta != null) cx += d.chip(c, f.meta, cx, cy, CHIP_H * dp, chip, d.t.onSurface) + 8 * dp;
-        if (f.favourite) {
+        // (a notice tall enough to reach the action's row, at a large font: a chip that would run under it is left out;
+        // TalkBack still reads the facts)
+        float end = Float.MAX_VALUE;
+        if (noticeTitle != null && noticeIn.target > 0) { noticeLayout(); if (noticeT + noticeH > cy) end = noticeL - 16 * dp; }
+        if (f.meta != null && cx + d.width(f.meta, Tokens.LABEL_LARGE, d.medium) + 24 * dp <= end)
+            cx += d.chip(c, f.meta, cx, cy, CHIP_H * dp, chip, d.t.onSurface) + 8 * dp;
+        if (f.favourite && cx + d.width(w.favourite, Tokens.LABEL_LARGE, d.medium) + 46 * dp <= end) {
             float fw = d.width(w.favourite, Tokens.LABEL_LARGE, d.medium) + 46 * dp;
             d.round(c, cx, cy, cx + fw, cy + CHIP_H * dp, Tokens.CORNER_SMALL * dp, chip);
             d.star(c, cx + 19 * dp, cy + CHIP_H * dp / 2 + 0.5f * dp, 8 * dp, d.t.primary);
@@ -3242,50 +3424,74 @@ public class TopView extends View {
         d.fade = 1f;
     }
 
-    private final String[] emptyLines = new String[2];
+    private final String[] emptyLines = new String[3];
+    private int emptyCount;
+    /** the empty panel's folder line drawn (left out when the panel is too short for it), and its pill's box (tests) */
+    boolean emptyFolderShown;
+    float[] emptyPill() { return new float[] { rescanL, rescanT, rescanR, rescanB }; }
+    float emptyBottom() { return getHeight() - (HINT_H + 24) * d.dp; }
     private float emptyFor = -1;
+
+    /** the empty panel's top: below a notice when one shows (safe mode with no games), never under it */
+    private float emptyTop() {
+        float tp = 96 * d.dp;
+        if (noticeTitle != null && noticeIn.target > 0) { noticeLayout(); tp = Math.max(tp, noticeT + noticeH + 16 * d.dp); }
+        return tp;
+    }
 
     /** no games yet: a quiet panel where the hero and the row will be, saying where games go */
     private void drawEmpty(Canvas c) {
         drawnEmpty = true;
         Tokens t = d.t;
-        float dp = d.dp, l = SIDE * dp, tp = 96 * dp, rt = getWidth() - SIDE * dp;
+        float dp = d.dp, l = SIDE * dp, tp = emptyTop(), rt = getWidth() - SIDE * dp;
         float b = getHeight() - (HINT_H + 24) * dp, cx = (l + rt) / 2, cy = (tp + b) / 2;
         d.round(c, l, tp, rt, b, Tokens.CONTAINER * dp, t.surfaceContainerLow);
         d.outline(c, l, tp, rt, b, Tokens.CONTAINER * dp, dp, t.outlineVariant);
-        String a = w.emptyTitle, s = w.emptyBody;
-        cy -= 36 * dp;
-        d.fill.setColor(d.f(t.surfaceContainerHighest));
-        c.drawCircle(cx, cy - 44 * dp, 32 * dp, d.fill);
-        d.stack(c, cx, cy - 44 * dp, 44 * dp, t.primary);
-        d.label(c, a, cx - d.width(a, Tokens.TITLE_LARGE, d.regular) / 2, cy + 22 * dp, Tokens.TITLE_LARGE, d.regular, t.onSurface);
-        // (the sentence on two lines when the panel is too narrow for it at the font scale: made once for a width)
+        String a = w.whyTitle[emptyWhy], s = w.whyBody[emptyWhy], act = w.whyAction[emptyWhy];
+        // (the sentence on up to three lines when the panel is too narrow for it at the font scale: made once for a width)
         float room = rt - l - 64 * dp;
         if (emptyFor != room) {
             emptyFor = room;
             d.text.setTypeface(d.regular);
             d.text.setTextSize(d.px(Tokens.BODY_LARGE));
-            d.split(s, room, emptyLines);
+            emptyCount = wrap(d, s, room, emptyLines);
         }
-        float lh = Math.max(24 * dp, 1.5f * d.px(Tokens.BODY_LARGE)), more = emptyLines[1] == null ? 0f : lh;
+        float lh = Math.max(24 * dp, 1.5f * d.px(Tokens.BODY_LARGE)), more = lh * Math.max(0, emptyCount - 1);
+        // (the whole of it, the icon to the pill, kept inside the panel: moved up when the words grew, and the icon left
+        // out when even that is not enough, a notice above and a large font)
+        float extra = more + 0.25f * grown(Tokens.TITLE_LARGE) + grown(Tokens.BODY_LARGE) + 1.75f * grown(Tokens.BODY_MEDIUM);
+        cy -= 36 * dp;
+        if (cy + extra + 140 * dp > b - 16 * dp) cy = b - 16 * dp - 140 * dp - extra;
+        boolean icon = cy - 76 * dp >= tp + 16 * dp;
+        if (!icon) cy = Math.max(cy, tp + 16 * dp + 0.95f * d.px(Tokens.TITLE_LARGE) - 22 * dp);
+        // (still too tall: the folder's line is left out, the pill comes up under the words; TalkBack still says it)
+        boolean showFolder = !folder.isEmpty() && cy + extra + 140 * dp <= b - 16 * dp;
+        emptyFolderShown = showFolder;
+        if (icon) {
+            d.fill.setColor(d.f(t.surfaceContainerHighest));
+            c.drawCircle(cx, cy - 44 * dp, 32 * dp, d.fill);
+            d.stack(c, cx, cy - 44 * dp, 44 * dp, t.primary);
+        }
+        d.label(c, a, cx - d.width(a, Tokens.TITLE_LARGE, d.regular) / 2, cy + 22 * dp, Tokens.TITLE_LARGE, d.regular, t.onSurface);
         // (apart from the title above by as much as their sizes grew: its descent, their ascent)
         float sy = cy + 50 * dp + 0.25f * grown(Tokens.TITLE_LARGE) + 0.75f * grown(Tokens.BODY_LARGE);
         d.label(c, emptyLines[0], cx - d.width(emptyLines[0], Tokens.BODY_LARGE, d.regular) / 2, sy, Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
-        if (emptyLines[1] != null)
-            d.label(c, emptyLines[1], cx - d.width(emptyLines[1], Tokens.BODY_LARGE, d.regular) / 2, sy + lh, Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
-        // (what follows moves down as the words grow)
-        more += sy - (cy + 50 * dp) + 0.25f * grown(Tokens.BODY_LARGE);
+        for (int i = 1; i < emptyCount; i++)
+            d.label(c, emptyLines[i], cx - d.width(emptyLines[i], Tokens.BODY_LARGE, d.regular) / 2, sy + i * lh, Tokens.BODY_LARGE, d.regular, t.onSurfaceVariant);
+        // (what follows moves down as the words grow: their descent, the folder's ascent)
+        more += sy - (cy + 50 * dp) + 0.25f * grown(Tokens.BODY_LARGE) + 0.75f * grown(Tokens.BODY_MEDIUM);
         cy += more;
         // the folder really used, then the filled pill: A Rescan (it squeezes when pressed)
-        if (!folder.isEmpty())
+        if (showFolder)
             d.label(c, folder, cx - d.width(folder, Tokens.BODY_MEDIUM, d.medium) / 2, cy + 76 * dp, Tokens.BODY_MEDIUM, d.medium, t.onSurfaceVariant);
-        cy += grown(Tokens.BODY_MEDIUM);
-        float lw = d.width(w.rescan, Tokens.TITLE_MEDIUM, d.medium), pw = 40 * dp + lw + 20 * dp, ph = ACTION_H * dp;
-        float k = pressScale(), pk = pw * k, h = ph * k, py = cy + 100 * dp + (ph - h) / 2;
+        // (no folder line: the pill under the last line of words, by their descent and a gap)
+        cy = showFolder ? cy + grown(Tokens.BODY_MEDIUM) + 100 * dp : sy + (emptyCount - 1) * lh + 0.3f * d.px(Tokens.BODY_LARGE) + 20 * dp;
+        float lw = d.width(act, Tokens.TITLE_MEDIUM, d.medium), pw = 40 * dp + lw + 20 * dp, ph = ACTION_H * dp;
+        float k = pressScale(), pk = pw * k, h = ph * k, py = cy + (ph - h) / 2;
         rescanL = cx - pk / 2; rescanT = py; rescanR = cx + pk / 2; rescanB = py + h;
         d.round(c, rescanL, rescanT, rescanR, rescanB, Tokens.PILL, t.primary);
         d.button(c, w.a, rescanL + 8 * dp * k, py + h / 2, 24 * dp * k, t.onPrimary, t.primary);
-        d.label(c, w.rescan, rescanL + 40 * dp * k, py + h / 2 + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium, t.onPrimary);
+        d.label(c, act, rescanL + 40 * dp * k, py + h / 2 + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium, t.onPrimary);
     }
 
     /**

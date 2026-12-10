@@ -84,4 +84,12 @@
     </plurals>
     <string name="top_option_hub">%1$s ayarları</string>
     <string name="top_option_android">Android ayarları</string>
+    <string name="top_empty_access_title">Oyunlara erişim yok</string>
+    <string name="top_empty_access_body">Başlatıcının roms klasörünü okuyabilmesi için tüm dosyalara erişime izin verin.</string>
+    <string name="top_empty_access_action">İzin ver</string>
+    <string name="top_empty_failed_title">Oyunlar okunamadı</string>
+    <string name="top_empty_failed_body">Depolamadaki bir şey okunamadı. Yeniden deneyin veya kartı kontrol edin.</string>
+    <string name="top_empty_failed_action">Yeniden dene</string>
+    <string name="top_notice_full">Depolama dolu</string>
+    <string name="top_notice_full_body">Yer açılana kadar oyun süreleri ve favoriler kaydedilemez</string>
 </resources>

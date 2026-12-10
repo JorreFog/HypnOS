@@ -80,4 +80,12 @@
     </plurals>
     <string name="top_option_hub">%1$s 设置</string>
     <string name="top_option_android">Android 设置</string>
+    <string name="top_empty_access_title">无法访问游戏</string>
+    <string name="top_empty_access_body">请允许访问所有文件，以便启动器读取 roms 文件夹。</string>
+    <string name="top_empty_access_action">允许</string>
+    <string name="top_empty_failed_title">无法读取游戏</string>
+    <string name="top_empty_failed_body">存储空间中有内容无法读取。请重试，或检查存储卡。</string>
+    <string name="top_empty_failed_action">重试</string>
+    <string name="top_notice_full">存储空间已满</string>
+    <string name="top_notice_full_body">腾出空间前，游戏时长和收藏无法保存</string>
 </resources>

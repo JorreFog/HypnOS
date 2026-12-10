@@ -106,6 +106,18 @@ java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopInput checks
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopInput alloc
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopInput control
+# the top screen failing soft (TopSafe: docs/gaming-lineage/launcher.md, Fail soft): safe mode's notice, the storage
+# full, no all-files access, the games' read failed, safe mode with no bottom screen; in English, the 12 languages,
+# en-XA and ar-XB, font scales 1 to 2, both palettes: nothing over, off or cut, the notice clear of the hero and above
+# the row, TalkBack reading each, high contrast; the notice fading in and out at 0 bytes a frame (-Xint, a control)
+# (PREVIEW_SAFE=<dir>: safe-<state>-*.png and before-after-sheet.png)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopSafe checks
+java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopSafe alloc
+if [ -n "${PREVIEW_SAFE:-}" ]; then
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopSafe render "$PREVIEW_SAFE"
+fi
 if [ -n "${PREVIEW_LANG:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopLang render "$PREVIEW_LANG"

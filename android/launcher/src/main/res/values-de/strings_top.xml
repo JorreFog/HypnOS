@@ -84,4 +84,12 @@
     </plurals>
     <string name="top_option_hub">%1$s-Einstellungen</string>
     <string name="top_option_android">Android-Einstellungen</string>
+    <string name="top_empty_access_title">Kein Zugriff auf die Spiele</string>
+    <string name="top_empty_access_body">Erlaube den Zugriff auf alle Dateien, damit der Launcher den Ordner „roms“ lesen kann.</string>
+    <string name="top_empty_access_action">Erlauben</string>
+    <string name="top_empty_failed_title">Spiele konnten nicht gelesen werden</string>
+    <string name="top_empty_failed_body">Etwas im Speicher war nicht lesbar. Versuche es erneut oder prüfe die Karte.</string>
+    <string name="top_empty_failed_action">Erneut versuchen</string>
+    <string name="top_notice_full">Speicher voll</string>
+    <string name="top_notice_full_body">Spielzeiten und Favoriten können erst wieder gespeichert werden, wenn Platz frei ist</string>
 </resources>

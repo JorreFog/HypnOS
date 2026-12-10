@@ -88,4 +88,12 @@
     </plurals>
     <string name="top_option_hub">Paramètres %1$s</string>
     <string name="top_option_android">Paramètres Android</string>
+    <string name="top_empty_access_title">Pas d\'accès aux jeux</string>
+    <string name="top_empty_access_body">Autorisez l\'accès à tous les fichiers pour que le launcher puisse lire le dossier roms.</string>
+    <string name="top_empty_access_action">Autoriser</string>
+    <string name="top_empty_failed_title">Impossible de lire les jeux</string>
+    <string name="top_empty_failed_body">Une partie du stockage n\'a pas pu être lue. Réessayez ou vérifiez la carte.</string>
+    <string name="top_empty_failed_action">Réessayer</string>
+    <string name="top_notice_full">Stockage plein</string>
+    <string name="top_notice_full_body">Les temps de jeu et les favoris ne sont pas enregistrés tant qu\'il n\'y a pas de place</string>
 </resources>

@@ -162,4 +162,21 @@
     <string name="top_option_hub">%1$s settings</string>
     <!-- Opens the system's Settings app. -->
     <string name="top_option_android">Android settings</string>
+
+    <!-- The empty panel's heading when the launcher may not read the storage yet (all-files access not given): calm, not an error. ~32 characters. -->
+    <string name="top_empty_access_title">No access to the games</string>
+    <!-- Under it: what to do. Wraps on up to 2 lines. "roms" is the folder's name: not translated. -->
+    <string name="top_empty_access_body">Allow access to all files so the launcher can read the roms folder.</string>
+    <!-- Its button: opens the system's page that gives the launcher all-files access. One word, ~12 characters. -->
+    <string name="top_empty_access_action">Allow</string>
+    <!-- The empty panel's heading when reading the games failed (something on the card the launcher couldn't read). ~32 characters. -->
+    <string name="top_empty_failed_title">Couldn\'t read the games</string>
+    <!-- Under it: what to do. Wraps on up to 2 lines. -->
+    <string name="top_empty_failed_body">Something on the storage couldn\'t be read. Try again, or check the card.</string>
+    <!-- Its button: reads the games again. ~12 characters. -->
+    <string name="top_empty_failed_action">Try again</string>
+    <!-- A notice under the status while the storage is full (nothing more can be saved). ~20 characters. -->
+    <string name="top_notice_full">Storage full</string>
+    <!-- Under the notice: what that means. Up to 2 lines of ~45 characters. -->
+    <string name="top_notice_full_body">Play times and favourites can\'t be saved until there\'s room</string>
 </resources>
