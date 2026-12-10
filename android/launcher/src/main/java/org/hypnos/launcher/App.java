@@ -23,6 +23,7 @@ public class App extends Application {
         if (Safe.decide(dir, boot, SystemClock.elapsedRealtime()))
             Log.w(Safe.TAG, "safe mode: " + Safe.recent + " crashes within " + Safe.WINDOW_MS / 1000 + " s; the window gestures, Open at "
                     + "startup, the first run, the backdrops and the stick lights stay off (the last report: " + new File(dir, Safe.REPORT) + ")");
+        Prefs.log = (what, e) -> Log.w(Core.TAG, what, e);
         Core.start(this);
     }
 

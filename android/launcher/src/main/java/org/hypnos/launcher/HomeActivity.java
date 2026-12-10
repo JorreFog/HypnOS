@@ -153,7 +153,8 @@ public class HomeActivity extends Activity {
             };
             private void lights() {
                 Tile t = lights;
-                if (t == null || t.average == 0) return;
+                // (safe mode: no stick lights, hwd's requests are an extra)
+                if (t == null || t.average == 0 || Safe.on) return;
                 lastLeds = SystemClock.uptimeMillis();
                 Hwd.latest("LEDS SCREEN " + String.format(java.util.Locale.ROOT, "%06x", t.average & 0xffffff));	// (a command: never the locale's digits)
             }
@@ -221,7 +222,11 @@ public class HomeActivity extends Activity {
                 // (the tabs made again: the game is in Favourites or out of it, and its star is on each of its tiles)
                 fill(a, v);
             }
-            @Override public void rescan() { Core.reload(); }
+            @Override public void rescan() {
+                // (the empty panel's pill: "Allow" with no access to the storage yet, else read the games again)
+                if (Core.emptyWhy() == TopView.EMPTY_NO_ACCESS) allFilesPage(a);
+                else Core.reload();
+            }
             @Override public void setup() {
                 Intent i = setupWay;
                 setupWay = null;
@@ -249,6 +254,7 @@ public class HomeActivity extends Activity {
                 // (by what the row is, not its place: a row added to the sheet moves no other row's meaning)
                 int[] ids = optionIds(a);
                 int row = index >= 0 && index < ids.length ? ids[index] : OPTION_ANDROID;
+                if (row == OPTION_SAFE) { restartNormally(a); return false; }
                 if (row == OPTION_RESCAN) { Core.reload(); return false; }
                 if (row == OPTION_SHOW_HIDDEN) {
                     GamePage.unhideAll(a);
@@ -259,7 +265,7 @@ public class HomeActivity extends Activity {
                 }
                 if (row == OPTION_BACKDROPS) {
                     SharedPreferences p = a.getSharedPreferences("hypnos", MODE_PRIVATE);
-                    p.edit().putBoolean("backdrop", !p.getBoolean("backdrop", true)).apply();
+                    p.edit().putBoolean("backdrop", !Prefs.bool(p, "backdrop", true)).apply();
                     fill(a, v);
                     setOptions(a, v);
                     focused(v.focusedTile());
@@ -298,13 +304,20 @@ public class HomeActivity extends Activity {
     static Intent setupWay;
 
     /** the options sheet's rows, by what they are (optionIds) */
-    static final int OPTION_RESCAN = 0, OPTION_BACKDROPS = 1, OPTION_SHOW_HIDDEN = 2, OPTION_HUB = 3, OPTION_ANDROID = 4, OPTION_CARE = 5;
+    static final int OPTION_RESCAN = 0, OPTION_BACKDROPS = 1, OPTION_SHOW_HIDDEN = 2, OPTION_HUB = 3, OPTION_ANDROID = 4, OPTION_CARE = 5,
+            OPTION_SAFE = 6;
 
     /** the options sheet's rows (Start on the top screen), what each is: Listener.option reads a row by it */
     static int[] optionIds(Context c) {
         boolean hidden = !GamePage.hidden(c).isEmpty();
-        return hidden ? new int[] { OPTION_RESCAN, OPTION_BACKDROPS, OPTION_CARE, OPTION_SHOW_HIDDEN, OPTION_HUB, OPTION_ANDROID }
+        int[] ids = hidden ? new int[] { OPTION_RESCAN, OPTION_BACKDROPS, OPTION_CARE, OPTION_SHOW_HIDDEN, OPTION_HUB, OPTION_ANDROID }
                 : new int[] { OPTION_RESCAN, OPTION_BACKDROPS, OPTION_CARE, OPTION_HUB, OPTION_ANDROID };
+        // (safe mode (Safe): "Restart normally" first, the way out the notice names)
+        if (!Safe.on) return ids;
+        int[] safe = new int[ids.length + 1];
+        safe[0] = OPTION_SAFE;
+        System.arraycopy(ids, 0, safe, 1, ids.length);
+        return safe;
     }
 
     /**
@@ -318,7 +331,7 @@ public class HomeActivity extends Activity {
         return l;
     }
 
-    private static boolean backdropsOn(Context c) { return c.getSharedPreferences("hypnos", MODE_PRIVATE).getBoolean("backdrop", true); }
+    private static boolean backdropsOn(Context c) { return Prefs.bool(c.getSharedPreferences("hypnos", MODE_PRIVATE), "backdrop", true); }
 
     private static String option(Context c, int id) {
         switch (id) {
@@ -332,6 +345,7 @@ public class HomeActivity extends Activity {
                 return c.getResources().getQuantityString(R.plurals.top_option_show_hidden, n, Lang.number(c, n));
             }
             case OPTION_HUB: return c.getString(R.string.top_option_hub, c.getString(R.string.product_name));
+            case OPTION_SAFE: return c.getString(R.string.safe_mode_restart);
             default: return c.getString(R.string.top_option_android);
         }
     }
@@ -350,7 +364,7 @@ public class HomeActivity extends Activity {
 
     /** the favourite games (Y on a game), as "<system>/<file under its folder>": a copy, to change and store */
     static Set<String> favourites(Context c) {
-        return new HashSet<>(c.getSharedPreferences("hypnos", MODE_PRIVATE).getStringSet("favourites", new HashSet<>()));
+        return Prefs.set(c.getSharedPreferences("hypnos", MODE_PRIVATE), "favourites");
     }
 
     // (static: the process-wide listener must not keep this activity once a new one replaced it)
@@ -373,7 +387,8 @@ public class HomeActivity extends Activity {
     static boolean backdrops = true;
 
     static void fill(Activity a, TopView v) {
-        backdrops = a.getSharedPreferences("hypnos", MODE_PRIVATE).getBoolean("backdrop", true) && !"off".equals(Core.setting("backdrop"));
+        // (safe mode: no backdrops, a decode of a picture from the card is one of the things that may have crashed)
+        backdrops = backdropsOn(a) && !"off".equals(Core.setting("backdrop")) && !Safe.on;
         float dp = a.getResources().getDisplayMetrics().density;
         Library lib = Core.library;
         List<TopView.Row> rows = new ArrayList<>();
@@ -417,8 +432,43 @@ public class HomeActivity extends Activity {
         }
         if (anyHidden) recent.removeIf(t -> hidden.contains(key(t)));
         v.setFolder(Core.romsLabel(a));
+        // (no games: why, in calm words: none found, no access to the storage yet, or their read failed)
+        v.setEmpty(Core.emptyWhy());
         v.setData(rows, dock(a, (int) (TopView.DOCK_ICON * dp), v));
+        notices(a, v);
         player(a, v);
+    }
+
+    /**
+     * the notice that stays on the top screen (TopView.setNotice): safe mode after two crashes within a minute (Safe),
+     * else the storage full (nothing more can be saved), else none
+     */
+    static void notices(Context c, TopView v) {
+        if (Safe.on) v.setNotice(c.getString(R.string.safe_mode), c.getString(R.string.safe_mode_body));
+        else if (Core.storageFull) v.setNotice(c.getString(R.string.top_notice_full), c.getString(R.string.top_notice_full_body));
+        else v.setNotice(null, null);
+    }
+
+    /** the system's page that gives the launcher all-files access (the empty panel's "Allow") */
+    static void allFilesPage(Activity a) {
+        try {
+            a.startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + a.getPackageName())));
+        } catch (RuntimeException e) {
+            // (no such page in this build: the list of all apps' access, else the app's own page)
+            try { a.startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); }
+            catch (RuntimeException x) { Log.w(Core.TAG, "no all-files access page", x); }
+        }
+    }
+
+    /**
+     * "Restart normally" (safe mode's options row): the crashes forgotten and the process ended; Android starts the
+     * persistent HOME app again at once, as usual. The bottom screen's options call it too (one way out, both screens;
+     * its row's words: R.string.safe_mode_restart, shown only while Safe.on)
+     */
+    static void restartNormally(Context c) {
+        Safe.leave(App.crashDir(c));
+        Log.w(Safe.TAG, "safe mode left from the options: the launcher starts again");
+        android.os.Process.killProcess(android.os.Process.myPid());
     }
 
     // ---- the player in the bar's avatar --------------------------------------------------------------------------
@@ -521,7 +571,7 @@ public class HomeActivity extends Activity {
 
     static List<String> pins(Context c) {
         SharedPreferences p = c.getSharedPreferences("hypnos", MODE_PRIVATE);
-        String s = p.getString("dock", null);
+        String s = Prefs.string(p, "dock", null);
         if (s == null) return new ArrayList<>(Arrays.asList(DEFAULT_DOCK));
         List<String> l = new ArrayList<>();
         for (String x : s.split("\n")) if (!x.isEmpty()) l.add(x);
@@ -641,7 +691,7 @@ public class HomeActivity extends Activity {
     static Bundle kept(Context c) {
         SharedPreferences p = c.getSharedPreferences("hypnos", MODE_PRIVATE);
         long boot = bootAt(c);
-        if (boot < 0 || p.getLong(KEPT_BOOT, -1) != boot) return null;
+        if (boot < 0 || Prefs.number(p, KEPT_BOOT, -1) != boot) return null;
         Bundle b = new Bundle();
         for (java.util.Map.Entry<String, ?> en : p.getAll().entrySet()) {
             if (!en.getKey().startsWith(KEPT) || !(en.getValue() instanceof String) || ((String) en.getValue()).isEmpty()) continue;
@@ -698,11 +748,9 @@ public class HomeActivity extends Activity {
     private void askFilesAccess() {
         if (Environment.isExternalStorageManager()) return;
         SharedPreferences p = getSharedPreferences("hypnos", MODE_PRIVATE);
-        if (p.getBoolean("askedFiles", false)) return;
+        if (Prefs.bool(p, "askedFiles", false)) return;
         p.edit().putBoolean("askedFiles", true).apply();
-        try {
-            startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
-        } catch (Exception e) { Log.w(Core.TAG, "no all-files access page", e); }
+        allFilesPage(this);
     }
 
     @Override
@@ -740,8 +788,11 @@ public class HomeActivity extends Activity {
         Core.rescan();
         emptyCheck();
         if (BottomActivity.current != null) BottomActivity.current.tasksChanged();
-        FirstRunActivity.offer(this); // (the first run, once Home is up: docs/gaming-lineage/firstrun.md)
-        AutoLaunch.offer(this); // (the app or game chosen to open at startup, once per boot: AutoLaunch)
+        // (neither in safe mode: Home alone, with its games, until it restarts normally)
+        if (!Safe.on) {
+            FirstRunActivity.offer(this); // (the first run, once Home is up: docs/gaming-lineage/firstrun.md)
+            AutoLaunch.offer(this); // (the app or game chosen to open at startup, once per boot: AutoLaunch)
+        }
     }
 
     @Override
@@ -812,7 +863,7 @@ public class HomeActivity extends Activity {
     private void careInput() { lastInput = SystemClock.uptimeMillis(); }
 
     /** screen care is on (the options sheet's switch; the preference kept across reboots) */
-    static boolean careOn(Context c) { return c.getSharedPreferences("hypnos", MODE_PRIVATE).getBoolean(Care.PREF, Care.DEFAULT_ON); }
+    static boolean careOn(Context c) { return Prefs.bool(c.getSharedPreferences("hypnos", MODE_PRIVATE), Care.PREF, Care.DEFAULT_ON); }
 
     /** every idle minute: the chrome a step on; after Care.DIM_MS idle, dimmed; then again at the next minute */
     private void careTick() {

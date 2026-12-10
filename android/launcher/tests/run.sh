@@ -11,6 +11,11 @@ trap 'rm -rf "$out"' EXIT
 trap 'exit 130' INT TERM
 javac --release 17 -Xlint:all -Werror -d "$out" "$src/LaunchTable.java" "$src/Library.java" "$here/java/ModelTest.java"
 java -cp "$out" org.hypnos.launcher.ModelTest "$here" "$here/../../.."
+# the start failing soft (FailSoftTest: preferences of the wrong type, no storage, a damaged card, a full disk, and the
+# safe-mode gates in the source; docs/gaming-lineage/launcher.md, Fail soft). SharedPreferences: java/stub's part of it
+javac --release 17 -Xlint:all -Werror -d "$out/failsoft" "$here/java/stub/android/content/SharedPreferences.java" "$src/Prefs.java" \
+	"$src/LaunchTable.java" "$src/Library.java" "$here/java/FailSoftTest.java"
+java -cp "$out/failsoft" org.hypnos.launcher.FailSoftTest "$src" "$here/../../../buildroot/board/thor/systems.conf"
 sh "$here/java/run.sh"
 # the words (docs/gaming-lineage/launcher.md, Languages): R.java made from src/main/res as aapt2 would (HostXml: a
 # string or plural it can't read, or an apostrophe aapt2 refuses, fails here), and no word a person sees or hears

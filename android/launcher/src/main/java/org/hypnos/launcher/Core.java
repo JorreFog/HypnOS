@@ -58,6 +58,28 @@ public final class Core {
     private static boolean started;
     /** the last read of the games threw (main thread): the top screen's empty panel says it couldn't read them */
     static volatile boolean readFailed;
+    /** the storage was picked once (the loader): before it, an empty library is only the start, not no access */
+    static volatile boolean picked;
+    /**
+     * the data folder or the app's own is nearly full (each read): play times and favourites can't be written, the top
+     * screen says so in a notice instead of failing quietly
+     */
+    static volatile boolean storageFull;
+    /** below this, a folder counts as full: a play's line, a settings file and the prefs' copy need a few kB */
+    static final long FULL_BYTES = 2L << 20;
+
+    /** why the library is empty, for the top screen's panel (TopView.EMPTY_*) */
+    static int emptyWhy() {
+        if (readFailed) return TopView.EMPTY_UNREAD;
+        if (picked && !granted) return TopView.EMPTY_NO_ACCESS;
+        return TopView.EMPTY_GAMES;
+    }
+
+    /** a folder is nearly full: never throws (a folder that isn't there, or refused, isn't full) */
+    static boolean full(File dir) {
+        try { return dir != null && dir.isDirectory() && dir.getUsableSpace() < FULL_BYTES; }
+        catch (SecurityException e) { return false; }
+    }
 
     static synchronized void start(Context ctx) {
         if (started) return;
@@ -132,12 +154,15 @@ public final class Core {
             catch (IOException | IllegalArgumentException e) { set.clear(); }
             int games = 0;
             for (Library.Sys s : lib.systems) games += s.games.size();
+            final boolean full = full(data) || full(app.getFilesDir());
+            if (full) Log.w(TAG, "storage nearly full: " + data + " or the app's folder");	// (not shown: a log's words)
             Log.i(TAG, "library: " + lib.systems.size() + " systems, " + games + " games in " + (System.currentTimeMillis() - t0) + " ms");
             ui.post(() -> {
                 table = t;
                 library = lib;
                 settings = set;
                 readFailed = false;
+                storageFull = full;
                 for (Runnable r : new ArrayList<>(listeners)) r.run();
             });
         });
@@ -269,11 +294,15 @@ public final class Core {
     private static void pickStorage() {
         granted = Environment.isExternalStorageManager();
         File base = null;
-        StorageManager sm = app.getSystemService(StorageManager.class);
-        for (StorageVolume v : sm.getStorageVolumes()) {
-            File dir = v.getDirectory();
-            if (dir != null && v.isRemovable() && Environment.MEDIA_MOUNTED.equals(v.getState()) && new File(dir, "roms").isDirectory()) { base = dir; break; }
-        }
+        // (the volumes are a binder call: a storage service not up yet, or refusing, leaves the shared storage; the
+        // card is picked again at its next change)
+        try {
+            StorageManager sm = app.getSystemService(StorageManager.class);
+            if (sm != null) for (StorageVolume v : sm.getStorageVolumes()) {
+                File dir = v.getDirectory();
+                if (dir != null && v.isRemovable() && Environment.MEDIA_MOUNTED.equals(v.getState()) && new File(dir, "roms").isDirectory()) { base = dir; break; }
+            }
+        } catch (RuntimeException e) { Log.w(TAG, "the storage volumes couldn't be listed: the shared storage", e); }	// (not shown: a log's words)
         if (base == null) base = Environment.getExternalStorageDirectory();
         roms = new File(base, "roms");
         data = new File(base, "banana");
@@ -282,6 +311,7 @@ public final class Core {
             data = new File(app.getFilesDir(), "banana");
             data.mkdirs();
         }
+        picked = true;
         Log.i(TAG, "games in " + roms + ", data in " + data);
     }
 

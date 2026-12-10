@@ -117,7 +117,7 @@ final class GamePage {
 
     /** the game's own choice ("" its system's entry, else a variant), or null: none (the card's settings.conf decides) */
     static String emulatorOf(Context c, Library.Game g) {
-        return prefs(c).getString("emu." + key(g), null);
+        return Prefs.string(prefs(c), "emu." + key(g), null);
     }
 
     private static String chosen(Context c, Library.Game g) {
@@ -168,7 +168,7 @@ final class GamePage {
 
     /** the hidden games ("<system>/<file>"): a copy */
     static Set<String> hidden(Context c) {
-        return new HashSet<>(prefs(c).getStringSet("hidden", new HashSet<>()));
+        return Prefs.set(prefs(c), "hidden");
     }
 
     static void hide(Context c, Library.Game g, boolean hide) {
@@ -192,7 +192,7 @@ final class GamePage {
         long[] now = lib.arrivals();
         if (now[0] == 0) return false;
         SharedPreferences p = prefs(c);
-        long count = p.getLong("addedCount", -1), top = p.getLong("addedTop", 0), at = p.getLong("addedAt", 0);
+        long count = Prefs.number(p, "addedCount", -1), top = Prefs.number(p, "addedTop", 0), at = Prefs.number(p, "addedAt", 0);
         long wall = System.currentTimeMillis();
         if (now[0] > count || now[1] > top) {
             at = wall;
