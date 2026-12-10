@@ -23,7 +23,15 @@ import java.util.function.Consumer;
  * swipes, the ring hidden and back), the loading indicator and its end, the empty library and its Rescan, the
  * blue palette with the player's avatar and status changes.
  *
- *   TopFilm <dir> <media or ""> <script> [time|logic]     scripts: nav, letters, page, misc, empty, blue, strip
+ *   TopFilm <dir> <media or ""> <script> [time|logic]     scripts: nav, letters, page, misc, empty, blue, strip,
+ *                                                          care, input, tour
+ *
+ * care: screen care as Home runs it (Care): a minute idle, the bar and the foot a step along their orbit (the clock
+ * going on a minute with it), two minutes, the dim, a third step under it, then a key that only wakes and one that
+ * moves; the idle minutes are cut (nothing on the screen changes in them). input: the same moves by the pad, then a
+ * USB keyboard, then a mouse (its pointer drawn over the frames, as the system would), then the pad again, the foot's
+ * hints crossfading between them. tour: a short round of everything (moves, tabs, the page, the options), for
+ * -Dfilm.lang=ar -Dfilm.scale=1.3 (right to left, larger text) and -Dfilm.hc=1 (high contrast text).
  *
  * With "time" no PNG is written: each frame the view draws is timed (onDraw into Java2D, as the PNGs are made) and
  * timing.txt gets the frames drawn, the frames skipped (nothing asked for one) and onDraw's median, p90, p99 and
@@ -70,6 +78,58 @@ public final class TopFilm {
     static boolean entrance = true;
     static int endMs;
 
+    // ---- the input film: each kind of input as Home hands it to the view (HomeActivity.dispatchKeyEvent) ----
+    static final int KEYBOARD = 0x101, GAMEPAD = 0x401, MOUSE = 0x2002;
+    /** the mouse pointer drawn over the frames (null: none shown) */
+    static float[] pointer;
+
+    static void typed(TopView v, int code, int meta, int ch, int source, boolean alphabetic) {
+        KeyEvent down = v.keyboard(new KeyEvent(KeyEvent.ACTION_DOWN, code, 0, meta, source == KEYBOARD ? 3 : 1, source, ch), alphabetic);
+        if (!v.wakeBy(down)) v.onKeyDown(down.getKeyCode(), down);
+        KeyEvent up = v.keyboard(new KeyEvent(KeyEvent.ACTION_UP, code, 0, meta, source == KEYBOARD ? 3 : 1, source, ch), alphabetic);
+        if (!v.wakeBy(up)) v.onKeyUp(up.getKeyCode(), up);
+    }
+    static void pad(int ms, int code, String name) { at(ms, "pad " + name, v -> { pointer = null; typed(v, code, 0, 0, GAMEPAD, false); }); }
+    static void kb(int ms, int code, int meta, int ch, String name) { at(ms, "keyboard " + name, v -> typed(v, code, meta, ch, KEYBOARD, true)); }
+    static void hover(TopView v, float x, float y) {
+        pointer = new float[] { x, y };
+        v.dispatchHoverEvent(new MotionEvent(MotionEvent.ACTION_HOVER_MOVE, x, y, MOUSE, MotionEvent.TOOL_TYPE_MOUSE, 0, 2));
+    }
+    /** the pointer moved from (x0, y0) to (x1, y1) between ms0 and ms1, eased, a hover event each frame */
+    static void glide(int ms0, int ms1, float x0, float y0, float x1, float y1) {
+        for (int ms = ms0; ms <= ms1; ms += 1000 / FPS) {
+            float t = (ms - ms0) / (float) (ms1 - ms0), e = t * t * (3 - 2 * t);
+            final float x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e;
+            at(ms, ms == ms0 ? "mouse glide" : "", v -> hover(v, x, y));
+        }
+    }
+    static void click(int ms, float x, float y, int buttons, String name) {
+        at(ms, "mouse " + name, v -> {
+            hover(v, x, y);
+            v.onTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN, x, y, MOUSE, MotionEvent.TOOL_TYPE_MOUSE, buttons, 2));
+            v.onTouchEvent(new MotionEvent(MotionEvent.ACTION_UP, x, y, MOUSE, MotionEvent.TOOL_TYPE_MOUSE, 0, 2));
+        });
+    }
+    static void wheel(int ms, float notches) {
+        at(ms, "mouse wheel " + notches, v -> v.onGenericMotionEvent(new MotionEvent(MotionEvent.ACTION_SCROLL, pointer == null ? W / 2f : pointer[0],
+                pointer == null ? H / 2f : pointer[1], MOUSE, MotionEvent.TOOL_TYPE_MOUSE, 0, 2).axis(MotionEvent.AXIS_VSCROLL, notches)));
+    }
+
+    /** the system's arrow pointer, drawn where the mouse is (the view itself never draws it) */
+    static void drawPointer(Graphics2D g, float x, float y) {
+        float s = Preview.DENSITY * 1.1f;
+        float[][] p = { { 0, 0 }, { 0, 17 }, { 4.2f, 13.2f }, { 7, 19.5f }, { 9.8f, 18.3f }, { 7.1f, 12.2f }, { 12.5f, 12.2f } };
+        java.awt.geom.Path2D.Float path = new java.awt.geom.Path2D.Float();
+        for (int i = 0; i < p.length; i++) { float px = x + p[i][0] * s, py = y + p[i][1] * s; if (i == 0) path.moveTo(px, py); else path.lineTo(px, py); }
+        path.closePath();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(java.awt.Color.WHITE);
+        g.fill(path);
+        g.setColor(java.awt.Color.BLACK);
+        g.setStroke(new java.awt.BasicStroke(1.2f * s / 1.1f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+        g.draw(path);
+    }
+
     /** a made-up library of many systems (the strip of tabs longer than its room), generated art */
     static List<TopView.Row> manyRows() {
         String[] names = { "Pocket Dual", "Super 16", "Disc Station", "Arcade Board", "Handheld Color", "Cartridge 64",
@@ -115,6 +175,7 @@ public final class TopFilm {
         TopView v = Preview.top(tk, true, !script.equals("empty"));
         Preview.added = false;
         if (script.equals("blue")) v.setPlayer("Sam");
+        if (script.equals("input")) Input.kind = Input.PAD;
         return v;
     }
 
@@ -198,6 +259,49 @@ public final class TopFilm {
                 for (int i = 0; i < 15; i++) key(1300 + 450 * i, R1, "R1 " + (i + 1));
                 key(8200, L1, "L1"); key(8700, L1, "L1");
                 break;
+            case "care":
+                // (as HomeActivity's careTick: a step each idle minute at the clock's tick, the dim at two; the idle
+                // minutes cut, the clock on a minute at each)
+                entrance = false;
+                endMs = 17000;
+                key(1000, R, "R (the last input)");
+                at(3500, "a minute idle: 9:42, a step", v -> { v.setStatus("9:42", "Sun, Dec 6", "Sunday, December 6", 82, false, 3); v.careStep(); });
+                at(6500, "two minutes idle: 9:43, a step, the dim", v -> { v.setStatus("9:43", "Sun, Dec 6", "Sunday, December 6", 82, false, 3); v.careStep(); v.dim(); });
+                at(10000, "three minutes: 9:44, a step under the dim", v -> { v.setStatus("9:44", "Sun, Dec 6", "Sunday, December 6", 81, false, 3); v.careStep(); });
+                at(12500, "R: only wakes", v -> typed(v, R, 0, 0, GAMEPAD, false));
+                at(14000, "R: moves", v -> typed(v, R, 0, 0, GAMEPAD, false));
+                break;
+            case "input": {
+                entrance = false;
+                endMs = 28000;
+                // the pad
+                pad(1000, R, "R"); pad(1600, R, "R"); pad(2300, R1, "R1"); pad(3000, X, "X page"); pad(4300, B, "B"); pad(5000, L1, "L1");
+                // a USB keyboard: the foot names its keys
+                kb(6500, Input.KEYCODE_TAB, 0, 0, "Tab"); kb(7100, Input.KEYCODE_TAB, 0, 0, "Tab");
+                kb(7700, Input.KEYCODE_TAB, Input.META_SHIFT_ON, 0, "Shift+Tab"); kb(8400, Input.KEYCODE_TAB, Input.META_CTRL_ON, 0, "Ctrl+Tab");
+                kb(9200, Input.KEYCODE_F10, Input.META_SHIFT_ON, 0, "Shift+F10 page"); kb(10400, Input.KEYCODE_ESCAPE, 0, 0, "Esc");
+                kb(11200, Input.KEYCODE_PAGE_DOWN, 0, 0, "Page Down"); kb(12000, Input.KEYCODE_PAGE_UP, 0, 0, "Page Up");
+                // a mouse: its hover, wheel, a click on a tab, a right click for a game's page (the foot without hints)
+                glide(13500, 14400, 1500, 520, 700, rowY);
+                glide(14800, 15600, 700, rowY, 1000, rowY);
+                wheel(16100, 1); wheel(16700, 1); wheel(17300, -1);
+                glide(17800, 18700, 1000, rowY, 350, 72);
+                click(19100, 350, 72, 1, "click a tab");
+                glide(20000, 20800, 350, 72, 640, rowY);
+                click(21300, 640, rowY, 2, "right click: the game's page");
+                glide(22300, 22900, 640, rowY, 960, 200);
+                click(23300, 960, 200, 1, "click above the page: closed");
+                // the pad again: the pointer goes, the pad's hints come back
+                pad(24800, R, "R"); pad(25600, R, "R"); pad(26300, L, "L");
+                break;
+            }
+            case "tour":
+                endMs = 15500;
+                key(1500, R, "R"); key(2000, R, "R"); key(2600, L, "L"); key(3300, R1, "R1"); key(3900, R1, "R1"); key(4500, R, "R");
+                key(5200, X, "X page"); key(6300, R, "R pill"); key(6800, R, "R pill"); key(7500, B, "B");
+                key(8300, START, "Start options"); key(8900, D, "D"); key(9400, D, "D"); key(10100, B, "B");
+                key(10900, L1, "L1"); key(11500, L1, "L1"); key(12100, L1, "L1 dock"); key(12800, R, "R dock"); key(13500, R1, "R1");
+                break;
             default: throw new IllegalArgumentException(s);
         }
     }
@@ -213,6 +317,9 @@ public final class TopFilm {
         String lang = System.getProperty("film.lang", "");
         if (!lang.isEmpty()) android.content.res.Resources.hostLocale(lang);
         android.view.accessibility.AccessibilityManager.highTextContrast = "1".equals(System.getProperty("film.hc", ""));
+        // (-Dfilm.scale=1.3: the person's font scale)
+        Preview.fontScale = Float.parseFloat(System.getProperty("film.scale", "1"));
+        android.content.res.Resources.hostFontScale(Preview.fontScale);
         TopView v = build(script);
         script(script);
         if (script.equals("empty")) {
@@ -243,7 +350,7 @@ public final class TopFilm {
                 while (next < cues.size() && f >= lead && cues.get(next).ms <= ms) {
                     Cue q = cues.get(next++);
                     q.act.accept(v);
-                    cw.println(f + "," + ms + ",\"" + q.what + "\"");
+                    if (!q.what.isEmpty()) cw.println(f + "," + ms + ",\"" + q.what + "\"");
                     backdropAt = ms + Tokens.BACKDROP_DELAY_MS;
                 }
                 if (f >= lead && backdropAt >= 0 && ms >= backdropAt) { Preview.backdrop(v); backdropAt = -1; cw.println(f + "," + ms + ",\"backdrop (screenshot given)\""); }
@@ -275,6 +382,7 @@ public final class TopFilm {
                 BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
                 Graphics2D g = img.createGraphics();
                 g.drawImage(top.img, 0, 0, null);
+                if (pointer != null) drawPointer(g, pointer[0], pointer[1]);
                 g.dispose();
                 final File file = new File(out, String.format(java.util.Locale.ROOT, "frame-%04d.png", f));
                 queued.acquire();

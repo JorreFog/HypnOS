@@ -352,8 +352,11 @@ public final class Preview {
     /** the Recently added tab (HomeActivity: the 10 newest files, for a week after something new came) */
     static boolean added;
 
+    /** the font scale Preview.top's views are made for (TopFilm's -Dfilm.scale) */
+    static float fontScale = 1f;
+
     static TopView top(Tokens tk, boolean pictures, boolean games) {
-        TopView v = new TopView(new Context(), tk, DENSITY);
+        TopView v = new TopView(new Context(), tk, DENSITY, fontScale);
         v.setOther(true);	// (as on the Thor: the bottom screen is there, Select goes to it)
         List<Tile> dock = new ArrayList<>();
         for (String a : DOCK) dock.add(app(a, 224, pictures));
