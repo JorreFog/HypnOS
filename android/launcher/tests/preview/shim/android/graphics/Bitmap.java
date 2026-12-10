@@ -3,7 +3,7 @@
 package android.graphics;
 import java.awt.image.BufferedImage;
 public class Bitmap {
-    public enum Config { ARGB_8888, HARDWARE }
+    public enum Config { ARGB_8888, RGB_565, HARDWARE }
     public final BufferedImage img;
     public Bitmap(BufferedImage img) { this.img = img; }
     public int getWidth() { return img.getWidth(); }

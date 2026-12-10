@@ -55,6 +55,31 @@ final class Decode {
     }
 
     /**
+     * A game's screenshot (media/snap, media/title) for the hero's backdrop: sampled by a power of two until it is at
+     * most maxW x maxH, in RGB_565 (2 bytes a pixel: a backdrop is never more than maxW * maxH * 2 bytes), or null. The
+     * same header checks as a cover's (not a picture, a bomb, a strip: nothing read); before, Art decoded a
+     * screenshot's whole file whatever its header claimed.
+     */
+    static Bitmap backdrop(String path, int maxW, int maxH) {
+        if (path == null || maxW <= 0 || maxH <= 0) return null;
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(path, o);
+            if (!decodable(o.outWidth, o.outHeight)) return null;
+            int s = 1;
+            while (o.outWidth / s > maxW || o.outHeight / s > maxH) s *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = s;
+            o.inPreferredConfig = Bitmap.Config.RGB_565;
+            Bitmap b = BitmapFactory.decodeFile(path, o);
+            return b == null || b.getWidth() <= 0 || b.getHeight() <= 0 ? null : b;
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    /**
      * b scaled down to the least that still fills w x h (its shape kept), when the power-of-two sampling left it over
      * half as large again (up to 4x the bytes a cover needs); else b itself
      */

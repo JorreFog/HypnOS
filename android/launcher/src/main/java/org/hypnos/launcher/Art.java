@@ -1,7 +1,6 @@
 package org.hypnos.launcher;
 
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.util.LruCache;
 
 import java.io.File;
@@ -107,15 +106,6 @@ final class Art {
     }
 
     /**
-     * box art decoded to the size it is drawn at (on the worker): sampled by a power of two, then scaled while decoding
-     * (Covers.decoded); null when it doesn't decode
-     */
-    /** f at its drawn size, safely (Decode.cover: headers checked, bombs refused, scaled while decoding) */
-    private static Bitmap decode(File f, int w, int h) {
-        return Decode.cover(f.getPath(), w, h);
-    }
-
-    /**
      * The game page's cover, decoded for the page's size (w x h, larger than a card's: a card's picture would be drawn
      * scaled up) when the page opens; got() on the main thread, null when it doesn't decode. In the same cache as the
      * cards' (by size), so X again on the same game finds it.
@@ -126,7 +116,7 @@ final class Art {
         Bitmap hit = covers.get(key);
         if (hit != null) { got.got(hit); return; }
         worker.execute(() -> {
-            Bitmap b = decode(f, w, h);
+            Bitmap b = Decode.cover(f.getPath(), w, h);	// (safely, at its drawn size: Decode)
             if (b != null) covers.put(key, b);
             Core.ui.post(() -> got.got(b));
         });
@@ -139,7 +129,7 @@ final class Art {
 
     /**
      * The game's screenshot for the hero's backdrop, on the worker: found (Library.snap), then decoded in RGB_565 and
-     * sampled down until it is at most maxW x maxH, so one is never more than maxW * maxH * 2 bytes. got() on the
+     * sampled down until it is at most maxW x maxH (Decode.backdrop), so one is never more than maxW * maxH * 2 bytes. got() on the
      * main thread with it, or with null when the game has none. Not cached: the view keeps the one it shows.
      */
     static void backdrop(Library.Game g, int maxW, int maxH, Got got) {
@@ -147,18 +137,8 @@ final class Art {
             Bitmap b = null;
             try {
                 File f = Library.snap(g);
-                if (f != null && maxW > 0 && maxH > 0) {
-                    BitmapFactory.Options o = new BitmapFactory.Options();
-                    o.inJustDecodeBounds = true;
-                    BitmapFactory.decodeFile(f.getPath(), o);
-                    int s = 1;
-                    while (o.outWidth / s > maxW || o.outHeight / s > maxH) s *= 2;
-                    o = new BitmapFactory.Options();
-                    o.inSampleSize = s;
-                    o.inPreferredConfig = Bitmap.Config.RGB_565;
-                    b = BitmapFactory.decodeFile(f.getPath(), o);
-                }
-            } catch (RuntimeException | OutOfMemoryError e) { b = null; }	// (the card going away: no backdrop)
+                if (f != null) b = Decode.backdrop(f.getPath(), maxW, maxH);	// (safely, as a cover: Decode)
+            } catch (RuntimeException e) { b = null; }	// (the card going away: no backdrop)
             final Bitmap fb = b;
             Core.ui.post(() -> got.got(fb));
         });

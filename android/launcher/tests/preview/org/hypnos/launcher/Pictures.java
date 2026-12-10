@@ -161,6 +161,16 @@ public final class Pictures {
                     n + ": decoded to " + (x == null ? "nothing" : x.getWidth() + " x " + x.getHeight() + ", " + x.getAllocationByteCount() / 1024 + " KB")
                             + " for a " + w + " x " + h + " box (" + ms + " ms)");
         }
+        // the hero's backdrop (a game's screenshot): the same files through Decode.backdrop, at most its box, 2 bytes a pixel
+        int bw = 1920, bh = 540;
+        before = BitmapFactory.decoded;
+        check(Decode.backdrop(new File(dir, "bomb.png").getPath(), bw, bh) == null && BitmapFactory.decoded == before,
+                "a backdrop: bomb.png refused from its header, never read (" + (BitmapFactory.decoded - before) + " decodes)");
+        for (String[] b : broken) check(Decode.backdrop(new File(dir, b[0]).getPath(), bw, bh) == null, "a backdrop: " + b[0] + ", none (no exception)");
+        Bitmap snap = Decode.backdrop(new File(dir, "huge.png").getPath(), bw, bh);
+        check(snap != null && snap.getWidth() <= bw && snap.getHeight() <= bh,
+                "a backdrop: huge.png sampled to " + (snap == null ? "nothing" : snap.getWidth() + " x " + snap.getHeight()) + ", within " + bw + " x " + bh);
+
         Bitmap oldHuge = old(new File(dir, "huge.png").getPath(), w, h);
         System.out.println("  (huge.png sampled alone, without the density scaling: " + (oldHuge == null ? "nothing" : oldHuge.getWidth() + " x " + oldHuge.getHeight() + ", "
                 + oldHuge.getAllocationByteCount() / 1024 + " KB") + "; the file itself 4000 x 4000, 62500 KB)");
