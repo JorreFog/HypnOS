@@ -75,10 +75,24 @@ public class TopView extends View {
          * size and gives it with setPageCover, or not (the card's picture is drawn instead, scaled up)
          */
         default void pageCover(Tile t, int w, int h) { }
+        /**
+         * The sheet is about to open (SHEET_OPTIONS: START or a long press; SHEET_SORT: L3 on a shelf of games;
+         * row: the tab it is for): the listener gives its rows with setSheet, or leaves what it gave last
+         */
+        default void sheetOpening(int which, Row row) { }
+        /** B in the sheet: true, the listener went up a level (gave the rows before with setSheet); false: it closes */
+        default boolean sheetBack() { return false; }
+        /** R3 (anywhere on Home): true, the listener took it (the game running brought back); false, the view starts the last one */
+        default boolean resumeRunning() { return false; }
     }
 
+    /** what the sheet opens for (Listener.sheetOpening) */
+    public static final int SHEET_OPTIONS = 0, SHEET_SORT = 1;
+    /** a sheet row's mark (setSheet's marks): none, a switch (its state in its words), a radio button, a check box */
+    public static final int MARK_NONE = -1, MARK_OFF = 0, MARK_ON = 1, RADIO_OFF = 2, RADIO_ON = 3, CHECK_OFF = 4, CHECK_ON = 5;
+
     /** the game page's pills, in their order; Play and Favourite are the view's own */
-    public static final int PILL_PLAY = 0, PILL_FAV = 1, PILL_PERF = 2, PILL_EMU = 3, PILL_HIDE = 4;
+    public static final int PILL_PLAY = 0, PILL_FAV = 1, PILL_PERF = 2, PILL_EMU = 3, PILL_HIDE = 4, PILL_COLL = 5;
 
     /**
      * What the game page shows besides the tile: when it was played last, the per-game performance profile's value
@@ -87,6 +101,8 @@ public class TopView extends View {
      */
     public static final class Page {
         public String last = "", perf, emulator;
+        /** the Collections pill (off in safe mode: the player's collections are an extra) */
+        public boolean collections = true;
     }
 
     /** a tab: its name and its tiles. big: a tab of games from several systems (each tile says which) */
@@ -99,6 +115,12 @@ public class TopView extends View {
         public final List<Tile> tiles;
         final int kind, accent;	// (its glyph and accent, from its id: Systems)
         boolean apps;	// (the dock's tab: round icons)
+        /** its games in A to Z order (a system's, unless the player sorted it otherwise): up and down jump a letter */
+        public boolean byName = true;
+        /** a shelf the player can sort and filter (L3): a tab of games */
+        public boolean sortable;
+        /** the tile R3 starts (Jump back in: the game played last, wherever the shelf's order puts it); -1: none here */
+        public int resume;
         float labelW = -1, aspect;
         String label;	// (the title cut to TAB_LABEL dp: a long system name never takes the whole strip)	// (the title's width, measured once; the covers' proportion, 0 until one has come)
         public Row(String id, String title, boolean big, List<Tile> tiles) {
@@ -216,9 +238,23 @@ public class TopView extends View {
     private int sheet = NONE, sheetShown = NONE, sheetSel, sheetCount;
     private final Spring sheetIn = new Spring(0, Tokens.EFFECTS_DEFAULT), sheetSlide = new Spring(0, Tokens.SPATIAL_DEFAULT).precision(0.0005f),
             sheetSelY = new Spring(0, Tokens.SPATIAL_FAST).precision(0.003f);
-    private final String[] sheetRows = new String[8];
+    private static final int SHEET_MAX = 16;
+    private final String[] sheetRows = new String[SHEET_MAX];
     private String[] options = new String[0], optionName = new String[0];
     private int[] optionSwitch = new int[0];
+    // what the sheet shows (setSheet): which menu of the listener's, its heading, the line under it (null: the date)
+    // and a note of a few lines under that (a result, a question). A change of menu while it shows crossfades its
+    // words (the old ones out first: sheetSwap, effects) and glides its height (sheetH, spatial)
+    private int sheetMenu, sheetOldMenu = -1;
+    private String sheetTitle, sheetSub, sheetNote;
+    private final String[] sheetNoteLines = new String[4], sheetOldNote = new String[4], sheetOldRows = new String[SHEET_MAX];
+    private int sheetNoteN, sheetOldNoteN, sheetOldCount;
+    private final int[] sheetMarks = new int[SHEET_MAX], sheetOldMarks = new int[SHEET_MAX];
+    private String sheetOldTitle, sheetOldSub;
+    private float sheetNoteFor = -1, sheetOldTop;
+    private final Spring sheetSwap = new Spring(1, Tokens.EFFECTS_DEFAULT), sheetH = new Spring(0, Tokens.SPATIAL_DEFAULT).precision(0.5f);
+    /** of sheetSwap, how far the old words have gone before the new ones come (as the hero's: never one over the other) */
+    static final float SHEET_OUT = 0.3f;
     // the game page (X on a game): the details sheet grown to the whole screen. Its cover flies from the tile to its
     // place and back on a spatial spring (pageIn, which may overshoot a little; it runs from 0 to PAGE_SPAN, so the
     // spring settles on the cover's pixels rather than snapping at a hundredth of the way), the panel fades in
@@ -229,9 +265,9 @@ public class TopView extends View {
     private Page pageFacts;
     private final Spring pageIn = new Spring(0, Tokens.SPATIAL_DEFAULT), pageFade = new Spring(0, Tokens.EFFECTS_DEFAULT),
             pageRise = new Spring(0, Tokens.STANDARD_DEFAULT).precision(0.002f), pillSel = new Spring(0, Tokens.SPATIAL_FAST).precision(0.003f);
-    private final int[] pills = new int[5];
-    private final String[] pillLabel = new String[5], pageName = new String[2];
-    private final float[] pillX = new float[5], pillW = new float[5];
+    private final int[] pills = new int[6];
+    private final String[] pillLabel = new String[6], pageName = new String[2];
+    private final float[] pillX = new float[6], pillW = new float[6];
     private int pillCount, pill;
     private float pillPad = 24;	// (dp each side of a pill's words: less when the pills need the room)
     private float pageNameSize;
@@ -263,7 +299,7 @@ public class TopView extends View {
     private final Spring noticeIn = new Spring(0, Tokens.EFFECTS_DEFAULT);
     private float rescanL, rescanT, rescanR, rescanB;	// (the empty panel's Rescan pill, for a tap)
     // the foot: what the buttons do here, as pairs of a button and a word (made when the focus moves)
-    private final String[] hintButton = new String[4], hintWord = new String[4];
+    private final String[] hintButton = new String[6], hintWord = new String[6];
     private int hintCount;
 
     // status, set by the activity (once a minute, and on battery or Wi-Fi changes)
@@ -278,9 +314,10 @@ public class TopView extends View {
      * button names are the hardware's (translatable="false").
      */
     static final class Words {
-        final String a, b, x, y, l1, r1, l2, r2, select_, start;
+        final String a, b, x, y, l1, r1, l2, r2, l3, r3, select_, start;
         // (the same, as a keyboard's keys: the foot shows these while a keyboard is in use, Input.keyFor)
-        final String ka, kb, kx, ky, kl1, kr1, kl2, kr2, kselect, kstart;
+        final String ka, kb, kx, ky, kl1, kr1, kl2, kr2, kl3, kr3, kselect, kstart;
+        final String sort, last, collections;
         final String play, resume, open, back, select, setUp, favourite, unfavourite, favState, details, detailsTitle, options,
                 system, letter, page, apps, rescan, pinned, badgeApp, tabs, performance, emulator, hide, emptyTitle, emptyBody,
                 emptySpoken, sep, updown, rowGames, rowDock, noWifi, charging;
@@ -291,6 +328,10 @@ public class TopView extends View {
             y = c.getString(R.string.button_y); l1 = c.getString(R.string.button_l1); r1 = c.getString(R.string.button_r1);
             l2 = c.getString(R.string.button_l2); r2 = c.getString(R.string.button_r2);
             select_ = c.getString(R.string.button_select); start = c.getString(R.string.button_start);
+            l3 = c.getString(R.string.button_l3); r3 = c.getString(R.string.button_r3);
+            kl3 = c.getString(R.string.key_ctrl_s); kr3 = c.getString(R.string.key_ctrl_r);
+            sort = c.getString(R.string.top_hint_sort); last = c.getString(R.string.top_hint_last);
+            collections = c.getString(R.string.top_collections);
             ka = c.getString(R.string.key_enter); kb = c.getString(R.string.key_esc); kx = c.getString(R.string.key_shift_f10);
             ky = c.getString(R.string.key_ctrl_d); kl1 = c.getString(R.string.key_ctrl_shift_tab); kr1 = c.getString(R.string.key_ctrl_tab);
             kl2 = c.getString(R.string.key_page_up); kr2 = c.getString(R.string.key_page_down);
@@ -356,6 +397,8 @@ public class TopView extends View {
         setFolder(folderRaw);
         emptyFor = -1;
         noticeFor = -1;
+        sheetNoteFor = -1;
+        sheetRows();
         pct = battery >= 0 ? Lang.percent(getContext(), battery) : "";
         actionNow = actionWas = null;
         for (Row r : rows) {
@@ -434,15 +477,58 @@ public class TopView extends View {
      * the rows of the options sheet; switches[i]: row i is a switch, 1 on, 0 off (-1 or none: a button), named
      * names[i] for TalkBack (its label says its state as well, "Game backdrops: On")
      */
-    public void setOptions(String[] labels, int[] switches, String[] names) {
-        optionSwitch = switches == null ? new int[0] : switches;
+    public void setOptions(String[] labels, int[] switches, String[] names) { setSheet(SHEET_OPTIONS, null, null, null, labels, switches, names); }
+
+    /**
+     * What the sheet shows: menu (the listener's number for it: Listener.option's index is a row of it), its heading
+     * (null: "Options"), the line under it (null: the date), a note of a few lines (null: none: a result, a question),
+     * its rows, each row's mark (MARK_*, RADIO_*, CHECK_*; null: buttons) and its name for TalkBack (null: its words).
+     * Given while the sheet shows another menu, the words crossfade and the panel's height glides to the new rows;
+     * the same menu again (a value changed), only the rows' words and marks change.
+     */
+    public void setSheet(int menu, String title, String sub, String note, String[] labels, int[] marks, String[] names) {
+        boolean swap = sheet != NONE && sheetIn.value > 0.01f && menu != sheetMenu;
+        if (swap) {
+            // (what is shown now, kept to fade out where it is)
+            sheetOldMenu = sheetMenu;
+            sheetOldTitle = sheetHeadShown();
+            sheetOldSub = sheetLineShown();
+            sheetOldHeadSize = sheetHeadSize;
+            sheetOldCount = sheetCount;
+            System.arraycopy(sheetRows, 0, sheetOldRows, 0, sheetCount);
+            System.arraycopy(sheetMarks, 0, sheetOldMarks, 0, sheetCount);
+            sheetOldNoteN = sheetNoteN;
+            System.arraycopy(sheetNoteLines, 0, sheetOldNote, 0, sheetNoteN);
+            sheetOldTop = sheetRowsTop();
+            sheetSwap.snap(0);
+            sheetSwap.to(1);
+        }
+        if (menu != sheetMenu) sheetSel = 0;
+        sheetMenu = menu;
+        sheetTitle = title;
+        sheetSub = sub;
+        sheetNote = note;
+        sheetNoteFor = -1;
+        optionSwitch = marks == null ? new int[0] : marks;
         optionName = names == null ? new String[0] : names;
         options = labels == null ? new String[0] : labels;
-        if (sheet == OPTIONS) sheetRows();
+        sheetRows();
+        if (swap) sheetSelY.snap(sheetSel);
+        sheetH.to(sheetHeight());
+        if (sheet == NONE || sheetIn.value <= 0.01f) sheetH.snap(sheetH.target);
         hints();
         a11y();
         invalidate();
     }
+
+    /** the sheet's heading and the line under it, as shown */
+    private String sheetHead() { return sheetTitle != null ? sheetTitle : w.options; }
+    private String sheetLine() { return sheetSub != null ? sheetSub : date; }
+    /** as drawn: a long heading in the title size, else cut to the panel (TalkBack reads it whole); the line cut too */
+    String sheetHeadShown() { return sheetHeadFit != null ? sheetHeadFit : sheetHead(); }
+    private String sheetLineShown() { return sheetLineFit != null ? sheetLineFit : sheetLine(); }
+    private String sheetHeadFit, sheetLineFit;
+    private float sheetHeadSize = Tokens.HEADLINE_SMALL, sheetOldHeadSize = Tokens.HEADLINE_SMALL;
 
     /**
      * The tabs: each row that has tiles, in order, then the dock's pinned apps as the last one. With no game at all
@@ -822,6 +908,7 @@ public class TopView extends View {
         pills[pillCount++] = PILL_FAV;
         if (p != null && p.perf != null) pills[pillCount++] = PILL_PERF;
         if (p != null && p.emulator != null) pills[pillCount++] = PILL_EMU;
+        if (p == null || p.collections) pills[pillCount++] = PILL_COLL;
         pills[pillCount++] = PILL_HIDE;
         float x = 0, dp = d.dp;
         pillPad = 24;
@@ -829,20 +916,22 @@ public class TopView extends View {
             int id = pills[i];
             pillLabel[i] = id == PILL_PLAY ? action : id == PILL_FAV ? (f.favourite ? w.unfavourite : w.favourite)
                     : id == PILL_PERF ? getContext().getString(R.string.top_performance_value, p.perf)
-                    : id == PILL_EMU ? getContext().getString(R.string.top_emulator_value, Lang.isolate(p.emulator)) : w.hide;
+                    : id == PILL_EMU ? getContext().getString(R.string.top_emulator_value, Lang.isolate(p.emulator))
+                    : id == PILL_COLL ? w.collections : w.hide;
             pillW[i] = pillWidth(i);
             pillX[i] = x;
             x += pillW[i] + PAGE_PILL_GAP * dp;
         }
-        // the pills stay inside the panel: too long, they are made tighter, then the values lose their names
-        // ("Emulator · " goes first), then Favourite keeps its star alone (an icon chip, its name still said by
-        // TalkBack and in the foot), and only then the emulator's value is cut
+        // the pills stay inside the panel: too long, they are made tighter, then Collections keeps its glyph alone,
+        // then the values lose their names ("Emulator · " goes first), then Favourite keeps its star alone (icon
+        // chips, their names still said by TalkBack and in the foot), and only then the emulator's value is cut
         float room = getWidth() - 2 * (SIDE + 24) * dp;
         if (getWidth() > 0 && x - PAGE_PILL_GAP * dp > room) {
-            for (int pass = 0; pass < 5 && x - PAGE_PILL_GAP * dp > room; pass++) {
+            for (int pass = -1; pass < 5 && x - PAGE_PILL_GAP * dp > room; pass++) {
                 for (int i = 0; i < pillCount; i++) {
                     int id = pills[i];
-                    if (pass == 0) pillPad = 16;
+                    if (pass == -1) pillPad = 16;
+                    if (pass == 0 && id == PILL_COLL) pillLabel[i] = "";
                     if (pass == 1 && id == PILL_EMU) pillLabel[i] = p.emulator;
                     if (pass == 2 && id == PILL_PERF) pillLabel[i] = p.perf;
                     if (pass == 3 && id == PILL_FAV) pillLabel[i] = "";
@@ -892,7 +981,8 @@ public class TopView extends View {
 
     /** pill i's width: its words and padding, and Favourite's star (18 dp, and 8 dp before words when it has them) */
     private float pillWidth(int i) {
-        float dp = d.dp, star = pills[i] != PILL_FAV ? 0 : pillLabel[i].isEmpty() ? 18 * dp : 26 * dp;
+        // (Favourite: its star; Collections: its shelf glyph; alone, an icon chip)
+        float dp = d.dp, star = pills[i] != PILL_FAV && pills[i] != PILL_COLL ? 0 : pillLabel[i].isEmpty() ? 18 * dp : 26 * dp;
         return (pillLabel[i].isEmpty() ? 0 : d.width(pillLabel[i], Tokens.TITLE_MEDIUM, d.medium)) + 2 * pillPad * dp + star;
     }
 
@@ -900,7 +990,7 @@ public class TopView extends View {
     private String pillWord() {
         int id = pillCount == 0 ? PILL_PLAY : pills[pill];
         return id == PILL_PLAY ? action : id == PILL_FAV ? (pageTile != null && pageTile.favourite ? w.unfavourite : w.favourite)
-                : id == PILL_PERF ? w.performance : id == PILL_EMU ? w.emulator : w.hide;
+                : id == PILL_PERF ? w.performance : id == PILL_EMU ? w.emulator : id == PILL_COLL ? w.collections : w.hide;
     }
 
     private void pillMove(int to) {
@@ -1024,6 +1114,12 @@ public class TopView extends View {
             HINT_H = 40, SHEET_W = 380, SHEET_ROW = 48, TAB_LABEL = 200;
 
     private Row row() { return tab < rows.size() ? rows.get(tab) : null; }
+
+    /** the tab of that id, or null (gone since: a collection deleted, a system's last game hidden) */
+    public Row tabById(String id) {
+        for (Row r : rows) if (r.id.equals(id)) return r;
+        return null;
+    }
     private float small(Row r) { return (r.apps ? Tokens.APP_TILE : Tokens.TILE) * d.dp; }
     private float big(Row r) { return (r.apps ? Tokens.APP_TILE_FOCUSED : Tokens.TILE_FOCUSED) * d.dp; }
     private float rowBase() { return getHeight() - ROW_FOOT * d.dp; }
@@ -1445,19 +1541,30 @@ public class TopView extends View {
         if (f != null) hint(w.a, actionShown());
         if (isGame(f)) { hint(w.x, w.details); hint(w.y, f.favourite ? w.unfavourite : w.favourite); }
         if (options.length > 0) hint(w.start, w.options);
-        // a row longer than the screen: L2 and R2 page through it, and (A to Z) up and down jump a letter, when the
-        // foot has room for them between what is at its left and at its right
         Row r = row();
-        if (r == null || getWidth() == 0 || r.tiles.size() <= perScreen(r)) return;
+        if (r == null || getWidth() == 0) return;
         // (the room fitFoot gives the foot: a Page hint admitted here always fits with every word; before, 16 dp more
         // here than there, and a hint that fit only bare made fitFoot take the right's words away to keep it)
         float dp = d.dp, gap = 28 * dp, room = getWidth() - 2 * SIDE * dp - 16 * dp;
         for (int i = 0; i < hintCount; i++) room -= d.hintWidth(hintButton[i], hintWord[i]) + gap;
         if (other) room -= d.hintWidth(key(w.select_), w.apps) + gap;
         if (rows.size() > 1) room -= l1Width() + d.hintWidth(key(w.r1), w.system) + gap;
-        float page = d.hintWidth(key(w.l2), "") + 6 * dp + d.hintWidth(key(w.r2), w.page) + gap, letters = d.updownWidth(w.letter) + gap;
-        pageHint = room >= page;
-        letterHint = pageHint && lettered(r) && room >= page + letters;
+        // a row longer than the screen: L2 and R2 page through it, and (A to Z) up and down jump a letter, when the
+        // foot has room for them between what is at its left and at its right
+        if (r.tiles.size() > perScreen(r)) {
+            float page = d.hintWidth(key(w.l2), "") + 6 * dp + d.hintWidth(key(w.r2), w.page) + gap, letters = d.updownWidth(w.letter) + gap;
+            pageHint = room >= page;
+            letterHint = pageHint && lettered(r) && room >= page + letters;
+            if (pageHint) room -= page;
+            if (letterHint) room -= letters;
+        }
+        // L3: this shelf's sort and filter; R3: the game played last, from any other tab. The least needed: only in
+        // the room left after everything else, never taking a word from another hint
+        if (r.sortable && !r.tiles.isEmpty()) {
+            float sort = d.hintWidth(key(w.l3), w.sort) + gap;
+            if (room >= sort) { hint(w.l3, w.sort); room -= sort; }
+        }
+        if (lastGame() >= 0 && !Systems.RECENTS.equals(r.id) && room >= d.hintWidth(key(w.r3), w.last) + gap) hint(w.r3, w.last);
     }
 
     private boolean pageHint, letterHint;
@@ -1471,7 +1578,7 @@ public class TopView extends View {
      * a system's row of more than two screens: in A to Z order (Library sorts it), so up and down jump by letter and
      * the place chip names the letter (a shorter row is quicker to page through)
      */
-    private boolean lettered(Row r) { return r != null && !r.apps && !r.big && getWidth() > 0 && r.tiles.size() > 2 * perScreen(r); }
+    private boolean lettered(Row r) { return r != null && !r.apps && !r.big && r.byName && getWidth() > 0 && r.tiles.size() > 2 * perScreen(r); }
 
     /** a tile's letter for the jump: its initial, or "#" for a name that starts with a digit or a sign */
     private static String letter(Tile t) { return Character.isLetter(t.initial.charAt(0)) ? t.initial : "#"; }
@@ -1526,6 +1633,8 @@ public class TopView extends View {
         if (button == w.l2) return w.kl2;
         if (button == w.r2) return w.kr2;
         if (button == w.select_) return w.kselect;
+        if (button == w.l3) return w.kl3;
+        if (button == w.r3) return w.kr3;
         if (button == w.start) return w.kstart;
         return button;
     }
@@ -1619,19 +1728,31 @@ public class TopView extends View {
 
     // ---- the sheet -------------------------------------------------------------------------------------------------
 
-    private void openSheet(int kind) {
-        Tile f = focusedTile();
+    private void openSheet(int kind) { openSheet(kind, SHEET_OPTIONS); }
+
+    /** the sheet opened: which (Listener.sheetOpening) asks the listener for its rows first */
+    private void openSheet(int kind, int which) {
+        if (listener != null) listener.sheetOpening(which, row());
         if (kind == OPTIONS && options.length == 0) return;
+        // (opening, it is no change of menu: the words show at once, no crossfade from what it showed last time)
+        sheetSwap.snap(1);
         sheet = sheetShown = kind;
         sheetSel = 0;
         sheetRows();
         sheetSelY.snap(0);
+        sheetH.snap(sheetHeight());
         sheetIn.to(1);
         sheetSlide.to(1);
         hints();
         a11y();
         invalidate();
     }
+
+    /** the sheet opened by the listener (a game page's Collections, a result): the rows it gave with setSheet */
+    public void showSheet() { if (sheet == NONE) openSheet(OPTIONS, -1); }
+
+    /** the sheet closed by the listener (a row that did what it says) */
+    public void hideSheet() { closeSheet(); }
 
     private void closeSheet() {
         if (sheet == NONE) return;
@@ -1646,19 +1767,56 @@ public class TopView extends View {
     /** the sheet's rows and words, made when it opens or what it shows changes (never while drawing) */
     private void sheetRows() {
         sheetCount = Math.min(options.length, sheetRows.length);
-        System.arraycopy(options, 0, sheetRows, 0, sheetCount);
+        // (a row's words cut to the panel, its mark's room taken off: never past its edge in a long language)
+        float room = (SHEET_W - 32 - 24) * d.dp;
+        for (int i = 0; i < sheetCount; i++) {
+            sheetMarks[i] = i < optionSwitch.length ? optionSwitch[i] : MARK_NONE;
+            String s = options[i] == null ? "" : options[i];
+            float r = sheetMarks[i] >= RADIO_OFF ? room - 40 * d.dp : room;
+            sheetRows[i] = d.width(s, Tokens.TITLE_MEDIUM, d.medium) <= r ? s : d.cut(s, r);
+        }
         sheetSel = Math.max(0, Math.min(sheetSel, sheetCount - 1));
+        // the heading: its own size if it fits, else the title size, else cut; the line under it cut (never past the edge)
+        float head = (SHEET_W - 48) * d.dp;
+        String h = sheetHead();
+        sheetHeadSize = Tokens.HEADLINE_SMALL;
+        sheetHeadFit = null;
+        if (d.width(h, Tokens.HEADLINE_SMALL, d.medium) > head) {
+            sheetHeadSize = Tokens.TITLE_LARGE;
+            if (d.width(h, Tokens.TITLE_LARGE, d.medium) > head) { d.text.setTypeface(d.medium); d.text.setTextSize(d.px(Tokens.TITLE_LARGE)); sheetHeadFit = d.cut(h, head); }
+        }
+        sheetLineFit = sheetSub != null && d.width(sheetSub, Tokens.BODY_MEDIUM, d.regular) > head ? d.cut(sheetSub, head) : null;
+        sheetNoteLayout();
     }
+
+    /** the note's lines for the panel's width (never while drawing; again when the width or the words change) */
+    private void sheetNoteLayout() {
+        float room = (SHEET_W - 48) * d.dp;
+        if (sheetNoteFor == room) return;
+        sheetNoteFor = room;
+        d.text.setTypeface(d.regular);
+        d.text.setTextSize(d.px(Tokens.BODY_MEDIUM));
+        sheetNoteN = sheetNote == null || sheetNote.isEmpty() ? 0 : wrap(d, sheetNote, room, sheetNoteLines);
+    }
+
+    /** the note's line height (px) */
+    private float sheetNoteLine() { return 1.45f * d.px(Tokens.BODY_MEDIUM); }
+
+    /** the panel's height for the rows it shows now (px) */
+    private float sheetHeight() { return sheetRowsTop() + sheetCount * sheetRowH() + 24 * d.dp; }
 
     private void sheetPress() {
         if (sheet == OPTIONS && (listener == null || !listener.option(sheetSel))) closeSheet();
         invalidate();
     }
 
-    // the sheet's heading and date, and its rows, grow with the font scale (at 1: 64, 88 and 108 dp, rows of 48 dp)
+    // the sheet's heading and date, and its rows, grow with the font scale (at 1: 64, 92 and 112 dp, rows of 48 dp)
     private float sheetHeadBase() { return (16 + 48) * d.dp + d.px(Tokens.HEADLINE_SMALL) - Tokens.HEADLINE_SMALL * d.dp; }
-    private float sheetDateBase() { return sheetHeadBase() + 24 * d.dp + d.px(Tokens.BODY_MEDIUM) - Tokens.BODY_MEDIUM * d.dp; }
-    private float sheetRowsTop() { return sheetDateBase() + 20 * d.dp; }
+    // (the line under the heading kept clear of it in scripts with marks above and below the letters: Arabic's)
+    private float sheetDateBase() {
+        return sheetHeadBase() + 28 * d.dp + d.px(Tokens.BODY_MEDIUM) - Tokens.BODY_MEDIUM * d.dp + 0.25f * (d.px(Tokens.HEADLINE_SMALL) - Tokens.HEADLINE_SMALL * d.dp);
+    }
+    private float sheetRowsTop() { return sheetDateBase() + 20 * d.dp + (sheetNoteN > 0 ? sheetNoteN * sheetNoteLine() + 8 * d.dp : 0f); }
     private float sheetRowH() { return Math.max(SHEET_ROW * d.dp, 2.4f * d.px(Tokens.TITLE_MEDIUM)); }
 
     /**
@@ -1674,7 +1832,7 @@ public class TopView extends View {
 
     // ---- input -------------------------------------------------------------------------------------------------
     /** Start and the menu key (no constant for them in every SDK the sources build against) */
-    private static final int KEY_START = 108, KEY_MENU = 82, KEY_L2 = 104, KEY_R2 = 105;
+    private static final int KEY_START = 108, KEY_MENU = 82, KEY_L2 = 104, KEY_R2 = 105, KEY_L3 = 106, KEY_R3 = 107;
 
     /**
      * Right to left the screen is drawn mirrored, so a key that means a side of the screen means the other side of
@@ -1702,6 +1860,9 @@ public class TopView extends View {
         code = visual(code);
         // (a key: the ring a touch hid comes back)
         if (touchHid) { touchHid = false; ringAlpha.to(1); invalidate(); }
+        // R3, anywhere on Home: the game played last, in one press
+        if (code == KEY_R3) { resumeLast(); return true; }
+        if (sheet != NONE) return sheetKey(code, e);
         if (page) {
             switch (code) {
                 case Input.KEYCODE_MOVE_HOME: if (pillCount > 0) pillMove(0); return true;
@@ -1717,11 +1878,17 @@ public class TopView extends View {
                     return true;
                 case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_BUTTON_R1:
                 case KeyEvent.KEYCODE_PAGE_UP: case KeyEvent.KEYCODE_PAGE_DOWN: case KEY_L2: case KEY_R2: case KEY_START: case KEY_MENU:
+                case KEY_L3:
                     return true;
             }
             return super.onKeyDown(code, e);
         }
-        if (sheet != NONE) {
+        return carouselKey(code, e);
+    }
+
+    /** a key while the sheet shows (over the row, or over the game page) */
+    private boolean sheetKey(int code, KeyEvent e) {
+        {
             switch (code) {
                 case Input.KEYCODE_MOVE_HOME: if (sheetCount > 0) sheetMove(0); return true;
                 case Input.KEYCODE_MOVE_END: if (sheetCount > 0) sheetMove(sheetCount - 1); return true;
@@ -1729,8 +1896,11 @@ public class TopView extends View {
                 case KeyEvent.KEYCODE_DPAD_DOWN: if (sheetSel < sheetCount - 1) sheetMove(sheetSel + 1); return true;
                 case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_DPAD_CENTER: sheetPress(); return true;
                 case KeyEvent.KEYCODE_BUTTON_Y: return true;
-                case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BUTTON_X:
-                case KEY_START: case KEY_MENU:
+                case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE:
+                    // (B: up a level where the sheet is one deep, else closed)
+                    if (listener == null || !listener.sheetBack()) closeSheet();
+                    return true;
+                case KeyEvent.KEYCODE_BUTTON_X: case KEY_START: case KEY_MENU: case KEY_L3:
                     closeSheet();
                     return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_BUTTON_R1:
@@ -1739,6 +1909,10 @@ public class TopView extends View {
             }
             return super.onKeyDown(code, e);
         }
+    }
+
+    /** a key on the carousel (no sheet, no page) */
+    private boolean carouselKey(int code, KeyEvent e) {
         int n = rows.size();
         Row r = row();
         switch (code) {
@@ -1769,6 +1943,8 @@ public class TopView extends View {
             case KeyEvent.KEYCODE_BUTTON_X: openPage(); return true;
             case KeyEvent.KEYCODE_BUTTON_Y: favourite(); return true;
             case KEY_START: case KEY_MENU: openSheet(OPTIONS); return true;
+            // L3: how this shelf is sorted and filtered
+            case KEY_L3: sortSheet(); return true;
             // a keyboard's Home and End: the row's first and last
             case Input.KEYCODE_MOVE_HOME: if (r != null && !r.tiles.isEmpty()) moveTo(0); return true;
             case Input.KEYCODE_MOVE_END: if (r != null && !r.tiles.isEmpty()) moveTo(r.tiles.size() - 1); return true;
@@ -1799,6 +1975,40 @@ public class TopView extends View {
         resetShares();
         grow.snap(1);
         flat.to(0);
+    }
+
+    /** L3 (and the options' row): the sheet of how the shown shelf of games is sorted and filtered */
+    private void sortSheet() {
+        Row r = row();
+        if (r == null || !r.sortable || r.tiles.isEmpty()) return;
+        openSheet(OPTIONS, SHEET_SORT);
+    }
+
+    /** the Jump back in tab, if it has a game (the one played last is its first), else -1 */
+    private int lastGame() {
+        for (int i = 0; i < rows.size(); i++) {
+            Row r = rows.get(i);
+            if (Systems.RECENTS.equals(r.id) && r.resume >= 0 && r.resume < r.tiles.size()) return i;
+        }
+        return -1;
+    }
+
+    /**
+     * R3 anywhere on Home: the game running brought back (the listener's), else the game played last started, from
+     * wherever the player is: the sheet and the page close, the Jump back in tab comes in with that game focused
+     * (as L1 or R1 bring it), and it starts there (its card squeezes, the loading indicator on it)
+     */
+    void resumeLast() {
+        if (listener != null && listener.resumeRunning()) return;
+        int t = lastGame();
+        if (t < 0) return;
+        if (sheet != NONE) closeSheet();
+        if (page) closePage();
+        if (t != tab) setTab(t, t < tab ? -1 : 1);
+        int at = rows.get(t).resume;
+        if (col != at) moveTo(at);
+        open();
+        invalidate();
     }
 
     private void sheetMove(int to) {
@@ -1879,6 +2089,14 @@ public class TopView extends View {
         // touch: no focus ring until a key comes (kept hidden through reloads and refills: focusChanged asks touchHid)
         touchHid = true;
         ringAlpha.to(0);
+        if (sheet != NONE) {
+            // the sheet: a row of it, or anywhere beside it to close it
+            float l = getWidth() - (SHEET_W + 16) * dp, top = sheetRowsTop() - sheetScroll();
+            int i = (int) Math.floor((y - top) / sheetRowH());
+            if (x >= l && y >= sheetRowsTop() && i >= 0 && i < sheetCount) { sheetMove(i); sheetPress(); }
+            else if (x < l) closeSheet();
+            return true;
+        }
         if (page) {
             // the page: a pill, or above the panel (the picture) to go back
             float pt = panelB() - (24 + PAGE_PILL_H) * dp;
@@ -1886,14 +2104,6 @@ public class TopView extends View {
                 for (int i = 0; i < pillCount; i++)
                     if (x >= (SIDE + 24) * dp + pillX[i] && x <= (SIDE + 24) * dp + pillX[i] + pillW[i]) { pillMove(i); pagePress(); break; }
             } else if (y < panelT() - PAGE_COVER_OUT * dp) closePage();
-            return true;
-        }
-        if (sheet != NONE) {
-            // the sheet: a row of it, or anywhere beside it to close it
-            float l = getWidth() - (SHEET_W + 16) * dp, top = sheetRowsTop() - sheetScroll();
-            int i = (int) Math.floor((y - top) / sheetRowH());
-            if (x >= l && y >= sheetRowsTop() && i >= 0 && i < sheetCount) { sheetMove(i); sheetPress(); }
-            else if (x < l) closeSheet();
             return true;
         }
         Row r = row();
@@ -2051,7 +2261,7 @@ public class TopView extends View {
 
     /** the wheel's steps (on: positive): along the row, the page's pills or the sheet's rows */
     private void scrollBy(int n) {
-        if (page) {
+        if (page && sheet == NONE) {
             int to = Math.max(0, Math.min(pillCount - 1, pill + n));
             if (pillCount > 0 && to != pill) pillMove(to);
             return;
@@ -2323,12 +2533,12 @@ public class TopView extends View {
         nodeN = 0;
         if (getWidth() == 0) return;
         float dp = d.dp;
-        if (page && pageTile != null) {
-            int p = addNode(N_PAGE, 0, Nodes.HOST);
-            for (int i = 0; i < pillCount; i++) addNode(N_PILL, i, p);
-        } else if (sheet != NONE) {
+        if (sheet != NONE) {
             int s = addNode(N_SHEET, 0, Nodes.HOST);
             for (int i = 0; i < sheetCount; i++) addNode(N_OPTION, i, s);
+        } else if (page && pageTile != null) {
+            int p = addNode(N_PAGE, 0, Nodes.HOST);
+            for (int i = 0; i < pillCount; i++) addNode(N_PILL, i, p);
         } else {
             int tabs = addNode(N_STRIP, 0, Nodes.HOST);
             // (the tabs in the strip once it has come to rest: one scrolled out of it is not on the screen)
@@ -2378,7 +2588,7 @@ public class TopView extends View {
         nodes.padMoved();
         nodes.changed();
         Row r = row();
-        nodes.pane(page && pageTile != null ? w.detailsTitle : sheet == OPTIONS ? w.options : r == null ? null : r.title);
+        nodes.pane(sheet == OPTIONS ? sheetHead() : page && pageTile != null ? w.detailsTitle : r == null ? null : r.title);
     }
 
     /** the node's rectangle where it is drawn (px); allocates nothing (the ring asks from onDraw) */
@@ -2454,7 +2664,7 @@ public class TopView extends View {
             }
             case N_SHEET: case N_OPTION: {
                 float pw = SHEET_W * dp, m = 16 * dp, l = W - (pw + m) * sheetSlide.value, top = sheetRowsTop(), rh = sheetRowH();
-                if (nodeKind[id] == N_SHEET) out.set((int) l, (int) m, (int) (l + pw), (int) Math.min(H - m, top + sheetCount * rh + 24 * dp));
+                if (nodeKind[id] == N_SHEET) out.set((int) l, (int) m, (int) (l + pw), (int) Math.min(H - m, sheetHeight()));
                 else {
                     // (scrolled: a row out of the room is clipped to it, as drawn)
                     float rt = top - sheetScroll() + k * rh, bottom = H - m - 8 * dp;
@@ -2565,18 +2775,27 @@ public class TopView extends View {
                     if (what == PILL_FAV) { n.role = Nodes.CHECKBOX; n.text = w.favourite; n.flags |= Nodes.CHECKABLE | (pageTile != null && pageTile.favourite ? Nodes.CHECKED : 0); }
                     else if (what == PILL_PERF) { n.text = w.performance; n.state = pageFacts == null ? null : pageFacts.perf; }
                     else if (what == PILL_EMU) { n.text = w.emulator; n.state = pageFacts == null ? null : pageFacts.emulator; }
+                    else if (what == PILL_COLL) n.text = w.collections;
                     else n.text = pillLabel[k];
                     break;
                 }
-                case N_SHEET: n.role = Nodes.LIST; n.text = w.options; n.hint = date; n.rows = sheetCount; n.cols = 1; n.flags = Nodes.DISMISS; break;
+                case N_SHEET: {
+                    n.role = Nodes.LIST; n.text = sheetHead(); n.rows = sheetCount; n.cols = 1; n.flags = Nodes.DISMISS;
+                    // (the line under the heading, and the note: a result or a question is read with the sheet)
+                    n.hint = sheetNote == null || sheetNote.isEmpty() ? sheetLine() : getContext().getString(R.string.top_spoken_name, sheetLine(), sheetNote);
+                    break;
+                }
                 case N_OPTION: {
                     String s = sheetRows[k] == null ? "" : sheetRows[k];
                     n.row = k; n.col = 0; n.role = Nodes.BUTTON;
                     n.flags = Nodes.CLICK | Nodes.FOCUS | (k == sheetSel ? Nodes.SELECTED : 0);
                     // (a switch, "Game backdrops: On": its name, and its state as a switch's)
                     int sw = k < optionSwitch.length ? optionSwitch[k] : -1;
-                    if (sw >= 0) { n.role = Nodes.SWITCH; n.text = k < optionName.length && optionName[k] != null ? optionName[k] : s; n.flags |= Nodes.CHECKABLE | (sw == 1 ? Nodes.CHECKED : 0); }
-                    else n.text = s;
+                    String name = k < optionName.length && optionName[k] != null ? optionName[k] : k < options.length && options[k] != null ? options[k] : s;
+                    if (sw == MARK_OFF || sw == MARK_ON) { n.role = Nodes.SWITCH; n.text = name; n.flags |= Nodes.CHECKABLE | (sw == MARK_ON ? Nodes.CHECKED : 0); }
+                    else if (sw == RADIO_OFF || sw == RADIO_ON) { n.role = Nodes.RADIO; n.text = name; n.flags |= Nodes.CHECKABLE | (sw == RADIO_ON ? Nodes.CHECKED : 0); }
+                    else if (sw == CHECK_OFF || sw == CHECK_ON) { n.role = Nodes.CHECKBOX; n.text = name; n.flags |= Nodes.CHECKABLE | (sw == CHECK_ON ? Nodes.CHECKED : 0); }
+                    else n.text = name;
                     break;
                 }
                 default: break;
@@ -2594,8 +2813,8 @@ public class TopView extends View {
         }
 
         @Override public int padFocus() {
-            if (page && pageTile != null) return nodeOf(N_PILL, pill);
             if (sheet != NONE) return nodeOf(N_OPTION, sheetSel);
+            if (page && pageTile != null) return nodeOf(N_PILL, pill);
             Row r = row();
             if (r == null || r.tiles.isEmpty()) return nodeOf(N_RESCAN, 0);
             return nodeOf(N_TILE, col);
@@ -2673,6 +2892,8 @@ public class TopView extends View {
     String tabTitle(int i) { return rows.get(i).title; }
     int column() { return col; }
     boolean sheetOpen() { return sheet != NONE; }
+    /** the sheet's panel as last drawn (px: left, top, right, bottom) */
+    float[] sheetBox() { float m = 16 * d.dp; return new float[] { drawnSheetL, m, drawnSheetL + SHEET_W * d.dp, Math.min(getHeight() - m, sheetH.value) }; }
     int sheetChosen() { return sheet != NONE ? sheetSel : -1; }
     boolean pageOpen() { return page; }
     /** the game the page is open on, or null */
@@ -2680,7 +2901,7 @@ public class TopView extends View {
     /** the page's pills as "Play, Favourite, Performance · Balanced, Hide", and the chosen one */
     String pillLine() {
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < pillCount; i++) b.append(i > 0 ? w.sep : "").append(pillLabel[i]);
+        for (int i = 0; i < pillCount; i++) b.append(i > 0 ? w.sep : "").append(pillLabel[i].isEmpty() ? (pills[i] == PILL_FAV ? "[star]" : "[shelf]") : pillLabel[i]);	// (not shown: a test's words for an icon chip)
         return b.toString().replace("\u2068", "").replace("\u2069", "");	// (as said: no isolates)
     }
     int pill() { return pill; }
@@ -2777,7 +2998,7 @@ public class TopView extends View {
                 | sysLift.step(dt) | actionIn.step(dt) | actionW.step(dt) | stripRoom.step(dt) | statusWidth.step(dt) | r1At.step(dt)
                 | artMorph.step(dt) | artTurn.step(dt) | artSwap.step(dt) | artShow.step(dt) | artPop.step(dt) | stripIn.step(dt)
                 | footIn.step(dt) | hoverIn.step(dt) | hoverOut.step(dt) | careX.step(dt) | careY.step(dt) | dimIn.step(dt)
-                | noticeIn.step(dt);
+                | noticeIn.step(dt) | sheetSwap.step(dt) | sheetH.step(dt);
         if (!stripOld.isEmpty() && !stripIn.moving()) stripOld.clear();
         // a held key: no repeat for a while is a key let go (its up may never come: the focus gone elsewhere)
         if (held && now - heldAt > HELD_END_MS * 1_000_000L) held = false;
@@ -3560,6 +3781,9 @@ public class TopView extends View {
             if (pills[i] == PILL_FAV) {
                 d.star(c, lx + 9 * dp, py + ph / 2 + 0.5f * dp, 9 * dp, f.favourite ? ink : Draw.mix(ink, on ? t.primary : t.surfaceContainerHighest, 0.45f));
                 lx += 26 * dp;
+            } else if (pills[i] == PILL_COLL) {
+                d.sys(c, Systems.COLLECTION, lx + 9 * dp, py + ph / 2, 18 * dp, ink);
+                lx += 26 * dp;
             }
             if (!pillLabel[i].isEmpty()) d.label(c, pillLabel[i], lx, py + ph / 2 + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium, ink);
         }
@@ -3612,24 +3836,64 @@ public class TopView extends View {
         c.drawRect(0, 0, W, H, d.fill);
         float l = W - (pw + m) * sheetSlide.value, x = l + 24 * dp;
         drawnSheetL = l;
-        // (as tall as its rows need, never more than the screen: four rows are not a full-height panel)
-        float sheetB = Math.min(H - m, sheetRowsTop() + sheetCount * sheetRowH() + 24 * dp);
+        // (as tall as its rows need, never more than the screen: four rows are not a full-height panel; a change of
+        // menu glides it to the new rows' height)
+        float sheetB = Math.min(H - m, sheetH.value);
         d.fade = a;
         d.lift(c, l, m, l + pw, sheetB, Tokens.CONTAINER * dp, 1f);
         d.round(c, l, m, l + pw, sheetB, Tokens.CONTAINER * dp, t.surfaceContainer);
-        d.label(c, w.options, x, sheetHeadBase(), Tokens.HEADLINE_SMALL, d.medium, t.onSurface);
-        d.label(c, date, x, sheetDateBase(), Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
-        float scroll = sheetScroll(), top = sheetRowsTop() - scroll, rh = sheetRowH(), sy = top + sheetSelY.value * rh;
-        // (rows scrolled: kept under the date and inside the panel)
+        // a change of menu: the words before fade out where they are, then the new ones fade in (never both)
+        float sw = sheetSwap.value, oldA = 1f - Math.min(1f, sw / SHEET_OUT), newA = Math.max(0f, (sw - SHEET_OUT) / (1f - SHEET_OUT));
         int clip = c.save();
-        if (scroll > 0) c.clipRect(l, sheetRowsTop(), l + pw, sheetB - 8 * dp);
-        d.round(c, l + 12 * dp, sy + 2 * dp, l + pw - 12 * dp, sy + rh - 2 * dp, Tokens.PILL, t.secondaryContainer);
-        for (int i = 0; i < sheetCount; i++) {
-            float on = Math.max(0f, 1f - Math.abs(sheetSelY.value - i));
-            d.label(c, sheetRows[i], l + 32 * dp, top + i * rh + rh / 2 + 0.34f * d.px(Tokens.TITLE_MEDIUM), Tokens.TITLE_MEDIUM, d.medium,
-                    Draw.mix(t.onSurface, t.onSecondaryContainer, on));
+        c.clipRect(l, m, l + pw, sheetB);
+        if (oldA > 0.004f && sheetOldTitle != null) {
+            d.fade = a * oldA;
+            sheetWords(c, sheetOldTitle, sheetOldHeadSize, sheetOldSub, sheetOldNote, sheetOldNoteN, sheetOldRows, sheetOldMarks, sheetOldCount, sheetOldTop, -1, l, x, pw, sheetB);
+        }
+        if (newA > 0.004f) {
+            d.fade = a * newA;
+            sheetWords(c, sheetHeadShown(), sheetHeadSize, sheetLineShown(), sheetNoteLines, sheetNoteN, sheetRows, sheetMarks, sheetCount, sheetRowsTop(), sheetSelY.value, l, x, pw, sheetB);
         }
         c.restoreToCount(clip);
         d.fade = 1f;
+    }
+
+    /** a menu's words in the sheet: its heading, the line under it, its note, its rows (sel: the plate's place, -1 none) */
+    private void sheetWords(Canvas c, String head, float headSize, String line, String[] note, int noteN, String[] rowsOf, int[] marks, int count,
+            float rowsTop, float sel, float l, float x, float pw, float sheetB) {
+        Tokens t = d.t;
+        float dp = d.dp;
+        d.label(c, head, x, sheetHeadBase(), headSize, d.medium, t.onSurface);
+        d.label(c, line, x, sheetDateBase(), Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
+        float nl = sheetNoteLine(), ny = sheetDateBase() + 8 * dp;
+        for (int i = 0; i < noteN; i++) d.label(c, note[i], x, ny + (i + 1) * nl, Tokens.BODY_MEDIUM, d.regular, t.onSurface);
+        float scroll = sel >= 0 ? sheetScroll() : 0f, top = rowsTop - scroll, rh = sheetRowH();
+        // (rows scrolled: kept under the heading's words and inside the panel)
+        int clip = c.save();
+        if (scroll > 0) c.clipRect(l, rowsTop, l + pw, sheetB - 8 * dp);
+        if (sel >= 0) {
+            float sy = top + sel * rh;
+            d.round(c, l + 12 * dp, sy + 2 * dp, l + pw - 12 * dp, sy + rh - 2 * dp, Tokens.PILL, t.secondaryContainer);
+        }
+        float base = 0.34f * d.px(Tokens.TITLE_MEDIUM);
+        for (int i = 0; i < count; i++) {
+            float on = sel < 0 ? 0f : Math.max(0f, 1f - Math.abs(sel - i)), cy = top + i * rh + rh / 2;
+            int ink = Draw.mix(t.onSurface, t.onSecondaryContainer, on);
+            d.label(c, rowsOf[i], l + 32 * dp, cy + base, Tokens.TITLE_MEDIUM, d.medium, ink);
+            int mk = marks[i];
+            if (mk < RADIO_OFF) continue;
+            // (a radio button or a check box at the row's end: 20 dp, ringed; chosen, filled in the primary colour)
+            float cx = l + pw - 44 * dp, r = 10 * dp;
+            boolean chosen = mk == RADIO_ON || mk == CHECK_ON;
+            int ring = chosen ? t.primary : Draw.mix(ink, t.surfaceContainer, 0.25f);
+            if (mk == RADIO_OFF || mk == RADIO_ON) {
+                d.outline(c, cx - r, cy - r, cx + r, cy + r, r, 2 * dp, ring);
+                if (chosen) d.round(c, cx - 5 * dp, cy - 5 * dp, cx + 5 * dp, cy + 5 * dp, 5 * dp, t.primary);
+            } else if (chosen) {
+                d.round(c, cx - r + dp, cy - r + dp, cx + r - dp, cy + r - dp, 3 * dp, t.primary);
+                d.check(c, cx, cy, 7 * dp, t.onPrimary);
+            } else d.outline(c, cx - r + dp, cy - r + dp, cx + r - dp, cy + r - dp, 3 * dp, 2 * dp, ring);
+        }
+        c.restoreToCount(clip);
     }
 }

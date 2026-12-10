@@ -258,13 +258,13 @@ public final class FailSoftTest {
 
     private static void source(File src) throws Exception {
         String home = read(src, "HomeActivity.java"), page = read(src, "GamePage.java"), core = read(src, "Core.java"),
-                app = read(src, "App.java"), lib = read(src, "Library.java");
+                app = read(src, "App.java"), lib = read(src, "Library.java"), menus = read(src, "HomeMenus.java"), backup = read(src, "Backup.java");
         // (a typed getter's cast is what throws; getAll() hands the values as Objects, read with instanceof: allowed)
         Pattern direct = Pattern.compile("(\\bp|prefs\\([a-z]+\\)|MODE_PRIVATE\\))\\.get(String|StringSet|Boolean|Long|Int|Float)\\(");
         check(direct.matcher("return prefs(c).getString(\"emu.\" + key(g), null);").find()
                 && direct.matcher("c.getSharedPreferences(\"hypnos\", MODE_PRIVATE).getBoolean(\"backdrop\", true)").find(),
                 "the control: the pattern finds a direct read");
-        for (String[] f : new String[][] { { "HomeActivity.java", home }, { "GamePage.java", page } }) {
+        for (String[] f : new String[][] { { "HomeActivity.java", home }, { "GamePage.java", page }, { "HomeMenus.java", menus }, { "Backup.java", backup } }) {
             Matcher m = direct.matcher(f[1]);
             boolean any = m.find();
             check(!any, f[0] + ": every preference read through Prefs" + (any ? " (not: " + m.group() + ")" : ""));
@@ -294,6 +294,21 @@ public final class FailSoftTest {
         check(why.indexOf("readFailed") < why.indexOf("picked && !granted"), "the empty panel: a failed read first, then no access, then none found");
         check(app.indexOf("Prefs.log =") > 0 && app.indexOf("Prefs.log =") < app.indexOf("Core.start(this)"), "Prefs logs before the core starts");
         check(body(lib, "void scan(File roms)").contains("if (roms == null)"), "Library.scan: no storage, no throw");
+        // round 10: the player's shelves are extras, off in safe mode; a backup is what safe mode is for, a restore not
+        int coll = fill.indexOf("if (!Safe.on) {");
+        check(coll > 0 && fill.indexOf("Shelves.parse(", coll) > coll, "safe mode: no collections' tabs");
+        String row = body(home, "TopView.Row row(String id");
+        check(row.contains("Safe.on ? new Shelf.Choice(Shelf.defaultSort(id))") && row.contains("r.sortable = !Safe.on;"),
+                "safe mode: each shelf in its own order, nothing filtered, no L3 sheet");
+        check(ids.contains("boolean sort = !Safe.on") && ids.contains("if (!Safe.on) l.add(OPTION_COLLECTIONS);") && !ids.contains("if (!Safe.on) l.add(OPTION_BACKUP"),
+                "safe mode: no Sort and filter, no Collections among the options; Backup and restore kept");
+        check(body(page, "static TopView.Page facts(").contains("p.collections = !Safe.on;"), "safe mode: no Collections pill on a game's page");
+        String bk = body(menus, "void show()");
+        int noRestore = bk.indexOf("if (!Safe.on) {");
+        check(noRestore > 0 && bk.indexOf("ROW_MERGE", noRestore) > noRestore && bk.indexOf("ROW_BACK_UP") < noRestore, "safe mode: back up, but no restore");
+        check(body(backup, "static void backUp(").contains("if (!safe) for (String auth : BRIDGES)")
+                && body(backup, "static void restore(").contains("if (!safe) for (String auth : BRIDGES)"), "safe mode: no other app asked");
+        check(core.contains("part(\"the backup\", () -> Backup.init(app));"), "the backup's start is a part of its own (a throw never ends the start)");
     }
 
     private static void delete(File f) {

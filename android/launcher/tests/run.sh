@@ -20,6 +20,11 @@ java -cp "$out/failsoft" org.hypnos.launcher.FailSoftTest "$src" "$here/../../..
 # and replace, the file written whole
 javac --release 17 -Xlint:all -Werror -d "$out/backup" "$src/Json.java" "$src/BackupFormat.java" "$here/java/BackupTest.java"
 java -cp "$out/backup" org.hypnos.launcher.BackupTest
+# the shelves (ShelfTest): each shelf's sort and filter, the player's collections, a backup's play times put back
+# (Systems reads its accents from Tokens: the preview's Android stand-ins under it)
+javac --release 17 -nowarn -d "$out/shelf" $(find "$here/preview/shim" -name '*.java') "$src/Tokens.java" "$src/Json.java" "$src/BackupFormat.java" "$src/Systems.java" "$src/LaunchTable.java" \
+	"$src/Library.java" "$src/Shelf.java" "$src/Shelves.java" "$here/java/ShelfTest.java"
+java -cp "$out/shelf" org.hypnos.launcher.ShelfTest
 sh "$here/java/run.sh"
 # the bottom screen's system calls when the system says no: hidden calls absent, refused, broken; public ones refused
 sh "$here/hidden/run.sh"
@@ -47,7 +52,8 @@ java -cp "$out/res" org.hypnos.launcher.Translations "$here/../src/main/res" "$h
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/TopView.java" "$src/HomeActivity.java" \
 	"$src/GamePage.java" "$src/Covers.java" "$src/Art.java" "$src/Draw.java" "$src/Tile.java" "$src/Status.java" \
 	"$src/Library.java" "$src/Games.java" "$src/Core.java" "$src/Entrance.java" "$src/Played.java" "$src/Care.java" "$src/Keys.java" \
-	"$src/Safe.java" "$src/App.java" "$src/Json.java" "$src/BackupFormat.java" "$src/BackupPrefs.java"
+	"$src/Safe.java" "$src/App.java" "$src/Json.java" "$src/BackupFormat.java" "$src/BackupPrefs.java" "$src/Backup.java" \
+	"$src/HomeMenus.java" "$src/Shelf.java" "$src/Shelves.java"
 # (the bottom screen, the window gestures and their tray, and their activity's helpers: strings_bottom.xml)
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/BottomView.java" "$src/BottomActivity.java" "$src/Apps.java" \
 	"$src/Tray.java" "$src/Switcher.java" "$src/TaskWatch.java" "$src/Decode.java" "$src/GestureView.java" "$src/Gestures.java" "$src/EdgeGesture.java" "$src/Screens.java" \

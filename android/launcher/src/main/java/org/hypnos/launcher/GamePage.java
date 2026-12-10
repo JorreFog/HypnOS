@@ -55,6 +55,8 @@ final class GamePage {
 
     static TopView.Page facts(Context c, TopView v, Library.Game g) {
         TopView.Page p = new TopView.Page();
+        // (safe mode: no Collections pill, the player's own shelves are an extra)
+        p.collections = !Safe.on;
         p.last = g.last > 0 ? c.getString(R.string.top_last_played, DateUtils.getRelativeTimeSpanString(g.last * 1000, System.currentTimeMillis(),
                 DateUtils.DAY_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)) : c.getString(R.string.top_never_played);
         // the emulator: only when there is a choice among installed ones

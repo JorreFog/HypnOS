@@ -29,6 +29,8 @@ final class Library {
         String id, name = "", maker = "", folder = "", run = "", perf = "";
         String[] exts = new String[0];
         boolean always, flat;
+        /** its place in systems.conf's order (the library's order: a shelf sorted by system follows it) */
+        int order;
         final List<Game> games = new ArrayList<>();
     }
 
@@ -101,6 +103,7 @@ final class Library {
             // /usr/share/banana/apps, whose pages the native menu drew, are not shelves here)
             if (table != null && table.hidden(s.id)) continue;
             if (s.folder.startsWith("/")) continue;
+            s.order = systems.size();
             systems.add(s);
         }
     }
@@ -251,7 +254,7 @@ final class Library {
         for (Sys s : systems) {
             Sys c = new Sys();
             c.id = s.id; c.name = s.name; c.maker = s.maker; c.folder = s.folder; c.run = s.run; c.perf = s.perf;
-            c.exts = s.exts; c.always = s.always; c.flat = s.flat;
+            c.exts = s.exts; c.always = s.always; c.flat = s.flat; c.order = s.order;
             for (Game g : s.games) {
                 Game n = new Game();
                 n.sys = c; n.file = g.file; n.rel = g.rel; n.title = g.title; n.cover = g.cover; n.added = g.added;
@@ -304,6 +307,41 @@ final class Library {
                 catch (NumberFormatException ignored) { }
             }
         } catch (IOException ignored) { }
+    }
+
+    /**
+     * The play stats a backup holds put back (BackupFormat, the "home" area): for each game it names, merge keeps the
+     * larger of each count (a backup is an older copy of the same counts: they are never added twice), replace takes
+     * the backup's. Games it doesn't name are kept as they are (the file is the Linux image's menu's too), and so are
+     * the columns this doesn't know. The file rewritten whole, as record does, under the same lock; false: it
+     * couldn't be read whole or written (it is left as it was).
+     */
+    static synchronized boolean restoreStats(File f, Map<String, long[]> saved, boolean replace) {
+        List<String> out = new ArrayList<>();
+        Map<String, long[]> left = new LinkedHashMap<>(saved);
+        if (f.exists()) try (BufferedReader in = new BufferedReader(new FileReader(f))) {
+            for (String l; (l = in.readLine()) != null;) {
+                String[] c = l.split("\t", -1);
+                long[] v = c.length >= 4 ? left.remove(c[0]) : null;
+                if (v != null) {
+                    try {
+                        for (int k = 0; k < 3; k++) c[k + 1] = Long.toString(replace ? v[k] : Math.max(v[k], Long.parseLong(c[k + 1])));
+                    } catch (NumberFormatException e) { for (int k = 0; k < 3; k++) c[k + 1] = Long.toString(v[k]); }
+                    l = String.join("\t", c);
+                }
+                out.add(l);
+            }
+        } catch (IOException e) { return false; }
+        for (Map.Entry<String, long[]> e : left.entrySet())
+            out.add(e.getKey() + "\t" + e.getValue()[0] + "\t" + e.getValue()[1] + "\t" + e.getValue()[2]);
+        File tmp = new File(f.getPath() + ".tmp");
+        try (FileOutputStream o = new FileOutputStream(tmp)) {
+            for (String l : out) o.write((l + "\n").getBytes());
+            o.getFD().sync();
+        } catch (IOException e) { tmp.delete(); return false; }
+        if (tmp.renameTo(f)) return true;
+        tmp.delete();
+        return false;
     }
 
     /**

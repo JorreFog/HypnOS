@@ -27,6 +27,9 @@
     <string name="button_r2" translatable="false">R2</string>
     <string name="button_select" translatable="false">SELECT</string>
     <string name="button_start" translatable="false">START</string>
+    <!-- the sticks pressed in: L3 sorts a shelf, R3 starts the game played last (round 10) -->
+    <string name="button_l3" translatable="false">L3</string>
+    <string name="button_r3" translatable="false">R3</string>
 
     <!-- A keyboard's keys, as the hint bars name them while a keyboard is in use (Input): the key printed on the
          keyboard in the language's layout, short (a keycap, ~10 characters). -->
@@ -35,6 +38,8 @@
     <!-- the keys held together, joined with + as the language's keyboards print them -->
     <string name="key_shift_f10">Shift+F10</string>
     <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_s">Ctrl+S</string>
+    <string name="key_ctrl_r">Ctrl+R</string>
     <string name="key_ctrl_tab">Ctrl+Tab</string>
     <string name="key_ctrl_shift_tab">Ctrl+Shift+Tab</string>
     <!-- the menu (context menu) key -->

@@ -23,8 +23,10 @@ import android.view.WindowInsetsController;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -238,9 +240,20 @@ public class HomeActivity extends Activity {
             @Override public void pageCover(Tile t, int w, int h) {
                 if (t.payload instanceof Library.Game) Art.page(((Library.Game) t.payload).cover, w, h, b -> v.setPageCover(t, b));
             }
+            // the sheet's menus past the options (HomeMenus): sort and filter, collections, the backup
+            private final HomeMenus menus = HomeMenus.of(a, v);
+            @Override public void sheetOpening(int which, TopView.Row row) { menus.opening(which, row); }
+            @Override public boolean sheetBack() { return menus.back(); }
+            @Override public boolean resumeRunning() {
+                // (R3 with a game running: back to it, as Home's own press does; else the view starts the last one)
+                if (!Games.running()) return false;
+                Games.backToGame(a);
+                return true;
+            }
             @Override public void pageAction(Tile t, int pill) {
                 if (!(t.payload instanceof Library.Game)) return;
                 Library.Game g = (Library.Game) t.payload;
+                if (pill == TopView.PILL_COLL) { menus.addTo(g); return; }
                 if (pill == TopView.PILL_HIDE) {
                     GamePage.hide(a, g, true);
                     fill(a, v);
@@ -251,6 +264,7 @@ public class HomeActivity extends Activity {
                 else if (pill == TopView.PILL_EMU) GamePage.nextEmulator(a, v, g);
             }
             @Override public boolean option(int index) {
+                if (menus.menu() != HomeMenus.MAIN) return menus.option(index);
                 // (by what the row is, not its place: a row added to the sheet moves no other row's meaning)
                 int[] ids = optionIds(a);
                 int row = index >= 0 && index < ids.length ? ids[index] : OPTION_ANDROID;
@@ -281,6 +295,9 @@ public class HomeActivity extends Activity {
                     return true;
                 }
                 if (row == OPTION_HUB) { HubBridge.open(a); return false; } // (HypnOS settings: ThorMenu's hub, on the bottom screen)
+                if (row == OPTION_SORT) { menus.open(HomeMenus.SORT, HomeMenus.sortShelf); return true; }
+                if (row == OPTION_COLLECTIONS) { menus.open(HomeMenus.COLLECTIONS, null); return true; }
+                if (row == OPTION_BACKUP) { menus.open(HomeMenus.BACKUP, null); return true; }
                 try {
                     a.startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } catch (RuntimeException e) {
@@ -305,13 +322,22 @@ public class HomeActivity extends Activity {
 
     /** the options sheet's rows, by what they are (optionIds) */
     static final int OPTION_RESCAN = 0, OPTION_BACKDROPS = 1, OPTION_SHOW_HIDDEN = 2, OPTION_HUB = 3, OPTION_ANDROID = 4, OPTION_CARE = 5,
-            OPTION_SAFE = 6;
+            OPTION_SAFE = 6, OPTION_SORT = 7, OPTION_COLLECTIONS = 8, OPTION_BACKUP = 9;
 
     /** the options sheet's rows (Start on the top screen), what each is: Listener.option reads a row by it */
     static int[] optionIds(Context c) {
         boolean hidden = !GamePage.hidden(c).isEmpty();
-        int[] ids = hidden ? new int[] { OPTION_RESCAN, OPTION_BACKDROPS, OPTION_CARE, OPTION_SHOW_HIDDEN, OPTION_HUB, OPTION_ANDROID }
-                : new int[] { OPTION_RESCAN, OPTION_BACKDROPS, OPTION_CARE, OPTION_HUB, OPTION_ANDROID };
+        // (Sort and filter: the shown shelf's, where it is one; Collections; Backup and restore: always, a backup is
+        // what safe mode is for. Safe mode: no sort and no collections, the player's own shelves are an extra)
+        boolean sort = !Safe.on && HomeMenus.sortShelf != null;
+        List<Integer> l = new ArrayList<>(Arrays.asList(OPTION_RESCAN));
+        if (sort) l.add(OPTION_SORT);
+        if (!Safe.on) l.add(OPTION_COLLECTIONS);
+        l.addAll(Arrays.asList(OPTION_BACKDROPS, OPTION_CARE));
+        if (hidden) l.add(OPTION_SHOW_HIDDEN);
+        l.addAll(Arrays.asList(OPTION_BACKUP, OPTION_HUB, OPTION_ANDROID));
+        int[] ids = new int[l.size()];
+        for (int i = 0; i < ids.length; i++) ids[i] = l.get(i);
         // (safe mode (Safe): "Restart normally" first, the way out the notice names)
         if (!Safe.on) return ids;
         int[] safe = new int[ids.length + 1];
@@ -346,6 +372,9 @@ public class HomeActivity extends Activity {
             }
             case OPTION_HUB: return c.getString(R.string.top_option_hub, c.getString(R.string.product_name));
             case OPTION_SAFE: return c.getString(R.string.safe_mode_restart);
+            case OPTION_SORT: return c.getString(R.string.top_sort_title);
+            case OPTION_COLLECTIONS: return c.getString(R.string.top_collections);
+            case OPTION_BACKUP: return c.getString(R.string.top_option_backup);
             default: return c.getString(R.string.top_option_android);
         }
     }
@@ -361,6 +390,9 @@ public class HomeActivity extends Activity {
         }
         v.setOptions(options(c), switches, names);
     }
+
+    /** the options, the sheet's first menu (HomeMenus.MAIN) */
+    static void mainOptions(Context c, TopView v) { setOptions(c, v); }
 
     /** the favourite games (Y on a game), as "<system>/<file under its folder>": a copy, to change and store */
     static Set<String> favourites(Context c) {
@@ -392,51 +424,104 @@ public class HomeActivity extends Activity {
         float dp = a.getResources().getDisplayMetrics().density;
         Library lib = Core.library;
         List<TopView.Row> rows = new ArrayList<>();
-        List<Tile> recent = new ArrayList<>();
         // (each game's facts said once per value: a library of thousands says a few things; Played.Memo)
         Played.Memo said = new Played.Memo(a);
-        for (Library.Game g : lib.recent(10)) recent.add(tile(g, said));
-        rows.add(new TopView.Row(Systems.RECENTS, a.getString(R.string.top_row_recents), true, recent));
         Set<String> fav = favourites(a), hidden = GamePage.hidden(a);
         // (no favourite or no hidden game, the common case: no key made per game to look for)
         boolean anyFav = !fav.isEmpty(), anyHidden = !hidden.isEmpty();
-        for (Tile t : recent) t.favourite = anyFav && fav.contains(key(t));
-        // the favourites (Y on a game), in the library's order: a tab of their own after the games played last
-        List<Tile> starred = new ArrayList<>();
-        rows.add(new TopView.Row(Systems.FAVOURITES, a.getString(R.string.top_row_favourites), true, starred));
+        SharedPreferences p = a.getSharedPreferences("hypnos", MODE_PRIVATE);
+        HomeMenus menus = HomeMenus.of(v);
+        Shelving shelve = new Shelving(a, p, menus, said, fav, anyFav);
+        // Jump back in: the 10 played last (hidden ones left out), R3's the one played last of all
+        List<Library.Game> recent = new ArrayList<>(lib.recent(10));
+        if (anyHidden) recent.removeIf(g -> hidden.contains(GamePage.key(g)));
+        TopView.Row jump = shelve.row(Systems.RECENTS, a.getString(R.string.top_row_recents), recent);
+        jump.resume = recent.isEmpty() ? -1 : shelve.shown.indexOf(recent.get(0));
+        rows.add(jump);
+        // the favourites (Y on a game): a tab of their own after the games played last; filled from the systems below
+        List<Library.Game> starred = new ArrayList<>();
         // Recently added: the 10 newest files, for a week after something new came (GamePage.arrived)
+        List<Library.Game> added = null;
         if (GamePage.arrived(a, lib)) {
-            List<Tile> added = new ArrayList<>();
+            added = new ArrayList<>();
             for (Library.Game g : lib.newest(10 + hidden.size())) {
-                if (added.size() >= 10 || anyHidden && hidden.contains(g.sys.id + "/" + g.rel)) continue;
-                Tile t = tile(g, said);
-                t.favourite = anyFav && fav.contains(key(t));
-                added.add(t);
+                if (added.size() >= 10 || anyHidden && hidden.contains(GamePage.key(g))) continue;
+                added.add(g);
             }
-            rows.add(new TopView.Row(Systems.ADDED, a.getString(R.string.top_row_added), true, added));
         }
+        // (every shown game by its key: the collections' games)
+        Map<String, Library.Game> byKey = new HashMap<>();
+        List<TopView.Row> systems = new ArrayList<>();
         for (Library.Sys s : lib.systems) {
             if (s.games.isEmpty()) continue;
-            List<Tile> l = new ArrayList<>();
+            List<Library.Game> l = new ArrayList<>();
             for (Library.Game g : s.games) {
-                if (anyHidden && hidden.contains(g.sys.id + "/" + g.rel)) continue;	// (hidden from its page; Options shows them again)
-                Tile t = tile(g, said);
-                l.add(t);
-                if (!anyFav || !fav.contains(key(t))) continue;
-                t.favourite = true;
-                Tile f = tile(g, said);
-                f.favourite = true;
-                starred.add(f);
+                String k = GamePage.key(g);
+                if (anyHidden && hidden.contains(k)) continue;	// (hidden from its page; Options shows them again)
+                l.add(g);
+                byKey.put(k, g);
+                if (anyFav && fav.contains(k)) starred.add(g);
             }
-            if (!l.isEmpty()) rows.add(new TopView.Row(s.name, false, l));
+            if (!l.isEmpty()) systems.add(shelve.row(s.name, s.name, l));
         }
-        if (anyHidden) recent.removeIf(t -> hidden.contains(key(t)));
+        rows.add(shelve.row(Systems.FAVOURITES, a.getString(R.string.top_row_favourites), starred));
+        if (added != null) rows.add(shelve.row(Systems.ADDED, a.getString(R.string.top_row_added), added));
+        // the player's collections (HomeMenus, the options' Collections), after the built-in tabs; an empty one only in
+        // the options. Safe mode: none, the player's own shelves are an extra
+        if (!Safe.on) {
+            Shelves coll = Shelves.parse(Prefs.string(p, Shelves.PREF, null));
+            for (Shelves.Coll c : coll.list) {
+                List<Library.Game> l = new ArrayList<>();
+                for (String k : c.games) { Library.Game g = byKey.get(k); if (g != null) l.add(g); }
+                if (!l.isEmpty()) rows.add(shelve.row(Shelves.TAB + c.id, c.name, l));
+            }
+        }
+        rows.addAll(systems);
         v.setFolder(Core.romsLabel(a));
         // (no games: why, in calm words: none found, no access to the storage yet, or their read failed)
         v.setEmpty(Core.emptyWhy());
         v.setData(rows, dock(a, (int) (TopView.DOCK_ICON * dp), v));
         notices(a, v);
         player(a, v);
+        // (the sheet open on a menu of a shelf or a collection: what it shows again)
+        if (menus != null && menus.menu() != HomeMenus.MAIN) menus.show();
+    }
+
+    /**
+     * a shelf's tab: its games sorted and filtered as the player chose (Shelf; "shelf.<id>" in the preferences, kept
+     * across reboots), each a tile with its star. Safe mode: the shelf's own order, nothing filtered, no L3 sheet.
+     */
+    private static final class Shelving {
+        final Activity a;
+        final SharedPreferences p;
+        final HomeMenus menus;
+        final Played.Memo said;
+        final Set<String> fav;
+        final boolean anyFav;
+        /** the last row's games as shown */
+        List<Library.Game> shown;
+
+        Shelving(Activity a, SharedPreferences p, HomeMenus menus, Played.Memo said, Set<String> fav, boolean anyFav) {
+            this.a = a; this.p = p; this.menus = menus; this.said = said; this.fav = fav; this.anyFav = anyFav;
+        }
+
+        TopView.Row row(String id, String title, List<Library.Game> games) {
+            if (menus != null) menus.shelves.put(id, games);
+            Shelf.Choice c = Safe.on ? new Shelf.Choice(Shelf.defaultSort(id)) : Shelf.parse(id, Prefs.string(p, Shelf.pref(id), null));
+            shown = Safe.on ? games : Shelf.arrange(games, c, g -> anyFav && fav.contains(GamePage.key(g)));
+            List<Tile> tiles = new ArrayList<>(shown.size());
+            for (Library.Game g : shown) {
+                Tile t = tile(g, said);
+                t.favourite = anyFav && fav.contains(GamePage.key(g));
+                tiles.add(t);
+            }
+            boolean system = !id.equals(Systems.RECENTS) && !id.equals(Systems.FAVOURITES) && !id.equals(Systems.ADDED)
+                    && !id.startsWith(Shelves.TAB);
+            TopView.Row r = new TopView.Row(id, title, !system, tiles);
+            r.sortable = !Safe.on;
+            r.byName = Shelf.offers(Shelf.mixed(games), c.sort) ? c.sort == Shelf.NAME : true;
+            return r;
+        }
     }
 
     /**
@@ -509,11 +594,6 @@ public class HomeActivity extends Activity {
                 }
             });
         }, "hypnos-player").start();
-    }
-
-    private static String key(Tile t) {
-        Library.Game g = (Library.Game) t.payload;
-        return g.sys.id + "/" + g.rel;
     }
 
     /**

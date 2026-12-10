@@ -12,7 +12,9 @@ import java.util.Locale;
 final class Systems {
     /** the glyphs (Draw.sys) */
     static final int HANDHELD = 0, DISC = 1, CUBE = 2, DUAL = 3, CONSOLE = 4, RECENT = 5, APPS = 6, RUNNING = 7, SETTINGS = 8,
-            FAVOURITE = 9, ARCADE = 10, COMPUTER = 11, NEW = 12;
+            FAVOURITE = 9, ARCADE = 10, COMPUTER = 11, NEW = 12, COLLECTION = 13;
+    /** the start of a collection's tab id (Shelves.TAB): its glyph is a shelf's, its accent the view's primary */
+    static final String COLLECTION_TAB = "collection:";	// (not shown: a tab's id)
 
     /** the tabs that are no system */
     static final String RECENTS = "Jump back in", FAVOURITES = "Favourites", DOCK = "Dock", ADDED = "Recently added",
@@ -66,6 +68,7 @@ final class Systems {
 
     /** the system's glyph: the known one, or one guessed from words in its name; a home console otherwise */
     static int kind(String name) {
+        if (name != null && name.startsWith(COLLECTION_TAB)) return COLLECTION;
         Object[] k = known(name);
         if (k != null) return (Integer) k[2];
         String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
@@ -80,7 +83,7 @@ final class Systems {
     /** the system's accent, one of Tokens.ACCENTS by its name; 0 (the view's primary) for the tabs that are no system */
     static int accent(String name) {
         Object[] k = known(name);
-        if (name == null || (k != null && ((String) k[1]).isEmpty())) return 0;
+        if (name == null || name.startsWith(COLLECTION_TAB) || (k != null && ((String) k[1]).isEmpty())) return 0;
         return Tokens.ACCENTS[(name.hashCode() & 0x7fffffff) % Tokens.ACCENTS.length];
     }
 

@@ -299,6 +299,8 @@ table; Home applies it before anything else takes a key (`HomeActivity.dispatchK
 | favourite | Y | Ctrl+D (the bookmark convention) | the page's pill | the page's pill |
 | options | Start | the Menu key | right click elsewhere | long press elsewhere |
 | the other screen | Select | F6 (the next-pane convention) | - | - |
+| the shelf's sort and filter (round 10) | L3 | Ctrl+S | the options' row | the options' row |
+| the game played last, or back to the one running (round 10) | R3 | Ctrl+R | - | - |
 | jump to a game | - | type its first letter or digit | - | - |
 
 - **Other pads.** Xbox, PlayStation and Switch-layout controllers reach Home through Android's standard
@@ -489,6 +491,74 @@ code before it.
 - Films: `TopFilm` has `care` (the orbit's steps, the dim, a key that only wakes; the idle minutes are a time skip),
   `input` (the same moves by pad, keyboard and mouse, the pointer drawn, the foot's hints switching) and `tour`, which
   `-Dfilm.lang=ar -Dfilm.scale=1.3` and `-Dfilm.hc=1` record right to left at a larger font and with high contrast.
+
+### Top screen: sort and filter, collections, backup, resume (round 10)
+
+Four things players asked for, each a menu of the one sheet (`TopView.setSheet`: a heading, the line under it, a
+note, rows with radio buttons, check boxes or switches), given by `HomeMenus` (Android) from plain models a PC
+checks (`Shelf`, `Shelves`, `BackupFormat`: `tests/java/ShelfTest`, `BackupTest`). A on a row does what it says and
+the sheet shows what changed; B goes up a level (the options, then closed); a change of menu crossfades the words
+(the old fade out, then the new in, on the effects spring; never both, never a single-frame cut) while the panel's
+height glides to the new rows. TalkBack reads the heading, the line and the note with the sheet, the orders as radio
+buttons, Favourites only as a switch, a game's collections as check boxes (`TopShelves`).
+
+- **Sort and filter** (L3 on a shelf, Ctrl+S, or the options' "Sort and filter"): by name, recently played, most
+  played, recently added, and by system on a shelf of several systems (Jump back in, Favourites, Recently added, a
+  collection); Favourites only (a shelf with no favourite shows them all and the sheet says why: never an empty shelf
+  the sheet can't be reached from); on a mixed shelf "Show:" steps through its systems and back to all. Each shelf keeps
+  its own choice across reboots (`shelf.<tab id>` in the preferences, removed when it is the shelf's default: Jump back
+  in by time, Recently added by date, Favourites by system, a system A to Z). Up and down jump a letter only where the
+  shelf is by name. The foot says "L3 Sort" where it has room after every other hint (never taking a word from one).
+- **Collections**: the player's own shelves, tabs after Jump back in, Favourites and Recently added (an empty one is in
+  the options only). On a game's page the Collections pill (its shelf glyph, the pill an icon chip first when the
+  pills are short of room) opens the collections over the page as check boxes, A ticks or unticks, "New collection"
+  makes one with the game in it. The options' Collections: each one's Rename (the system's text window: the screen
+  keyboard, a pad's or a real one; 40 characters), Move earlier, Move later, Delete (asked first: "Its games stay in
+  your library"). Stored as JSON in one preference (`collections`, at most 64 of 5000 games; damaged JSON reads as
+  none, never a crash). A collection's tab has its own glyph (`Systems.COLLECTION`).
+- **Backup and restore** (the options): Back up now writes `HypnOS-backup.json` (backup.md: Home's favourites, play
+  times, collections, hidden games, sort choices, settings; the Thor menu's area through its provider) to the games
+  folder, else Download, and says where; Restore and add (merge) or Restore and replace, each asked first with the
+  backup's date. A newer HypnOS's file is refused calmly ("Update HypnOS, then restore this backup. Nothing was
+  changed."), a damaged one too. After a restore the library is read again, the tabs and the bottom screen follow. In
+  safe mode Back up now stays (it is what safe mode is for); restore and other apps' areas are off.
+- **Resume** (R3 anywhere on Home, Ctrl+R): with a game running, back to it; else the game played last starts from
+  wherever the player is: the sheet and the page close, Jump back in comes in with that game focused (wherever the
+  shelf's order put it: `Row.resume`), and it starts there with its loading indicator. "R3 Last game" in the foot on
+  any other tab, where there is room.
+
+Safe mode turns off the extras that could be what crashed: no sorting or filtering (each shelf in its own order), no
+collections' tabs, no Collections pill, no L3 sheet (`FailSoftTest`'s source checks).
+
+**Presses per everyday task** (pad; before: round 9, after: round 10):
+
+| Task | Before | After |
+|---|---|---|
+| Start the game played last from a system's shelf 4 tabs on | L1 x4, A: 5 (more from a game's page: B first) | R3: 1 |
+| Back to the game running, from anywhere on Home | Home: 1 | R3 or Home: 1 |
+| Sort a system's shelf by most played | not possible | L3, Down x2, A: 4 |
+| Only the favourites of a system's shelf | not possible (Favourites mixes every system) | L3, Down x4, A: 6 |
+| Only one system's games on Favourites | not possible | L3, Down x5, A (A again for the next system): 7 |
+| Put a game into a new collection | not possible | X, Right to Collections (x4 with Performance and Emulator, else x2), A, A: 7 or 5 |
+| Open a collection | not possible | R1 x2 or x3 from Jump back in |
+| Back up everything HypnOS keeps | not possible on the device (adb) | Start, Down x5, A, A: 8 |
+| Restore a backup (add to what is there) | not possible on the device | Start, Down x5, A, Down, A, A: 10 |
+
+Keyboard: Ctrl+S is L3, Ctrl+R is R3 (the foot names the keys after a keyboard's key); the sheet's rows take Enter,
+Esc, the arrows, Home and End as every sheet does. Mouse and touch: the options' rows and the page's pills by click or
+tap; a sheet row's tap is A on it.
+
+Checks that fail on the round 9 code: `ShelfTest` (54: the choice's preference read back whatever it holds, each
+order and filter, favourites only on a shelf with none, collections made, renamed, moved, deleted, merged from a
+backup, read from damaged JSON, play times put back by merge and replace), `TopShelves` (3926: the keys, B up a level,
+R3 from the dock, over the page and over the sheet, R3 with a game running, Ctrl+S and Ctrl+R, the Collections pill
+and its absence in safe mode, the foot's L3 and R3 only with room, TalkBack's roles, the crossfade; 11 states in 15
+locales at font scales 1, 1.3 and 2 in both palettes: no word over another, off the screen or cut outside the
+sheet's rows; the marks' contrast; 0 bytes a frame while menus change, under `-Xint`, with a control),
+`FailSoftTest` (the safe-mode gates), `Preview` (the foot's R3, the page's pills).
+Renders: `PREVIEW_SHELVES=<dir> sh tests/preview.sh` (`shelves-<state>-<lang>-<palette>.png`, `before-after-sheet.png`).
+Device only: the rename window and its keyboard, the provider call to the Thor menu, writing to the card and to
+Download under scoped storage, the restore's effect on a running Thor menu.
 
 ### Bottom screen (BottomActivity, `BottomView`)
 

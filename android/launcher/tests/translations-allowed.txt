@@ -110,3 +110,35 @@ ar:key_ctrl_tab
 ar:key_ctrl_shift_tab
 ar:key_page_up
 ar:key_page_down
+# round 10: Ctrl+S and Ctrl+R, the keys' names as the keyboards print them (German says Strg+)
+es:key_ctrl_s
+es:key_ctrl_r
+fr:key_ctrl_s
+fr:key_ctrl_r
+it:key_ctrl_s
+it:key_ctrl_r
+pt-rBR:key_ctrl_s
+pt-rBR:key_ctrl_r
+ru:key_ctrl_s
+ru:key_ctrl_r
+pl:key_ctrl_s
+pl:key_ctrl_r
+tr:key_ctrl_s
+tr:key_ctrl_r
+ja:key_ctrl_s
+ja:key_ctrl_r
+ko:key_ctrl_s
+ko:key_ctrl_r
+zh-rCN:key_ctrl_s
+zh-rCN:key_ctrl_r
+ar:key_ctrl_s
+ar:key_ctrl_r
+# the sort's words the languages say the same: Name (German), System (German, Polish)
+de:top_sort_name
+de:top_sort_system
+pl:top_sort_system
+# Collections and Collection n are French words too
+fr:top_collections
+fr:top_collection_named
+# OK, as the languages' Android buttons say it
+*:top_ok

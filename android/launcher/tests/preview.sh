@@ -132,6 +132,18 @@ if [ -n "${PREVIEW_SAFE:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopSafe render "$PREVIEW_SAFE"
 fi
+# round 10's top screen (TopShelves: docs/gaming-lineage/launcher.md, Sort and filter, Collections, Backup, Resume): L3's
+# sort sheet, R3's last game from anywhere, the sheet's menus (radio buttons, check boxes, a switch; B up a level; a
+# change of menu crossfading), the page's Collections pill, a collection's tab; in English, the 12 languages, en-XA and
+# ar-XB, font scales 1 to 2, both palettes; 0 bytes a frame while the menus change (-Xint, a control)
+# (PREVIEW_SHELVES=<dir>: shelves-<state>-*.png and before-after-sheet.png)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopShelves checks
+java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopShelves alloc
+if [ -n "${PREVIEW_SHELVES:-}" ]; then
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopShelves render "$PREVIEW_SHELVES"
+fi
 if [ -n "${PREVIEW_LANG:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopLang render "$PREVIEW_LANG"

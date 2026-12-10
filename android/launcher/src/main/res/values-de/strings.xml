@@ -28,6 +28,8 @@
     <string name="key_esc">Esc</string>
     <string name="key_shift_f10">Umschalt+F10</string>
     <string name="key_ctrl_d">Strg+D</string>
+    <string name="key_ctrl_s">Strg+S</string>
+    <string name="key_ctrl_r">Strg+R</string>
     <string name="key_ctrl_tab">Strg+Tab</string>
     <string name="key_ctrl_shift_tab">Strg+Umschalt+Tab</string>
     <string name="key_menu">Menü</string>

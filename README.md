@@ -95,7 +95,7 @@ and *Moss Knight*.
 </p>
 
 The carousel steps through the library, the tab strip changes shelf with L1 and R1, and X opens a game's page:
-its play time, cover and pills for Play, Favourite, Performance, Emulator and Hide.
+its play time, cover and pills for Play, Favourite, Performance, Emulator, Collections and Hide.
 
 <table>
 <tr>
@@ -138,8 +138,12 @@ its play time, cover and pills for Play, Favourite, Performance, Emulator and Hi
 
 - A spotlight carousel: the focused game grows, its system and title sit above it, the background takes its art.
 - Tabs along the top for every shelf, stepped with **L1** and **R1**, with Recently added and favourites.
-- **A page per game** (X): cover, play time, last played, and pills for Play, Favourite, Performance, Emulator and Hide.
+- **A page per game** (X): cover, play time, last played, and pills for Play, Favourite, Performance, Emulator, Collections and Hide.
 - An options sheet on Start, a Dock tab of pinned apps, and a hint bar that always names the buttons that work now.
+- **Sort and filter** each shelf (L3): by name, recently played, most played, recently added or system; favourites only; kept per shelf.
+- **Collections**: your own shelves, filled from a game's page, renamed, reordered and deleted from the options.
+- **Backup and restore** of favourites, play times, collections and settings to one JSON file on the card (merge or replace).
+- **R3** starts the game you played last from anywhere on Home, or takes you back to the one running.
 - HypnOS is its own Home from the first boot: no phone launcher to get past, no navigation bar on the game screen.
 
 More: [launcher.md](docs/gaming-lineage/launcher.md), [home-boot.md](docs/gaming-lineage/home-boot.md),
