@@ -607,25 +607,37 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             }
         final Row rate = find(TAB_SETTINGS, "rate");
         if (!rate.enabled && s.topOff) { rate.off = Str.t(Options.OFF_TOP_OFF); rate.offShort = Str.t(Options.SHORT_TOP_OFF); }
-        if (view != null) { view.setStats(statsLine(s.stats)); view.invalidate(); }
+        if (view != null) view.invalidate(); // (the statistics are the tick's: one STATS a second, Controls.read)
     }
 
     private static void set(Row r, float v) { r.value = v; r.enabled = v >= 0; r.text(); }
     private static void choose(Row r, int i, boolean enabled) { r.index = i; r.enabled = enabled && r.choices.length > 0; r.text(); }
     private static void flag(Row r, Boolean b) { r.on = b != null && b; r.enabled = b != null; r.text(); }
 
-    /** read every backend again (worker), then show it; the switcher's list too when on the Task tab */
+    /**
+     * read every backend again (worker), then show it; the switcher's list too when on the Task tab. One read waits at
+     * most: tabs changed in a row (R1, R1, R1) read once, not once a tab, so a row's change (a slider's write) never
+     * waits behind a queue of reads (each is seven hypnos-hwd round trips and a dozen binder calls)
+     */
     private void refresh(int tab) {
-        worker.post(() -> {
-            Controls.Snapshot s = controls.load();
-            ui.post(() -> bind(s));
-        });
+        worker.removeCallbacksAndMessages(LOAD);
+        worker.postAtTime(load, LOAD, SystemClock.uptimeMillis());
         if (tab == TAB_TASK) loadTasks();
+    }
+
+    private static final Object LOAD = "load", TASKS = "tasks";
+    private final Runnable load = this::load;
+
+    /** (worker) every backend read, then shown (main) */
+    private void load() {
+        final Controls.Snapshot s = controls.load();
+        ui.post(() -> bind(s));
     }
 
     private void loadTasks() {
         final Tasks.Entry game = this.game;	// (the UI thread's, taken once: Close game may clear it meanwhile)
-        worker.post(() -> {
+        worker.removeCallbacksAndMessages(TASKS); // (one list read waits at most, the newest)
+        worker.postAtTime(() -> {
             List<Tasks.Entry> es = tasks.recents(10);
             final Drawable[] icons = new Drawable[es.size() + 1];
             final List<Row> rs = new ArrayList<>();
@@ -645,7 +657,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
                 rows[TAB_TASK].addAll(rs);
                 if (view != null) { view.setModel(tabs, rows); if (view.tab() == TAB_TASK) view.setIcons(icons); }
             });
-        });
+        }, TASKS, SystemClock.uptimeMillis());
     }
 
     /** (worker) which screen a task is on, for the switcher (Options.SCREEN_*, -1: unknown): by the panel's physical

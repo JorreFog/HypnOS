@@ -55,7 +55,6 @@ final class Controls {
         int[] rates = new int[0];  // the top panel's (none while it is off: topOff)
         boolean topOff;
         int rate = -1;
-        Map<String, String> stats = new java.util.HashMap<>();
     }
 
     private final Context c;
@@ -339,14 +338,28 @@ final class Controls {
         try { s.bluetooth = bt == null ? null : bt.isEnabled(); } catch (SecurityException e) { s.bluetooth = null; }
         long usb = Sys.usbFunctions(c);
         s.usb = usb < 0 ? -1 : (usb & Sys.USB_MTP) != 0 ? 1 : 0;
-        s.stats = stats();
+        // (not the statistics: Menu's tick asks for them once a second while the menu is up, from its first moment.
+        // Read here too, they were asked twice as the menu opened, and STATS' cpu is "busy since the last STATS":
+        // the second one, a few milliseconds later, showed the load of those milliseconds)
         readExtraDim(s);
         return s;
     }
 
     // ---- Extra dim (ExtraDim: Android's "reduce bright colors", and HypnOS's Auto) ---------------------------------
     /** the framework's Extra dim: { available (1/0), the strength's min, max, default } (config.xml) */
+    /**
+     * Extra dim's framework limits { available, min, max, default }: read once (the framework's config.xml, fixed for
+     * the boot). Read at each write before, a dragged strength slider looked four resource names up per step on the
+     * worker, ahead of the write it was for. Shared: callers only read it.
+     */
     static int[] extraDimConfig() {
+        int[] c = extraDimConfig;
+        if (c == null) extraDimConfig = c = readExtraDimConfig();
+        return c;
+    }
+    private static volatile int[] extraDimConfig;
+
+    private static int[] readExtraDimConfig() {
         final android.content.res.Resources r = android.content.res.Resources.getSystem();
         final int avail = r.getIdentifier(ExtraDim.CONFIG_AVAILABLE, "bool", "android");
         final int min = r.getIdentifier(ExtraDim.CONFIG_MIN, "integer", "android");
