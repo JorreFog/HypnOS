@@ -352,6 +352,8 @@ handheld sleep; BasicDreams is stripped). So the launcher does it, where the sta
   is kept across reboots. Off, the bar and the foot glide back and the dim goes. With "Show hidden games" too the
   sheet has six rows; at a large font size they no longer fit under its heading and scroll with the chosen row (each
   one whole in view; `TopInput` checks font scales 1, 1.3 and 2).
+- Each step is taken at the clock's next whole minute after it is due (`Care.onMinute`, round 7), in the same wake as the
+  clock's change on the bar.
 - Every input counts as activity (`dispatchKeyEvent`, `dispatchTouchEvent`, `dispatchGenericMotionEvent`, the keys
   `Keys` takes first too); the clock runs only while Home is started (`careTick`, posted and removed in pairs).
 - Checked on a PC: `tests/java/CareTest` (15 checks: the orbit's bounds, step size, sides and repeat; the idle
@@ -360,6 +362,92 @@ handheld sleep; BasicDreams is stripped). So the launcher does it, where the sta
   removed when posted).
 - **Not on a device:** whether 4 px a minute is enough for these panels (AYN publishes no burn-in data), the dim's
   look on the real panel, and that a held stick's synthetic keys count as activity for the system's own timeout.
+
+### Top screen: the frame budget, cold start and memory (round 7)
+
+**The harness** (`tests/java/Budget.java`, shared with the bottom screen). Each `onDraw`, and each key as
+`HomeActivity.dispatchKeyEvent` hands it on (`keyboard`, `wakeBy`, `onKeyDown`), is timed on two clocks: the thread's
+CPU time and the wall clock. The JVM is pinned to one core (`$budget`, `taskset -c 0`, in `run.sh` and `preview.sh`)
+and `Budget.squeeze()` starts a busy sibling process on that core (it stops with the test, or by itself once the JVM
+is gone). A film runs cold once (the interpreter and the JIT: reported, never checked), three more times to warm up,
+then five times measured and pooled: p50, p95, p99, worst, and the spread of the runs' p99s. The check: the CPU p99
+within a quarter of the frame (`Budget.MARGIN`: 2.08 ms at 120 Hz, 4.17 ms at 60 Hz), the rest being the game's.
+The wall clock is printed, not checked: it is the host scheduler's slices (up to 13 ms when other tests share the
+core), not the frame's work. `BudgetTest` checks that a 3 ms frame fails (the check is not blind).
+
+What it proves and what it does not: the views draw on a canvas that records nothing, so the numbers are the UI
+thread's own logic (springs, layout, text widths, the windowed row) on a JVM, under a hostile core. They do not include
+recording the display list (about 110 draw calls a frame), RenderThread, the GPU, ART on a Cortex-A510, or thermal
+limits. They are for comparing two versions on one PC and for catching a path that grows (5000 games, a held key).
+
+`TopBudget` (5000 games in one A to Z row, the Thor's density, real text metrics; `PREVIEW_BUDGET=<dir>` writes CSVs
+and charts):
+
+| Film (120 Hz) | Frames: CPU p50 / p99 / worst (ms) | Keys: p99 (ms) | Input to settle |
+|---|---|---|---|
+| hero: a move at a time, the words crossfading, the backdrop arriving | 0.008 / 0.059 / 0.17 | 0.26 | 50 frames (417 ms) |
+| page: the game page opened (the cover's flight), a pill, closed | 0.008 / 0.044 / 0.14 | 0.27 | 53 frames |
+| held: right held 3 s over 5000 (repeats every 50 ms), landed; R2 and L2 | 0.007 / 0.025 / 0.11 | 0.11 | 55 frames |
+| letters: down and up by letter | 0.007 / 0.024 / 0.11 | 0.17 | 69 frames |
+| tabs: R1 and L1 | 0.007 / 0.079 / 0.26 | 0.18 | 55 frames |
+| care: five steps, the dim, a key that only wakes | 0.006 / 0.012 / 0.05 | 0.002 | 31 frames |
+
+Every key asks for the next frame as it is taken (its effect is in the very next frame). Spread of the runs' p99s:
+1.2x to 2.1x. A screen care step draws 35 frames (0.29 s), 0.2 ms of the UI thread a step.
+
+`TopCovers`: 24 scraped-style covers (PNG thumbnails, JPEG scans up to 1500x2000) synced and dropped from the page
+cache (`dd iflag=nocache`), decoded by `Decode.cover` for the 424 px card: 16.6 ms p50, 38 ms p99 on javax.imageio
+(the worker's time, not Skia's). A cover's arrival on the main thread (the card given it, its colour, `Covers.bound`,
+a redraw): 0.03 ms p99; the frames as a screen of covers comes in: 0.14 ms p99.
+
+**Covers asked for nearest first, and not for cards left behind.** Art decodes on one worker in the order it is asked.
+`showing()` asked in index order, so a focus in the middle of a long row (a process started again on its saved place,
+R2's pages, a held key let go) waited for two screens of covers to its left before its own; and a held key queued a
+decode for every card it passed, which the covers on the screen then waited behind. Now the focused card's cover is
+asked for first, then outward (`Covers.order`), and Art's worker asks, just before it decodes, whether the card is
+still in the window the view last reported (`Covers.Near`, volatile; `Art.cover`'s `stillNear`); one that isn't is not
+decoded and asks again when it is near again. Art's worker modelled behind the real view (`TopCovers`):
+
+| A decode takes | Start mid-row: screen covered | Right held 3 s, let go: screen covered after | Decodes for cards left behind |
+|---|---|---|---|
+| 8 ms | 183 -> 67 ms | 0 -> 0 ms | 0 -> 0 |
+| 16 ms | 367 -> 142 ms | 292 -> 292 ms | 0 -> 0 |
+| 32 ms (a big JPEG on a little core) | 733 -> 283 ms | 2658 -> 708 ms | 99 -> 0 (61 skipped) |
+
+**Cold start.** The view's share of a cold start (made, 5000 games given, laid out, its first frame): 0.34 ms. Home's
+`fill()` gives every game a tile with its play facts in words on the main thread (at start once the library is read,
+and at each change): 5000 plural lookups and 5000 `NumberFormat`s. Now each value is said once (`Played.Memo`: most of
+a library says "Not played yet" or a few hours): 81 lookups, 3.2 -> 0.4 ms on the host's stand-in (Android's lookups
+cost more; the count is what carries over). Without favourites or hidden games no key string is made per game.
+`setData` scales linearly: 0.03, 0.03, 0.06, 0.15 ms for 1000, 2000, 5000, 10000 games; about 515 bytes a game held.
+
+**Memory at every trim level** (`Covers.plan`, used by `HomeActivity.trimMemory`; `TopBudget` with 40 covers held,
+36.6 MB): RUNNING_MODERATE, LOW, CRITICAL (not sent since Android 14; Home is in front): nothing let go. UI_HIDDEN (a
+game in front): Art's cache and every cover off the screen, 36.6 -> 5.5 MB, the six on the screen kept. BACKGROUND,
+MODERATE, COMPLETE: every cover and the backdrop, 36.6 -> 0 MB. At every level the next frame draws the focused card,
+nothing is asked for again until Home is shown (`onStart`: `reportAgain`).
+
+**Wakes** (the top screen's process, counted): Home in front and idle: the clock's `TIME_TICK` once a minute and
+screen care's step. Care stepped on its own timer from the last input, up to 59 s from the clock's tick: an idle hour
+woke 118 times; the step now waits for the clock's next whole minute (`Care.onMinute`), so the two share a wake: 59
+(`CareTest`). The dim comes between 2 and 3 minutes idle, still before the screen goes off. A game in front or the
+screen off (Home stopped): no receiver, no posted runnable, no timer (`LifecycleTest`, `TopLean`). Documented
+exceptions: the empty library's rescan every 5 s (only in front with no games), the boot animation poll (every
+50 ms for at most 8 s at boot), and `Hwd`'s reconnect every 10 s on an image without `hypnos-hwd` (never on HypnOS).
+
+**On a Thor** (not measured here):
+- Frames: `adb shell dumpsys gfxinfo org.hypnos.launcher reset`, scroll a 5000-game row with a held stick, page with
+  R2, open and close a game page, then `adb shell dumpsys gfxinfo org.hypnos.launcher framestats` (janky frames, 50th
+  to 99th percentiles; the frame deadline is 8.33 ms on the top panel).
+- A trace: `adb shell perfetto -o /data/misc/perfetto-traces/home.pftrace -t 20s -a org.hypnos.launcher sched freq
+  gfx view input am wm dalvik`, then `adb pull /data/misc/perfetto-traces/home.pftrace` (UI thread and RenderThread
+  slices, the `hypnos-art` worker's decodes against the focus moves).
+- Cold start: `adb shell am force-stop org.hypnos.launcher; adb shell am start -W -n
+  org.hypnos.launcher/.HomeActivity` (TotalTime), and logcat's `Home made in N ms on the main thread`.
+- Memory: `adb shell dumpsys meminfo org.hypnos.launcher` before and after each
+  `adb shell am send-trim-memory org.hypnos.launcher HIDDEN` (then `BACKGROUND`, `MODERATE`, `COMPLETE`).
+- Wakes with the screen off or a game in front: a `perfetto -t 600s sched` trace, the launcher's threads' wakeups
+  counted; `adb shell dumpsys alarm | grep -A3 hypnos` (none expected).
 
 ### Bottom screen (BottomActivity, `BottomView`)
 
