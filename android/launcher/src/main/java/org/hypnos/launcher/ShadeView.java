@@ -217,6 +217,40 @@ public class ShadeView extends View {
         changed();
     }
 
+    // ---- kept through a process death or a remade view (BottomActivity.onSaveInstanceState, makeView) ---------------
+    private static final String S_PAGE = "shade.page", S_FROM = "shade.fromQuick", S_ROW = "shade.row", S_COL = "shade.col",	// (not shown: a Bundle's keys)
+            S_KEY = "shade.key";	// (not shown: a Bundle's key)
+
+    /** whether it was open, its page, where the focus was (a notification by its key), and the page it came from */
+    public void save(android.os.Bundle b) {
+        b.putInt(S_PAGE, open ? page : -1);
+        b.putBoolean(S_FROM, fromQuick);
+        b.putInt(S_ROW, row);
+        b.putInt(S_COL, col);
+        Shade.Notice n = focusedNotice();
+        b.putString(S_KEY, n == null ? null : n.key);
+    }
+
+    /** a Bundle saved while it was open (makeView: the switches read first, then restore) */
+    static boolean wasOpen(android.os.Bundle b) { return b != null && b.containsKey(S_PAGE) && b.getInt(S_PAGE) >= 0; }
+
+    /** open again as saved, at once (it was open: nothing rises), the focus where it was; told what there is first */
+    public void restore(android.os.Bundle b) {
+        if (!wasOpen(b)) return;
+        open(b.getInt(S_PAGE) == NOTICES ? NOTICES : QUICK);
+        fromQuick = page == NOTICES && b.getBoolean(S_FROM);
+        row = Math.max(0, b.getInt(S_ROW));
+        col = Math.max(0, b.getInt(S_COL));
+        // (a notification by its key: the list may have changed while the process was gone)
+        String key = b.getString(S_KEY);
+        if (page == NOTICES && key != null)
+            for (int i = 0; i < notices.size(); i++) if (key.equals(notices.get(i).key)) { row = i + (clearable > 0 ? 1 : 0); col = 0; }
+        in.snap(1); up.snap(1);
+        placed = false;
+        changed();
+        scroll.snap(scroll.target);
+    }
+
     /** closes (B, a tap outside, the activity): the listener told */
     public void close() {
         if (!open) return;
@@ -481,7 +515,7 @@ public class ShadeView extends View {
     private static final class Bottom { static final float GAP = 16; }
 
     // ---- input -------------------------------------------------------------------------------------------------------
-    private static final int KEY_DEL = 67, KEY_FORWARD_DEL = 112, KEY_START = 108, KEY_MENU = 82;
+    private static final int KEY_DEL = 67, KEY_FORWARD_DEL = 112, KEY_START = 108, KEY_MENU = 82, KEY_THUMBL = 106, KEY_THUMBR = 107;
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
@@ -515,6 +549,14 @@ public class ShadeView extends View {
                 return true;
             case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KEY_START: case KEY_MENU:
                 back();
+                return true;
+            // (the sticks' clicks, as from the screen under it: L3 the notifications, R3 the quick settings; the page
+            // already open closes, a press again as on the status row's button)
+            case KEY_THUMBL:
+                if (page == NOTICES) close(); else if (noticesOn) open(NOTICES);
+                return true;
+            case KEY_THUMBR:
+                if (page == QUICK) close(); else open(QUICK);
                 return true;
             default:
                 return true;	// (the screen under it takes no key while it is open)

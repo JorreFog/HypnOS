@@ -116,7 +116,7 @@ public final class ShadePreview {
     }
 
     // ---- the checks ------------------------------------------------------------------------------------------------
-    static void checks() {
+    static void checks() throws Exception {
         // the pad through the quick settings
         told.clear();
         ShadeView v = make(null, 1f, ShadeView.QUICK, false, 5, true);
@@ -263,6 +263,66 @@ public final class ShadePreview {
         v = make(null, 1f, ShadeView.NOTICES, false, 0, false);
         key(v, KeyEvent.KEYCODE_BUTTON_A);
         check(v.focusKind() == ShadeView.ALLOW && lastTold().equals("allow"), "no access: A opens the page that allows it");
+
+        // L3 and R3 with the sheet open (round 11: they were eaten): the other page, or the one open closed
+        told.clear();
+        v = make(null, 1f, ShadeView.QUICK, false, 5, true);
+        key(v, 106);
+        check(v.isOpen() && v.page() == ShadeView.NOTICES, "the quick settings open: L3 turns to the notifications");
+        key(v, 107);
+        check(v.isOpen() && v.page() == ShadeView.QUICK, "the notifications open: R3 turns to the quick settings");
+        key(v, 107);
+        check(!v.isOpen() && lastTold().equals("closed"), "the quick settings open: R3 again closes them");
+        v = make(null, 1f, ShadeView.NOTICES, false, 5, true);
+        key(v, 106);
+        check(!v.isOpen(), "the notifications open: L3 again closes them");
+        v = make(null, 1f, ShadeView.QUICK, true, 5, true);
+        v.setPlaces(true, true, false);
+        key(v, 106);
+        check(v.isOpen() && v.page() == ShadeView.QUICK, "safe mode (no notifications): L3 leaves the quick settings as they are");
+
+        // kept through a process death or a remade view (round 11: the sheet came back closed, its focus lost)
+        v = make(null, 1f, ShadeView.QUICK, false, 5, true);
+        for (int i = 0; i < 3; i++) key(v, KeyEvent.KEYCODE_DPAD_DOWN);
+        key(v, KeyEvent.KEYCODE_DPAD_RIGHT);
+        key(v, KeyEvent.KEYCODE_BUTTON_A);
+        key(v, KeyEvent.KEYCODE_DPAD_DOWN);
+        key(v, KeyEvent.KEYCODE_DPAD_DOWN);
+        int was = v.focusKind();
+        android.os.Bundle kept = new android.os.Bundle();
+        java.lang.reflect.Method save = null, restore = null;
+        try {
+            save = ShadeView.class.getMethod("save", android.os.Bundle.class);
+            restore = ShadeView.class.getMethod("restore", android.os.Bundle.class);
+        } catch (NoSuchMethodException e) { check(false, "the sheet kept through a process death (no ShadeView.save)"); }
+        if (save != null) {
+            save.invoke(v, kept);
+            ShadeView back = make(null, 1f, ShadeView.QUICK, false, 5, true);
+            back.close();
+            Preview.settle(back);
+            restore.invoke(back, kept);
+            frames(back, 1);
+            check(back.isOpen() && back.page() == ShadeView.NOTICES && back.focusKind() == was,
+                    "a process death on the notifications (from the quick settings, the second one): open again on it (" + back.focusKind() + ")");
+            BufferedImage a1 = new BufferedImage(Preview.BOTTOM_W, Preview.BOTTOM_H, BufferedImage.TYPE_INT_RGB), b1 = new BufferedImage(Preview.BOTTOM_W, Preview.BOTTOM_H, BufferedImage.TYPE_INT_RGB);
+            Preview.settle(v);
+            Preview.settle(back);
+            draw(v, a1);
+            draw(back, b1);
+            check(java.util.Arrays.equals(a1.getRGB(0, 0, Preview.BOTTOM_W, Preview.BOTTOM_H, null, 0, Preview.BOTTOM_W),
+                    b1.getRGB(0, 0, Preview.BOTTOM_W, Preview.BOTTOM_H, null, 0, Preview.BOTTOM_W)), "and drawn as it was, to the pixel");
+            key(back, KeyEvent.KEYCODE_BUTTON_B);
+            check(back.isOpen() && back.page() == ShadeView.QUICK && back.focusKind() == Shade.Q_NOTICES, "B: back to the quick settings it came from");
+            android.os.Bundle closed = new android.os.Bundle();
+            ShadeView shut = make(null, 1f, ShadeView.QUICK, false, 5, true);
+            shut.close();
+            save.invoke(shut, closed);
+            ShadeView fresh = make(null, 1f, ShadeView.QUICK, false, 5, true);
+            fresh.close();
+            Preview.settle(fresh);
+            restore.invoke(fresh, closed);
+            check(!fresh.isOpen(), "closed when kept: stays closed");
+        }
 
         // right to left: the pad's right is the screen's right, the layout's left
         Resources.hostLocale("ar-XB");

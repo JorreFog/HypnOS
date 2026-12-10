@@ -144,6 +144,14 @@ final class ShadeLink {
     }
 
     // ---- the quick settings ------------------------------------------------------------------------------------------
+    /** the sheet open again as a Bundle kept it (a process death, a remade view), its settings read first */
+    void restore(android.os.Bundle b) {
+        if (shade == null || !ShadeView.wasOpen(b)) return;
+        switchesRead();
+        shade.restore(b);
+        shade.requestFocus();
+    }
+
     /** the sheet opened on page p, its settings read first */
     void open(int p) {
         if (shade == null) return;
