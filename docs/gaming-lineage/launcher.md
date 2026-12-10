@@ -788,6 +788,83 @@ When the system says no, the bottom screen says so calmly. It does not crash, an
   `moveRootTaskToDisplay` (gestures.md), and `files/last-crash.txt`, which only `adb root` can read (the kit
   says so).
 
+#### Notifications, quick settings and the player (round 10)
+
+The status row is now three buttons on the right and a player in the middle:
+
+- **The quick settings** (the Wi-Fi, battery and percentage cluster, on a tonal pill; R3 from anywhere): a sheet over
+  the screen (`ShadeView`, `Shade`) with Wi-Fi, Bluetooth, Airplane mode and Auto-rotate (only where the screen
+  turns: an accelerometer) as switch tiles, brightness and media volume as sliders (left and right step a sixteenth;
+  a drag), then **Quiet while playing** and **Notifications**. In safe mode a **Restart normally** row comes first
+  and the notifications are left out.
+- **The bell** (L3 from anywhere) with the count on its shoulder (an M3 badge, `9+` past nine, the language's
+  digits). It opens the same sheet on its **Notifications** page: newest first, each with its app's icon (or its
+  letter), the app, the title, the text and the time (today's a time, another day's a date). A opens it on the top
+  screen, where the game is (its own action; the app when it has none), X dismisses it (not the ones the app keeps),
+  Y clears all, B goes back. A swipe sideways dismisses it by touch. A notification coming in pulses the bell
+  (spatial spring) unless **Quiet while playing** is on and a game is in front.
+- **The player** (while something plays, or paused for under 10 minutes: `Shade.playerShown`): its title, the one
+  before, play or pause (crossfaded) and the next. It fades in and out (effects); its buttons keep a tape's order
+  right to left too, as Android's own media controls.
+
+Pad: up from the tabs reaches the row (the bell first, left and right along it, down back to the tabs; Tab and
+Shift+Tab go through it). Touch and a mouse (hover's state layer, the hand pointer) reach each button; TalkBack reads
+each as a button that says what it does (the bell with its count, play with the title). The sheet: up and down
+between rows (the column under the same place; from a slider the row's first), left and right along a row or a
+slider, A, X, Y and B as its foot says; a keyboard's Enter, Delete and Esc; a mouse's wheel scrolls the list; touch
+taps, drags a slider, scrolls the list, taps above the sheet to close it. Its plate glides between cells on a
+critically damped spatial spring (never past the sheet), the cells' colours follow it on effects springs, and the
+sheet's height changes between the pages on a spring. 0 bytes per frame in `onDraw` (the words are cut and the
+percentages made when they change).
+
+**Quiet while playing** (on by default, kept: `bottom.quiet`): with a game in front (`Games.running()` and the top
+screen's Home not in front) no notification is announced on the bottom screen, and Do Not Disturb (priority only)
+is asked for through the listener (`requestInterruptionFilter`). It is given back when the game goes, but only if it
+is still the one this asked for: a person's own Do Not Disturb is never changed and never taken off (`Shade.dnd`,
+`bottom.dndOurs`; a launcher that ended mid-game gives it back at its next start).
+
+Android's side, each failing soft:
+
+| Class | What | Refused or missing |
+|---|---|---|
+| `Notices` | the `NotificationListenerService`: the list (read on its own thread, 150 ms after a burst), open, dismiss, clear all, the interruption filter | no access: the bell stays, the list says "Notifications are hidden" with **Allow** (granted in place where `MANAGE_NOTIFICATION_LISTENERS` lets it, else Android's page on the top screen). Safe mode: it reads nothing and unbinds itself |
+| `Media` | `MediaSessionManager.getActiveSessions` through the listener's component; the first playing session, its transport controls | no access or a session gone: no player |
+| `Quick` | Wi-Fi (`setWifiEnabled`), airplane mode (`ConnectivityManager.setAirplaneMode`), brightness and rotation (`Settings.System`), the media volume (`AudioManager`, no system panel); Bluetooth's state from `Settings.Global` | each refused: Android's page for it opened on the top screen and the bottom screen says "Wi-Fi: opened in Settings on the top screen". Bluetooth on and off in place needs `BLUETOOTH_CONNECT` (runtime) and `BLUETOOTH_PRIVILEGED`, not asked for yet: its page opens |
+| `ShadeLink` | joins them to the views (BottomActivity's part), the setting, Do Not Disturb, the backup | |
+
+The backup (docs/gaming-lineage/backup.md) has a `bottom` area: quiet while playing and Open at startup's choice
+(`Shade.backedUp`; not this boot's `bottom.dndOurs` or `autostart.boot`).
+
+Presses with the pad, from the first app on the Apps tab (the top screen's game running):
+
+| Task | Before (round 9) | After |
+|---|---|---|
+| See the notifications | not possible with the pad (Android's shade is pulled down on the top screen by touch) | 1 (L3), or 4 (up 3, A) |
+| Open the newest notification | not possible with the pad | 3 (L3, down, A) |
+| Dismiss one | not possible with the pad | 3 (L3, down, X) |
+| Clear all | not possible with the pad | 2 (L3, Y) |
+| Wi-Fi off | 4 or more (the Thor button, to the menu's Wi-Fi row, A, B), the menu over the game | 2 (R3, A), on the bottom screen: the game untouched |
+| Volume a step up | 1 (the volume key) | 1 (the volume key, unchanged), or 4 (R3, down, down, right) |
+| Quiet while playing on or off | not possible (Do Not Disturb by touch in Android's shade) | 5 (R3, down 3, A) |
+| Pause the music | not possible with the pad (the player's notification, by touch) | 6 (up 3, left 2, A); 1 more for each press after |
+
+(The counts after are the pad paths `StatusPreview` and `ShadePreview` walk. The Thor menu's per-game profiles may
+ask for Do Not Disturb too (thormenu.md): each gives back only its own. How the two meet on a device is not checked.)
+
+Tests: `ShadeTest` (the model: the list's order, summaries, the count, Do Not Disturb never touching a person's own,
+the rows and moves, a slider's steps, the player's keep, the backup's keys), `ShadePreview` (pad, keyboard, mouse,
+touch and TalkBack through both pages; the plate inside the sheet in every frame; the height on a spring; the words
+in 15 languages and pseudo-locales at font scales 1 to 2; 0 bytes a frame with a control; contrast 4.5:1 in both
+palettes), `StatusPreview` (the row: up from the tabs, a tap, a hover, TalkBack, L3 and R3, the player going with the
+focus handed to the bell, right to left, safe mode; the words; 0 bytes a frame with a control), `HiddenApiTest`'s
+sources (every call into the notification service caught, safe mode off, refusals said), `LifecycleTest` (the
+listener and the sessions' listener paired), the bring-up kit's permission list.
+
+**Device only**: the listener's binding with `config_defaultListenerAccessPackages`, a PendingIntent started on the
+top screen from the bottom (the background start lent on 14+), `setAirplaneMode` and `setWifiEnabled` from the
+platform-signed launcher, `WRITE_SETTINGS` granted by the platform key, Do Not Disturb from a listener while a
+game plays, the media sessions handed to the listener's component, and how the sheet feels at arm's length.
+
 ## Visual design
 
 The rules the two views follow. The values are in `Tokens.java`; the drawing is in `Draw.java`.
@@ -1107,8 +1184,12 @@ scales 1, 1.3 and 2, both palettes; nothing over, off or cut, TalkBack reading e
 The manifest asks for `MANAGE_EXTERNAL_STORAGE` (the card's roms; asked for at the first start), `QUERY_ALL_PACKAGES`, `REAL_GET_TASKS`, `START_TASKS_FROM_RECENTS`,
 `REORDER_TASKS`, `REMOVE_TASKS`, `READ_FRAME_BUFFER` (task snapshots), `START_ACTIVITIES_FROM_BACKGROUND`,
 `ACCESS_NETWORK_STATE` and `ACCESS_WIFI_STATE`. The platform certificate grants the signature ones. The privileged
-ones are allowed in `privapp-permissions-org.hypnos.launcher.xml`. `NETWORK_SETTINGS` and
-`CONTROL_DISPLAY_BRIGHTNESS` were removed, because the launcher changes neither.
+ones are allowed in `privapp-permissions-org.hypnos.launcher.xml`. `CONTROL_DISPLAY_BRIGHTNESS` is not asked for.
+
+Round 10's quick settings and notifications add `CHANGE_WIFI_STATE` (normal), `NETWORK_SETTINGS` (airplane mode),
+`WRITE_SETTINGS` (brightness, Auto-rotate) and `MANAGE_NOTIFICATION_LISTENERS` (Allow), all granted by the platform
+signature, and declare `Notices` as a notification listener (`BIND_NOTIFICATION_LISTENER_SERVICE`). The framework
+overlay grants it notification access from the first boot (`config_defaultListenerAccessPackages`).
 
 The window gestures add `SYSTEM_ALERT_WINDOW`, `INTERNAL_SYSTEM_WINDOW`, `MONITOR_INPUT` and `MANAGE_ACTIVITY_TASKS`.
 All four are signature-level, so they need no privapp entry. The first run adds `org.hypnos.permission.FIRSTRUN`

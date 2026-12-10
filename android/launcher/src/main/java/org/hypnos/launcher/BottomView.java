@@ -53,6 +53,14 @@ public class BottomView extends View {
         default void info(Tile t) { }
         /** a keyboard typed a letter or a digit with no field open: the search opens with it in it */
         default void typed(char c) { }
+        /** safe mode's first option: the launcher started again as usual (HomeActivity.restartNormally) */
+        default void restartNormally() { }
+        /** the status row's player: Shade.MEDIA_PREV, MEDIA_PLAY (play or pause) or MEDIA_NEXT */
+        default void media(int what) { }
+        /** the status row's bell (or L3): the notifications */
+        default void notices() { }
+        /** the status row's quick settings (or R3) */
+        default void quick() { }
     }
 
     public static final int APPS = 0, RUNNING = 1;
@@ -74,7 +82,8 @@ public class BottomView extends View {
     private String query = "";
     private int tab = APPS;
     // focus: area (TABS, SEARCH, ITEMS, CLEAR), index within it
-    private static final int TABS = 0, SEARCH = 1, ITEMS = 2, CLEAR = 3;
+    // (STATUS: the status row's buttons, up from the tabs: the player's, the notifications' bell, the quick settings)
+    private static final int TABS = 0, SEARCH = 1, ITEMS = 2, CLEAR = 3, STATUS = 4;
     private int area = ITEMS, index;
     /**
      * The ring's size and corner: fast as the spatial token, critically damped. A ring that overshoots its size grows
@@ -160,11 +169,12 @@ public class BottomView extends View {
     // ---- an app's or a game's options (a long press, START or the menu key, a right click): a sheet that rises from
     // the foot over a scrim, its rows Open (or Play), Pin to dock (or Take off dock), Open at startup (a switch) and
     // App info; the chosen row's plate glides between rows (spatial), the switch's thumb slides (critically damped)
-    static final int O_OPEN = 0, O_PIN = 1, O_AUTO = 2, O_INFO = 3;
+    // (in safe mode a last row, Restart normally: the way out of it from the bottom screen too, as on the top's options)
+    static final int O_OPEN = 0, O_PIN = 1, O_AUTO = 2, O_INFO = 3, O_SAFE = 4;
     private boolean sheet;
     private Tile sheetItem;
-    private final int[] sheetKind = new int[4];
-    private final String[] sheetWord = new String[4], autoMore = new String[2];
+    private final int[] sheetKind = new int[5];
+    private final String[] sheetWord = new String[5], autoMore = new String[2];
     private int sheetCount, sheetSel;
     private boolean autoOn;
     private String sheetTitle;
@@ -229,6 +239,7 @@ public class BottomView extends View {
         if (on == safe) return;
         safe = on;
         status = null;
+        if (sheetItem != null) sheetRows();	// (an open options sheet: Restart normally comes or goes)
         nodes.changed();
         invalidate();
     }
@@ -418,9 +429,134 @@ public class BottomView extends View {
         this.time = time; this.battery = battery; this.charging = charging; this.wifi = wifi;
         pct = battery >= 0 ? Lang.percent(getContext(), battery) : "";
         status = null;
+        statusLayout();
         nodes.changed();
         invalidate();
     }
+
+    // ---- the status row's buttons (round 10; docs/gaming-lineage/launcher.md, "Notifications, quick settings and the
+    // player"): from the right, the quick settings (the Wi-Fi, battery and time cluster as one button), the bell with
+    // the notifications' count, and a player while something plays (its title, the one before, play or pause, the
+    // next). Up from the tabs; L3 and R3 open the notifications and the quick settings from anywhere. The player's
+    // buttons keep their order right to left too (a tape's direction, as Android's own media controls)
+    static final int S_PREV = 0, S_PLAY = 1, S_NEXT = 2, S_BELL = 3, S_QUICK = 4;
+    private final int[] sKind = new int[5];
+    private final float[] sL = new float[5], sR = new float[5], mL = new float[3];
+    private final int[] mKind = new int[3];
+    private int sCount, sLast = S_BELL;
+    private boolean bellOn, playerOn, playing;
+    private int noticeCount;
+    private String badge, mediaTitle, mediaCut;
+    private float titleL, titleR;
+    /** the player coming and going (effects: its opacity), the bell's pulse as a notification comes (spatial: its size) */
+    private final Spring playerIn = new Spring(0, Tokens.EFFECTS_DEFAULT), bellPulse = new Spring(0, Tokens.SPATIAL_DEFAULT),
+            playIcon = new Spring(0, Tokens.EFFECTS_FAST), bellIn = new Spring(0, Tokens.EFFECTS_DEFAULT);
+    /** the status row's buttons' middle and size (dp) */
+    static final float S_CY = 25, S_SIZE = 40;
+
+    /** the notifications' bell: shown (the listener has access and isn't off in safe mode), and how many there are */
+    public void setNotices(boolean on, int count) {
+        if (on == bellOn && count == noticeCount) return;
+        bellOn = on; noticeCount = count;
+        badge = Shade.badge(count, n -> Lang.number(getContext(), n));
+        bellIn.to(on ? 1 : 0);
+        if (getWidth() == 0) bellIn.snap(bellIn.target);
+        statusLayout();
+        status = null;
+        nodes.changed();
+        invalidate();
+    }
+
+    /** a notification came and isn't quiet (quiet while playing): the bell's pulse */
+    public void pulse() {
+        if (!bellOn) return;
+        bellPulse.velocity += 9f;
+        invalidate();
+    }
+
+    /** the player: shown (Shade.playerShown), its title, playing or paused */
+    public void setPlayer(boolean on, String title, boolean playing) {
+        if (on == playerOn && playing == this.playing && java.util.Objects.equals(title, mediaTitle)) return;
+        playerOn = on; this.playing = playing;
+        if (title != null) mediaTitle = title;
+        playerIn.to(on ? 1 : 0);
+        playIcon.to(playing ? 1 : 0);
+        if (getWidth() == 0) { playerIn.snap(playerIn.target); playIcon.snap(playIcon.target); }
+        statusLayout();
+        status = null;
+        nodes.changed();
+        invalidate();
+    }
+
+    /** the status row's buttons placed (px, left to right as laid out), the title cut to its room: never in onDraw */
+    private void statusLayout() {
+        int was = area == STATUS && index < sCount ? sKind[index] : -1;
+        sCount = 0;
+        if (getWidth() == 0 || wQuick == null) return;
+        float dp = d.dp, W = getWidth(), size = S_SIZE * dp;
+        float pw = d.width(pct, Tokens.LABEL_LARGE, d.medium);
+        float qr = W - SIDE * dp + 12 * dp, ql = W - SIDE * dp - pw - 72 * dp;
+        float x = ql - 8 * dp;
+        float bl = 0, br = 0;
+        if (bellOn) { br = x; bl = x - size; x = bl - 8 * dp; }
+        // (the player's place is kept while it fades out: laid out always, focusable only while it shows)
+        for (int k = 2; k >= 0; k--) { mL[k] = x - size; x -= size; }
+        // (rtl: the canvas is mirrored, so the one before is laid out on the right to be seen on the left)
+        mKind[0] = rtl ? S_NEXT : S_PREV; mKind[1] = S_PLAY; mKind[2] = rtl ? S_PREV : S_NEXT;
+        if (playerOn) for (int k = 0; k < 3; k++) { sKind[sCount] = mKind[k]; sL[sCount] = mL[k]; sR[sCount] = mL[k] + size; sCount++; }
+        if (bellOn) { sKind[sCount] = S_BELL; sL[sCount] = bl; sR[sCount] = br; sCount++; }
+        sKind[sCount] = S_QUICK; sL[sCount] = ql; sR[sCount] = qr; sCount++;
+        // the title: from after the time (and the safe chip's room) to the player's first button
+        titleL = (SIDE + 32) * dp + d.width(time == null ? "" : time, Tokens.TITLE_MEDIUM, d.medium) + 16 * dp;
+        titleR = mL[0] - 8 * dp;
+        if (mediaTitle != null && titleR - titleL >= 48 * dp) {
+            d.text.setTypeface(d.medium);
+            d.text.setTextSize(Tokens.LABEL_LARGE * d.sp);
+            mediaCut = d.cut(mediaTitle, titleR - titleL);
+        } else mediaCut = null;
+        if (area == STATUS) {
+            // (the player gone from under the focus: to the bell beside it, else the quick settings)
+            int k = statusOf(was >= 0 ? was : sLast);
+            if (k < 0) k = statusOf(S_BELL);
+            index = k >= 0 ? k : sCount - 1;
+            if (!ringPlaced || focusRect()) focusChanged(true);
+        }
+    }
+
+    /** the index of the status row's button kind, or -1 */
+    private int statusOf(int kind) {
+        for (int i = 0; i < sCount; i++) if (sKind[i] == kind) return i;
+        return -1;
+    }
+
+    /** A (Enter, a tap, TalkBack's click) on the status row's button i */
+    private void statusPress(int i) {
+        if (i < 0 || i >= sCount || listener == null) return;
+        int k = sKind[i];
+        sLast = k;
+        if (k == S_QUICK) listener.quick();
+        else if (k == S_BELL) listener.notices();
+        else listener.media(k == S_PREV ? Shade.MEDIA_PREV : k == S_NEXT ? Shade.MEDIA_NEXT : Shade.MEDIA_PLAY);
+    }
+
+    /** the status row's button at x, y (layout px), or -1 */
+    private int statusAt(float x, float y) {
+        float dp = d.dp;
+        if (y < 0 || y > (S_CY + S_SIZE / 2 + 4) * dp) return -1;
+        for (int i = 0; i < sCount; i++) if (x >= sL[i] - 4 * dp && x <= sR[i] + 4 * dp) return i;
+        return -1;
+    }
+
+    /** the status row's buttons as laid out (the checks ask): "prev play next bell quick" */
+    String statusLine() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < sCount; i++) b.append(i > 0 ? " " : "").append(new String[] { "prev", "play", "next", "bell", "quick" }[sKind[i]]);	// (not shown: the checks')
+        return b.toString();
+    }
+    /** the status row's button i's middle (px, as laid out; the checks tap it) */
+    float statusX(int i) { return (sL[i] + sR[i]) / 2; }
+    int statusCount() { return sCount; }
+    String badgeWords() { return badge; }
 
     public void setTab(int t) { setTab(t, false); }
 
@@ -771,6 +907,19 @@ public class BottomView extends View {
         return status = s;
     }
 
+    /** the status row's button i as TalkBack has it: a button, what it does; the bell with its count */
+    private void statusNode(int i, Nodes.Node n) {
+        if (i >= sCount) { n.flags = Nodes.HIDDEN; return; }
+        int k = sKind[i];
+        n.role = Nodes.BUTTON;
+        n.flags = Nodes.CLICK | Nodes.FOCUS | (area == STATUS && index == i && !touchHid ? Nodes.SELECTED : 0);
+        if (k == S_QUICK) n.text = wQuick;
+        else if (k == S_BELL) { n.text = wNotices; n.state = noticeCount > 0 ? Lang.number(getContext(), noticeCount) : null; }
+        else if (k == S_PREV) n.text = wPrev;
+        else if (k == S_NEXT) n.text = wNext;
+        else { n.text = playing ? wPause : wPlayM; n.hint = mediaTitle; }
+    }
+
     private String footWords() {
         String s = null;
         for (int i = 0; i < hintCount; i++) s = two(s, hintButton[i] + ' ' + hintWord[i]);
@@ -820,6 +969,11 @@ public class BottomView extends View {
             float w = clearW(), x = W - SIDE * dp - w, y = clearTop();
             r.set(Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + CLEAR_H * dp));
         } else if (id == nFoot()) r.set(0, Math.round(footTop()), Math.round(W), getHeight());
+        else if (id > nFoot()) {
+            int i = id - nFoot() - 1;
+            if (i >= sCount) { r.set(0, 0, 0, 0); return; }
+            r.set(Math.round(sL[i]), Math.round((S_CY - S_SIZE / 2) * dp), Math.round(sR[i]), Math.round((S_CY + S_SIZE / 2) * dp));
+        }
         else {
             int i = itemOf(id);
             if (i < 0) { r.set(0, 0, 0, 0); return; }
@@ -840,7 +994,7 @@ public class BottomView extends View {
     }
 
     private final Nodes.Host nodeHost = new Nodes.Host() {
-        @Override public int nodeCount() { return getWidth() == 0 ? 0 : sheet ? sheetCount + 1 : nFoot() + 1; }
+        @Override public int nodeCount() { return getWidth() == 0 ? 0 : sheet ? sheetCount + 1 : nFoot() + 1 + sCount; }
 
         @Override public void bounds(int id, Rect r) { if (sheet) sheetBounds(id, r); else nodeBounds(id, r); flip(r); }
 
@@ -884,6 +1038,7 @@ public class BottomView extends View {
             } else if (id == nClear()) {
                 n.role = Nodes.BUTTON; n.text = wCloseAll; n.flags = Nodes.CLICK | Nodes.FOCUS | (area == CLEAR ? Nodes.SELECTED : 0);
             } else if (id == nFoot()) { n.text = footWords(); }
+            else if (id > nFoot()) statusNode(id - nFoot() - 1, n);
             else {
                 int i = itemOf(id);
                 if (i < 0) { n.flags = Nodes.HIDDEN; return; }
@@ -922,6 +1077,7 @@ public class BottomView extends View {
             if (getWidth() == 0) return Nodes.HOST;
             if (sheet) return 1 + sheetSel;
             if (area == TABS) return N_TAB_APPS + index;
+            if (area == STATUS) return index < sCount ? nFoot() + 1 + index : Nodes.HOST;
             if (area == SEARCH) return nSearch() < 0 ? Nodes.HOST : nSearch();
             if (area == CLEAR) return nClear() < 0 ? Nodes.HOST : nClear();
             if (tab == RUNNING && index == 0) return nLarge() < 0 ? Nodes.HOST : nLarge();
@@ -935,6 +1091,14 @@ public class BottomView extends View {
                 if (id == 0 && action == AccessibilityNodeInfo.ACTION_DISMISS) { closeSheet(); return true; }
                 if (id < 1 || id > sheetCount || !click && !focus) return false;
                 if (click) sheetPress(id - 1); else { sheetSel = id - 1; sheetSelY.to(sheetSel); a11y(); invalidate(); }
+                return true;
+            }
+            if (id > nFoot() && id <= nFoot() + sCount) {
+                if (!click && !focus) return false;
+                area = STATUS; index = id - nFoot() - 1; sLast = sKind[index];
+                focusChanged(true);
+                if (click) statusPress(index);
+                invalidate();
                 return true;
             }
             if (id == N_TAB_APPS || id == N_TAB_RUNNING) {
@@ -1106,7 +1270,7 @@ public class BottomView extends View {
             wAppsNone, wAppsNoneMore, wAppsFailed, wAppsFailedMore, wRunOff, wRunOffMore, wSafe, wSafeBody,
             wNowPlaying, wLastOpened, wAlso, wCloseAll, wPlay, wOpen, wPin, wResume, wClose, wPage, wGames, wTabs,
             wPlayTop, wPinSaid, bA, bX, bY, bL1, bR1, bL2, bR2, bSelect, bStart,
-            wOptions, wAuto, wAutoMore, wUnpin, wInfo, wChoose, wBack, bB;
+            wOptions, wAuto, wAutoMore, wUnpin, wInfo, wChoose, wBack, bB, wRestart, wQuick, wNotices, wPrev, wPlayM, wPause, wNext;
 
     /**
      * The system's High contrast text (Draw.say): read with the words and whenever the window has the focus again (the
@@ -1195,6 +1359,13 @@ public class BottomView extends View {
         wAutoMore = r.getString(R.string.bottom_autostart_more);
         wUnpin = r.getString(R.string.bottom_unpin);
         wInfo = r.getString(R.string.bottom_app_info);
+        wRestart = r.getString(R.string.safe_mode_restart);
+        wQuick = r.getString(R.string.bottom_quick);
+        wNotices = r.getString(R.string.bottom_notices);
+        wPrev = r.getString(R.string.bottom_media_previous);
+        wPlayM = r.getString(R.string.bottom_media_play);
+        wPause = r.getString(R.string.bottom_media_pause);
+        wNext = r.getString(R.string.bottom_media_next);
         wChoose = r.getString(R.string.action_select);
         wBack = r.getString(R.string.action_back);
         bB = r.getString(R.string.button_b);
@@ -1209,6 +1380,8 @@ public class BottomView extends View {
         if (running != null) runCount = running.isEmpty() ? null : Lang.number(getContext(), running.size());
         status = null;
         pillFor = null; emptyFor = null; empty2For = null; factFor = null;
+        if (noticeCount > 0) badge = Shade.badge(noticeCount, n -> Lang.number(getContext(), n));
+        statusLayout();
     }
 
     /** a new language (or layout direction): the words again, the foot's hints, the nodes (outside onDraw) */
@@ -1252,6 +1425,7 @@ public class BottomView extends View {
     private float clearTop() { return ALSO_BASE * d.dp - 5 * d.sp - CLEAR_H * d.dp / 2; }
 
     private int count() {
+        if (area == STATUS) return sCount;
         if (area == TABS) return 2;
         if (area == SEARCH || area == CLEAR) return 1;
         return tab == APPS ? shown.size() : running.size();
@@ -1261,6 +1435,7 @@ public class BottomView extends View {
         if (tab == RUNNING && area == SEARCH) area = ITEMS;
         if (tab == APPS && area == CLEAR) area = ITEMS;
         if (tab == RUNNING && area == CLEAR && running.isEmpty()) area = TABS;
+        if (area == STATUS && sCount == 0) area = TABS;
         if (area == ITEMS && count() == 0) area = tab == APPS ? SEARCH : running.isEmpty() ? TABS : ITEMS;
         if (area == TABS) index = tab;
         index = Math.max(0, Math.min(index, count() - 1));
@@ -1285,6 +1460,10 @@ public class BottomView extends View {
                 set(x, y, x + w, y + CLEAR_H * dp, CLEAR_H * dp / 2);
                 return true;
             }
+            case STATUS:
+                if (index >= sCount) return false;
+                set(sL[index], (S_CY - S_SIZE / 2) * dp, sR[index], (S_CY + S_SIZE / 2) * dp, S_SIZE * dp / 2);
+                return true;
             default:
                 if (count() == 0) return false;
                 if (tab == APPS) {
@@ -1356,6 +1535,7 @@ public class BottomView extends View {
         hintCount = 0;
         pageHint = false;
         if (sheet) { hint(nA, wChoose); hint(nB, wBack); }
+        else if (area == STATUS) hint(nA, wChoose);
         else if (tab == APPS) {
             Tile f = focusedItem();
             if (f != null && f.game) hint(nA, wPlay);
@@ -1665,7 +1845,7 @@ public class BottomView extends View {
         return b.toString();
     }
     /** the focused thing: "tabs", "search", "clear", or the item's index */
-    String focus() { return area == TABS ? "tabs" : area == SEARCH ? "search" : area == CLEAR ? "clear" : String.valueOf(index); }	// (not shown: the checks')
+    String focus() { return area == TABS ? "tabs" : area == SEARCH ? "search" : area == CLEAR ? "clear" : area == STATUS ? "status " + index : String.valueOf(index); }	// (not shown: the checks')
 
     /** the entrance (the first appearance after the process starts): black until enterPlay() (TopView's) */
     public void enterWait() { in.await(); invalidate(); }
@@ -1740,6 +1920,8 @@ public class BottomView extends View {
             sheetRow(O_AUTO, wAuto);
             sheetRow(O_INFO, wInfo);
         }
+        // (last: A on the first row still opens the app, as outside safe mode; never a restart by habit)
+        if (safe) sheetRow(O_SAFE, wRestart);
         sheetSel = Math.max(0, Math.min(sheetSel, sheetCount - 1));
         if (getWidth() == 0) return;
         float dp = d.dp, room = sheetW() - 48 * dp;
@@ -1773,6 +1955,10 @@ public class BottomView extends View {
             case O_PIN:
                 closeSheet();
                 if (listener != null) listener.pin(t);
+                break;
+            case O_SAFE:
+                closeSheet();
+                if (listener != null) listener.restartNormally();
                 break;
             case O_AUTO:
                 // (the sheet stays: the switch slides, TalkBack hears the new state)
@@ -1899,7 +2085,8 @@ public class BottomView extends View {
 
     // ---- input -------------------------------------------------------------------------------------------------
     /** Start and the menu key (no constant for them in every SDK the sources build against) */
-    private static final int KEY_START = 108, KEY_MENU = 82, KEY_L2 = 104, KEY_R2 = 105, KEY_SPACE = 62, KEY_NUMPAD_ENTER = 160, KEY_F = 34;
+    private static final int KEY_START = 108, KEY_MENU = 82, KEY_L2 = 104, KEY_R2 = 105, KEY_SPACE = 62, KEY_NUMPAD_ENTER = 160, KEY_F = 34,
+            KEY_THUMBL = 106, KEY_THUMBR = 107;
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
@@ -1932,12 +2119,14 @@ public class BottomView extends View {
         boolean run = tab == RUNNING && area == ITEMS;
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
-                if (area == TABS && index > 0) setTab(0, true);
+                if (area == STATUS) { if (index > 0) { index--; sLast = sKind[index]; focusChanged(true); } }
+                else if (area == TABS && index > 0) setTab(0, true);
                 else if (run) { if (index > 1) { index--; focusChanged(true); } }
                 else if (area == ITEMS && index % cols > 0) { index--; focusChanged(true); }
                 return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if (area == TABS && index < 1) setTab(1, true);
+                if (area == STATUS) { if (index + 1 < sCount) { index++; sLast = sKind[index]; focusChanged(true); } }
+                else if (area == TABS && index < 1) setTab(1, true);
                 else if (run) { if (index > 0 && index + 1 < count()) { index++; focusChanged(true); } }
                 else if (area == ITEMS && index + 1 < count() && (index + 1) % cols != 0) { index++; focusChanged(true); }
                 return true;
@@ -1947,11 +2136,13 @@ public class BottomView extends View {
                 else if (area == ITEMS && tab == APPS && index >= cols) index -= cols;
                 else if (area == ITEMS) area = tab == APPS ? SEARCH : TABS;
                 else if (area == SEARCH) area = TABS;
+                else if (area == TABS && sCount > 0) { area = STATUS; int k = statusOf(sLast); index = k >= 0 ? k : sCount - 1; }
                 else if (area == CLEAR) { area = running.isEmpty() ? TABS : ITEMS; index = running.size() > 1 ? lastSmall : 0; }
                 focusChanged(true);
                 return true;
             case KeyEvent.KEYCODE_DPAD_DOWN:
-                if (area == TABS) { area = tab == APPS ? SEARCH : running.isEmpty() ? TABS : ITEMS; index = 0; }
+                if (area == STATUS) { area = TABS; index = tab; }
+                else if (area == TABS) { area = tab == APPS ? SEARCH : running.isEmpty() ? TABS : ITEMS; index = 0; }
                 else if (area == SEARCH) { area = ITEMS; index = 0; }
                 else if (area == ITEMS && tab == APPS && index + cols < count()) index += cols;
                 else if (area == ITEMS && tab == APPS && index / cols < (count() - 1) / cols) index = count() - 1;
@@ -1969,6 +2160,9 @@ public class BottomView extends View {
                 }
                 return true;
             case KeyEvent.KEYCODE_BUTTON_L1: setTab(APPS); return true;
+            // (the sticks' clicks: the notifications and the quick settings from anywhere on the screen)
+            case KEY_THUMBL: if (bellOn && listener != null) { sLast = S_BELL; listener.notices(); } return true;
+            case KEY_THUMBR: if (listener != null) { sLast = S_QUICK; listener.quick(); } return true;
             case KeyEvent.KEYCODE_BUTTON_R1: setTab(RUNNING); return true;
             case KeyEvent.KEYCODE_BUTTON_Y: if (tab == APPS && listener != null) listener.search(); return true;
             case KeyEvent.KEYCODE_BUTTON_X:
@@ -2007,8 +2201,13 @@ public class BottomView extends View {
             if (to >= 0 && to < n) index = to;
             else if (to < 0) { area = tab == APPS ? SEARCH : TABS; index = 0; }
             else if (tab == RUNNING) area = CLEAR;
+        } else if (area == STATUS) {
+            if (dir < 0 && index > 0) index--;
+            else if (dir > 0 && index + 1 < sCount) index++;
+            else if (dir > 0) { area = TABS; index = tab; }
         } else if (area == TABS) {
             if (dir > 0) { if (tab == APPS) area = SEARCH; else if (n > 0) { area = ITEMS; index = 0; } }
+            else if (sCount > 0) { area = STATUS; index = sCount - 1; }
         } else if (area == SEARCH) {
             if (dir > 0 && n > 0) { area = ITEMS; index = 0; } else if (dir < 0) area = TABS;
         } else if (area == CLEAR && dir < 0) { area = ITEMS; index = n - 1; }
@@ -2028,7 +2227,8 @@ public class BottomView extends View {
     private void press() {
         if (area == ITEMS && index < count()) squeeze();
         if (listener == null) return;
-        if (area == TABS) setTab(index);
+        if (area == STATUS) statusPress(index);
+        else if (area == TABS) setTab(index);
         else if (area == SEARCH) listener.search();
         else if (area == CLEAR) listener.closeAll();
         else if (tab == APPS && index < shown.size()) {
@@ -2126,6 +2326,8 @@ public class BottomView extends View {
         float dp = d.dp;
         hitArea = -1;
         if (sheet) { int r = sheetAt(x, y); if (r >= 0) { hitArea = -2; hitIndex = r; } return; }
+        int si = statusAt(x, y);
+        if (si >= 0) { hitArea = STATUS; hitIndex = si; return; }
         float tabPad = Math.max(0f, (48 - TABS_H) / 2) * dp;
         if (y >= TABS_TOP * dp - tabPad && y <= (TABS_TOP + TABS_H) * dp + tabPad) {
             for (int k = 0; k < 2; k++) if (x >= tabX(k) && x < tabX(k) + tabW(k)) { hitArea = TABS; hitIndex = k; }
@@ -2162,7 +2364,7 @@ public class BottomView extends View {
 
     /** what the pointer is over (the checks ask): "tabs 1", "search 0", "items 3", "clear 0", "row 2", or "none" */
     String hovered() {
-        return hovArea == -1 ? "none" : (hovArea == -2 ? "row " : hovArea == TABS ? "tabs " : hovArea == SEARCH ? "search " : hovArea == CLEAR ? "clear " : "items ") + hovIndex;	// (not shown: the checks')
+        return hovArea == -1 ? "none" : (hovArea == -2 ? "row " : hovArea == TABS ? "tabs " : hovArea == SEARCH ? "search " : hovArea == CLEAR ? "clear " : hovArea == STATUS ? "status " : "items ") + hovIndex;	// (not shown: the checks')
     }
 
     @Override
@@ -2239,6 +2441,11 @@ public class BottomView extends View {
         if (a == TABS && i >= 0 && i < 2) { float x = tabX(i); hr[0] = x; hr[1] = TABS_TOP * dp; hr[2] = x + tabW(i); hr[3] = (TABS_TOP + TABS_H) * dp; hr[4] = TABS_H * dp / 2; return true; }
         if (a == SEARCH) { hr[0] = SIDE * dp; hr[1] = SEARCH_TOP * dp; hr[2] = W - SIDE * dp; hr[3] = (SEARCH_TOP + SEARCH_H) * dp; hr[4] = SEARCH_H * dp / 2; return true; }
         if (a == CLEAR) { float w = clearW(), x = W - SIDE * dp - w, y = clearTop(); hr[0] = x; hr[1] = y; hr[2] = x + w; hr[3] = y + CLEAR_H * dp; hr[4] = CLEAR_H * dp / 2; return true; }
+        if (a == STATUS) {
+            if (i >= sCount) return false;
+            hr[0] = sL[i]; hr[1] = (S_CY - S_SIZE / 2) * dp; hr[2] = sR[i]; hr[3] = (S_CY + S_SIZE / 2) * dp; hr[4] = S_SIZE * dp / 2;
+            return true;
+        }
         if (a != ITEMS) return false;
         if (tab == APPS) {
             if (i >= shown.size()) return false;
@@ -2346,6 +2553,9 @@ public class BottomView extends View {
             invalidate();
             return true;
         }
+        // the status row's buttons: the player's, the bell, the quick settings
+        int si = statusAt(x, y);
+        if (si >= 0) { statusPress(si); return true; }
         // (touch targets of 48 dp: the tabs' reach past their pills as their nodes' bounds do)
         float tabPad = Math.max(0f, (48 - TABS_H) / 2) * dp;
         if (y >= TABS_TOP * dp - tabPad && y <= (TABS_TOP + TABS_H) * dp + tabPad) {
@@ -2384,7 +2594,7 @@ public class BottomView extends View {
 
     // ---- drawing -----------------------------------------------------------------------------------------------
     @Override
-    protected void onSizeChanged(int w, int h, int ow, int oh) { footFit(); if (sheetItem != null) sheetRows(); focusChanged(false); }
+    protected void onSizeChanged(int w, int h, int ow, int oh) { footFit(); if (sheetItem != null) sheetRows(); statusLayout(); focusChanged(false); }
 
     /** the system's focus came to this screen's window or went to the other screen's (Select): the ring dims there */
     @Override
@@ -2461,7 +2671,8 @@ public class BottomView extends View {
                 | ringW.step(dt) | ringH.step(dt) | ringR.step(dt) | grow.step(dt) | growOut.step(dt) | ringAlpha.step(dt)
                 | tabIn.step(dt) | tabSlide.step(dt) | reflow.step(dt) | kick.step(dt) | reflowIn.step(dt) | reflowEnter.step(dt) | ringDim.step(dt)
                 | ringOffX.step(dt) | ringOffY.step(dt) | ringHand.step(dt) | sheetIn.step(dt) | sheetUp.step(dt) | sheetSelY.step(dt)
-                | autoPos.step(dt) | footIn.step(dt) | footH.step(dt) | padGlyphs.step(dt) | hoverIn.step(dt) | hoverOut.step(dt);
+                | autoPos.step(dt) | footIn.step(dt) | footH.step(dt) | padGlyphs.step(dt) | hoverIn.step(dt) | hoverOut.step(dt)
+                | playerIn.step(dt) | bellPulse.step(dt) | playIcon.step(dt) | bellIn.step(dt);
         if (handStage != 0 && flowPhase == 0) {
             // the reflow over (or never on this tab) with the hand-over not done: it finishes on the focus's own place
             if (handStage == 1) { handStage = 2; ringHand.to(1); ringX.snap(ringX.target); ringY.snap(ringY.target); }
@@ -2500,10 +2711,13 @@ public class BottomView extends View {
         d.label(c, time, (SIDE + 32) * dp, 30 * dp, Tokens.TITLE_MEDIUM, d.medium, t.onSurface);
         String pct = this.pct;
         float pw = d.width(pct, Tokens.LABEL_LARGE, d.medium);
+        // (the quick settings' button: a tonal pill under the Wi-Fi, battery and percentage it holds)
+        if (sCount > 0) d.round(c, sL[sCount - 1], (S_CY - S_SIZE / 2) * dp, sR[sCount - 1], (S_CY + S_SIZE / 2) * dp, S_SIZE * dp / 2, t.surfaceContainerHigh);
         d.label(c, pct, W - SIDE * dp - pw, 30 * dp, Tokens.LABEL_LARGE, d.medium, t.onSurface);
         d.battery(c, W - SIDE * dp - pw - 32 * dp, 25 * dp, 11 * dp, Math.max(0, battery), charging, t.onSurface);
         d.wifi(c, W - SIDE * dp - pw - 52 * dp, 33 * dp, 16 * dp, wifi, t.onSurface);
-        if (safe) drawSafe(c, (SIDE + 32) * dp + d.width(time, Tokens.TITLE_MEDIUM, d.medium) + 16 * dp, W - SIDE * dp - pw - 68 * dp);
+        drawStatusButtons(c);
+        if (safe) drawSafe(c, (SIDE + 32) * dp + d.width(time, Tokens.TITLE_MEDIUM, d.medium) + 16 * dp, (sCount > 0 ? sL[0] : W - SIDE * dp - pw - 60 * dp) - 8 * dp);
         drawTabs(c);
         c.restoreToCount(save);
         d.fade = 1f;
@@ -2873,6 +3087,45 @@ public class BottomView extends View {
      * (tertiary container: calm, not an error), then what it means in the row's remaining room, cut there (once per
      * width: safeCut). A row too narrow for the line keeps the chip; one too narrow for the chip cuts its word.
      */
+    /** the bell (its count) and the player (its title and buttons): in the status row, over the chrome's fade */
+    private void drawStatusButtons(Canvas c) {
+        Tokens t = d.t;
+        float dp = d.dp, cy = S_CY * dp, base = d.fade;
+        for (int i = 0; i < sCount; i++) {
+            int k = sKind[i];
+            float cx = (sL[i] + sR[i]) / 2;
+            if (k == S_BELL) {
+                d.fade = base * bellIn.value;
+                float g = 1f + 0.12f * Math.max(-1f, Math.min(1f, bellPulse.value));
+                d.round(c, sL[i], cy - S_SIZE / 2 * dp, sR[i], cy + S_SIZE / 2 * dp, S_SIZE * dp / 2, t.surfaceContainerHigh);
+                d.bell(c, cx, cy - 1 * dp, g * dp, t.onSurface);
+                if (badge != null) {
+                    // the count: a small primary pill on the bell's shoulder (M3's badge), the language's digits
+                    float bw = Math.max(16 * dp, d.width(badge, Tokens.LABEL_SMALL, d.medium) + 8 * dp), bx = cx + 6 * dp, by = cy - 16 * dp;
+                    d.round(c, bx, by, bx + bw, by + 16 * dp, 8 * dp, t.primary);
+                    d.label(c, badge, bx + (bw - d.width(badge, Tokens.LABEL_SMALL, d.medium)) / 2, by + 8 * dp + 4 * d.sp, Tokens.LABEL_SMALL, d.medium, t.onPrimary);
+                }
+            }
+        }
+        if (playerIn.value > 0.004f && mediaTitle != null) {
+            d.fade = base * playerIn.value;
+            float size = S_SIZE * dp;
+            for (int j = 0; j < 3; j++) {
+                int k = mKind[j];
+                float cx = mL[j] + size / 2;
+                if (k == S_PLAY) {
+                    d.round(c, cx - 18 * dp, cy - 18 * dp, cx + 18 * dp, cy + 18 * dp, 18 * dp, t.primary);
+                    d.media(c, Draw.MEDIA_PLAY, playIcon.value, cx, cy, dp, t.onPrimary);
+                } else d.media(c, k == S_PREV ? Draw.MEDIA_PREV : Draw.MEDIA_NEXT, 0f, cx, cy, dp, t.onSurface);
+            }
+        }
+        if (mediaCut != null && playerIn.value > 0.004f) {
+            d.fade = base * playerIn.value;
+            d.label(c, mediaCut, titleL, cy + 5 * d.sp, Tokens.LABEL_LARGE, d.medium, t.onSurfaceVariant);
+        }
+        d.fade = base;
+    }
+
     private void drawSafe(Canvas c, float l, float r) {
         Tokens t = d.t;
         float dp = d.dp, pad = 12 * dp, h = 28 * dp, top = 24.5f * dp - h / 2, base = 24.5f * dp + 5 * d.sp;

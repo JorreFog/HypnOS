@@ -819,6 +819,55 @@ final class Draw {
     }
 
     /** a filled star of radius rad (a favourite's mark) */
+    /** the notifications' bell (outlined, its clapper under it), about 20 u tall around cx, cy; u is a dp (or more: a pulse) */
+    void bell(Canvas c, float cx, float cy, float u, int color) {
+        line.setColor(f(color));
+        line.setStrokeWidth(2 * u);
+        fill.setColor(f(color));
+        r.set(cx - 7 * u, cy - 9 * u, cx + 7 * u, cy + 5 * u);
+        c.drawArc(r, 180, 180, false, line);
+        c.drawLine(cx - 7 * u, cy - 2 * u, cx - 7 * u, cy + 5 * u, line);
+        c.drawLine(cx + 7 * u, cy - 2 * u, cx + 7 * u, cy + 5 * u, line);
+        c.drawLine(cx - 9 * u, cy + 5 * u, cx + 9 * u, cy + 5 * u, line);
+        c.drawCircle(cx, cy + 8.5f * u, 2 * u, fill);
+    }
+
+    /** a player's buttons (the same numbers as Shade's: StatusPreview checks) */
+    static final int MEDIA_PREV = 0, MEDIA_PLAY = 1, MEDIA_NEXT = 2;
+
+    /**
+     * A player's button (MEDIA_PREV, MEDIA_PLAY, MEDIA_NEXT), about 16 u wide around cx, cy. Play turns into
+     * pause as pause goes from 0 to 1 (a crossfade, effects). Never mirrored: a tape's direction is the same in every
+     * language (as Android's own media controls), so in a mirrored canvas the glyph is drawn mirrored back.
+     */
+    void media(Canvas c, int what, float pause, float cx, float cy, float u, int color) {
+        float sx = mirrored ? -u : u, base = fade;
+        if (what == MEDIA_PLAY) {
+            if (pause < 0.999f) {
+                fade = base * (1f - pause);
+                fill.setColor(f(color));
+                path.reset();
+                path.moveTo(cx - 5 * sx, cy - 8 * u); path.lineTo(cx + 8 * sx, cy); path.lineTo(cx - 5 * sx, cy + 8 * u); path.close();
+                c.drawPath(path, fill);
+            }
+            if (pause > 0.001f) {
+                fade = base * pause;
+                round(c, cx - 6 * u, cy - 7 * u, cx - 2 * u, cy + 7 * u, u, color);
+                round(c, cx + 2 * u, cy - 7 * u, cx + 6 * u, cy + 7 * u, u, color);
+            }
+            fade = base;
+            return;
+        }
+        // the one before: a bar and a triangle pointing back; the next: the same the other way
+        float dir = what == MEDIA_NEXT ? 1 : -1, s2 = sx * dir;
+        fill.setColor(f(color));
+        path.reset();
+        path.moveTo(cx - 6 * s2, cy - 7 * u); path.lineTo(cx + 5 * s2, cy); path.lineTo(cx - 6 * s2, cy + 7 * u); path.close();
+        c.drawPath(path, fill);
+        float bx = cx + 6 * s2;
+        round(c, Math.min(bx - u, bx + u), cy - 7 * u, Math.max(bx - u, bx + u), cy + 7 * u, u, color);
+    }
+
     /** something went wrong: a ring with an exclamation mark in it (the hero's error chip) */
     void alert(Canvas c, float cx, float cy, float rad, int color) {
         float sw = Math.max(1.5f * dp, rad * 0.22f);

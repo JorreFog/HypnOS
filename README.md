@@ -152,6 +152,11 @@ More: [launcher.md](docs/gaming-lineage/launcher.md), [home-boot.md](docs/gaming
 - **Apps**: every app in a grid sized for the 3.92" touch panel, paged with L2 and R2.
 - **Search**: games are listed before apps as you type.
 - **Running**: the newest task as a large card ("Now playing" for the game), the others under it; A resumes, X closes.
+- **Notifications**: the bell in the status row (or L3) shows the count and opens the list; A opens one on the top
+  screen, X dismisses it, Y clears all. **Quiet while playing** keeps them silent, with Do Not Disturb, while a game is in front.
+- **Quick settings** (the status cluster, or R3): Wi-Fi, Bluetooth, Airplane mode, Auto-rotate, brightness and volume,
+  each reachable with the pad.
+- **Player**: what is playing, with the one before, play or pause and the next, in the status row.
 
 <img src="docs/readme/icon-menu.svg" width="56" align="right" alt="">
 

@@ -215,6 +215,44 @@ public final class HiddenApiTest {
             }
             check(auto.contains("Safe.on ||") && first.contains("if (Safe.on)"), "safe mode: Open at startup and the first run stay off");
             check(bottom.contains("view.setSafe(Safe.on)"), "safe mode: the bottom screen's chip");
+            // (round 10: the round-9 leftovers)
+            String hub = java.nio.file.Files.readString(src.resolve("HubBridge.java")),
+                    apps = java.nio.file.Files.readString(src.resolve("Apps.java"));
+            check(auto.contains("Prefs.string(prefs(c), KEY,") && auto.contains("Prefs.integer(prefs(c), KEY_BOOT,") && !auto.contains("getAll()"),
+                    "Open at startup reads its preferences through Prefs (another type healed, not only ignored)");
+            check(!first.matches("(?s).*\\bp\\.get(Int|Boolean)\\(.*") && !first.contains("prefs(c).getBoolean(") && first.contains("Prefs.integer(p, KEY_OFFERS"),
+                    "the first run reads its preferences through Prefs");
+            check(!hub.contains(".getBoolean(\"backdrop\"") && hub.contains("Prefs.bool("), "the hub's bridge reads the backdrop switch through Prefs");
+            check(apps.contains("Context.RECEIVER_NOT_EXPORTED"), "Apps' receiver says it is not exported (Android 14+ throws without a flag)");
+            String bottomView = java.nio.file.Files.readString(src.resolve("BottomView.java"));
+            check(bottom.contains("HomeActivity.restartNormally(") && bottomView.contains("R.string.safe_mode_restart") && bottomView.contains("if (safe) sheetRow(O_SAFE"),
+                    "safe mode: the bottom screen's options offer Restart normally");
+            check(bottom.contains("if (!Safe.on) watch.start()"), "safe mode: the bottom screen's risky starts are gated on Safe.on (the hidden task listener)");
+            // round 10: the notifications, the player and the quick settings fail soft and stay off in safe mode
+            String notices = java.nio.file.Files.readString(src.resolve("Notices.java")),
+                    media = java.nio.file.Files.readString(src.resolve("Media.java")),
+                    quick = java.nio.file.Files.readString(src.resolve("Quick.java")),
+                    link = java.nio.file.Files.readString(src.resolve("ShadeLink.java"));
+            int connected = notices.indexOf("public void onListenerConnected()");
+            check(connected > 0 && notices.indexOf("if (Safe.on)", connected) > connected && notices.indexOf("requestUnbind()", connected) > connected,
+                    "the notification listener reads nothing in safe mode and unbinds itself");
+            int started = link.indexOf("if (!Safe.on) {");
+            check(started > 0 && link.indexOf("Notices.listen(", started) > started && link.indexOf("media.start()", started) > started,
+                    "the bottom screen's listener and player start only outside safe mode");
+            check(link.contains("shade.setPlaces(Safe.on,"), "the quick settings know safe mode (Restart normally first, no notifications)");
+            boolean caught = true;
+            for (String call : new String[] { "cancelNotification(", "cancelAllNotifications(", "getActiveNotifications(", "requestInterruptionFilter(", "getCurrentInterruptionFilter(" }) {
+                int at = notices.indexOf(call);
+                // (a try just before the call, its catch just after: the call on its own in a try)
+                int t = notices.lastIndexOf("try", at), k = notices.indexOf("catch (", at);
+                caught &= at > 0 && t > 0 && at - t < 60 && k > at && k - at < 120;
+            }
+            check(caught, "every call into the notification service is caught");
+            check(media.contains("Log.i(TAG, \"no player: \"") && media.split("catch \\(RuntimeException").length > 6,
+                    "the player's calls are caught (no access: no player)");
+            check(quick.contains("if (!done) page(c, q);") && quick.contains("Notices.start(c, new Intent(a)"), "a quick setting refused opens Android's page for it");
+            check(link.contains("R.string.bottom_setting_failed") && link.contains("R.string.bottom_notice_failed"), "a refusal is said on the bottom screen");
+            check(link.contains("Shade.dnd(") && link.contains("KEY_DND_OURS"), "Do Not Disturb asked for and given back only when it is ours");
             check(auto.contains("e.commit()") && auto.contains("R.string.bottom_not_saved") && !auto.matches("(?s).*save\\(c, e\\);.*e\\.apply\\(\\);.*"),
                     "Open at startup's choice is committed, and a write the disk refused is said");
         } catch (java.io.IOException e) { check(false, "the sources: " + e); }

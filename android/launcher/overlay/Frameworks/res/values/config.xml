@@ -13,4 +13,8 @@
     <!-- config_recentsComponentName is deliberately NOT set (never empty: SystemUI's LauncherProxyService would
          crash on it). HypnosLauncher has its own switcher, reached from its own UI; the pad's app-switch key belongs
          to ThorMenu in both modes. -->
+    <!-- The bottom screen's notifications (round 10, Notices: NotificationListenerService) have access from the first
+         boot: NotificationManagerService grants the listener access to these packages (colon separated) when the
+         user is set up. Without it the bottom screen's empty list offers Allow (Android's page on the top screen). -->
+    <string name="config_defaultListenerAccessPackages" translatable="false">org.hypnos.launcher</string>
 </resources>

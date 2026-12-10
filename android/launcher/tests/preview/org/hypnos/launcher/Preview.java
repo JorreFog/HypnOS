@@ -337,6 +337,8 @@ public final class Preview {
     static Tile opened, favoured, resumed, closed, openedGame, pinnedTile, infoTile;
     /** what opens at startup in the made-up bottom screen (BottomView.Listener.startAtBoot), its title */
     static String autoStart;
+    static int restarts;
+    static String statusTold = "";
     static int openedRow = -2, closedAll, rescans, setups, pageActed = -1, perfAt = 2, emuAt;
     /** the game page's made-up facts (GamePage's on the device): the profile's values, two emulators installed */
     static final String[] PERF_NAMES = { "Default", "Power saving", "Balanced", "High", "Max" }, EMULATORS = { "Arcade Core", "Disc Runner" };
@@ -454,6 +456,10 @@ public final class Preview {
             @Override public boolean startsAtBoot(Tile t) { return t.title.equals(autoStart); }
             @Override public void startAtBoot(Tile t) { autoStart = t.title.equals(autoStart) ? null : t.title; }
             @Override public void info(Tile t) { infoTile = t; }
+            @Override public void restartNormally() { restarts++; }
+            @Override public void media(int what) { statusTold = "media " + what; }
+            @Override public void notices() { statusTold = "notices"; }
+            @Override public void quick() { statusTold = "quick"; }
         });
         v.setStatus("9:41", 82, false, 3);
         v.hostLayout(BOTTOM_W, BOTTOM_H);
@@ -2154,6 +2160,25 @@ public final class Preview {
         key(b, KeyEvent.KEYCODE_ESCAPE);
         check("Esc closes the options", !b.sheetOpen());
         autoStart = null;
+        settle(b);
+
+        // safe mode (round 10): the options end in Restart normally, the way out from the bottom screen too; Open
+        // stays first (A by habit never restarts); A on it asks once and closes the sheet
+        b = bottom(tk, true, true);
+        b.setSafe(true);
+        settle(b);
+        key(b, START);
+        String restart = android.content.res.Resources.HOST.getString(org.hypnos.launcher.R.string.safe_mode_restart);
+        same("safe mode: the options end in Restart normally", b.sheetLine(), "Open, Pin to dock, Open at startup: off, App info, " + restart);
+        restarts = 0;
+        for (int i = 0; i < 6; i++) key(b, D);
+        same("... down to it, the last row", b.sheetRow(), 4);
+        key(b, A);
+        check("A on it: the launcher restarts as usual, asked once (" + restarts + "), the sheet closed", restarts == 1 && !b.sheetOpen());
+        b.setSafe(false);
+        key(b, START);
+        same("out of safe mode: no such row", b.sheetLine(), "Open, Pin to dock, Open at startup: off, App info");
+        key(b, B);
         settle(b);
     }
 

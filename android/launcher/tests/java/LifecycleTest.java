@@ -85,6 +85,9 @@ public final class LifecycleTest {
             { "a network callback", "register\\w*NetworkCallback\\(", "unregisterNetworkCallback\\(" },
             { "the library's listener", "Core\\.listen\\(", "Core\\.unlisten\\(" },
             { "the status's listener", "Status\\.listen\\(", "Status\\.unlisten\\(" },
+            { "the notifications' listener", "Notices\\.listen\\(", "Notices\\.unlisten\\(" },
+            { "the media sessions' listener", "addOnActiveSessionsChangedListener\\(", "removeOnActiveSessionsChangedListener\\(" },
+            { "a media controller's callback", "\\.registerCallback\\(", "\\.unregisterCallback\\(" },
         };
         int registered = 0;
         for (String f : files) {

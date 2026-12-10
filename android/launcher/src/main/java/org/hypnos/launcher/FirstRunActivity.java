@@ -71,8 +71,9 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             try {
                 SharedPreferences p = prefs(home);
-                int offers = p.getInt(KEY_OFFERS, 0);
-                if (!FirstRun.shouldOffer(p.getBoolean(KEY_DONE, false), offers)) return;
+                // (through Prefs: a value of another type, a file from another build, read as its default, not a throw)
+                int offers = Prefs.integer(p, KEY_OFFERS, 0);
+                if (!FirstRun.shouldOffer(Prefs.bool(p, KEY_DONE, false), offers)) return;
                 if (home.isFinishing() || home.isDestroyed()) return;
                 // (the helper's presence is the build's switch, HYPNOS_FIRSTRUN: an image without it has no first run)
                 if (home.getPackageManager().resolveContentProvider(HELPER.getAuthority(), 0) == null) return;
@@ -90,7 +91,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
      */
     static boolean pending(Context c) {
         try {
-            return !prefs(c).getBoolean(KEY_DONE, false) && c.getPackageManager().resolveContentProvider(HELPER.getAuthority(), 0) != null;
+            return !Prefs.bool(prefs(c), KEY_DONE, false) && c.getPackageManager().resolveContentProvider(HELPER.getAuthority(), 0) != null;
         } catch (RuntimeException e) {
             return false;
         }
@@ -167,6 +168,14 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // (safe mode, Safe.on: the pages brought back by the system after the crashes (its task restored, a process
+        // death) are not started again: their helper calls, receivers and scans could be what crashed; the first run
+        // is offered again at a normal start, as offer() does)
+        if (Safe.on) {
+            Log.i(TAG, "the first run waits: the launcher is in safe mode");
+            finish();
+            return;
+        }
         // (Back on Android 16+: replayed as the key the view reads; without it the system sent this task behind Home, BackKey)
         back = BackKey.register(this);
         thread = new HandlerThread("firstrun");	// (not shown: a name for the system, a log or a check)
@@ -236,7 +245,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         super.onDestroy();
         watch.stop();
         ui.removeCallbacksAndMessages(null);
-        thread.quitSafely();
+        if (thread != null) thread.quitSafely();	// (none: finished at once in safe mode, onCreate)
     }
 
     @Override
