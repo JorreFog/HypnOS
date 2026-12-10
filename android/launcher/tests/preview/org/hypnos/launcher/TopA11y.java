@@ -239,14 +239,21 @@ public final class TopA11y {
             check(w.tab() == 3, "a tap at the corner of a tab's 48 dp target shows it");
         } else check(false, "tab 3 on the screen");
 
-        alloc(tk);
         on(false);
         System.out.println("top a11y: " + passed + " checks passed" + (fails > 0 ? ", " + fails + " failed" : ""));
         if (fails > 0) System.exit(1);
     }
 
-    /** onDraw with TalkBack on, its focus away from the pad's (its ring drawn): 0 bytes a frame */
-    static void alloc(Tokens tk) {
+    /**
+     * onDraw with TalkBack on, its focus away from the pad's (its ring drawn): 0 bytes a frame. Run on its own under
+     * -Xint (preview.sh), as Preview's allocation check is: with the JIT, a compiled method that deoptimizes mid-frame
+     * makes again on the heap the objects its compiled code had kept in registers (seen once, 360 bytes over 400
+     * frames on a loaded machine, while the interpreter counts 0 every time). control: the widths Draw keeps are
+     * measured again each frame (Paint.hostFreshFaces), an allocation to be seen: the count is not blind.
+     */
+    static long alloc(Tokens tk, boolean control) {
+        Paint.realMetrics = false;
+        Paint.hostFreshFaces = control;
         on(true);
         TopView v = Preview.top(tk, true, true);
         Preview.drawn(v);
@@ -272,7 +279,10 @@ public final class TopA11y {
                 }
             }
         }
-        check(total == 0, "with TalkBack on and its ring drawn, onDraw allocates nothing (" + total + " bytes over " + frames + " frames)");
+        Paint.hostFreshFaces = false;
+        on(false);
+        if (!control) check(total == 0, "with TalkBack on and its ring drawn, onDraw allocates nothing (" + total + " bytes over " + frames + " frames)");
+        return total;
     }
 
     // ---- evidence: each state's tree as text, and a render with the nodes outlined -------------------------------------
@@ -326,6 +336,14 @@ public final class TopA11y {
         SystemClock.now = 1_000_000_000L;
         String mode = a.length > 0 ? a[0] : "checks";
         if (mode.equals("evidence")) evidence(a[1]);
+        else if (mode.equals("alloc")) {
+            Tokens tk = Preview.tokens(null);
+            alloc(tk, false);
+            long seen = alloc(tk, true);
+            check(seen > 0, "the control (the widths measured again each frame) is counted: " + seen + " bytes");
+            System.out.println("top a11y alloc: " + passed + " checks passed" + (fails > 0 ? ", " + fails + " failed" : ""));
+            if (fails > 0) System.exit(1);
+        }
         else checks();
     }
 }

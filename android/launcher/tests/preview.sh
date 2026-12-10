@@ -62,6 +62,8 @@ java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.StringsTest
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.NodesTest
 # the top screen's node tree in each of its states (TopA11y: docs/gaming-lineage/launcher.md, Accessibility)
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopA11y checks
+# (and onDraw with TalkBack's ring: 0 bytes a frame, counted under -Xint as Preview alloc is, with a control)
+java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopA11y alloc
 # the top screen at font scales 0.85 to 2, with very long names, no games (TopStress)
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopStress checks
 # what it costs: covers decoded at their size and bounded in bytes, idle with no frames, no text measured again (TopLean)
