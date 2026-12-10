@@ -402,10 +402,15 @@ public final class TopInput {
         for (Canvas.Logged l : base) if (l.text != null && l.text.matches(".*\\d:\\d\\d.*") && l.box.getMinY() < 80 * Preview.DENSITY) { clock = l.text; break; }
         check(clock != null && time == null, "the clock is in the bar");
         String hint = new Words().a;
+        android.graphics.Rect tab0 = v.nodeRect(TopView.KIND_TAB, 1);
         for (int i = 1; i <= 5; i++) v.careStep();
         Preview.settle(v);
         List<Canvas.Logged> moved = TopLang.draw(v, null);
         int dx = Care.x(5), dy = Care.y(5);
+        // (what TalkBack's ring and the mouse's hover are drawn on: the tab where it is drawn now, moved with the bar)
+        android.graphics.Rect tab1 = v.nodeRect(TopView.KIND_TAB, 1);
+        check(tab0 != null && tab1 != null && tab1.left - tab0.left == dx && tab1.top - tab0.top == dy,
+            "a tab's node (TalkBack's ring, the hover) moved with the bar (" + (tab0 == null || tab1 == null ? "none" : (tab1.left - tab0.left) + ", " + (tab1.top - tab0.top)) + ")");
         Canvas.Logged c0 = text(base, clock), c1 = text(moved, clock), h0 = text(base, hint, H - 64 * Preview.DENSITY), h1 = text(moved, hint, H - 64 * Preview.DENSITY), t0 = text(base, f.title), t1 = text(moved, f.title);
         check(c0 != null && c1 != null && Math.abs(c1.box.getMinX() - c0.box.getMinX() - dx) < 0.6 && Math.abs(c1.box.getMinY() - c0.box.getMinY() - dy) < 0.6,
             "five idle minutes: the clock moved by the orbit's step (" + dx + ", " + dy + " px)");

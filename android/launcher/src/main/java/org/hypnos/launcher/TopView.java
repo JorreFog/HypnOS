@@ -2309,6 +2309,13 @@ public class TopView extends View {
     /** the node's rectangle where it is drawn (px); allocates nothing (the ring asks from onDraw) */
     private void nodeBounds(int id, Rect out) {
         nodeBoundsLtr(id, out);
+        // (the bar's and the foot's: where screen care's shift has them now, as drawn; TalkBack's ring and the hover
+        // layer stay on their tab, the status or the hints)
+        int k = nodeKind[id];
+        if (k == N_STRIP || k == N_TAB || k == N_STATUS || k == N_FOOT) {
+            int ox = Math.round(rtl ? -careX.value : careX.value), oy = Math.round(careY.value);
+            out.set(out.left + ox, out.top + oy, out.right + ox, out.bottom + oy);
+        }
         // (right to left: on the screen as it is drawn, mirrored)
         if (rtl) out.set(getWidth() - out.right, out.top, getWidth() - out.left, out.bottom);
     }
