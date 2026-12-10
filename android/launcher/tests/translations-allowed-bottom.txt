@@ -52,3 +52,22 @@ ko:bottom_screen_tv
 it:firstrun_password
 # Options: French writes the word the same way (Android's own French says Options)
 fr:bottom_options
+# Bluetooth: a name, written the same in Android's own settings in these languages
+de:bottom_bluetooth
+es:bottom_bluetooth
+fr:bottom_bluetooth
+it:bottom_bluetooth
+pt-rBR:bottom_bluetooth
+ru:bottom_bluetooth
+pl:bottom_bluetooth
+tr:bottom_bluetooth
+ja:bottom_bluetooth
+# Pause: German and French media buttons say Pause
+de:bottom_media_pause
+fr:bottom_media_pause
+# Notifications: the same word in French (Android's own French says Notifications)
+fr:bottom_notices
+# Volume: the same word in French, Italian and Portuguese
+fr:bottom_volume
+it:bottom_volume
+pt-rBR:bottom_volume

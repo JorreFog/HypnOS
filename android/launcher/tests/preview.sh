@@ -52,7 +52,7 @@ javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') "$ou
 	"$src/TopView.java" "$src/BottomView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
 	"$src/Shapes.java" "$src/Entrance.java" "$src/Systems.java" "$src/GestureView.java" "$src/EdgeGesture.java" "$src/Tray.java" \
 	"$src/Nodes.java" "$src/Covers.java" "$src/Decode.java" "$src/Lang.java" "$src/Input.java" "$src/Care.java" \
-	"$src/Played.java" "$here/java/Budget.java"
+	"$src/Played.java" "$src/Shade.java" "$src/ShadeView.java" "$here/java/Budget.java"
 # the frame budget's squeeze (tests/java/Budget.java): a timing run as `$budget java ...` is pinned to one core, where
 # Budget.squeeze() starts a busy sibling; without taskset the timings run free and say so
 budget=; command -v taskset >/dev/null 2>&1 && budget="taskset -c 0"
@@ -85,6 +85,13 @@ java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePrevie
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview control
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview checks
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview contrast
+# the bottom screen's quick settings and notifications sheet (round 10, ShadeView): pad, keyboard, mouse, touch and
+# TalkBack along both pages, the plate inside the sheet, the words in every language at font scales to 2; 0 bytes a
+# frame (-Xint, and a control); its colours at 4.5:1 in both palettes and high contrast
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.ShadePreview checks
+java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.ShadePreview alloc
+java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.ShadePreview control
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.ShadePreview contrast
 roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
 [ -f "$roboto/Roboto-Regular.ttf" ] || roboto=
 # the top screen's languages (TopLang): en-XA and ar-XB at font scales 1 and 1.3 in both palettes (nothing over, off

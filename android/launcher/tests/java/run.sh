@@ -18,6 +18,9 @@ java -cp "$out" org.hypnos.launcher.GestureTest "$src"
 # Open at startup (AutoRules, AutoLaunch: parity row apps.auto_launch; docs/gaming-lineage/launcher.md)
 javac --release 17 -Xlint:all -Werror -d "$out" "$src/AutoRules.java" "$here/AutoTest.java"
 java -cp "$out" org.hypnos.launcher.AutoTest "$src"
+# the bottom screen's notifications, quick settings and player, what they decide without Android (Shade)
+javac --release 17 -Xlint:all -Werror -d "$out" "$src/Shade.java" "$here/ShadeTest.java"
+java -cp "$out" org.hypnos.launcher.ShadeTest
 # the shared input table (Input: the keyboard as the pad, the kinds of input for the hint bars, triggers, the wheel)
 javac --release 17 -Xlint:all -Werror -d "$out" "$src/Input.java" "$here/InputTest.java"
 java -cp "$out" org.hypnos.launcher.InputTest

@@ -110,7 +110,7 @@ final class Nodes extends AccessibilityNodeProvider {
     private CharSequence pane;
     private boolean pending;
     private final Runnable flush = () -> { pending = false; content(); };
-    private static final int SET_PROGRESS = AccessibilityAction.ACTION_SET_PROGRESS.getId();
+    static final int SET_PROGRESS = AccessibilityAction.ACTION_SET_PROGRESS.getId();
 
     Nodes(View view, Host host) {
         this.view = view;

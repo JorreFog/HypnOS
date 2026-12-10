@@ -130,4 +130,59 @@
     <string name="bottom_gestures_off">Window gestures are off on this system</string>
     <!-- A short message (toast): a choice (Open at startup) could not be written because the device storage is full. -->
     <string name="bottom_not_saved">Couldn\'t save: the device storage is full</string>
+    <!-- Round 10: notifications, quick settings and the player on the bottom screen. -->
+    <!-- The sheet of quick settings (Wi-Fi, Bluetooth, brightness...) opened from the status row: its title. ~24 characters. -->
+    <string name="bottom_quick">Quick settings</string>
+    <!-- The list of the device's notifications on the bottom screen: its title, and its tile in the quick settings. ~24 characters. -->
+    <string name="bottom_notices">Notifications</string>
+    <!-- A quick setting's state under its name (Wi-Fi: On). ~10 characters. -->
+    <string name="bottom_on">On</string>
+    <!-- A quick setting's state under its name (Wi-Fi: Off). ~10 characters. -->
+    <string name="bottom_off">Off</string>
+    <!-- A quick setting the launcher can't change itself: pressing it opens Android's settings page for it (on the top screen). ~14 characters. -->
+    <string name="bottom_in_settings">In Settings</string>
+    <!-- The notifications list: removes every notification that can be removed. ~16 characters. -->
+    <string name="bottom_close_all_notices">Clear all</string>
+    <!-- The notifications list when there is none: title. ~30 characters, one line. -->
+    <string name="bottom_notices_none">No notifications</string>
+    <!-- The empty notifications list: the line under the title. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_notices_none_more">New ones show up here while you play</string>
+    <!-- The notifications list when Android hasn't given the launcher access to them: title. ~30 characters. -->
+    <string name="bottom_notices_off">Notifications are hidden</string>
+    <!-- Under "Notifications are hidden": what to do. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_notices_off_more">Allow HypnOS to read notifications in Android\'s settings</string>
+    <!-- The button under "Notifications are hidden": opens Android's page that grants the access. ~16 characters. -->
+    <string name="bottom_notices_allow">Allow</string>
+    <!-- The foot's hint on a slider (brightness, volume): left and right move it. ~12 characters. -->
+    <string name="bottom_adjust">Adjust</string>
+    <!-- The foot's hint and TalkBack's action on a notification: removes it. ~12 characters. -->
+    <string name="bottom_dismiss">Dismiss</string>
+    <!-- A quick setting (a switch): Do Not Disturb by itself while a game is in front, and no notification count changes on the bottom screen. ~20 characters. -->
+    <string name="bottom_quiet">Quiet while playing</string>
+    <!-- What "Quiet while playing" does (TalkBack's hint). ~60 characters. -->
+    <string name="bottom_quiet_more">Do Not Disturb while a game is in front</string>
+    <!-- A quick setting (a switch tile): Bluetooth. ~14 characters. -->
+    <string name="bottom_bluetooth">Bluetooth</string>
+    <!-- A quick setting (a switch tile): airplane mode. ~14 characters. -->
+    <string name="bottom_airplane">Airplane mode</string>
+    <!-- A quick setting (a switch tile): the screen turns with the device. ~14 characters. -->
+    <string name="bottom_rotate">Auto-rotate</string>
+    <!-- A quick setting (a slider): the screen's brightness. ~16 characters. -->
+    <string name="bottom_brightness">Brightness</string>
+    <!-- A quick setting (a slider): the media volume. ~16 characters. -->
+    <string name="bottom_volume">Volume</string>
+    <!-- The status row's player (music or a video playing): goes to the track before. TalkBack's word. -->
+    <string name="bottom_media_previous">Previous</string>
+    <!-- The status row's player: plays. TalkBack's word and the foot's hint. ~12 characters. -->
+    <string name="bottom_media_play">Play</string>
+    <!-- The status row's player: pauses. TalkBack's word and the foot's hint. ~12 characters. -->
+    <string name="bottom_media_pause">Pause</string>
+    <!-- The status row's player: goes to the next track. TalkBack's word. -->
+    <string name="bottom_media_next">Next</string>
+    <!-- TalkBack: the status row's player. %1$s: what is playing (its title, and its artist). -->
+    <string name="bottom_media_said">Playing %1$s</string>
+    <!-- A short message (toast): a notification's app didn't open (the app is gone, or it said no). -->
+    <string name="bottom_notice_failed">That notification can\'t be opened</string>
+    <!-- A short message (toast): a quick setting Android didn't let the launcher change; its page opens on the top screen. %1$s: the setting's name. -->
+    <string name="bottom_setting_failed">%1$s: opened in Settings on the top screen</string>
 </resources>
