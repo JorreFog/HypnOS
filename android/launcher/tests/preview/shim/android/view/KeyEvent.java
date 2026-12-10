@@ -8,11 +8,28 @@ public class KeyEvent {
         KEYCODE_PAGE_DOWN = 93, KEYCODE_BUTTON_A = 96, KEYCODE_BUTTON_B = 97, KEYCODE_BUTTON_X = 99, KEYCODE_BUTTON_Y = 100,
         KEYCODE_BUTTON_L1 = 102, KEYCODE_BUTTON_R1 = 103,
         KEYCODE_BUTTON_L2 = 104, KEYCODE_BUTTON_R2 = 105;
-    private final int action, code, repeat;
+    // (host only: a keyboard's, a mouse's or another pad's key: its source, modifiers, device and the character it types)
+    private final int action, code, repeat, meta, device, source, unicode;
     public KeyEvent(int action, int code) { this(action, code, 0); }
-    /** (host only: a held key's repeat) */
-    public KeyEvent(int action, int code, int repeat) { this.action = action; this.code = code; this.repeat = repeat; }
+    /** (host only: a held key's repeat; from a gamepad) */
+    public KeyEvent(int action, int code, int repeat) { this(action, code, repeat, 0, 0, 0x401, 0); }
+    /** (host only: a key from a device of a source, with modifiers, and the character it types, 0: none) */
+    public KeyEvent(int action, int code, int repeat, int meta, int device, int source, int unicode) {
+        this.action = action; this.code = code; this.repeat = repeat; this.meta = meta; this.device = device; this.source = source; this.unicode = unicode;
+    }
+    /** as Android's (downTime, eventTime, action, code, repeat, metaState, deviceId, scancode, flags, source) */
+    public KeyEvent(long downTime, long eventTime, int action, int code, int repeat, int meta, int device, int scan, int flags, int source) {
+        this(action, code, repeat, meta, device, source, 0);
+    }
     public int getRepeatCount() { return repeat; }
     public int getAction() { return action; }
     public int getKeyCode() { return code; }
+    public int getMetaState() { return meta; }
+    public int getDeviceId() { return device; }
+    public int getSource() { return source; }
+    public int getUnicodeChar() { return unicode; }
+    public long getDownTime() { return 0; }
+    public long getEventTime() { return 0; }
+    public int getScanCode() { return 0; }
+    public int getFlags() { return 0; }
 }

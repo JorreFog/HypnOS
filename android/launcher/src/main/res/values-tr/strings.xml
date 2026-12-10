@@ -23,4 +23,14 @@
         <item quantity="one">%1$s uygulama</item>
         <item quantity="other">%1$s uygulama</item>
     </plurals>
+    <!-- a keyboard's keys (keycaps as this language's keyboards print them) -->
+    <string name="key_enter">Enter</string>
+    <string name="key_esc">Esc</string>
+    <string name="key_shift_f10">Shift+F10</string>
+    <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_tab">Ctrl+Tab</string>
+    <string name="key_ctrl_shift_tab">Ctrl+Shift+Tab</string>
+    <string name="key_menu">Menü</string>
+    <string name="key_page_up">PgUp</string>
+    <string name="key_page_down">PgDn</string>
 </resources>
