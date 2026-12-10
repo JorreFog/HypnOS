@@ -813,14 +813,15 @@ public class HomeActivity extends Activity {
         long idle = SystemClock.uptimeMillis() - lastInput;
         if (Care.shiftDue(idle)) view.careStep();
         if (Care.dimDue(idle)) view.dim();
-        Core.ui.postDelayed(careTick, Care.next(idle));
+        // (at the clock's next minute: the step shares the clock's wake, Care.onMinute)
+        Core.ui.postDelayed(careTick, Care.onMinute(Care.next(idle), System.currentTimeMillis()));
     }
 
     private void careStart() {
         careInput();
         view.wake();
         Core.ui.removeCallbacks(careTick);
-        if (careOn(this)) Core.ui.postDelayed(careTick, Care.SHIFT_MS);
+        if (careOn(this)) Core.ui.postDelayed(careTick, Care.onMinute(Care.SHIFT_MS, System.currentTimeMillis()));
     }
 
     // (Back: Activity's own key handling ends here; B is Keys.back's, which takes it before Android makes it a Back)
