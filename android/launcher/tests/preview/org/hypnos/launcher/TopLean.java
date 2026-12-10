@@ -199,6 +199,16 @@ public final class TopLean {
             if (i > 0) most = Math.max(most, Paint.hostMeasured - m);
         }
         check(most <= 4, "while the row moves, a frame measures at most 4 strings (" + most + ")");
+        // no covers (the hero's picture is the plate's letter) and a player's letter in the bar's avatar: the letters'
+        // widths kept too (before: two measured in every frame, for as long as anything moved)
+        TopView p = TopStress.top(Preview.tokens(null), 1f, Preview.rows(false, true), TopStress.dock(false));
+        p.setPlayer("Sam");
+        Preview.settle(p);
+        p.onKeyDown(KeyEvent.KEYCODE_DPAD_RIGHT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT));
+        for (int i = 0; i < 30; i++) { SystemClock.now += Preview.FRAME; p.hostDraw(none); }
+        long m1 = Paint.hostMeasured;
+        for (int i = 0; i < 30; i++) { SystemClock.now += Preview.FRAME; p.hostDraw(none); }
+        check(Paint.hostMeasured == m1, "the plates' and the avatar's letters are not measured again each frame (" + (Paint.hostMeasured - m1) + " over 30)");
     }
 
     /**

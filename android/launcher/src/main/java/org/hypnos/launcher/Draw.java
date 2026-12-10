@@ -352,7 +352,7 @@ final class Draw {
         text.setTypeface(medium);
         text.setTextSize(size);
         text.setColor(f(fg));
-        drawText(c, tile.initial, cx - text.measureText(tile.initial) / 2, cy + size * 0.36f);
+        drawText(c, tile.initial, cx - measured(tile.initial) / 2, cy + size * 0.36f);
     }
 
     // ---- morphing shapes (Shapes) ------------------------------------------------------------------------------------
@@ -811,7 +811,7 @@ final class Draw {
             text.setTypeface(medium);
             text.setTextSize(size);
             text.setColor(f(t.onPrimaryContainer));
-            drawText(c, initial, cx - text.measureText(initial) / 2, cy + size * 0.36f);
+            drawText(c, initial, cx - measured(initial) / 2, cy + size * 0.36f);
         }
         line.setStrokeWidth(2 * dp);
         line.setColor(f(t.primary));
@@ -972,7 +972,7 @@ final class Draw {
             text.setTypeface(medium);
             text.setTextSize(e * 0.5f);
             text.setColor(f(fg));
-            drawText(c, tile.initial, cx - text.measureText(tile.initial) / 2, cy + e * 0.18f);
+            drawText(c, tile.initial, cx - measured(tile.initial) / 2, cy + e * 0.18f);
         }
         text.setTypeface(medium);
         // (on a card of a fixed size: the name grows with the font scale to 1.3 at most, its lines apart by its size)
