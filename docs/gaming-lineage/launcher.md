@@ -280,6 +280,87 @@ and plurals each (1008 in all):
   gives a `stateNotNeeded` Home its Bundle (the preferences cover it either way), and the Thor's bottom panel switch
   as `Display.STATE_OFF`.
 
+### Top screen: every kind of input (round 6)
+
+The pad is not the only way in. `Input.java` (plain Java, shared by both screens: `tests/java/InputTest`) holds the
+table; Home applies it before anything else takes a key (`HomeActivity.dispatchKeyEvent` -> `TopView.keyboard`).
+
+| Action | Thor pad / other pads | Keyboard | Mouse or trackpad | Touch |
+|---|---|---|---|---|
+| move along the row | D-pad, left stick (Android's synthetic D-pad keys, with repeat) | arrows; Tab / Shift+Tab (the next / the one before, also right to left) | wheel or two-finger scroll, one notch a tile, on the row's spring | swipe |
+| first / last | - | Home / End (the row, the page's pills, the sheet's rows) | - | - |
+| a screen back / on | L2 / R2, or an analog trigger past half way | Page Up / Page Down | - | - |
+| tab before / next | L1 / R1 | Ctrl+Shift+Tab / Ctrl+Tab | click a tab | tap a tab |
+| start, choose | A | Enter, Space | click | tap |
+| back | B | Esc | - | tap outside the page or sheet |
+| the game's page (its options) | X | Shift+F10 (the context-menu key convention) | right click on the tile | long press on the tile |
+| favourite | Y | Ctrl+D (the bookmark convention) | the page's pill | the page's pill |
+| options | Start | the Menu key | right click elsewhere | long press elsewhere |
+| the other screen | Select | F6 (the next-pane convention) | - | - |
+| jump to a game | - | type its first letter or digit | - | - |
+
+- **Other pads.** Xbox, PlayStation and Switch-layout controllers reach Home through Android's standard
+  `KEYCODE_BUTTON_*` and axes, the same codes as the Thor's pad, so they do the same. Analog triggers
+  (`AXIS_LTRIGGER`/`AXIS_BRAKE`, `AXIS_RTRIGGER`/`AXIS_GAS`) are L2 and R2 past half way, let go under 0.3
+  (`Input.Trigger`); a pad that sends the L2/R2 key as well (a PlayStation pad) pages once, not twice. The sticks and
+  the hat are left to Android (`onGenericMotionEvent` does not take them), which turns them into D-pad keys with
+  repeat. The A/B and X/Y swap (`hypnos-hwd`, `abxy=1`) applies to the Thor's own pad below Android, so Home sees
+  the swapped buttons already; another pad is not swapped (Android has no system-wide swap for it), and the foot's
+  glyphs name Android's codes. A pad's Home/Guide/PS button: when its key layout makes it `KEYCODE_BUTTON_MODE`
+  (as the key layouts of many Xbox and PlayStation pads do; not checked on real pads) `Keys.key` hands it to `ThorButton`, as the Thor's mode
+  button; when it is `KEYCODE_HOME` it is the system's Home, which Home already handles.
+- **The mouse.** Hovering is a state layer (8% of the text colour, M3's hover) with a quiet outline on what a click
+  acts on (the tabs, the tiles, the action pill, Rescan, the page's pills, the sheet's rows), fading in and out on
+  the effects spring; it is not the focus: the pad's ring stays where it was until a click. The pointer is the
+  platform's hand (`PointerIcon.TYPE_HAND`) over the same things. A right click does what a long press does.
+- **Touch.** As before (48 dp targets), plus a long press (400 ms, the platform's timeout) for the options.
+- **The foot.** It names the pad's buttons; after a keyboard's key, that key ("Enter", "Esc", "Ctrl+Tab", "PgUp",
+  in the language's keycap words: `key_*` in `strings.xml`, 12 languages); after the mouse, nothing (the Android and
+  Steam convention); on the pad's next press its glyphs again. A touch keeps the pad's. The change is a fade through
+  (out on the fast effects spring, the words changed, in), so the two sets never show together and nothing else
+  moves. The kind is the input's own (`Input.kindOfKey`, `kindOfMotion`): a key from an alphabetic keyboard, a
+  pointer from a mouse or a trackpad; the Thor's volume and power keys (gpio keys) change nothing.
+- Checked on a PC: `TopInput` (`preview.sh`, 70 checks, driving real `KeyEvent`s and `MotionEvent`s with their
+  sources, devices, buttons and axes): the same action by the pad, a keyboard, a mouse and touch lands in the same
+  state (a game's page, a game started, the options sheet's row); Home/End, Page Up/Down against R2, a letter typed,
+  Esc, Ctrl+D, Tab right to left; an Xbox pad's buttons, triggers (a third in nothing, past half one page, held one,
+  again another), a PlayStation pad's key and axis paging once, the stick not taken; hover's layer and the hand, not
+  the focus; the foot's fade with no frame showing both sets, nothing for a mouse, the pad's again; 0 bytes per frame
+  through all of it (`-Xint`, with a control that must see allocations). `tests/java/InputTest` (81 checks): the
+  table both ways.
+- **Not on a device:** a real keyboard's and mouse's events through `ViewRootImpl` (the synthetic D-pad keys from a
+  stick, `onResolvePointerIcon`, a trackpad's scroll as `SOURCE_MOUSE`), the key layouts of real Xbox, PlayStation
+  and Switch pads (which key the Guide/PS button is), Ctrl+Tab and Alt+Tab against the system's own shortcuts.
+
+### Top screen: screen care for the AMOLED panels (round 6)
+
+Parity row `display.oled_care`. What lineage-24.0 has: frameworks/base's `config_enableBurnInProtection` (false;
+it only shifts the ambient display, which the Thor does not use), LiveDisplay (`vendor.lineage.livedisplay-service.sdm`
+from qcs8550-common: colour modes and picture adjustment, nothing against burn-in) and Dreams, which HypnOS turns off
+on purpose (`android/product/overlay/HypnosFrameworks`: a screensaver would keep the SoC awake rather than let the
+handheld sleep; BasicDreams is stripped). So the launcher does it, where the static pixels are (`Care.java`):
+
+- **The shift.** The bar (mark, tabs, clock, status, player) and the foot never change place, so they move along a
+  slow orbit: every idle minute one step of at most 2 px each way, never more than 4 px from their place (a
+  Lissajous figure of 11 by 13 minutes, so it visits ~100 places and spends as long on each side), each step a glide
+  on the slow spatial spring (at most 1 px a frame). The hero, the covers and the backdrop change with the focus and
+  need none. Right to left it is mirrored with the frame.
+- **The dim.** After two minutes without input Home dims (black at 70% over it on the slow effects spring: an OLED's
+  black is its pixels off), well before HypnOS's screen-off (5 minutes, `def_screen_off_timeout`). The first input,
+  any kind, only wakes it: nothing under it acts. The Thor button still opens its menu.
+- **Off.** Home's options sheet (Start): "Screen care: On/Off", a switch for TalkBack; the preference `screenCare`
+  is kept across reboots. Off, the bar and the foot glide back and the dim goes. With "Show hidden games" too the
+  sheet has six rows; at a large font size they no longer fit under its heading and scroll with the chosen row (each
+  one whole in view; `TopInput` checks font scales 1, 1.3 and 2).
+- Every input counts as activity (`dispatchKeyEvent`, `dispatchTouchEvent`, `dispatchGenericMotionEvent`, the keys
+  `Keys` takes first too); the clock runs only while Home is started (`careTick`, posted and removed in pairs).
+- Checked on a PC: `tests/java/CareTest` (15 checks: the orbit's bounds, step size, sides and repeat; the idle
+  times), `TopInput` (the clock and the foot's hint moved by exactly the orbit's step and the hero not; a step glides;
+  off puts them back; dimmed, a key, a touch, the wheel only wake; the mouse wakes), `LifecycleTest` (the care clock
+  removed when posted).
+- **Not on a device:** whether 4 px a minute is enough for these panels (AYN publishes no burn-in data), the dim's
+  look on the real panel, and that a held stick's synthetic keys count as activity for the system's own timeout.
+
 ### Bottom screen (BottomActivity, `BottomView`)
 
 - A status row with the HypnOS mark, the time, Wi-Fi and the battery; under it two tab pills with glyphs, Apps and
@@ -673,7 +754,7 @@ gestures.md, "APIs and permissions".
   there is no place in the launcher to type it. `UserManager.getUserName` for the calling user needs no permission
   on recent Android; not checked on a device. A system's row is still one long row: L2/R2 page it and up and down
   jump a letter, but there is no game search on the top screen. The options sheet has three rows; HypnOS's other
-  options are still elsewhere. Analog-only triggers send no L2/R2 keys.
+  options are still elsewhere. (Round 6: analog triggers are L2 and R2 on the top screen, `Input.Trigger`.)
 - The motion has been seen only in the host film. On a device: whether the boot animation's system properties are
   readable from `platform_app` (if not, the entrance waits for `sys.boot_completed`, or 8 s), that the entrance
   follows the boot animation's fade without a gap or overlap, the cost of a 180-point Path per morphing shape, and

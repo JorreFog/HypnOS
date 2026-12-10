@@ -69,7 +69,7 @@ display.top_off	parity	display	The top panel can be turned off (bottom only) and
 display.touch_off	addition	display	A panel's touch can be turned off without turning the panel off	both	hypnos-hwc CAPS	contains:touch_bottom	hypnos-hwc TOUCH bottom off; tap; TOUCH bottom on
 display.dock_state	addition	display	A DOCKED device state exists for dock mode	adb	cmd device_state print-states	contains:DOCKED	then add.dock by hand
 display.screen_launch	parity	display	Apps open on the panel chosen (Screen Launch)	manual			confirm stock's Auto/Top/Bottom
-display.oled_care	parity	display	OLED screen protection	manual			confirm on stock; gap in ours
+display.oled_care	parity	display	OLED screen protection	manual			confirm on stock; ours: the launcher (Home idle: the bar and foot shift a few px a minute, dim after 2 min; Options > Screen care turns it off)
 input.m1m2	parity	input	Back buttons L4/R4 (M1/M2) take a function	both	hypnos-hwc CAPS	contains:pad_m1	hypnos-hwc PAD M1 screenshot, press M1
 input.ban_on_use	parity	input	Buttons, triggers or sticks can be ignored (Ban on use)	both	hypnos-hwc PAD	contains:ignore=	hypnos-hwc PAD IGNORE sticks; the sticks send nothing
 input.home_guard	parity	input	Accidental Home presses ignored (Home needs a hold)	manual			hypnos-hwc PAD REMAP SET home_guard=300
