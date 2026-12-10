@@ -385,4 +385,23 @@
     <string name="extra_dim_auto">Automatica</string>
     <string name="key_enter">Invio</string>
     <string name="key_del">Canc</string>
+
+    <string name="notice_safe">Modalità provvisoria</string>
+    <string name="notice_safe_note">Riavviato dopo un problema</string>
+    <string name="notice_safe_help">Solo l\'essenziale funziona fino al riavvio del Thor</string>
+    <string name="off_safe">Disattivato in modalità provvisoria fino al riavvio</string>
+    <string name="short_safe">Off in modalità provvisoria</string>
+    <string name="notice_partial">Alcune funzioni sono disattivate</string>
+    <string name="notice_partial_note">Una parte del menu non si è avviata</string>
+    <string name="notice_partial_help">Non avviato: %1$s. Tutto il resto funziona</string>
+    <string name="notice_part_key">Tasto Thor</string>
+    <string name="notice_part_profiles">Profili per gioco</string>
+    <string name="notice_part_startup">Impostazioni all\'avvio</string>
+    <string name="notice_part_hwd">Eventi hardware</string>
+    <string name="notice_part_other">Attività in background</string>
+    <string name="rec_full">Memoria piena</string>
+    <string name="rec_locked">Prima sblocca</string>
+    <string name="rec_failed">Non avviata</string>
+    <string name="rec_failed_title">La registrazione dello schermo non si è avviata</string>
+    <string name="rec_failed_text">La memoria potrebbe essere piena, o questo schermo non si può registrare</string>
 </resources>

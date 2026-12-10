@@ -15,6 +15,7 @@ public final class PerfTile extends TileService {
     @Override
     public void onStartListening() {
         Menu m = App.menu();
+        if (m == null) { show(-1); return; } // (ThorMenu idle after failing to start: the tile says unavailable)
         m.worker.post(() -> {
             Controls.Snapshot s = m.controls.load();
             m.ui.post(() -> show(s.perf));
@@ -24,6 +25,7 @@ public final class PerfTile extends TileService {
     @Override
     public void onClick() {
         Menu m = App.menu();
+        if (m == null) { show(-1); return; }
         final int next = Options.step(at, 1, Options.PERF.length);
         show(next);
         m.worker.post(() -> m.controls.setPerf(next, m.profiles.active()));

@@ -171,9 +171,23 @@ final class HubModel {
     /** everything read again on the worker, then the page shown made again in place */
     void reload() {
         port.worker(null, () -> {
-            final State s = port.load();
+            final State s = safeLoad();
             port.ui(() -> { st = s == null ? new State() : s; loaded = true; if (remap.state() == Remap.IDLE) show(0, screen.sel()); });
         }, 0);
+    }
+
+    /**
+     * (worker) port.load, or null when it throws (a service gone, a permission refused, a provider's bad answer):
+     * then every page shows what it shows with nothing read (each missing thing dimmed and saying why), instead of
+     * the first read never arriving and the pages waiting for it for ever
+     */
+    private State safeLoad() {
+        try {
+            return port.load();
+        } catch (RuntimeException e) {
+            Crash.caught("HypnOS settings' read", e);
+            return null;
+        }
     }
     /** the first read is in: until then nothing is said to be missing */
     private boolean loaded;
@@ -590,7 +604,7 @@ final class HubModel {
                 screen.redraw();
                 port.worker(null, () -> {
                     port.launcher("rescan", null);
-                    final State s = port.load();
+                    final State s = safeLoad();
                     port.ui(() -> { st = s == null ? new State() : s; show(0, screen.sel()); });
                 }, 0);
                 break;

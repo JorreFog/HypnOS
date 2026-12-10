@@ -221,6 +221,21 @@ public final class Options {
         return (int) Math.max(4_000_000, Math.min(20_000_000, b));
     }
 
+    /** the free space a recording needs to start: two minutes at the highest bit rate, and some for the system */
+    public static final long RECORD_MIN_FREE = 2L * 60 * 20_000_000 / 8 + 64L * 1024 * 1024;
+
+    /**
+     * Why a recording can't start, as the row's value (a string id), or 0: it can. Asked before the menu goes, so the
+     * reason shows on the row instead of a recording that never comes. free: the storage's free bytes (-1 unknown:
+     * tried anyway; the encoder's own error then stops it, Recorder's error listener).
+     */
+    public static int recordBlocked(boolean unlocked, long free, boolean display) {
+        if (!unlocked) return R.string.rec_locked;
+        if (free >= 0 && free < RECORD_MIN_FREE) return R.string.rec_full;
+        if (!display) return R.string.rec_failed;
+        return 0;
+    }
+
     public static int indexOf(Choice[] cs, String value) {
         if (value == null) return -1;
         for (int i = 0; i < cs.length; i++) if (cs[i].value.equals(value)) return i;

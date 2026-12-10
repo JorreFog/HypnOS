@@ -390,4 +390,23 @@
     <string name="extra_dim_auto">Авто</string>
     <string name="key_enter">Enter</string>
     <string name="key_del">Del</string>
+
+    <string name="notice_safe">Безопасный режим</string>
+    <string name="notice_safe_note">Перезапущено после сбоя</string>
+    <string name="notice_safe_help">До перезагрузки Thor работает только самое нужное</string>
+    <string name="off_safe">Отключено в безопасном режиме до перезагрузки</string>
+    <string name="short_safe">Выкл. в безопасном режиме</string>
+    <string name="notice_partial">Некоторые функции отключены</string>
+    <string name="notice_partial_note">Часть меню не запустилась</string>
+    <string name="notice_partial_help">Не запустилось: %1$s. Остальное работает</string>
+    <string name="notice_part_key">Кнопка Thor</string>
+    <string name="notice_part_profiles">Профили игр</string>
+    <string name="notice_part_startup">Настройки при запуске</string>
+    <string name="notice_part_hwd">События оборудования</string>
+    <string name="notice_part_other">Фоновые задачи</string>
+    <string name="rec_full">Память заполнена</string>
+    <string name="rec_locked">Сначала разблокируйте</string>
+    <string name="rec_failed">Не началась</string>
+    <string name="rec_failed_title">Запись экрана не началась</string>
+    <string name="rec_failed_text">Возможно, память заполнена или этот экран нельзя записать</string>
 </resources>

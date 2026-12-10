@@ -65,18 +65,16 @@ final class Controls {
     private final DeviceStateManager states;
     private volatile int screenState = Options.STATE_DUAL;
     private volatile Runnable screenStateChanged;
-    private final DeviceStateManager.DeviceStateCallback stateCallback = new DeviceStateManager.DeviceStateCallback() {
-        @Override public void onDeviceStateChanged(DeviceState s) {
-            screenState = s.getIdentifier();
-            final Runnable r = screenStateChanged;
-            if (r != null) r.run();
-        }
-    };
+    /** the device-state callback (made inside the constructor's try: a hidden type that's gone or changed leaves the
+     *  screens' mode at its default and the rest of ThorMenu working); null without one */
+    private Object stateCallback;
 
     /** the device-state callback gone (Menu.stop) */
     void close() {
         screenStateChanged = null;
-        try { if (states != null) states.unregisterCallback(stateCallback); } catch (Throwable e) { Log.w(TAG, "device states", e); }
+        try {
+            if (states != null && stateCallback != null) states.unregisterCallback((DeviceStateManager.DeviceStateCallback) stateCallback);
+        } catch (Throwable e) { Log.w(TAG, "device states", e); }
     }
 
     Controls(Context context) {
@@ -85,14 +83,26 @@ final class Controls {
         dm = context.getSystemService(DisplayManager.class);
         audio = context.getSystemService(AudioManager.class);
         prefs = context.createDeviceProtectedStorageContext().getSharedPreferences("thormenu", Context.MODE_PRIVATE);
-        DeviceStateManager d = null;
+        DeviceStateManager dsm = null;
         try {
-            d = context.getSystemService(DeviceStateManager.class);
-            if (d != null) d.registerCallback(Runnable::run, stateCallback);
+            dsm = context.getSystemService(DeviceStateManager.class);
+            final DeviceStateManager.DeviceStateCallback cb = new DeviceStateManager.DeviceStateCallback() {
+                @Override public void onDeviceStateChanged(DeviceState changed) {
+                    try {
+                        screenState = changed.getIdentifier();
+                    } catch (Throwable e) {
+                        Log.w(TAG, "device state", e); // (a hidden getter gone: the mode kept as it was)
+                        return;
+                    }
+                    final Runnable r = screenStateChanged;
+                    if (r != null) r.run();
+                }
+            };
+            if (dsm != null) { dsm.registerCallback(Runnable::run, cb); stateCallback = cb; }
         } catch (Throwable e) {
             Log.w(TAG, "device states", e);
         }
-        states = d;
+        states = dsm;
     }
 
     // ---- displays ----------------------------------------------------------------------------------------------
@@ -196,7 +206,7 @@ final class Controls {
     int dockState() {
         if (states == null) return -1;
         try {
-            for (DeviceState d : states.getSupportedDeviceStates()) if ("DOCKED".equals(d.getName())) return d.getIdentifier();
+            for (DeviceState ds : states.getSupportedDeviceStates()) if ("DOCKED".equals(ds.getName())) return ds.getIdentifier();
         } catch (Throwable e) {
             Log.w(TAG, "device states", e);
         }
@@ -322,10 +332,10 @@ final class Controls {
             s.padLocked = Options.padLocked(p);
             s.triggers = Options.indexOf(Options.TRIGGERS, p.get("triggers"));
         }
-        s.autoLock = Math.max(0, Options.indexOf(Options.AUTO_LOCK, prefs.getString("auto_lock", "free")));
+        s.autoLock = Math.max(0, Options.indexOf(Options.AUTO_LOCK, Prefs.getString(prefs, "auto_lock", "free")));
         s.bypass = bypass(s.caps);
         s.haptics = Settings.System.getInt(cr, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0;
-        s.landscape = prefs.getBoolean("landscape", false);
+        s.landscape = Prefs.getBoolean(prefs, "landscape", false);
         Display top = topDisplay();
         s.topOff = top == null;
         s.rates = rates(top);
@@ -375,7 +385,7 @@ final class Controls {
         final int[] cfg = extraDimConfig();
         if (cfg[0] == 0) return;
         final boolean on = Settings.Secure.getInt(cr, ExtraDim.ACTIVATED, 0) != 0;
-        s.extraDim = ExtraDim.mode(prefs.getBoolean(ExtraDim.PREF_AUTO, false), on);
+        s.extraDim = ExtraDim.mode(Prefs.getBoolean(prefs, ExtraDim.PREF_AUTO, false), on);
         s.extraDimLevel = ExtraDim.fraction(Settings.Secure.getInt(cr, ExtraDim.LEVEL, cfg[3]), cfg[1], cfg[2]);
     }
 
@@ -402,7 +412,7 @@ final class Controls {
 
     /** (worker) Auto: Extra dim on or off for the brightness now, written only when it changes */
     void extraDimAuto() {
-        if (!prefs.getBoolean(ExtraDim.PREF_AUTO, false)) return;
+        if (!Prefs.getBoolean(prefs, ExtraDim.PREF_AUTO, false)) return;
         final boolean on = Settings.Secure.getInt(cr, ExtraDim.ACTIVATED, 0) != 0;
         final boolean want = ExtraDim.autoOn(extraDimBrightness(), on);
         if (want != on) Settings.Secure.putInt(cr, ExtraDim.ACTIVATED, want ? 1 : 0);
@@ -422,7 +432,7 @@ final class Controls {
     }
 
     private synchronized void extraDimWatch() {
-        final boolean want = extraDimOn != null && prefs.getBoolean(ExtraDim.PREF_AUTO, false);
+        final boolean want = extraDimOn != null && Prefs.getBoolean(prefs, ExtraDim.PREF_AUTO, false);
         if (want == (extraDimListener != null)) { if (want) extraDimAuto(); return; }
         if (!want) {
             try { dm.unregisterDisplayListener(extraDimListener); } catch (RuntimeException e) { Log.w(TAG, "extra dim", e); }
@@ -529,7 +539,7 @@ final class Controls {
     }
 
     boolean applyAutoLock() {
-        String v = prefs.getString("auto_lock", "free");
+        String v = Prefs.getString(prefs, "auto_lock", "free");
         String id = null;
         if (v.equals("primary")) id = uniqueId(topDisplay());
         else if (v.equals("secondary")) id = uniqueId(bottomDisplay());
@@ -574,7 +584,7 @@ final class Controls {
     }
 
     boolean applyLandscape() {
-        boolean on = prefs.getBoolean("landscape", false);
+        boolean on = Prefs.getBoolean(prefs, "landscape", false);
         Display d = dm.getDisplay(Display.DEFAULT_DISPLAY);
         int rot = Surface.ROTATION_90;
         if (d != null) {

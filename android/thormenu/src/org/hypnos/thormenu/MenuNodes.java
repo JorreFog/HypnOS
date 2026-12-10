@@ -281,6 +281,7 @@ final class MenuNodes extends AccessibilityNodeProvider {
             default:
                 n.setClassName(r.info ? TEXT : BUTTON);
                 if (!r.valueText.isEmpty()) n.setStateDescription(r.valueText);
+                else if (!r.subLine().isEmpty()) n.setStateDescription(r.subLine()); // (a notice's second line)
                 break;
         }
         if (asks) n.setStateDescription(r.asking);

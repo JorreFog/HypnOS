@@ -36,8 +36,11 @@ public final class Row {
 
     /** the line at the foot for this row: its question, why it is off (when it is and that is known), else its help */
     public String footLine() { return !asking.isEmpty() ? askingHelp : !enabled && !off.isEmpty() ? off : help; }
-    /** the line under the label: why the row is dimmed, short; "" none */
-    public String subLine() { return enabled ? "" : offShort; }
+    /** a second line under an enabled row's label (a notice: "Restarted after a problem"); "" none */
+    public String note = "";
+
+    /** the line under the label: why the row is dimmed, short, or an enabled row's note; "" none */
+    public String subLine() { return enabled ? note : offShort; }
     public Apply apply;
     public Object tag;              // (the task of a switcher row)
     /** the question is a prompt, not a warning (the remap flow's "Press the button to change"): primary, not error */

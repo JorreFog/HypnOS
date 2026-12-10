@@ -15,7 +15,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.StatFs;
 import android.os.SystemClock;
-import android.os.SystemProperties;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
 import android.util.Log;
@@ -65,7 +64,8 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
         // the bottom screen (the Thor menu's own rule: the top one when the bottom is off, the TV when docked)
         Lang.apply(this);
-        final Display want = App.menu().screen.now();
+        final Menu menu = App.menu(); // (null: ThorMenu idle after failing to start; the hub opens where it was asked)
+        final Display want = menu == null ? null : menu.screen.now();
         final Display here = getDisplay();
         if (here != null && want != null && here.getDisplayId() != want.getDisplayId() && !getIntent().getBooleanExtra(EXTRA_MOVED, false)) {
             ActivityOptions o = ActivityOptions.makeBasic();
@@ -174,7 +174,8 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (view == null) return super.dispatchKeyEvent(e);
-        if (App.menu().thorKey(e)) return true;
+        final Menu menu = App.menu();
+        if (menu != null && menu.thorKey(e)) return true;
         if (model.key(e.getKeyCode(), e.getScanCode(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount())) return true;
         return view.dispatchKeyEvent(e) || super.dispatchKeyEvent(e);
     }
@@ -212,18 +213,12 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
 
     @Override
     public boolean navbar(boolean shown) {
-        try {
-            SystemProperties.set(NAVBAR, shown ? "shown" : "hidden");
-            return true;
-        } catch (RuntimeException e) {
-            Log.w(TAG, NAVBAR, e);
-            return false;
-        }
+        return Sys.setProp(NAVBAR, shown ? "shown" : "hidden");
     }
 
     @Override
     public void worker(Object token, Runnable job, long delayMs) {
-        final Handler w = App.menu().worker;
+        final Handler w = App.worker();
         if (token != null) w.removeCallbacksAndMessages(token);
         w.postAtTime(job, token, SystemClock.uptimeMillis() + delayMs);
     }
@@ -292,7 +287,7 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
             Log.i(TAG, "the launcher's bridge: " + e);
         }
 
-        final String nav = SystemProperties.get(NAVBAR, "");
+        final String nav = Sys.prop(NAVBAR, "");
         s.navbar = nav.equals("shown") ? Boolean.TRUE : nav.equals("hidden") ? Boolean.FALSE : null;
         final Display[] all = getSystemService(DisplayManager.class).getDisplays();
         final java.util.ArrayList<String> names = new java.util.ArrayList<>(), infos = new java.util.ArrayList<>();
@@ -307,12 +302,12 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         s.display = names.toArray(new String[0]);
         s.displayInfo = infos.toArray(new String[0]);
 
-        final String lineage = SystemProperties.get("ro.lineage.version", "");
+        final String lineage = Sys.prop("ro.lineage.version", "");
         s.version = lineage.isEmpty() ? Build.DISPLAY : lineage;
-        s.edition = SystemProperties.get("ro.hypnos.edition", "");
+        s.edition = Sys.prop("ro.hypnos.edition", "");
         s.android = Build.VERSION.RELEASE_OR_CODENAME;
         s.device = Build.MODEL;
-        boolean updater = !SystemProperties.get("lineage.updater.uri", "").isEmpty();
+        boolean updater = !Sys.prop("lineage.updater.uri", "").isEmpty();
         if (updater) {
             try { getPackageManager().getPackageInfo(UPDATER, 0); } catch (PackageManager.NameNotFoundException e) { updater = false; }
         }

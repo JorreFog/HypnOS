@@ -72,6 +72,60 @@ final class MenuRows {
         return rows;
     }
 
+    // ---- fail soft (Crash, Menu.start; thormenu.md "Fail soft") ---------------------------------------------------------
+    /** the notice row's keys: on the Quick tab's top while ThorMenu runs in safe mode, or with a part that didn't start */
+    static final String SAFE = "safe", PARTIAL = "partial";
+
+    /**
+     * The notice on top of the Quick tab, or null: safe mode (two crashes in a minute), else the start-up parts that
+     * failed (Menu.part's names), by the names the player knows them by. A fact, not a control: it takes the focus
+     * when the menu opens, so its sentence is at the foot, and A does nothing on it.
+     */
+    static Row notice(boolean safe, List<String> failed) {
+        if (!safe && (failed == null || failed.isEmpty())) return null;
+        final Row r = Row.action(safe ? SAFE : PARTIAL, Str.t(safe ? R.string.notice_safe : R.string.notice_partial), "");
+        r.info = true;
+        r.note = Str.t(safe ? R.string.notice_safe_note : R.string.notice_partial_note);
+        r.help = safe ? Str.t(R.string.notice_safe_help) : Str.f(R.string.notice_partial_help, parts(failed));
+        return r;
+    }
+
+    /** the parts that didn't start, by their rows' names where they have one, each named once ("Extra dim · Thor button") */
+    static String parts(List<String> failed) {
+        final List<String> names = new ArrayList<>();
+        for (String p : failed) {
+            final String n = Str.t(part(p));
+            if (!names.contains(n)) names.add(n);
+        }
+        String line = "";
+        for (String n : names) line = line.isEmpty() ? n : Str.f(R.string.list_dot, line, n);
+        return line;
+    }
+
+    /** a start-up part's name (Menu.start) as a string id */
+    static int part(String p) {
+        switch (p) {
+            case "key": case "hwd-key": return R.string.notice_part_key;
+            case "hud": return R.string.menu_hud;
+            case "extra-dim": return R.string.menu_extra_dim;
+            case "foreground": case "profiles": return R.string.notice_part_profiles;
+            case "start-settings": return R.string.notice_part_startup;
+            case "hwd-events": return R.string.notice_part_hwd;
+            case "screen-power": return R.string.menu_screens;
+            default: return R.string.notice_part_other;
+        }
+    }
+
+    /** a row safe mode leaves off (the in-game strip): dimmed, saying why */
+    static void offInSafeMode(Row r) {
+        r.enabled = false;
+        r.off = Str.t(R.string.off_safe);
+        r.offShort = Str.t(R.string.short_safe);
+    }
+
+    /** the Screen recording row's value when it can't start (Options.recordBlocked's string id) */
+    static String recordBlocked(int why) { return Str.t(why); }
+
     /** the stick lights' brightness (Controls.setLedLevel's index) */
     static final int[] LED_LEVELS = { R.string.led_low, R.string.led_medium, R.string.led_high };
 

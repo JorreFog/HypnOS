@@ -47,7 +47,7 @@ final class Lang implements Str.Source {
         try {
             final AccessibilityManager am = c.getSystemService(AccessibilityManager.class);
             if (am != null) return (Boolean) AccessibilityManager.class.getMethod("isHighTextContrastEnabled").invoke(am);
-        } catch (ReflectiveOperationException | RuntimeException e) { /* (the key instead) */ }
+        } catch (Throwable e) { /* (the key instead: the method gone, or refused) */ }
         try {
             return Settings.Secure.getInt(c.getContentResolver(), HIGH_TEXT_CONTRAST, 0) == 1;
         } catch (RuntimeException e) {

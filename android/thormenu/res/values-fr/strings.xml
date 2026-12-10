@@ -385,4 +385,23 @@
     <string name="extra_dim_auto">Automatique</string>
     <string name="key_enter">Entrée</string>
     <string name="key_del">Suppr</string>
+
+    <string name="notice_safe">Mode sans échec</string>
+    <string name="notice_safe_note">Redémarré après un problème</string>
+    <string name="notice_safe_help">Seul l\'essentiel tourne jusqu\'au redémarrage de la Thor</string>
+    <string name="off_safe">Désactivé en mode sans échec jusqu\'au redémarrage</string>
+    <string name="short_safe">Désactivé (mode sans échec)</string>
+    <string name="notice_partial">Certaines fonctions sont désactivées</string>
+    <string name="notice_partial_note">Une partie du menu n\'a pas démarré</string>
+    <string name="notice_partial_help">N\'a pas démarré : %1$s. Tout le reste fonctionne</string>
+    <string name="notice_part_key">Bouton Thor</string>
+    <string name="notice_part_profiles">Profils par jeu</string>
+    <string name="notice_part_startup">Réglages au démarrage</string>
+    <string name="notice_part_hwd">Événements matériels</string>
+    <string name="notice_part_other">Tâches en arrière-plan</string>
+    <string name="rec_full">Stockage plein</string>
+    <string name="rec_locked">Déverrouillez d\'abord</string>
+    <string name="rec_failed">Pas démarré</string>
+    <string name="rec_failed_title">L\'enregistrement d\'écran n\'a pas démarré</string>
+    <string name="rec_failed_text">Le stockage est peut-être plein, ou cet écran ne peut pas être enregistré</string>
 </resources>

@@ -84,8 +84,8 @@ final class Profiles {
             Settings.System.putFloat(cr, MIN, hz);
         } else if (prefs.contains(OWN_PEAK) || prefs.contains(LEGACY_PEAK)) {
             String peak, min;
-            if (prefs.contains(OWN_PEAK)) { peak = prefs.getString(OWN_PEAK, UNSET); min = prefs.getString(OWN_MIN, UNSET); }
-            else { peak = legacy(prefs.getFloat(LEGACY_PEAK, 0f)); min = legacy(prefs.getFloat(LEGACY_MIN, 0f)); }
+            if (prefs.contains(OWN_PEAK)) { peak = Prefs.getString(prefs, OWN_PEAK, UNSET); min = Prefs.getString(prefs, OWN_MIN, UNSET); }
+            else { peak = legacy(Prefs.getFloat(prefs, LEGACY_PEAK, 0f)); min = legacy(Prefs.getFloat(prefs, LEGACY_MIN, 0f)); }
             putBack(PEAK, restored(peak));
             putBack(MIN, restored(min));
             prefs.edit().remove(OWN_PEAK).remove(OWN_MIN).remove(LEGACY_PEAK).remove(LEGACY_MIN).apply();
@@ -103,7 +103,7 @@ final class Profiles {
                 }
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY);
             } else if (prefs.contains("own_filter")) {
-                int own = prefs.getInt("own_filter", NotificationManager.INTERRUPTION_FILTER_ALL);
+                int own = Prefs.getInt(prefs, "own_filter", NotificationManager.INTERRUPTION_FILTER_ALL);
                 prefs.edit().remove("own_filter").apply();
                 nm.setInterruptionFilter(own);
             }
