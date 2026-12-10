@@ -38,8 +38,10 @@ final class Round10 {
         h.settle();
         Preview.save(Preview.grab(h.v), dir, "r10-hub-profiles-" + tag);
         h.keys(KeyEvent.KEYCODE_DPAD_DOWN, 6);
-        h.key(KeyEvent.KEYCODE_BUTTON_A);
-        h.settle();
+        h.model.action(h.model.rows().get(6)); // (A on Delete profile, as MenuView's select reaches the model)
+        SystemClock.now += 400;
+        h.v.hostDraw(new Canvas(null));
+        SystemClock.now += 400;
         Preview.save(Preview.grab(h.v), dir, "r10-hub-profiles-delete-asks-" + tag);
         h = HubPreview.opened(HubModel.UPDATES);
         h.keys(KeyEvent.KEYCODE_DPAD_DOWN, 5);
