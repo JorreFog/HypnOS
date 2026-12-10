@@ -53,6 +53,8 @@ public class BottomView extends View {
         default void info(Tile t) { }
         /** a keyboard typed a letter or a digit with no field open: the search opens with it in it */
         default void typed(char c) { }
+        /** safe mode's first option: the launcher started again as usual (HomeActivity.restartNormally) */
+        default void restartNormally() { }
     }
 
     public static final int APPS = 0, RUNNING = 1;
@@ -160,11 +162,12 @@ public class BottomView extends View {
     // ---- an app's or a game's options (a long press, START or the menu key, a right click): a sheet that rises from
     // the foot over a scrim, its rows Open (or Play), Pin to dock (or Take off dock), Open at startup (a switch) and
     // App info; the chosen row's plate glides between rows (spatial), the switch's thumb slides (critically damped)
-    static final int O_OPEN = 0, O_PIN = 1, O_AUTO = 2, O_INFO = 3;
+    // (in safe mode a last row, Restart normally: the way out of it from the bottom screen too, as on the top's options)
+    static final int O_OPEN = 0, O_PIN = 1, O_AUTO = 2, O_INFO = 3, O_SAFE = 4;
     private boolean sheet;
     private Tile sheetItem;
-    private final int[] sheetKind = new int[4];
-    private final String[] sheetWord = new String[4], autoMore = new String[2];
+    private final int[] sheetKind = new int[5];
+    private final String[] sheetWord = new String[5], autoMore = new String[2];
     private int sheetCount, sheetSel;
     private boolean autoOn;
     private String sheetTitle;
@@ -229,6 +232,7 @@ public class BottomView extends View {
         if (on == safe) return;
         safe = on;
         status = null;
+        if (sheetItem != null) sheetRows();	// (an open options sheet: Restart normally comes or goes)
         nodes.changed();
         invalidate();
     }
@@ -1106,7 +1110,7 @@ public class BottomView extends View {
             wAppsNone, wAppsNoneMore, wAppsFailed, wAppsFailedMore, wRunOff, wRunOffMore, wSafe, wSafeBody,
             wNowPlaying, wLastOpened, wAlso, wCloseAll, wPlay, wOpen, wPin, wResume, wClose, wPage, wGames, wTabs,
             wPlayTop, wPinSaid, bA, bX, bY, bL1, bR1, bL2, bR2, bSelect, bStart,
-            wOptions, wAuto, wAutoMore, wUnpin, wInfo, wChoose, wBack, bB;
+            wOptions, wAuto, wAutoMore, wUnpin, wInfo, wChoose, wBack, bB, wRestart;
 
     /**
      * The system's High contrast text (Draw.say): read with the words and whenever the window has the focus again (the
@@ -1195,6 +1199,7 @@ public class BottomView extends View {
         wAutoMore = r.getString(R.string.bottom_autostart_more);
         wUnpin = r.getString(R.string.bottom_unpin);
         wInfo = r.getString(R.string.bottom_app_info);
+        wRestart = r.getString(R.string.safe_mode_restart);
         wChoose = r.getString(R.string.action_select);
         wBack = r.getString(R.string.action_back);
         bB = r.getString(R.string.button_b);
@@ -1740,6 +1745,8 @@ public class BottomView extends View {
             sheetRow(O_AUTO, wAuto);
             sheetRow(O_INFO, wInfo);
         }
+        // (last: A on the first row still opens the app, as outside safe mode; never a restart by habit)
+        if (safe) sheetRow(O_SAFE, wRestart);
         sheetSel = Math.max(0, Math.min(sheetSel, sheetCount - 1));
         if (getWidth() == 0) return;
         float dp = d.dp, room = sheetW() - 48 * dp;
@@ -1773,6 +1780,10 @@ public class BottomView extends View {
             case O_PIN:
                 closeSheet();
                 if (listener != null) listener.pin(t);
+                break;
+            case O_SAFE:
+                closeSheet();
+                if (listener != null) listener.restartNormally();
                 break;
             case O_AUTO:
                 // (the sheet stays: the switch slides, TalkBack hears the new state)

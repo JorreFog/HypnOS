@@ -215,6 +215,19 @@ public final class HiddenApiTest {
             }
             check(auto.contains("Safe.on ||") && first.contains("if (Safe.on)"), "safe mode: Open at startup and the first run stay off");
             check(bottom.contains("view.setSafe(Safe.on)"), "safe mode: the bottom screen's chip");
+            // (round 10: the round-9 leftovers)
+            String hub = java.nio.file.Files.readString(src.resolve("HubBridge.java")),
+                    apps = java.nio.file.Files.readString(src.resolve("Apps.java"));
+            check(auto.contains("Prefs.string(prefs(c), KEY,") && auto.contains("Prefs.integer(prefs(c), KEY_BOOT,") && !auto.contains("getAll()"),
+                    "Open at startup reads its preferences through Prefs (another type healed, not only ignored)");
+            check(!first.matches("(?s).*\\bp\\.get(Int|Boolean)\\(.*") && !first.contains("prefs(c).getBoolean(") && first.contains("Prefs.integer(p, KEY_OFFERS"),
+                    "the first run reads its preferences through Prefs");
+            check(!hub.contains(".getBoolean(\"backdrop\"") && hub.contains("Prefs.bool("), "the hub's bridge reads the backdrop switch through Prefs");
+            check(apps.contains("Context.RECEIVER_NOT_EXPORTED"), "Apps' receiver says it is not exported (Android 14+ throws without a flag)");
+            String bottomView = java.nio.file.Files.readString(src.resolve("BottomView.java"));
+            check(bottom.contains("HomeActivity.restartNormally(") && bottomView.contains("R.string.safe_mode_restart") && bottomView.contains("if (safe) sheetRow(O_SAFE"),
+                    "safe mode: the bottom screen's options offer Restart normally");
+            check(bottom.contains("if (!Safe.on) watch.start()"), "safe mode: the bottom screen's risky starts are gated on Safe.on (the hidden task listener)");
             check(auto.contains("e.commit()") && auto.contains("R.string.bottom_not_saved") && !auto.matches("(?s).*save\\(c, e\\);.*e\\.apply\\(\\);.*"),
                     "Open at startup's choice is committed, and a write the disk refused is said");
         } catch (java.io.IOException e) { check(false, "the sources: " + e); }

@@ -287,6 +287,7 @@ public class BottomActivity extends Activity {
                 android.util.Log.w(Core.TAG, "app info " + e.pkg, x);
             }
         }
+        @Override public void restartNormally() { HomeActivity.restartNormally(BottomActivity.this); }
         @Override public void typed(char c) {
             // a keyboard's letter with no field open: the search opens with it, the field has the keys from here
             search();
@@ -511,7 +512,9 @@ public class BottomActivity extends Activity {
         started = true;
         Status.listen(this, statusChanged);
         if (tv == null) {
-            watch.start();
+            // (safe mode, Safe.on: no hidden task listener, which reflection reaches and could be what crashed; the
+            // Running tab polls instead, TaskRules.pollDelay)
+            if (!Safe.on) watch.start();
             // (Select's hint follows the top panel turned off or on while this screen shows)
             getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(displays, Core.ui);
             otherAgain();
