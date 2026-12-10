@@ -29,14 +29,15 @@ import java.util.List;
  *     branch predictor pollution in it but none of the time the scheduler gave the sibling. This is the one checked:
  *     p99 within frame / MARGIN.
  *   - wall: System.nanoTime around the frame: cpu plus every slice the sibling took in the middle of it (CFS gives two
- *     busy tasks on one core turns of a few ms each). Reported, and held to the whole frame (a frame never misses its
- *     vsync because of its own work), but it is mostly the host's scheduler: the Thor's has 8 cores, and Home's UI
- *     thread is not sharing one with the game's main thread.
+ *     busy tasks on one core turns of a few ms each). Reported, never checked: it is mostly the host's scheduler (and
+ *     whatever else the host runs on that core), and the Thor's has 8 cores, Home's UI thread not sharing one with
+ *     the game's main thread.
  *
  * Runs: the film is run cold first (the first run: the interpreter and the JIT compiling: reported as the cold
  * numbers, never checked: ART's AOT-compiled profile on the device starts warm), then `warm` more runs thrown away,
  * then `runs` steady runs whose frames are pooled for p50, p95, p99 and the worst. The spread: the steady runs' p99s,
  * least to most, so a reader sees how far a repeat moves (stated, and a run's numbers are comparable when it is small).
+ * The check: the steady cpu p99 within frame / MARGIN.
  * A before and after compared in one process (compare) run alternately, so the machine's state is the same for both.
  *
  *   Budget b = new Budget("top: the game page", Budget.HZ120);
@@ -171,8 +172,12 @@ public final class Budget {
         return runCpu.isEmpty() ? new long[] { 0, 0 } : new long[] { lo, hi };
     }
 
-    /** within the budget: the steady cpu p99 within frame / MARGIN and the wall p99 within the whole frame */
-    public boolean ok() { return p99() <= limitMs * 1e6 && wallP99() <= frameMs * 1e6; }
+    /**
+     * within the budget: the steady cpu p99 within frame / MARGIN. The wall clock is reported, not checked: on a host
+     * that runs other tests (other pinned JVMs and their siblings on the same core) a scheduler's slice can reach
+     * 10 ms or more, which says nothing about the frame's own work
+     */
+    public boolean ok() { return p99() <= limitMs * 1e6; }
 
     /** the numbers printed (ms), and whether they are within the budget */
     public boolean report() {
@@ -182,13 +187,12 @@ public final class Budget {
                 name, runCpu.isEmpty() ? 0 : runCpu.get(0).length, runCpu.size(), 1000 / frameMs, String.format("%.2f", limitMs), MARGIN));
         System.out.println(String.format("  cpu  p50 %s  p95 %s  p99 %s  worst %s ms; p99 per run %s..%s ms (spread x%.2f)",
                 ms(p50()), ms(p95()), ms(p99()), ms(worst()), ms(s[0]), ms(s[1]), s[0] > 0 ? s[1] / (double) s[0] : 0));
-        System.out.println(String.format("  wall p50 %s  p95 %s  p99 %s  worst %s ms (with the sibling's slices; held to the whole %.2f ms frame)",
+        System.out.println(String.format("  wall p50 %s  p95 %s  p99 %s  worst %s ms (with the sibling's slices: reported, not checked; the frame is %.2f ms)",
                 ms(q(steadyWall, 0.5)), ms(q(steadyWall, 0.95)), ms(wallP99()), ms(q(steadyWall, 1)), frameMs));
         System.out.println(String.format("  cold run (interpreter and JIT, not checked): cpu p50 %s  p99 %s  worst %s ms",
                 ms(q(cc, 0.5)), ms(q(cc, 0.99)), ms(q(cc, 1))));
         boolean ok = ok();
-        if (!ok) System.out.println("FAIL budget " + name + ": cpu p99 " + ms(p99()) + " ms over " + String.format("%.2f", limitMs)
-                + " ms, or wall p99 " + ms(wallP99()) + " ms over the " + String.format("%.2f", frameMs) + " ms frame");
+        if (!ok) System.out.println("FAIL budget " + name + ": cpu p99 " + ms(p99()) + " ms over " + String.format("%.2f", limitMs) + " ms");
         return ok;
     }
 

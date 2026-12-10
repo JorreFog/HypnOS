@@ -40,8 +40,8 @@ public final class BudgetTest {
             Budget fast = new Budget("a 0.2 ms frame", Budget.HZ120), slow = new Budget("a 3 ms frame", Budget.HZ120);
             Budget.compare(fast, () -> { for (int i = 0; i < 40; i++) { fast.begin(); spin(200); fast.end(); } },
                     slow, () -> { for (int i = 0; i < 20; i++) { slow.begin(); spin(3000); slow.end(); } }, 1, 3);
-            boolean f = fast.report(), sl = slow.report();
-            System.out.println("(the 3 ms frame above is the control: it is meant to be over)");
+            boolean f = fast.report(), sl = slow.ok();
+            System.out.println("the control, a 3 ms frame: cpu p99 " + Budget.ms(slow.p99()) + " ms, over the limit: " + !sl);
             check(f, "a 0.2 ms frame is within 2.08 ms");
             check(!sl, "a 3 ms frame is over 2.08 ms (the check is not blind)");
             check(fast.frames() == 120 && fast.runCpu.size() == 3 && fast.coldCpu.length == 40, "cold run kept apart, steady runs pooled");
