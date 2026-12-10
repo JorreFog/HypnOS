@@ -40,6 +40,12 @@ on its own. They share `lib.sh`:
 
 A new area adds one `<area>.sh`, one `item` per thing to check, and a recording for the tests.
 
+An area may also be a script of its own that doesn't read `lib.sh` (`bottom.sh`, the bottom screen's). `run.sh`
+calls it as it runs alone, `<area>.sh [-s SERIAL] -o <its report>`, with `ADB` as given behind one path (it adds `-s`
+itself). Its `PASS`/`WARN`/`FAIL` lines are counted with the others, named by the area (`bottom.installed`), and its
+report is the area's evidence. Its exit status counts too: 1 with no `FAIL` line adds `bottom.status`, 2 (it stopped:
+no device, bad options) adds `bottom.run`, both failures. `tests/test-bringup.sh` checks this with a stand-in area.
+
 ### top: HypnosLauncher and home/boot (`top.sh`)
 
 | Item | What it checks |
@@ -55,6 +61,7 @@ A new area adds one `<area>.sh`, one `item` per thing to check, and a recording 
 | `start` | "Home made in N ms" from the log. A `WARN` over 500 ms. |
 | `library` | "library: N systems, M games", and where the games were looked for. A `FAIL` when the read threw. |
 | `start-parts` | no `Core.part` failed (a service missing or refused at the start) |
+| `storage` | nothing logged about the storage: nearly full (the top screen's notice), the volumes not listed, a preference of the wrong type healed (WARN) |
 | `hwd` | subscribed to hypnos-hwd's Thor button (`SKIP` when ThorMenu owns it) |
 | `crashes`, `safe-mode` | no `hypnos-crash` report and no FATAL EXCEPTION. When the launcher started in safe mode, it says so and the reports follow (launcher.md, "Fail soft"). |
 | `selinux` | the launcher's `avc: denied` lines, as a `WARN` with the lines |

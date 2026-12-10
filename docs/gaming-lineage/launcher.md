@@ -1006,10 +1006,57 @@ would be a crash loop with nothing on either screen. `Safe` (plain Java, checked
   and the window gestures each through `Core.part`. A part that throws (a service missing or refused) is logged and
   the others start.
 
+### What the top screen says when the start went wrong
+
+Each fault has a host check that injects it (`tests/java/FailSoftTest`, in `tests/run.sh`) and a calm state on the
+screen in the 12 languages (`tests/preview/TopSafe`, in `preview.sh`: English, the 12 languages, en-XA and ar-XB, font
+scales 1, 1.3 and 2, both palettes; nothing over, off or cut, TalkBack reading each, high contrast, 0 bytes a frame).
+
+| Fault | What happens | On the top screen |
+|---|---|---|
+| Two crashes within a minute | safe mode (`Safe`) | a notice under the status, "Safe mode", what it means; "Restart normally" first among the options |
+| The storage full (under 2 MB free in `banana/` or the app's folder, measured at each read) | `Core.storageFull` | a notice, "Storage full: play times and favourites can't be saved until there's room" |
+| No all-files access | `Core.emptyWhy()` is `EMPTY_NO_ACCESS` | the empty panel says so; its pill "Allow" opens the system's page for the launcher |
+| The games' read threw (something on the card) | `Core.readFailed` | the empty panel, "Couldn't read the games"; its pill "Try again" |
+| The storage service missing or refusing | `pickStorage` falls back to the shared storage | no games, or the shared storage's |
+| A preference of the wrong type (a file restored or edited) | `Prefs` reads the default, logs it, removes the key | nothing: the default |
+| `playstats.tsv` of random bytes, a folder, 2 MB of bad lines; a full disk while recording a play | `Library` reads none, keeps the old file whole | no play times for those games |
+
+- **The notice** (`TopView.setNotice`) sits under the status, at the end side, never into the hero's half and above
+  the row. It is a surface with an "i" in a ring, the title, and up to four lines (four only at font scale 2 in the
+  longest languages). It fades in and out on the effects spring, and its lines are made when it is set, not in a frame.
+  A sheet or the game page fades it out while it is open. When it reaches down to the action's row at a large font,
+  the hero's chips that would run under it are left out (TalkBack still reads the facts). With no games (safe mode on
+  a TV, the bottom screen off), the empty panel starts below the notice. When the panel is then too short, it leaves
+  out its icon, then its folder line.
+- **The empty panel** words its reason (`setEmpty`: no games found, no access, read failed), with its own pill. Its
+  sentence takes up to three lines and breaks between Chinese and Japanese characters without a hyphen.
+- **The bottom screen** says safe mode in its own status row (the bottom agent's `BottomView`). Its options can call
+  `HomeActivity.restartNormally(Context)` for the same "Restart normally" (`R.string.safe_mode_restart`, shown only
+  while `Safe.on`).
+
+### The platform's rules (round 9)
+
+- **Back on Android 16 and up.** The app is built in the tree and targets API 37. From API 36 predictive back is on
+  by default: `KEYCODE_BACK` is no longer dispatched and `onBackPressed` is not called. The Thor's Back key would then
+  close no sheet, leave no game page and go back from nothing. The `<application>` sets
+  `android:enableOnBackInvokedCallback="false"`, so Back stays a key for every activity. The validator's bp check
+  fails an app that handles Back with neither this nor an `OnBackInvokedCallback`. It also warns on an activity that
+  overrides `onBackPressed` while the app has callbacks elsewhere but none for it.
+- **Receivers.** `Status` registers its battery and Wi-Fi receiver with `RECEIVER_NOT_EXPORTED`. The validator warns on
+  `registerReceiver` without a flag. `Apps.java` (the bottom screen's) is left: its actions are protected broadcasts.
+- **The privapp allowlist** names exactly the privileged permissions: `REAL_GET_TASKS`, `START_TASKS_FROM_RECENTS` and
+  `START_ACTIVITIES_FROM_BACKGROUND`. The validator reads the levels from frameworks/base. `MANAGE_ACTIVITY_TASKS`,
+  `INTERNAL_SYSTEM_WINDOW`, `MONITOR_INPUT`, `REMOVE_TASKS` and `READ_FRAME_BUFFER` are signature (with recents, module
+  or role) and need no entry. The validator warns on an allowlist entry that isn't privileged. It errors on an
+  allowlist installed on another partition than the app (the launcher's are both on system_ext).
+- **No runtime permissions.** A persistent app has no screen to ask on. `READ_EXTERNAL_STORAGE` (capped at API 32,
+  never requested on Android 17) was removed. All-files access covers the card. The validator warns on a
+  uses-permission capped below the platform.
+
 ## Permissions
 
-The manifest asks for `MANAGE_EXTERNAL_STORAGE` (the card's roms; asked for at the first start),
-`READ_EXTERNAL_STORAGE` (up to API 32), `QUERY_ALL_PACKAGES`, `REAL_GET_TASKS`, `START_TASKS_FROM_RECENTS`,
+The manifest asks for `MANAGE_EXTERNAL_STORAGE` (the card's roms; asked for at the first start), `QUERY_ALL_PACKAGES`, `REAL_GET_TASKS`, `START_TASKS_FROM_RECENTS`,
 `REORDER_TASKS`, `REMOVE_TASKS`, `READ_FRAME_BUFFER` (task snapshots), `START_ACTIVITIES_FROM_BACKGROUND`,
 `ACCESS_NETWORK_STATE` and `ACCESS_WIFI_STATE`. The platform certificate grants the signature ones. The privileged
 ones are allowed in `privapp-permissions-org.hypnos.launcher.xml`. `NETWORK_SETTINGS` and
