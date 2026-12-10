@@ -391,9 +391,6 @@ public class HomeActivity extends Activity {
         v.setOptions(options(c), switches, names);
     }
 
-    /** the options, the sheet's first menu (HomeMenus.MAIN) */
-    static void mainOptions(Context c, TopView v) { setOptions(c, v); }
-
     /** the favourite games (Y on a game), as "<system>/<file under its folder>": a copy, to change and store */
     static Set<String> favourites(Context c) {
         return Prefs.set(c.getSharedPreferences("hypnos", MODE_PRIVATE), "favourites");

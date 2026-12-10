@@ -121,11 +121,6 @@ final class Shelves {
         return null;
     }
 
-    /** the collection whose tab is this (TopView.Row.id), or null */
-    Coll byTab(String tab) {
-        return tab != null && tab.startsWith(TAB) ? byId(tab.substring(TAB.length())) : null;
-    }
-
     Coll named(String name) {
         for (Coll c : list) if (c.name.equalsIgnoreCase(name)) return c;
         return null;
@@ -176,11 +171,4 @@ final class Shelves {
     }
 
     void delete(Coll c) { list.remove(c); }
-
-    /** the collections that hold game */
-    List<Coll> holding(String game) {
-        List<Coll> out = new ArrayList<>();
-        for (Coll c : list) if (c.games.contains(game)) out.add(c);
-        return out;
-    }
 }

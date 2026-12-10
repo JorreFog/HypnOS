@@ -26,7 +26,10 @@ import java.util.concurrent.TimeUnit;
  *                      emuState (0 no entry in the launch table, 1 not installed, 2 installed)
  *   rescan             the library read again; returns when it has been (20 s at most)
  *   backdrop on|off    the "backdrop" preference, as the options sheet's row sets it
+ *   backup             a backup made, as Home's options make it (docs/gaming-lineage/backup.md); null: none written
+ *   restore [replace]  the newest backup restored (merge, or replace); null: none there, unreadable, or not all of it
  *
+ * Backup and restore wait their turn behind one on its way (Home's own) and answer once done, BACKUP_WAIT_S at most.
  * And the one call the launcher makes: open(), the options sheet's "HypnOS settings".
  */
 public class HubBridge extends ContentProvider {

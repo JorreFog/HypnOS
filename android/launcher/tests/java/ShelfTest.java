@@ -104,7 +104,6 @@ public class ShelfTest {
         check("... and out", !Shelves.toggle(rpg, "snes/Zelda.rom") && rpg.games.isEmpty());
         Shelves.toggle(rpg, "snes/Zelda.rom");
         Shelves.toggle(rpg, "gba/Metroid.rom");
-        same("the collections that hold a game", sh.holding("gba/Metroid.rom").size(), 1);
         check("renamed", sh.rename(rpg2, "Party"));
         check("not to another's name", !sh.rename(rpg2, "rpgs"));
         check("not to nothing", !sh.rename(rpg2, " \t "));
@@ -115,7 +114,7 @@ public class ShelfTest {
         same("deleted", sh.list.size(), 2);
         Shelves back = Shelves.parse(sh.write());
         same("written and read back", back.list.size() + ":" + back.list.get(0).name + ":" + back.list.get(1).games, "2:Party:[snes/Zelda.rom, gba/Metroid.rom]");
-        same("an id kept", back.byTab(Shelves.TAB + rpg.id).name, "RPGs");
+        same("an id kept", back.byId(rpg.id).name, "RPGs");
         same("a new id after the highest there is", back.nextId(), "c3");
         check("damaged JSON: none, never a crash", Shelves.parse("[{\"name\": \"A\", ").list.isEmpty());
         same("items that aren't collections skipped", Shelves.parse("[1, \"x\", {\"name\": 5}, {\"name\": \"Ok\", \"games\": [\"a/b\", 7]}]").list.size(), 1);
