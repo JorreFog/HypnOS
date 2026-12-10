@@ -35,7 +35,10 @@ own header reads the CPU load of a shorter interval. Nothing else changes.
 
 The strip shows when: the mode is not Off, `Tasks.game()` is a task on the top panel's display, and that display is
 on. It goes when Home comes forward, the game is closed, the screen turns off (the tick stops; it starts again when
-the screen is on), or the mode becomes Off. A game on the bottom screen gets no strip.
+the screen is on), or the mode becomes Off. With the screen off it also lets the battery's broadcasts and the
+frame-rate callback go (round 7, `HudModel.listening`): only the screen's own broadcast is left, to know when to come
+back, so a dark Thor costs it no wakeup; the battery is read again (sticky) when the screen comes on. Its cost on the
+host under a CPU throttle: `thormenu.md`, "Performance". A game on the bottom screen gets no strip.
 
 Round 6, input: the strip takes none, by any device. With no input channel a keyboard, a mouse or touchpad and any
 controller go to the game under it, and the pointer passes over it as if it were not there (no hover, no hand

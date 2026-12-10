@@ -90,6 +90,46 @@ public final class Lifecycle {
         return total;
     }
 
+    /** the body of a method (from its declaration to the closing brace at its indent) in a file's code */
+    static String method(String code, String declaration) {
+        final int at = code.indexOf(declaration);
+        if (at < 0) return "";
+        final int line = code.lastIndexOf('\n', at) + 1;
+        final String indent = code.substring(line, at).replaceAll("\\S.*", "");
+        final int end = code.indexOf("\n" + indent + "}", at);
+        return end < 0 ? code.substring(at) : code.substring(at, end);
+    }
+
+    /**
+     * Round 7's rules for what ThorMenu does while the menu is closed and the game plays (docs/gaming-lineage/thormenu.md,
+     * "Performance"), on the sources: the Apps tab's icons go when the menu closes; tab changes queue one backend read
+     * at most; the statistics are read once a second by the tick only (not by every backend read too); Extra dim's
+     * framework limits are read once; the strip lets the battery and the frame rate go with the screen off; the menu's
+     * drawing is warmed up once after the start.
+     */
+    static void performance(File src) throws Exception {
+        final String menu = code(new File(src, "Menu.java")), controls = code(new File(src, "Controls.java")),
+            hud = code(new File(src, "Hud.java"));
+        final String dismiss = method(menu, "void dismiss(boolean toGame)");
+        check(dismiss.contains("iconCache::clear") || dismiss.contains("iconCache.clear()"),
+            "performance: the menu closing lets the Apps tab's icons go (Menu.dismiss)");
+        check(menu.contains("iconCache.trim(level, up)"), "performance: onTrimMemory trims the icons knowing whether the menu is up");
+        final String refresh = method(menu, "private void refresh(int tab)");
+        check(refresh.contains("removeCallbacksAndMessages(LOAD)") && !refresh.contains("worker.post(() ->"),
+            "performance: a tab change replaces a backend read still waiting, never queues another (Menu.refresh)");
+        check(method(menu, "private void loadTasks()").contains("removeCallbacksAndMessages(TASKS)"),
+            "performance: the Apps tab's list read once at most in the queue (Menu.loadTasks)");
+        check(!method(controls, "private Snapshot read()").contains("stats()"),
+            "performance: a backend read doesn't ask hwd for STATS (the tick's, once a second: no second STATS at open)");
+        check(method(controls, "static int[] extraDimConfig()").contains("if (c == null)"),
+            "performance: Extra dim's framework limits looked up once, not at each slider step");
+        final String off = method(hud, "private void received(Intent i)");
+        check(off.contains("ACTION_SCREEN_OFF") && off.contains("listen()") && hud.contains("HudModel.listening("),
+            "performance: the strip's battery and frame-rate listeners follow the screen (HudModel.listening)");
+        check(menu.contains("MenuView.warm(") && menu.contains("ui.postDelayed(warm, WARM_MS)"),
+            "performance: the menu's drawing warmed up once after the start (MenuView.warm)");
+    }
+
     static void subs() {
         final Subs s = new Subs();
         final List<String> order = new ArrayList<>();
@@ -190,6 +230,7 @@ public final class Lifecycle {
             final int n = registrations(src, true);
             check(n >= 10, "lifecycle: the registrations are found (" + n + ")");
         }
+        if (src.isDirectory()) performance(src);
         displays();
         processDeath();
         System.out.println("Lifecycle: " + run + " checks, " + failed + " failed");

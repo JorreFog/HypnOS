@@ -128,8 +128,8 @@ app's rate (not checked).
   also checks that the view stops asking for frames once everything is at rest.
 - **Motion**: below ("Motion"). Keys act on the model from the first frame; closing gives the game its focus back
   first (the overlay is made `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE`, or the game's task comes to the front), then
-  the exit plays. Not measured: the time from the key to the first frame; the bottom-screen activity path pays an
-  activity start.
+  the exit plays. The time from the key to the first frame: below ("Performance"); on the host only, so far, and the
+  bottom-screen activity path pays an activity start on top.
 - **The game's window is never relaid out**: the overlay is `MATCH_PARENT`, provides no insets
   (`setFitInsetsTypes(0)`), `FLAG_ALT_FOCUSABLE_IM` with `SOFT_INPUT_STATE_ALWAYS_HIDDEN | SOFT_INPUT_ADJUST_NOTHING`
   (no input method, no resize), hardware-accelerated in its own surface. It is only added when the menu opens, and it
@@ -494,16 +494,20 @@ display size and language change with the menu and the hub open), and a panel po
 ## Memory, CPU and wakeups
 
 - **Icons**: the Apps tab's icons are drawn once into a bitmap the size they are drawn at (36 dp: 72 px, 20 KB) and
-  kept in a cache bounded at 0.5 MB (`ByteCache`, least recently used out first); the system's memory call
-  (`onTrimMemory` from `UI_HIDDEN`, `onLowMemory`) and a package change empty it. Before: up to 24 whole app icons (an
-  adaptive icon's layers, 216 px a side at density 2), drawn through their layers each frame.
+  kept in a cache bounded at 0.5 MB (`ByteCache`, least recently used out first) while the menu is open; the menu
+  closing empties it (round 7: nothing of the Apps tab is kept between opens), and so do the system's memory call
+  (`onTrimMemory` at any level while closed, from `UI_HIDDEN` while open; `onLowMemory`) and a package change.
+  Before round 7 it was kept closed and emptied only from `UI_HIDDEN`, a level a persistent process is never sent.
+  Before round 4: up to 24 whole app icons (an adaptive icon's layers, 216 px a side at density 2), drawn through
+  their layers each frame.
 - **onDraw**: no text is measured twice: 25 `measureText` calls a frame before, 0.1 now (the fit table above). On
   the host (`Preview timing`, the 950-frame scenario, Java2D's measuring, five interleaved runs of 38000 frames):
   median 14.4 to 11.3 µs, 99th percentile 44 to 36 µs. Host numbers, to compare changes, not the device's. The
   allocation check fails if `onDraw` measures text more than once a frame on average.
 - **Wakeups**: the menu closed asks for nothing (no frame, no tick, no post; the view stops asking for frames once at
   rest); the statistics tick runs only while it is open. The strip in "Battery and time" wakes once a minute (see
-  `hud.md`).
+  `hud.md`); with the screen off it listens to nothing but the screen's own broadcast. One documented wakeup of
+  ThorMenu's own: the warm-up, once, 5 s after the process starts (below).
 - **Opening**: the game's label is kept per package (cleared on a package change) and the launchers are looked up on
   the worker, so a warm open reads no package manager on the main thread. The game in front (the activity manager's
   running tasks) and the display the menu goes on (the display manager's displays) are kept by `Front`: marked
@@ -513,6 +517,92 @@ display size and language change with the menu and the hub open), and a panel po
   stale game is never used. On the host (`HostTests.front`, a stand-in costing 3 ms a call): round 3 made 80
   lookups on the main thread for 40 opens, 6.6 ms an open; now 0, 0.002 ms an open. The first frame waits on
   nothing new: the values are there before the key is pressed.
+
+## Performance (round 7)
+
+The menu opens over a game that wants every core and the GPU, so what it costs was measured at a pessimistic scale
+on the host (no ART here): **`tests/perf.sh`** runs everything pinned to one core (`taskset -c 0`) shared with a busy
+sibling process the script starts and stops itself, so the menu gets about half a slow core. `tests/build.sh` runs a
+short version of it (`PERF=0` skips it); `OLD=<an older android/thormenu> sh tests/perf.sh` measures that tree with
+the same harness in the same run (before/after); `PERF_OUT=<dir>` keeps every sample as CSV.
+
+**What the numbers are.** `tests/preview` `Perf` runs the real `MenuView` (`onDraw`, its keys and touches) through the
+Java2D stand-ins, on a canvas that only counts: the UI thread's part of a frame. On a Thor `onDraw` records a display
+list and the RenderThread and the GPU make the pixels; no host number says anything about those. Each sample is timed
+twice: the thread's CPU time (the menu's own cost on this core: the check) and the wall clock (that plus the
+sibling's time slices: the scheduler's, which on a Thor is the top-app cpuset's and uclamp's business). The JVM's JIT
+is not ART's: the first run (classes loading, the JIT compiling) is reported apart, five runs warm up, then 20 runs;
+each run's p99 is printed to show the spread. Budget: a 120 Hz frame (8.33 ms) / 4 = 2.08 ms; a scenario's CPU p99
+over it fails the run.
+
+Host numbers (one run, 20 runs a scenario, 120 Hz frame clock; before = round 6, after = this round):
+
+| Scenario | samples | CPU p50 | CPU p99 | worst | wall p99 | p99 spread over runs |
+|---|---|---|---|---|---|---|
+| Thor key to first frame (view made, model set, laid out, drawn) | 200 | 0.100 ms | 0.47 ms | 0.50 ms | 7.3 ms | 0.10-0.50 ms |
+| the entrance's springs | 48000 | 0.009 | 0.024 | 0.23 | 0.029 | 0.014-0.056 |
+| tab changes (R1, L1, three R1s 25 ms apart) | 38580 | 0.009 | 0.027 | 0.37 | 0.034 | 0.019-0.055 |
+| focus moves (d-pad, 100 ms apart) | 7200 | 0.009 | 0.024 | 0.07 | 0.029 | 0.014-0.046 |
+| Extra dim's strength dragged (a move a frame) | 6020 | 0.008 | 0.026 | 0.13 | 0.035 | 0.013-0.055 |
+| its handle stepped by the pad | 6000 | 0.009 | 0.025 | 0.14 | 0.029 | 0.013-0.054 |
+| the exit | 520 | 0.009 | 0.029 | 0.05 | 0.32 | 0.010-0.052 |
+| a key's handling | 760 | 0.003 | 0.16 | 0.35 | 0.22 | 0.02-0.35 |
+| a touch move's handling | 1220 | 0.001 | 0.18 | 0.42 | 0.39 | 0.09-0.42 |
+
+Every frame's CPU p99 is about 1/80 of the budget, before and after alike (round 6's: 0.026 to 0.038 ms): nothing in
+`onDraw` needed changing. The wall p99 of the first frame (7 ms) is the sibling's time slice landing in a 0.1 ms
+piece of work, not the menu's. A dragged slider's handle is under the finger on the very next frame (no spring after a
+finger: checked every frame), and a drag writes once per step crossed (18 writes for 17 steps: the touch down's and
+one a step), not once per move.
+
+**The first press after a start** (each a fresh JVM from a fresh copy of the classes, 7 runs, interleaved): the key
+to the first frame took **242 ms** (median) before, nearly all of it `MenuView`'s classes loading and its drawing run
+for the first time; ART pays the same kind of cost (class loading and initialisation, the interpreter until the JIT has
+seen the code: the APK has no AOT profile). Now ThorMenu warms it up once, 5 s after its process starts
+(`Menu.warm`, `MenuView.warm`: a menu made with throwaway rows and drawn, every tab and a focus move, into a
+`RenderNode` recording that is discarded; skipped if the menu was opened first): **3.3 ms**. The warm-up itself takes
+about 260 ms on this host, once, on the main thread, with no window and nothing kept. Any later press: 0.1 ms
+(CPU p50), 27 KB allocated (the view, its paths and words; garbage after the close). `perf.sh` fails if the median
+is over 40 ms.
+
+**Memory while closed** (`Perf memory`): an open menu's view holds about 7 KB; the rows kept between opens (three
+tabs, their words) about 8 KB; the view goes with the window. The Apps tab's icons (20 KB each: 10 apps 207 KB, up to
+512 KB) were kept between opens: now they go when the menu closes and come back, drawn on the worker with the list,
+when the Apps tab is opened again. `onTrimMemory`: a persistent process is only ever sent `RUNNING_MODERATE`, `LOW`
+and `CRITICAL`, which kept the icons for good before; now every level empties the cache while the menu is closed, and
+`UI_HIDDEN` and up while it is open (the view holds the icons it draws, so the next frame after a trim draws the same).
+`HostTests` checks each level, open and closed.
+
+**hypnos-hwd and the worker while the menu is open**: the statistics are asked for once a second by the tick only.
+Before, every backend read (the open's, each tab change's) asked for `STATS` too, so the menu opened with two `STATS`
+a few milliseconds apart, and the chip showed the CPU load of those few milliseconds (`STATS`'s `cpu` is since the
+last call). Tab changes in a row queue one backend read at most (each is seven hwd round trips and a dozen binder
+calls), and the Apps tab's list one read at most, so a slider's write never waits behind a queue of reads. Extra
+dim's framework limits are read once, not four resource-name lookups per strength step.
+
+**The in-game strip** (`tests/hud` `HudPerf`): a frame's CPU p50 0.002 ms, p99 0.008 ms; a tick (`HudModel.format`)
+p99 0.001 ms; an hour shown: Full 3600 ticks and 1200 `STATS`, Battery and time 61 ticks and none. Hidden (no game on
+the top screen, Off) nothing runs; new this round, with the screen off the battery's broadcasts and the frame-rate
+callback are let go too (`HudModel.listening`, checked in `HudTest`), so it costs no wakeup while dark.
+
+**Checked on the old code too**: the round's checks fail on round 6's sources (`Lifecycle`'s eight performance rules,
+`HostTests`' trim levels, `HudTest`'s listening, `perf.sh`'s first press: 242 ms against 40).
+
+**Only a Thor can say** (the commands to take the device's numbers, the menu on the bottom screen over a game):
+
+- Frames: `adb shell dumpsys gfxinfo org.hypnos.thormenu reset`, open and use the menu, then
+  `adb shell dumpsys gfxinfo org.hypnos.thormenu framestats` (janky frames, the 50th/90th/95th/99th percentiles,
+  each frame's timeline). The game's own frames meanwhile: `adb shell dumpsys gfxinfo <game package>` and
+  `adb shell dumpsys SurfaceFlinger --latency <game layer>`.
+- The Thor key to the first frame, the warm-up, the worker and hwd: a trace with
+  `adb shell perfetto -o /data/misc/perfetto-traces/menu.pftrace -t 20s sched freq idle am wm gfx view input binder_driver hal dalvik`
+  pressing the key a few times (once in the first minute after a boot), then pulled with `adb pull` and opened in
+  ui.perfetto.dev: from the key's input event (system_server's `interceptKeyBeforeQueueing`) to ThorMenu's first
+  `Choreographer#doFrame` and its RenderThread `DrawFrame`, and whether `ThorMenuWarm` ran.
+- Memory: `adb shell dumpsys meminfo org.hypnos.thormenu` with the menu closed, open on the Apps tab, and closed again
+  (Java heap, Graphics, TOTAL PSS), and after `adb shell am send-trim-memory org.hypnos.thormenu RUNNING_LOW`.
+- Wakeups with the screen off and the strip on: `adb shell dumpsys batterystats --reset`, screen off for 10 minutes,
+  then `adb shell dumpsys batterystats org.hypnos.thormenu` (wakeups, CPU time).
 
 ## The look: Material 3 (Android 17), the launcher's tokens
 
