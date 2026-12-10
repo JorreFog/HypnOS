@@ -33,7 +33,7 @@ final class Care {
     static final int PERIOD_X = 11, PERIOD_Y = 13, CYCLE = PERIOD_X * PERIOD_Y;
 
     /** the preference that turns it off (SharedPreferences "hypnos"), and its default */
-    static final String PREF = "screenCare";
+    static final String PREF = "screenCare";	// (not shown: a preference's key)
     static final boolean DEFAULT_ON = true;
 
     /** the shift at step i (px, x then y): inside RADIUS, from 0, 0 at step 0 */
@@ -52,6 +52,19 @@ final class Care {
         long toDim = DIM_MS - idleMs;
         return toDim > 0 ? Math.min(toShift, toDim) : toShift;
     }
+
+    /**
+     * delay (ms from now, wallMs on the clock) moved on to the clock's next whole minute, so a step is taken in the
+     * same wake as the clock's change on the bar (ACTION_TIME_TICK, sent at each whole minute: Status): an idle Home
+     * woke twice a minute, the clock's and screen care's, one up to 59 s after the other; now once. The step comes up
+     * to a minute later than its idle time says (the dim between 2 and 3 minutes, still before the screen goes off).
+     */
+    static long onMinute(long delay, long wallMs) {
+        long at = wallMs + Math.max(0, delay);
+        return Math.floorDiv(at + MINUTE - 1, MINUTE) * MINUTE - wallMs;
+    }
+
+    static final long MINUTE = 60_000;
 
     private Care() { }
 }

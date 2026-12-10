@@ -112,6 +112,22 @@ if command -v zip >/dev/null && command -v unzip >/dev/null; then
     unzip -l "$tmp/b.zip" | grep -q ' desc.txt$' && ok "desc.txt at zip root" || bad "desc.txt at zip root"
     rm -rf "$tmp"
 fi
+# the frame budget (BootBudget, on the launcher's tests/java/Budget): each frame read from a cold page cache, decoded
+# and made RGB_565 within a quarter of its 16.7 ms at p99, none late at 60 fps, the first frame within one frame;
+# pinned to one core with a busy sibling (taskset -c 0) where taskset exists. BOOT_BUDGET=<dir>: CSV and chart there
+if command -v javac >/dev/null 2>&1; then
+    jt=$(mktemp -d)
+    budget=; command -v taskset >/dev/null 2>&1 && budget="taskset -c 0"
+    if javac --release 17 -nowarn -d "$jt" "$top/../launcher/tests/java/Budget.java" "$here/BootBudget.java" 2>/dev/null \
+        && $budget java -Djava.awt.headless=true -cp "$jt" org.hypnos.launcher.BootBudget "$z" ${BOOT_BUDGET:-}; then
+        ok "the boot animation within its frame budget"
+    else
+        bad "the boot animation within its frame budget"
+    fi
+    rm -rf "$jt"
+else
+    echo "skip the boot animation's frame budget (no JDK)"
+fi
 
 # 3 ---------------------------------------------------------------------------------------------------------------
 for x in $(find "$top/overlay" "$top/firstrun" -name '*.xml'); do

@@ -395,6 +395,17 @@ zip entry per part, `createEntryFileMap`): 30 lines are 5,900 maps; 10 minutes (
 boot. A shorter endless loop (a single morph, 39 frames: 7.3 MB) would change the picture after 98 s; not done. The
 cost of a part played once is a PNG decode per frame (16 colours, 256x375 at most: 0.74 ms on the build host).
 
+Frame pacing and the first frame (round 7, `tests/BootBudget.java` in `test-homeboot.sh`, on the launcher's
+`Budget` harness, pinned to one core with a busy sibling): each frame of part0 and two passes of the loop (450) read
+from a dropped page cache, decoded (javax.imageio, not AImageDecoder) and made RGB_565 as the upload takes it: 1.2 ms
+p50, 2.0 ms p99, 4.1 ms worst, against 4.17 ms (a quarter of the 16.7 ms frame) at p99; none past 16.7 ms, so none
+late at 60 fps. The first frame (desc.txt read and parsed, part0's first frame read cold and decoded): 4.3 ms. The
+largest frame uploaded: 196 KB. Not timed: the GL upload and SurfaceFlinger. On a Thor, a boot trace: write a config
+with the `linux.ftrace` data source (`sched`, `gfx`, `view` atrace categories) and `android.surfaceflinger.frametimeline`
+to `/data/misc/perfetto-configs/boottrace.pbtxt`, `adb shell setprop persist.debug.perfetto.boottrace 1`, reboot,
+pull `/data/misc/perfetto-traces/boottrace.perfetto-trace`: the `bootanimation` thread's frames and their present
+times show the pacing; `android/homeboot/tools/boot-markers.sh` gives the first frame's time from the event log.
+
 The fade after a played-once part's end: asked to exit in its last 7 frames, the part goes on fading from its first
 frame, binding `Frame.tid`, which is never made (nor initialised) for a part played once, so the rest of the fade
 draws an undefined texture: it may end up to 7 frames (117 ms) early. No `desc.txt` avoids it (the fade continues

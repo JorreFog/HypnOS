@@ -34,8 +34,9 @@ final class Art {
     private static final class Waiting {
         final Tile tile;
         final Want want;
+        final java.util.function.BooleanSupplier near;
         final Done done;
-        Waiting(Tile tile, Want want, Done done) { this.tile = tile; this.want = want; this.done = done; }
+        Waiting(Tile tile, Want want, java.util.function.BooleanSupplier near, Done done) { this.tile = tile; this.want = want; this.near = near; this.done = done; }
     }
 
     /**
@@ -52,7 +53,13 @@ final class Art {
      * then, on the main thread: a tile that let go of its picture meanwhile (far from the view) isn't given it, so the
      * bound on the covers held stays a bound however fast the shelves are scrolled.
      */
-    static void cover(Tile tile, File f, int w, int h, Want want, Done done) {
+    static void cover(Tile tile, File f, int w, int h, Want want, Done done) { cover(tile, f, w, h, want, () -> true, done); }
+
+    /**
+     * The same, and stillNear asked on the worker just before the decode (any thread: Covers.Near): a card the view
+     * has left by then is not decoded (its waiting list goes, so the card asks again once it is near again)
+     */
+    static void cover(Tile tile, File f, int w, int h, Want want, java.util.function.BooleanSupplier stillNear, Done done) {
         if (f == null) return;
         String key = f.getPath() + "@" + w;
         Bitmap hit = covers.get(key);
@@ -60,14 +67,15 @@ final class Art {
         ArrayList<Waiting> q = pending.get(key);
         if (q != null) {
             for (Waiting x : q) if (x.tile == tile) return;
-            q.add(new Waiting(tile, want, done));
+            q.add(new Waiting(tile, want, stillNear, done));
             return;
         }
         q = new ArrayList<>();
-        q.add(new Waiting(tile, want, done));
+        q.add(new Waiting(tile, want, stillNear, done));
         pending.put(key, q);
         worker.execute(() -> {
             // (safely, at its drawn size: Decode; a file that failed once isn't decoded again until it changes)
+            if (!stillNear.getAsBoolean()) { Core.ui.post(() -> again(key, f, w, h)); return; }	// (left behind: no decode)
             String sig = key + ":" + f.length() + ":" + f.lastModified();
             Bitmap b = broken.contains(sig) ? null : Decode.cover(f.getPath(), w, h);
             if (b == null) broken.add(sig);
@@ -86,6 +94,16 @@ final class Art {
                 }
             });
         });
+    }
+
+    /**
+     * a cover not decoded, its card left behind (main thread): the waiting list goes, and the cards on it that are
+     * near the view (the same game in another row) ask again
+     */
+    private static void again(String key, File f, int w, int h) {
+        ArrayList<Waiting> ws = pending.remove(key);
+        if (ws == null) return;
+        for (Waiting x : ws) if (x.tile.image == null && x.near.getAsBoolean()) cover(x.tile, f, w, h, x.want, x.near, x.done);
     }
 
     /**
