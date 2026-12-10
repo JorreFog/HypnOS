@@ -19,7 +19,9 @@ import android.graphics.Typeface;
  */
 final class Draw {
     final Tokens t;
-    final float dp, sp;
+    final float dp;
+    /** a sp in px at the scale the words are drawn at now (the system's; scaleFor changes it for a while) */
+    float sp;
     /** a button glyph's dp in the hints (24 of them high): grows with the font scale (sp) unless a view fixes it */
     float glyph;
     private final float density, fontScale;
@@ -112,6 +114,7 @@ final class Draw {
         glyph = sp;
         this.density = density;
         this.fontScale = fontScale;
+        scaleNow = fontScale;
         line.setStyle(Paint.Style.STROKE);
         regular = Typeface.DEFAULT;
         Typeface m;
@@ -134,7 +137,16 @@ final class Draw {
         { 16f, 20f, 24f, 26f, 30f, 34f, 36f, 38f, 100f } };
 
     /** a text size in sp at the system font scale, in px (non-linear past 1.05, as Android 14 and later) */
-    float px(float size) { return scaled(size, fontScale) * density; }
+    float px(float size) { return scaled(size, scaleNow) * density; }
+
+    /** the font scale px() measures at: the system's, or another for a while (scaleFor) */
+    private float scaleNow, glyphBefore;
+    /**
+     * The words, their offsets (sp) and the buttons' discs (glyph) at another font scale until scaleBack (the bottom
+     * screen's foot, when its hints need a smaller one to fit: BottomView.footFit); nothing allocated
+     */
+    void scaleFor(float s) { glyphBefore = glyph; scaleNow = s; sp = density * s; glyph = sp; }
+    void scaleBack() { scaleNow = fontScale; sp = density * fontScale; glyph = glyphBefore; }
 
     static float scaled(float size, float scale) {
         if (scale <= 1.05f) return size * scale;

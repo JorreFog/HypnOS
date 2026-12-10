@@ -107,6 +107,11 @@ fi
 # mid-character (with PREVIEW_ROBUST=<dir>: every state as a PNG there)
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Robust checks
+# every hint the bottom screen's foot owes fits it (FootFit): the real fonts, font scales 1 to 2, English, the 12
+# languages, en-XA and ar-XB, the pad's names and a keyboard's, each place the focus can be: in the foot's line (none
+# dropped), drawn whole, two lines at most (PREVIEW_FOOT=<dir>: some places as PNGs)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.FootFit ${PREVIEW_FOOT:+render "$PREVIEW_FOOT"}
 # the bottom screen, the tray and the first run as TalkBack sees them (BottomA11y; PREVIEW_A11Y=<dir>: each state's
 # node tree as text and a render with the nodes outlined)
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
