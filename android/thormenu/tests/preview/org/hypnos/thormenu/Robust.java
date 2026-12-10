@@ -49,6 +49,8 @@ public final class Robust {
         m.put("bar", () -> Nodes.menu(0, KeyEvent.KEYCODE_DPAD_UP, 1));
         m.put("close-asks", () -> Nodes.menu(0, KeyEvent.KEYCODE_BUTTON_X, 1));
         m.put("dimmed", () -> { Preview.dimmed = true; try { return Nodes.menu(2, KeyEvent.KEYCODE_DPAD_DOWN, 3); } finally { Preview.dimmed = false; } });
+        m.put("safe-mode", () -> { Preview.safeMode = true; try { return Nodes.menu(0, KeyEvent.KEYCODE_DPAD_DOWN, 8); } finally { Preview.safeMode = false; } });
+        m.put("partial", () -> { Preview.failedParts = Preview.SOME_FAILED; try { return Nodes.menu(0, 0, 0); } finally { Preview.failedParts = null; } });
         m.put("no-game", () -> { Preview.noGame = true; try { return Nodes.menu(0, KeyEvent.KEYCODE_DPAD_UP, 1); } finally { Preview.noGame = false; } });
         // (empty and huge data: no app running but the game; sixty apps, the list scrolled to its end)
         m.put("apps-none", () -> { Preview.manyTasks = 0; try { return Nodes.menu(1, KeyEvent.KEYCODE_DPAD_DOWN, 1); } finally { Preview.manyTasks = -1; } });

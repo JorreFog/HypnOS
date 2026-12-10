@@ -136,6 +136,9 @@ public final class Nodes {
         m.put("menu-close-asks", () -> menu(0, KeyEvent.KEYCODE_BUTTON_X, 1));
         m.put("menu-app-asks", () -> { Shot s = menu(1, KeyEvent.KEYCODE_DPAD_DOWN, 1); s.key(KeyEvent.KEYCODE_BUTTON_X); return s; });
         m.put("menu-no-game", () -> { Preview.noGame = true; try { return menu(0, KeyEvent.KEYCODE_DPAD_UP, 1); } finally { Preview.noGame = false; } });
+        m.put("menu-safe-mode", () -> { Preview.safeMode = true; try { return menu(0, 0, 0); } finally { Preview.safeMode = false; } });
+        m.put("menu-safe-mode-hud", () -> { Preview.safeMode = true; try { return menu(0, KeyEvent.KEYCODE_DPAD_DOWN, 8); } finally { Preview.safeMode = false; } });
+        m.put("menu-partial", () -> { Preview.failedParts = Preview.SOME_FAILED; try { return menu(0, 0, 0); } finally { Preview.failedParts = null; } });
         m.put("menu-dimmed", () -> { Preview.dimmed = true; try { return menu(2, KeyEvent.KEYCODE_DPAD_DOWN, 3); } finally { Preview.dimmed = false; } });
         m.put("menu-loading", () -> {
             Shot s = menu(0, 0, 0);

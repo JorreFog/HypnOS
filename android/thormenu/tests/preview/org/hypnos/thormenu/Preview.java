@@ -110,6 +110,10 @@ public final class Preview {
         flag(s, "wifi", true);
         flag(s, "bt", true);
         choose(s, "usb", 0);
+        // (as Menu.renotice: safe mode's notice, or the start-up parts that failed, on top of Quick; the strip off)
+        final Row notice = MenuRows.notice(safeMode, failedParts);
+        if (notice != null) q.add(0, notice);
+        if (safeMode) MenuRows.offInSafeMode(find(q, "hud"));
         if (longNames) {
             // (a German-length label and a help sentence with no space to cut at; a long choice; a long app's row)
             s.add(0, help(Row.choice("lang", "Bildschirmhelligkeitseinstellungsmöglichkeiten", new String[] { "Automatischeinstellung", "Aus" }, 0),
@@ -145,6 +149,10 @@ public final class Preview {
 
     /** the next views have rows dimmed, each with its reason (the line under its label) */
     static boolean dimmed;
+    /** the next views are ThorMenu in safe mode (two crashes in a minute), or with these start-up parts failed */
+    static boolean safeMode;
+    static List<String> failedParts;
+    static final List<String> SOME_FAILED = java.util.Arrays.asList("hud", "key", "extra-dim");
 
     static Row help(Row r, String help) { r.help = help; return r; }
     static Row section(String name, Row r) { r.section = name; return r; }
@@ -244,6 +252,15 @@ public final class Preview {
         shot(out, "dimmed-display", 2, null, KeyEvent.KEYCODE_DPAD_DOWN, 8, 1000);
         shot(out, "dimmed-quick", 0, null, 0, 0, 1000);
         dimmed = false;
+        // fail soft: safe mode said on top of Quick (focused when the menu opens), the strip dimmed saying why;
+        // and a normal start with three parts that failed, named
+        safeMode = true;
+        shot(out, "safe-mode", 0, null, 0, 0, 1000);
+        shot(out, "safe-mode-hud", 0, null, KeyEvent.KEYCODE_DPAD_DOWN, 8, 1000);
+        safeMode = false;
+        failedParts = SOME_FAILED;
+        shot(out, "partial", 0, null, 0, 0, 1000);
+        failedParts = null;
         // X on an app's row of the Apps tab: the row asks ("Press X again"), X shown beside A at the foot
         shot(out, "app-focused", 1, icons, KeyEvent.KEYCODE_DPAD_DOWN, 1, 1000);
         shot(out, "app-close-asks", 1, icons, KeyEvent.KEYCODE_DPAD_DOWN, 1, 1000, KeyEvent.KEYCODE_BUTTON_X);
@@ -265,6 +282,9 @@ public final class Preview {
             if (i < presses - 1) { SystemClock.now += 1000; v.hostDraw(new Canvas(img.createGraphics())); }
         }
         for (int k : then) { SystemClock.now += 1000; v.hostDraw(new Canvas(img.createGraphics())); key(v, k, 1); }
+        // (the frame right after the last press, as the device's next vsync: the foot's line starts its crossfade
+        // there, not at the shot, so a settled shot shows the focused row's sentence)
+        v.hostDraw(new Canvas(img.createGraphics()));
         SystemClock.now += after;
         g.setColor(new Color(0xFF203040, true)); // (where the game would show through the 96% backdrop)
         g.fillRect(0, 0, W, H);
