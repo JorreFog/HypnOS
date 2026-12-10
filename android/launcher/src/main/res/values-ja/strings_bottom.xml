@@ -54,4 +54,12 @@
     <string name="bottom_app_info">アプリ情報</string>
     <string name="bottom_autostart_notice">%1$s を開いています… ホームのままにするには B を長押し</string>
     <string name="bottom_autostart_kept">ホームのままにします</string>
+    <string name="bottom_apps_none">アプリはまだありません</string>
+    <string name="bottom_apps_none_more">インストールしたアプリがここに表示されます</string>
+    <string name="bottom_apps_failed">アプリを一覧表示できません</string>
+    <string name="bottom_apps_failed_more">自動で再試行します。ゲームは上の画面から起動できます</string>
+    <string name="bottom_running_unavailable">開いているものを確認できません</string>
+    <string name="bottom_running_unavailable_more">Android が開いているアプリを共有しませんでした。ホームでゲームに戻れます</string>
+    <string name="bottom_gestures_off">このシステムではウィンドウジェスチャーがオフです</string>
+    <string name="bottom_not_saved">保存できません：ストレージがいっぱいです</string>
 </resources>

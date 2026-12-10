@@ -89,13 +89,21 @@ final class Switcher {
     static List<Task> list(int max) {
         ArrayList<Task> out = new ArrayList<>();
         if (max <= 0) return out;
-        Context c = context();
-        String home = home(c);
+        Context c = Apps.app;
+        if (c == null) { unavailable("no context"); return out; }	// (not shown: a name for the system, a log or a check)
+        // (without REAL_GET_TASKS the system answers with this app's own tasks only, all hidden: an empty list that
+        // would say "Nothing running" while a game runs; the tab says it can't see them instead)
+        if (c.checkSelfPermission(REAL_GET_TASKS) != PackageManager.PERMISSION_GRANTED) { unavailable(REAL_GET_TASKS + " not granted"); return out; }	// (not shown: a name for the system, a log or a check)
         List<ActivityManager.RecentTaskInfo> rs;
+        String home;
         try {
+            home = home(c);
             // (more than max: home, the launcher and the hidden ones are in the list too)
             rs = am(c).getRecentTasks(max + 16, ActivityManager.RECENT_IGNORE_UNAVAILABLE);
-        } catch (Exception e) { Log.w(TAG, "getRecentTasks: " + e); return out; }
+            if (rs == null) throw new IllegalStateException("null");	// (not shown: a name for the system, a log or a check)
+        } catch (RuntimeException e) { unavailable("getRecentTasks: " + e); return out; }	// (not shown: a name for the system, a log or a check)
+        if (!available) Log.i(TAG, "the recent tasks are listed again");	// (not shown: a name for the system, a log or a check)
+        available = true;
         for (ActivityManager.RecentTaskInfo r : rs) {
             Intent base = r.baseIntent;
             if (base == null) continue;
@@ -142,12 +150,14 @@ final class Switcher {
             pkg = cn != null ? cn.getPackageName() : t.baseIntent.getPackage();
         }
         if (pkg == null) return false;
-        Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);
-        if (i == null) return false;
-        // (NEW_TASK + RESET_TASK_IF_NEEDED, as a launcher starts an app: an existing task comes forward unchanged)
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        try { c.startActivity(i, opts); return true; }
-        catch (Exception e) { Log.w(TAG, "launch " + pkg + ": " + e); return false; }
+        try {
+            Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i == null) return false;
+            // (NEW_TASK + RESET_TASK_IF_NEEDED, as a launcher starts an app: an existing task comes forward unchanged)
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            c.startActivity(i, opts);
+            return true;
+        } catch (Exception e) { Log.w(TAG, "launch " + pkg + ": " + e); return false; }
     }
 
     /** closes the task (removeTask: its activities finish, its process may be killed); false if the system refused */
@@ -166,9 +176,18 @@ final class Switcher {
 
     // ---- inside
 
-    private static Context context() {
-        if (Apps.app == null) throw new IllegalStateException("Apps.init first");	// (not shown: a name for the system, a log or a check)
-        return Apps.app;
+    static final String REAL_GET_TASKS = "android.permission.REAL_GET_TASKS";	// (not shown: a name for the system, a log or a check)
+    private static volatile boolean available = true;
+
+    /**
+     * whether the last list() saw the system's tasks: false when it was refused (a SecurityException, REAL_GET_TASKS
+     * not granted, no context): the Running tab says it can't see them (BottomView.RUN_UNAVAILABLE), not "Nothing running"
+     */
+    static boolean available() { return available; }
+
+    private static void unavailable(String why) {
+        if (available) Log.e(TAG, "the recent tasks can't be listed, the Running tab says so: " + why);	// (not shown: a name for the system, a log or a check)
+        available = false;
     }
 
     private static ActivityManager am(Context c) { return c.getSystemService(ActivityManager.class); }
@@ -226,7 +245,7 @@ final class Switcher {
             }
             if (service == null) return null;
             return Class.forName("android.app.IActivityTaskManager").getMethod(name, args);
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             Log.w(TAG, "no " + name + ": " + e);
             return null;
         }
@@ -248,7 +267,7 @@ final class Switcher {
             getColorSpace = s.getMethod("getColorSpace");
             try { closeBuffer = s.getMethod("closeBuffer"); } catch (NoSuchMethodException ignored) { }
             return true;
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             Log.w(TAG, "no task snapshots: " + e);
             getSnapshot = null;
             return false;

@@ -66,6 +66,8 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
     static void offer(final Activity home) {
         if (offered) return;
         offered = true;
+        // (safe mode, Safe.on: the launcher just crashed twice; the first run waits for a normal start)
+        if (Safe.on) { Log.i(TAG, "the first run waits: the launcher is in safe mode"); return; }
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             try {
                 SharedPreferences p = prefs(home);
@@ -165,6 +167,8 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // (Back on Android 16+: replayed as the key the view reads; without it the system sent this task behind Home, BackKey)
+        back = BackKey.register(this);
         thread = new HandlerThread("firstrun");	// (not shown: a name for the system, a log or a check)
         thread.start();
         worker = new Handler(thread.getLooper());
@@ -228,6 +232,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
 
     @Override
     protected void onDestroy() {
+        BackKey.unregister(this, back);
         super.onDestroy();
         watch.stop();
         ui.removeCallbacksAndMessages(null);
@@ -249,6 +254,9 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         }
         return super.dispatchKeyEvent(e);
     }
+
+    // the Back callback (BackKey: Android 16 and later call it instead of sending the key)
+    private Object back;
 
     // (Back is the view's: B and Back go a page back there; on the first page nothing happens)
     @SuppressWarnings("deprecation")

@@ -54,4 +54,12 @@
     <string name="bottom_app_info">Info de la app</string>
     <string name="bottom_autostart_notice">Abriendo %1$s… Mantén B para quedarte en Inicio</string>
     <string name="bottom_autostart_kept">Te quedas en Inicio</string>
+    <string name="bottom_apps_none">Aún no hay apps</string>
+    <string name="bottom_apps_none_more">Las apps que instales aparecen aquí</string>
+    <string name="bottom_apps_failed">No se pueden mostrar las apps</string>
+    <string name="bottom_apps_failed_more">Se volverá a intentar solo. Los juegos siguen abriéndose en la pantalla superior</string>
+    <string name="bottom_running_unavailable">No se ve lo que está abierto</string>
+    <string name="bottom_running_unavailable_more">Android no compartió las apps abiertas. Inicio sigue volviendo al juego</string>
+    <string name="bottom_gestures_off">Los gestos de ventana están desactivados en este sistema</string>
+    <string name="bottom_not_saved">No se pudo guardar: el almacenamiento está lleno</string>
 </resources>

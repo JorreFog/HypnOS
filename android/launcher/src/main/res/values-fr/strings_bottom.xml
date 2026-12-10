@@ -54,4 +54,12 @@
     <string name="bottom_app_info">Infos sur l\'appli</string>
     <string name="bottom_autostart_notice">Ouverture de %1$s… Maintenez B pour rester sur l\'accueil</string>
     <string name="bottom_autostart_kept">Vous restez sur l\'accueil</string>
+    <string name="bottom_apps_none">Aucune appli pour l\'instant</string>
+    <string name="bottom_apps_none_more">Les applis installées apparaissent ici</string>
+    <string name="bottom_apps_failed">Impossible d\'afficher les applis</string>
+    <string name="bottom_apps_failed_more">Nouvel essai automatique. Les jeux se lancent toujours sur l\'écran du haut</string>
+    <string name="bottom_running_unavailable">Impossible de voir ce qui est ouvert</string>
+    <string name="bottom_running_unavailable_more">Android n\'a pas partagé les applis ouvertes. Accueil ramène toujours au jeu</string>
+    <string name="bottom_gestures_off">Les gestes de fenêtre sont désactivés sur ce système</string>
+    <string name="bottom_not_saved">Enregistrement impossible : le stockage est plein</string>
 </resources>

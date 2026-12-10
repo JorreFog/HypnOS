@@ -1,0 +1,35 @@
+Activity Resolver Table:
+  Non-Data Actions:
+      android.intent.action.MAIN:
+        6c1a2b3 org.hypnos.launcher/.HomeActivity filter 9d8e7f6
+
+Packages:
+  Package [org.hypnos.launcher] (a1b2c3d):
+    userId=10123
+    pkg=Package{e4f5a6b org.hypnos.launcher}
+    codePath=/system_ext/app/HypnosLauncher
+    resourcePath=/system_ext/app/HypnosLauncher
+    primaryCpuAbi=null
+    versionCode=1 minSdk=35 targetSdk=36
+    versionName=1.0
+    flags=[ SYSTEM HAS_CODE ALLOW_CLEAR_USER_DATA PERSISTENT ]
+    privateFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE PARTIALLY_DIRECT_BOOT_AWARE ]
+    pkgFlags=[ SYSTEM HAS_CODE ALLOW_CLEAR_USER_DATA PERSISTENT ]
+    install permissions:
+      android.permission.REAL_GET_TASKS: granted=false
+      android.permission.START_TASKS_FROM_RECENTS: granted=false
+      android.permission.REORDER_TASKS: granted=true
+      android.permission.REMOVE_TASKS: granted=true
+      android.permission.READ_FRAME_BUFFER: granted=true
+      android.permission.START_ACTIVITIES_FROM_BACKGROUND: granted=false
+      android.permission.SYSTEM_ALERT_WINDOW: granted=false
+      android.permission.INTERNAL_SYSTEM_WINDOW: granted=true
+      android.permission.MONITOR_INPUT: granted=true
+      android.permission.MANAGE_ACTIVITY_TASKS: granted=true
+      android.permission.QUERY_ALL_PACKAGES: granted=true
+      android.permission.ACCESS_NETWORK_STATE: granted=true
+      android.permission.ACCESS_WIFI_STATE: granted=true
+      android.permission.MANAGE_EXTERNAL_STORAGE: granted=true
+    User 0: ceDataInode=4096 installed=true hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 instant=false virtual=false
+      runtime permissions:
+

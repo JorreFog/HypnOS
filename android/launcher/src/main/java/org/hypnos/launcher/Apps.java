@@ -141,7 +141,9 @@ final class Apps {
         if (app != null) return;
         app = c.getApplicationContext();
         la = app.getSystemService(LauncherApps.class);
-        la.registerCallback(callback, main);
+        // (no LauncherApps, or its callback refused: the list is still asked for, and says it failed: list())
+        try { if (la != null) la.registerCallback(callback, main); }
+        catch (RuntimeException e) { Log.e(TAG, "no LauncherApps callback: the drawer is not told of installs", e); }
         IntentFilter f = new IntentFilter(Intent.ACTION_LOCALE_CHANGED);
         f.addAction(Intent.ACTION_CONFIGURATION_CHANGED);	// (an icon-shape or density change: icons drawn again)
         app.registerReceiver(new BroadcastReceiver() {
@@ -185,22 +187,51 @@ final class Apps {
     /** onChanged runs on the main thread after any package add, remove or change (or a language change); null: none */
     static void setListener(Runnable onChanged) { listener = onChanged; }
 
-    /** the apps, sorted by label, without this launcher. The same List until something changes; do not modify it. */
+    /**
+     * The apps, sorted by label, without this launcher. The same List until something changes; do not modify it.
+     * Never throws: when LauncherApps refuses or fails (a SecurityException, the system server restarting under it:
+     * DeadObjectException as a RuntimeException), the list before (or an empty one) is returned, failed() says so, and
+     * the system is asked again at the next call no sooner than RETRY_MS later (a UI may call this every frame).
+     * Its callers on worker threads (the drawer's, the gestures', Open at startup's) catch nothing: an exception here
+     * ended the process, the HOME app.
+     */
     static synchronized List<Entry> list() {
         if (entries != null) return entries;
-        if (la == null) throw new IllegalStateException("Apps.init first");	// (not shown: a name for the system, a log or a check)
+        if (failedAt != 0 && android.os.SystemClock.uptimeMillis() - failedAt < RETRY_MS) return fallback();
+        if (la == null) { failed("LauncherApps", new IllegalStateException("no LauncherApps")); return fallback(); }	// (not shown: a name for the system, a log or a check)
         ArrayList<Entry> l = new ArrayList<>();
-        for (UserHandle u : la.getProfiles()) {
-            for (LauncherActivityInfo i : la.getActivityList(null, u)) {
-                if (TaskRules.SELF.equals(i.getComponentName().getPackageName())) continue;
-                l.add(new Entry(i));
+        try {
+            for (UserHandle u : la.getProfiles()) {
+                for (LauncherActivityInfo i : la.getActivityList(null, u)) {
+                    if (TaskRules.SELF.equals(i.getComponentName().getPackageName())) continue;
+                    l.add(new Entry(i));
+                }
             }
+        } catch (RuntimeException e) {
+            failed("getActivityList", e);	// (not shown: a name for the system, a log or a check)
+            return fallback();
         }
         final Comparator<String[]> o = TaskRules.labelOrder();
         Collections.sort(l, (a, b) -> o.compare(a.order, b.order));
         entries = last = Collections.unmodifiableList(l);
+        failedAt = 0;
         return entries;
     }
+
+    /** a listing asked again no sooner than this after one failed (ms) */
+    static final long RETRY_MS = 2000;
+    // (uptime of the last failed listing; 0: the last one worked)
+    private static long failedAt;
+
+    /** whether the last listing failed (the drawer says so and tries again: BottomActivity, TaskRules.appsRetry) */
+    static synchronized boolean failed() { return failedAt != 0; }
+
+    private static void failed(String what, RuntimeException e) {
+        failedAt = Math.max(1, android.os.SystemClock.uptimeMillis());
+        Log.e(TAG, "the apps could not be listed (" + what + "): the drawer says so and tries again", e);
+    }
+
+    private static List<Entry> fallback() { return last != null ? last : Collections.<Entry>emptyList(); }
 
     /**
      * The system's icon shape (config_icon_mask, or the theme's) as a Path at sizePx x sizePx: the outline to draw

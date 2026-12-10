@@ -34,6 +34,18 @@ final class AutoRules {
     }
 
     /**
+     * The choice as kept in the preferences, whatever is there: a string this understands, else none (null). A file
+     * left by another version, edited, or half written holds an int or a set under the key: SharedPreferences'
+     * getString threw ClassCastException for it, on the bottom screen's main thread as its options opened.
+     */
+    static String choiceOf(Object kept) {
+        return kept instanceof String && target((String) kept) != null ? (String) kept : null;
+    }
+
+    /** the boot last handled as kept (an int), else -1: never (anything else there is as good as none) */
+    static int bootOf(Object kept) { return kept instanceof Integer ? (Integer) kept : -1; }
+
+    /**
      * The option's switch flipped on item: it becomes the one (replacing any other: only one opens at startup), or, if
      * it was the one, none. Returns what to keep (null: none).
      */

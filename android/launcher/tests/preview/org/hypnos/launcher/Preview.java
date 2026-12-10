@@ -1229,6 +1229,13 @@ public final class Preview {
             act(v -> BottomInput.hover((BottomView) v, v.getWidth() / 2f, ((BottomView) v).sheetRowCentre(1))),
             act(v -> BottomInput.kb((BottomView) v, 111)), act(v -> BottomInput.trigger((BottomView) v, 18, 0.8f)),
             act(v -> BottomInput.trigger((BottomView) v, 18, 0f)), act(v -> BottomInput.pad((BottomView) v, D)) }, control);
+        // safe mode's chip in the status row, the Apps grid's "can't be listed" and the Running tab's "can't see" states
+        // (round 9: fail soft and tell), the tabs moving between them
+        BottomView sf = bottom(t, true, true);
+        sf.setSafe(true);
+        ok &= measure("BottomView (safe mode, the lists refused)", sf, new int[] {
+            act(v -> { ((BottomView) v).setApps(new java.util.ArrayList<>()); ((BottomView) v).setAppsState(BottomView.APPS_FAILED); }), D, U, R1,
+            act(v -> { ((BottomView) v).setRunning(new java.util.ArrayList<>()); ((BottomView) v).setRunState(BottomView.RUN_UNAVAILABLE); }), D, L1, R1 }, control);
         // the game page (X: its cover flying out of the row and back, its pills, a value changed, B), a failed start's
         // error chip coming and going, and the empty panel's Rescan pressed
         ok &= measure("TopView (game page, error)", top(t, true, true), new int[] { R, X, R, A, R, A, R, A, L, L, L, B, FAIL, R, FAIL, L, X, B, L }, control);

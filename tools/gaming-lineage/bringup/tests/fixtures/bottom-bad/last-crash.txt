@@ -1,0 +1,5 @@
+CRASH in thread "hypnos-apps" (boot 3, 41250 ms after it)
+state: safe=false recent=1 home=true bottom=true library=41/0 roms=null data=null thorMenu=true game=false
+java.lang.SecurityException: LauncherApps
+	at android.content.pm.LauncherApps.getActivityList(LauncherApps.java:812)
+	at org.hypnos.launcher.Apps.list(Apps.java:196)

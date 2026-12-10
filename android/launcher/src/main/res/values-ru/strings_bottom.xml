@@ -54,4 +54,12 @@
     <string name="bottom_app_info">О приложении</string>
     <string name="bottom_autostart_notice">Открывается %1$s… Удерживайте B, чтобы остаться на главном экране</string>
     <string name="bottom_autostart_kept">Остаёмся на главном экране</string>
+    <string name="bottom_apps_none">Пока нет приложений</string>
+    <string name="bottom_apps_none_more">Установленные приложения появятся здесь</string>
+    <string name="bottom_apps_failed">Не удаётся показать приложения</string>
+    <string name="bottom_apps_failed_more">Повторная попытка будет автоматически. Игры по-прежнему запускаются на верхнем экране</string>
+    <string name="bottom_running_unavailable">Не видно открытых приложений</string>
+    <string name="bottom_running_unavailable_more">Android не передал список открытых приложений. Кнопка «Домой» всё так же возвращает в игру</string>
+    <string name="bottom_gestures_off">Жесты окон отключены в этой системе</string>
+    <string name="bottom_not_saved">Не удалось сохранить: память устройства заполнена</string>
 </resources>

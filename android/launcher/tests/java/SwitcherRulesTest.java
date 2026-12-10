@@ -71,6 +71,9 @@ public final class SwitcherRulesTest {
         check(TaskRules.pollDelay(0, 0) == 3000, "poll 3 s after a change");
         check(TaskRules.pollDelay(1, 0) == 6000 && TaskRules.pollDelay(3, 0) == 24000, "poll doubles while nothing changes");
         check(TaskRules.pollDelay(9, 0) == 30000 && TaskRules.pollDelay(400, 0) == 30000, "poll 30 s at most");
+        // the drawer's list after the system would not give it (Apps.failed): asked again, sooner first, never given up
+        check(TaskRules.appsRetry(1) == 3000 && TaskRules.appsRetry(2) == 6000 && TaskRules.appsRetry(3) == 12000, "the apps listed again 3 s after a failure, then twice as long");
+        check(TaskRules.appsRetry(7) == 60000 && TaskRules.appsRetry(500) == 60000 && TaskRules.appsRetry(0) == 3000, "the apps asked for again at least once a minute, for ever");
         check(TaskRules.pollDelay(0, TaskRules.POLL_IDLE) == -1, "no poll 5 minutes after the last input");
         long t = 0; int wakes = 0, quiet = 0;
         for (;;) {

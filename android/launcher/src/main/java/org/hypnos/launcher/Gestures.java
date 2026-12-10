@@ -70,8 +70,16 @@ final class Gestures {
     private static final Map<Integer, Tile> chipTiles = new HashMap<>();
     private static final Tile[] chipArray = new Tile[Tray.MAX];
     private static final int[] alive = new int[64];
+    /**
+     * the IPCs' worker. What a step throws (a system call refused in a way no catch foresaw) is logged and the step is
+     * dropped; the executor makes a new thread for the next one. Left to the thread, it ended the process: the HOME
+     * app, mid-gesture (the cards on screen wait for the move at most GestureView.TASK_WAIT_MS, then settle).
+     */
     private static final ExecutorService work = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "hypnos-windows");
+        Thread t = new Thread(() -> {
+            try { r.run(); }
+            catch (RuntimeException | LinkageError | OutOfMemoryError e) { Log.e(TAG, "a window gesture's step failed: dropped", e); }
+        }, "hypnos-windows");
         t.setDaemon(true);
         return t;
     });
@@ -152,13 +160,36 @@ final class Gestures {
         trusted = granted("android.permission.INTERNAL_SYSTEM_WINDOW");	// (not shown: a name for the system)
         // (a spy window must be a trusted overlay: without INTERNAL_SYSTEM_WINDOW the trusted flag is dropped, so no spy)
         spyOk = monitor && trusted;
-        if (!granted(Manifest.permission.SYSTEM_ALERT_WINDOW)) { Log.w(TAG, "no SYSTEM_ALERT_WINDOW: no window gestures"); return; }
-        dm.registerDisplayListener(displays, Core.ui);
-        IntentFilter f = new IntentFilter(ACTION_WINDOW);
-        // (only system_server holds INJECT_EVENTS among the senders that matter: no app can fake a chord)
-        app.registerReceiver(pad, f, "android.permission.INJECT_EVENTS", Core.ui, Context.RECEIVER_EXPORTED);	// (not shown: a name for the system)
+        if (!granted(Manifest.permission.SYSTEM_ALERT_WINDOW)) { off("no SYSTEM_ALERT_WINDOW"); return; }	// (not shown: the log's words)
+        if (dm == null) { off("no DisplayManager"); return; }	// (not shown: the log's words)
+        try {
+            dm.registerDisplayListener(displays, Core.ui);
+            IntentFilter f = new IntentFilter(ACTION_WINDOW);
+            // (only system_server holds INJECT_EVENTS among the senders that matter: no app can fake a chord)
+            app.registerReceiver(pad, f, "android.permission.INJECT_EVENTS", Core.ui, Context.RECEIVER_EXPORTED);	// (not shown: a name for the system)
+        } catch (RuntimeException e) { off(e.toString()); return; }
         Core.ui.post(Gestures::setUp);
         Log.i(TAG, "window gestures: spy strips " + spyOk + " (MONITOR_INPUT " + monitor + ", INTERNAL_SYSTEM_WINDOW " + trusted + ")");
+    }
+
+    /** whether the window gestures are off (off()): the bring-up kit's line and the notice say so */
+    static boolean off;
+    /** the notice waits for the launcher's first screens (a toast at the very start of the boot is gone unseen) */
+    static final long OFF_NOTICE_MS = 4000;
+
+    /**
+     * The window gestures can't work here (no overlay permission, no display service, the windows refused): one log
+     * line for a report, and a calm notice once per start of the launcher. Nothing else changes: the screens, the
+     * pad and the switcher work without them.
+     */
+    private static void off(String why) {
+        Log.e(TAG, "window gestures off: " + why);
+        if (off) return;
+        off = true;
+        Core.ui.postDelayed(() -> {
+            try { Toast.makeText(app, R.string.bottom_gestures_off, Toast.LENGTH_LONG).show(); }
+            catch (RuntimeException e) { Log.w(TAG, "the notice: " + e); }
+        }, OFF_NOTICE_MS);
     }
 
     private static boolean granted(String p) { return app.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
@@ -170,8 +201,9 @@ final class Gestures {
         try {
             if (d0 != null) top = screen(d0, EdgeGesture.HINGE_BOTTOM, d1 == null);
             if (d1 != null) bottom = screen(d1, EdgeGesture.HINGE_TOP, true);
-        } catch (RuntimeException e) { Log.w(TAG, "no window gestures: " + e); tearDown(); return; }
+        } catch (RuntimeException e) { off(e.toString()); tearDown(); return; }
         refresh();
+        Log.i(TAG, "window gestures on: top screen " + (top != null) + ", bottom screen " + (bottom != null) + ", spy strips " + spyOk);
     }
 
     private static Screen screen(Display d, int hingeSide, boolean sides) {
@@ -262,13 +294,13 @@ final class Gestures {
                 int feature = WindowManager.LayoutParams.class.getField("INPUT_FEATURE_SPY").getInt(null);
                 java.lang.reflect.Field f = WindowManager.LayoutParams.class.getField("inputFeatures");	// (not shown: a name for the system)
                 f.setInt(lp, f.getInt(lp) | feature);
-            } catch (Exception e) { Log.w(TAG, "no INPUT_FEATURE_SPY: " + e); }
+            } catch (Exception | LinkageError e) { Log.w(TAG, "no INPUT_FEATURE_SPY: " + e); }
         }
         return lp;
     }
 
     private static void hidden(Object o, String method) {
-        try { o.getClass().getMethod(method).invoke(o); } catch (Exception e) { Log.w(TAG, "no " + method + ": " + e); }
+        try { o.getClass().getMethod(method).invoke(o); } catch (Exception | LinkageError e) { Log.w(TAG, "no " + method + ": " + e); }
     }
 
     /** an edge strip: a spy window if allowed, else (or if the system refuses it) an ordinary touchable one */
@@ -330,7 +362,7 @@ final class Gestures {
             IBinder token = (IBinder) root.getClass().getMethod("getInputToken").invoke(root);
             InputManager im = app.getSystemService(InputManager.class);
             InputManager.class.getMethod("pilferPointers", IBinder.class).invoke(im, token);
-        } catch (Exception e) { Log.w(TAG, "pilferPointers: " + e); }
+        } catch (Exception | LinkageError e) { Log.w(TAG, "pilferPointers: " + e); }
     }
 
     // ---- touch on a strip ----------------------------------------------------------------------------------------------

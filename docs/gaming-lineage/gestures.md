@@ -192,6 +192,19 @@ display ids a job needs are read on the main thread when it is queued (round 8: 
 as the TV or the bottom screen went away crashed the launcher). `GestureTest` reads `Gestures.java` and fails on a
 worker job that names them, with a control.
 
+Round 9:
+- **The worker catches its jobs.** An uncaught exception in a worker job ends the launcher. The worker's thread
+  factory now wraps each job: a job that throws (including a `LinkageError` or an out-of-memory error) is logged
+  ("a window gesture's step failed: dropped") and the worker goes on with the next job.
+- **The reflective calls catch `LinkageError` too.** These are the spy field, `pilferPointers` and the hidden task
+  calls. A hidden class whose static initializer fails throws `ExceptionInInitializerError`, which
+  `catch (Exception)` let through.
+- **Gestures off is said.** The gestures turn off when `SYSTEM_ALERT_WINDOW` is not granted, when there is no
+  `DisplayManager`, or when a registration or the set-up throws. They used to turn off silently. Now
+  `Gestures.off` logs why and shows "Window gestures are off on this system" once, as a toast. When they start,
+  `window gestures on: top screen …, bottom screen …, spy strips …` is logged, and the bring-up kit
+  (`bringup/bottom.sh`) reads that line.
+
 ## APIs and permissions
 
 | What | API (Android 17, lineage-24.0 frameworks/base) | Permission | Level |

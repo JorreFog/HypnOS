@@ -56,6 +56,14 @@ public class BottomView extends View {
     }
 
     public static final int APPS = 0, RUNNING = 1;
+    /**
+     * What the drawer's list is (setAppsState): still being made (LOADING), made (READY: with apps, or none), or the
+     * system would not list it (FAILED: LauncherApps threw; the activity tries again by itself, TaskRules.appsRetry).
+     * Each empty grid says which, never "Loading" for ever.
+     */
+    public static final int APPS_LOADING = 0, APPS_READY = 1, APPS_FAILED = 2;
+    /** whether the system lets the Running tab see the open tasks (setRunState): an empty list says which */
+    public static final int RUN_OK = 0, RUN_UNAVAILABLE = 1;
 
     private final Draw d;
     private Listener listener;
@@ -188,6 +196,65 @@ public class BottomView extends View {
     }
 
     public void setListener(Listener l) { listener = l; }
+
+    private int appsState = APPS_LOADING, runState = RUN_OK;
+
+    /** the drawer's list as made: APPS_LOADING, APPS_READY or APPS_FAILED (an empty grid's words follow it) */
+    public void setAppsState(int s) {
+        if (s == appsState) return;
+        appsState = s;
+        nodes.changed();
+        invalidate();
+    }
+
+    int appsState() { return appsState; }
+
+    /** RUN_OK, or RUN_UNAVAILABLE: the system refused the task list (the empty Running tab says so, not "Nothing running") */
+    public void setRunState(int s) {
+        if (s == runState) return;
+        runState = s;
+        nodes.changed();
+        invalidate();
+    }
+
+    int runState() { return runState; }
+
+    /**
+     * Safe mode (Safe.on: the launcher started again after crashing twice within a minute): a calm chip in the status
+     * row, "Safe mode", and what it means beside it as far as the row has room; TalkBack says both with the status
+     */
+    private boolean safe;
+
+    public void setSafe(boolean on) {
+        if (on == safe) return;
+        safe = on;
+        status = null;
+        nodes.changed();
+        invalidate();
+    }
+
+    boolean safe() { return safe; }
+
+    // the safe-mode chip's line as last cut (for a width): cut once, never in every frame
+    private String safeCut;
+    private float safeAt = -1;
+
+    /** an empty Apps tab's title and line, by what the list is and whether a search found nothing (into out) */
+    private void appsEmpty(String[] out) {
+        boolean searched = !query.trim().isEmpty();
+        if (!apps.isEmpty() || (appsState == APPS_READY && searched)) { out[0] = wNone; out[1] = wNoneMore; }
+        else if (appsState == APPS_FAILED) { out[0] = wAppsFailed; out[1] = wAppsFailedMore; }
+        else if (appsState == APPS_READY) { out[0] = wAppsNone; out[1] = wAppsNoneMore; }
+        else { out[0] = wLoading; out[1] = wLoadingMore; }
+    }
+
+    /** the Running tab's empty title and line (into out) */
+    private void runEmpty(String[] out) {
+        if (runState == RUN_UNAVAILABLE) { out[0] = wRunOff; out[1] = wRunOffMore; }
+        else { out[0] = wRunNone; out[1] = wRunNoneMore; }
+    }
+    // (the empty words picked, reused: nothing allocated in onDraw)
+    private final String[] emptyPick = new String[2];
 
     public void setApps(List<Tile> list) {
         Tile was = tab == APPS ? focusedItem() : null;
@@ -699,6 +766,8 @@ public class BottomView extends View {
         if (battery >= 0 && charging) s = two(s, r.getString(R.string.bottom_status_charging));
         if (wifi == 0) s = two(s, r.getString(R.string.bottom_status_no_wifi));
         else if (wifi > 0) s = two(s, r.getString(R.string.bottom_status_wifi, Lang.number(getContext(), wifi), Lang.number(getContext(), 4)));
+        // (safe mode first: what matters most about the screen now)
+        if (safe) s = two(r.getString(R.string.bottom_title_and_more, wSafe, wSafeBody), s);
         return status = s;
     }
 
@@ -797,9 +866,8 @@ public class BottomView extends View {
                 if (scroll.target > 1) n.flags |= Nodes.SCROLL_BACKWARD;
             } else if (id == nEmpty()) {
                 android.content.res.Resources r = getResources();
-                n.text = tab == RUNNING ? r.getString(R.string.bottom_title_and_more, wRunNone, wRunNoneMore)
-                        : apps.isEmpty() ? r.getString(R.string.bottom_title_and_more, wLoading, wLoadingMore)
-                        : r.getString(R.string.bottom_title_and_more, wNone, wNoneMore);
+                if (tab == RUNNING) runEmpty(emptyPick); else appsEmpty(emptyPick);
+                n.text = r.getString(R.string.bottom_title_and_more, emptyPick[0], emptyPick[1]);
             } else if (id == nLarge()) {
                 Tile t = running.get(0);
                 n.role = Nodes.BUTTON;
@@ -1035,6 +1103,7 @@ public class BottomView extends View {
     // ---- the words (res/values/strings_bottom.xml, strings.xml's shared ones): resolved when the view is made and on
     // a configuration change (a new language), never in onDraw; the buttons' names are the hardware's
     private String wPlaceholder, wSearch, wFound, wLoading, wLoadingMore, wNone, wNoneMore, wRunNone, wRunNoneMore,
+            wAppsNone, wAppsNoneMore, wAppsFailed, wAppsFailedMore, wRunOff, wRunOffMore, wSafe, wSafeBody,
             wNowPlaying, wLastOpened, wAlso, wCloseAll, wPlay, wOpen, wPin, wResume, wClose, wPage, wGames, wTabs,
             wPlayTop, wPinSaid, bA, bX, bY, bL1, bR1, bL2, bR2, bSelect, bStart,
             wOptions, wAuto, wAutoMore, wUnpin, wInfo, wChoose, wBack, bB;
@@ -1091,6 +1160,15 @@ public class BottomView extends View {
         wNoneMore = r.getString(R.string.bottom_search_none_more);
         wRunNone = r.getString(R.string.bottom_running_none);
         wRunNoneMore = r.getString(R.string.bottom_running_none_more);
+        wAppsNone = r.getString(R.string.bottom_apps_none);
+        wAppsNoneMore = r.getString(R.string.bottom_apps_none_more);
+        wAppsFailed = r.getString(R.string.bottom_apps_failed);
+        wAppsFailedMore = r.getString(R.string.bottom_apps_failed_more);
+        wRunOff = r.getString(R.string.bottom_running_unavailable);
+        wRunOffMore = r.getString(R.string.bottom_running_unavailable_more);
+        wSafe = r.getString(R.string.safe_mode);
+        wSafeBody = r.getString(R.string.safe_mode_body);
+        safeAt = -1;
         java.util.Locale l = r.getConfiguration().getLocales().get(0);
         // (the badge's capitals, the locale's way: none where the script has none)
         wNowPlaying = r.getString(R.string.bottom_now_playing).toUpperCase(l);
@@ -2425,6 +2503,7 @@ public class BottomView extends View {
         d.label(c, pct, W - SIDE * dp - pw, 30 * dp, Tokens.LABEL_LARGE, d.medium, t.onSurface);
         d.battery(c, W - SIDE * dp - pw - 32 * dp, 25 * dp, 11 * dp, Math.max(0, battery), charging, t.onSurface);
         d.wifi(c, W - SIDE * dp - pw - 52 * dp, 33 * dp, 16 * dp, wifi, t.onSurface);
+        if (safe) drawSafe(c, (SIDE + 32) * dp + d.width(time, Tokens.TITLE_MEDIUM, d.medium) + 16 * dp, W - SIDE * dp - pw - 68 * dp);
         drawTabs(c);
         c.restoreToCount(save);
         d.fade = 1f;
@@ -2604,9 +2683,9 @@ public class BottomView extends View {
         if (shown.isEmpty()) {
             // nothing to show: say why, with the stack glyph on a tonal disc (fading in as the last apps go)
             d.fade = a * in.alpha(ENTER_ITEMS) * ri;
-            boolean loading = apps.isEmpty();
-            // (the search looks through games and apps alike)
-            String s1 = loading ? wLoading : wNone, s2 = loading ? wLoadingMore : wNoneMore;
+            // (the search looks through games and apps alike; with no apps, why: loading, none, or not listed)
+            appsEmpty(emptyPick);
+            String s1 = emptyPick[0], s2 = emptyPick[1];
             float cy = top + 72 * dp;
             d.fill.setColor(d.f(t.surfaceContainerHigh));
             c.drawCircle(W / 2, cy, 40 * dp, d.fill);
@@ -2739,7 +2818,8 @@ public class BottomView extends View {
         }
         if (running.isEmpty()) {
             d.fade = a * in.alpha(ENTER_ITEMS) * ri;
-            String s1 = wRunNone, s2 = wRunNoneMore;
+            runEmpty(emptyPick);
+            String s1 = emptyPick[0], s2 = emptyPick[1];
             float cy = (NOW_TOP + 104) * dp;
             d.fill.setColor(d.f(t.surfaceContainerHigh));
             c.drawCircle(W / 2, cy, 40 * dp, d.fill);
@@ -2787,6 +2867,34 @@ public class BottomView extends View {
     private String emptyFor;
     private float emptyAt = -1;
     private final String[] empty2 = new String[2];
+
+    /**
+     * Safe mode's chip in the status row, between the clock (from l) and the signal (to r): "Safe mode" on a tonal pill
+     * (tertiary container: calm, not an error), then what it means in the row's remaining room, cut there (once per
+     * width: safeCut). A row too narrow for the line keeps the chip; one too narrow for the chip cuts its word.
+     */
+    private void drawSafe(Canvas c, float l, float r) {
+        Tokens t = d.t;
+        float dp = d.dp, pad = 12 * dp, h = 28 * dp, top = 24.5f * dp - h / 2, base = 24.5f * dp + 5 * d.sp;
+        if (r - l < 2 * pad + 16 * dp) return;
+        float ww = d.width(wSafe, Tokens.LABEL_LARGE, d.medium), cw = Math.min(ww + 2 * pad, r - l);
+        d.round(c, l, top, l + cw, top + h, Tokens.PILL, t.tertiaryContainer);
+        // (the chip's word, whole or cut to the chip: the same cache as the line's, keyed by its own width)
+        String word = wSafe;
+        if (ww > cw - 2 * pad) {
+            d.text.setTypeface(d.medium);
+            d.text.setTextSize(Tokens.LABEL_LARGE * d.sp);
+            if (safeAt != -2 - cw) { safeAt = -2 - cw; safeCut = d.cut(wSafe, cw - 2 * pad); }
+            word = safeCut;
+        }
+        d.label(c, word, l + pad, base, Tokens.LABEL_LARGE, d.medium, t.onTertiaryContainer);
+        float bl = l + cw + 8 * dp, room = r - bl;
+        if (word != wSafe || room < 48 * dp) return;
+        d.text.setTypeface(d.regular);
+        d.text.setTextSize(Tokens.BODY_MEDIUM * d.sp);
+        if (safeAt != room) { safeAt = room; safeCut = d.cut(wSafeBody, room); }
+        d.label(c, safeCut, bl, base, Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
+    }
 
     /** an empty tab's title and what to do, under its disc (cy): centred, the second line wrapped to the screen */
     private void emptyWords(Canvas c, String s1, String s2, float cy) {

@@ -54,4 +54,12 @@
     <string name="bottom_app_info">应用信息</string>
     <string name="bottom_autostart_notice">正在打开%1$s… 按住 B 可留在主屏幕</string>
     <string name="bottom_autostart_kept">留在主屏幕</string>
+    <string name="bottom_apps_none">还没有应用</string>
+    <string name="bottom_apps_none_more">你安装的应用会显示在这里</string>
+    <string name="bottom_apps_failed">无法列出应用</string>
+    <string name="bottom_apps_failed_more">会自动重试。游戏仍可从上屏启动</string>
+    <string name="bottom_running_unavailable">无法查看已打开的内容</string>
+    <string name="bottom_running_unavailable_more">Android 未提供已打开的应用。主屏幕键仍可返回游戏</string>
+    <string name="bottom_gestures_off">此系统上的窗口手势已关闭</string>
+    <string name="bottom_not_saved">无法保存：设备存储空间已满</string>
 </resources>
