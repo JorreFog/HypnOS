@@ -451,6 +451,42 @@ exceptions: the empty library's rescan every 5 s (only in front with no games), 
 - Wakes with the screen off or a game in front: a `perfetto -t 600s sched` trace, the launcher's threads' wakeups
   counted; `adb shell dumpsys alarm | grep -A3 hypnos` (none expected).
 
+### Top screen: a fresh audit (round 8)
+
+What seven rounds of features did to each other, read again from the top. Each fix has a host check that fails on the
+code before it.
+
+- **Screen care with TalkBack and the mouse.** The bar and the foot move a few px on screen care's orbit, but their
+  nodes (the tabs, the status, the hints) stayed where they were laid out: TalkBack's ring, the mouse's hover layer and
+  their hit boxes were up to 4 px off what they ring. `nodeBounds` now moves them with the drawing (`TopInput`).
+- **The foot's Page hint.** `hintsWanted` admitted "L2 R2 Page" with 16 dp more room than `fitFoot` then gave the foot;
+  where it fit only bare (a failed start's "Set up", a long row's "Play"), the right's buttons lost their words to keep
+  an optional hint. Both use the same room now: Page shows only where everything fits with its words (`TopStress`).
+- **Held keyboard keys.** Android repeats a held key; the pad's buttons acted once, a keyboard's Enter, Esc and menu
+  key did not: a held Enter pressed a game page's pill (Performance cycling) or an option again and again, a held
+  menu key opened and shut the options sheet. `Input.once` names the keys that act once (`InputTest`).
+- **The state kept across a process death** was told by the wall clock less the uptime, which moves when the network
+  sets the clock after the boot; it is the system's boot count now (`Settings.Global.BOOT_COUNT`, `LifecycleTest`).
+- **A backdrop's screenshot** was decoded by Art's own code, whatever its header claimed (a "60000 x 60000" file read
+  whole on the art worker, the covers waiting behind it). `Decode.backdrop` refuses what `Decode.cover` refuses
+  (`Pictures`).
+- **The Performance pill** went for the launcher's whole life (until a reboot) after one PROFILE request `hypnos-hwd`
+  did not answer; now for `GamePage.HWD_RETRY_MS` (a minute).
+- **Letters measured each frame.** The bar's avatar letter and a coverless game's letter went into the text stack in
+  every frame drawn; the width table answers now (`TopLean`).
+- **TopA11y's allocation check** (TalkBack's ring) once counted 360 bytes over 400 frames on a loaded machine. Not
+  onDraw: run under the interpreter it counts 0 every time, and a trace of every allocation in the frame shows only the
+  host's Java2D stand-ins. With the JIT, a compiled method deoptimizing mid-frame makes its scalar-replaced objects
+  again on the heap. The check runs on its own under `-Xint` now, as `Preview alloc` does, with a control that must
+  count (`TopA11y alloc`).
+- Cleanups: `Core.bottomDisplay` goes through `Screens.bottom` (the checked rule, not a second copy), HomeActivity's
+  `emulatorOf` and `played(Context)` forwarders and Art's `decode` wrapper went, the stick lights' colour is formatted
+  in `Locale.ROOT`, a touch condition that could never be true went, the made-up options sheet of the previews has
+  Screen care.
+- **Product.** HypnosLauncher and ThorMenu are compiled ahead of time with `speed` from one list (perf.mk's
+  `HYPNOS_PERF_SPEED_APPS`; launcher.mk's second entry went), and `check-product.sh` fails a product that installs
+  either without it.
+
 ### Bottom screen (BottomActivity, `BottomView`)
 
 - A status row with the HypnOS mark, the time, Wi-Fi and the battery; under it two tab pills with glyphs, Apps and
