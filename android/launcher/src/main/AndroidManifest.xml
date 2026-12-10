@@ -33,18 +33,21 @@
     <!-- the status: Wi-Fi's signal -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- the bottom screen's quick settings (round 10, Quick; launcher.md "Notifications, quick settings and the
-         player"): Wi-Fi on and off (normal); airplane mode (ConnectivityManager.setAirplaneMode: NETWORK_SETTINGS,
-         signature); brightness and auto-rotate (WRITE_SETTINGS: the platform key). Bluetooth's state is read from
-         Settings.Global; turning it on and off in place needs BLUETOOTH_CONNECT (a runtime permission) and
-         BLUETOOTH_PRIVILEGED, not asked for yet (docs: device-only): Bluetooth's page opens instead. Each one refused
-         opens Android's page for it on the top screen. The notifications' access given from the bottom screen's
-         Allow (MANAGE_NOTIFICATION_LISTENERS, signature); a HypnOS image grants it already
-         (overlay: config_defaultListenerAccessPackages). -->
+    <!-- the bottom screen's quick settings (Quick; launcher.md "Notifications, quick settings and the player"): Wi-Fi
+         on and off (normal); airplane mode (ConnectivityManager.setAirplaneMode: NETWORK_SETTINGS, signature);
+         brightness and auto-rotate (WRITE_SETTINGS: the platform key); Bluetooth on and off in place
+         (BluetoothAdapter.enable/disable): BLUETOOTH_CONNECT (dangerous: granted at first boot by
+         default-permissions-org.hypnos.launcher.xml, as ThorMenu's Bluetooth switch is) and BLUETOOTH_PRIVILEGED
+         (signature|privileged: privapp-permissions; Android 13+ refuses enable/disable to an app that is neither
+         privileged nor a system app). Each one refused opens Android's page for it on the top screen. The
+         notifications' access given from the bottom screen's Allow (MANAGE_NOTIFICATION_LISTENERS, signature); a
+         HypnOS image grants it already (overlay: config_defaultListenerAccessPackages). -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.NETWORK_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.MANAGE_NOTIFICATION_LISTENERS" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_PRIVILEGED" />
 
     <!-- HypnOS settings (ThorMenu's hub) reads the library and the launch table through HubBridge: only apps signed
          with the same key (the platform's) -->

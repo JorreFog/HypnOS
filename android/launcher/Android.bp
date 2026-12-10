@@ -40,6 +40,7 @@ android_app {
     ],
     required: [
         "privapp-permissions-org.hypnos.launcher.xml",
+        "default-permissions-org.hypnos.launcher.xml",
         "HypnosLauncherFrameworksOverlay",
     ],
 }
@@ -58,6 +59,14 @@ prebuilt_etc {
     name: "privapp-permissions-org.hypnos.launcher.xml",
     src: "privapp-permissions-org.hypnos.launcher.xml",
     sub_dir: "permissions",
+    system_ext_specific: true,
+}
+
+// its runtime permission granted at first boot (BLUETOOTH_CONNECT: the quick settings' Bluetooth switch)
+prebuilt_etc {
+    name: "default-permissions-org.hypnos.launcher.xml",
+    src: "default-permissions-org.hypnos.launcher.xml",
+    sub_dir: "default-permissions",
     system_ext_specific: true,
 }
 
