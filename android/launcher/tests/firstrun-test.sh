@@ -38,6 +38,8 @@ java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPrevie
 # a keyboard, a mouse or a trackpad, another controller's triggers and touch: the same state each way, the foot
 # naming the keys in use, nothing allocated per frame (FirstRunInput)
 java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunInput
+java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunInput alloc
+java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunInput control
 java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview alloc
 java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview control
 java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview contrast

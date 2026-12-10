@@ -61,12 +61,19 @@ public final class FirstRunInput {
     public static void main(String[] a) throws Exception {
         SystemClock.now = 1_000_000_000L;
         if (a.length > 1 && a[0].equals("evidence")) { evidence(a[1]); return; }
+        // (the per-frame count runs on its own under -Xint, as FirstRunPreview alloc does: with the JIT on, a frame
+        // that deoptimises mid-way puts its scalar-replaced objects on the heap and the count sees bytes onDraw never asked for)
+        if (a.length > 0 && (a[0].equals("alloc") || a[0].equals("control"))) {
+            alloc(a[0].equals("control"));
+            System.out.println("first run input " + a[0] + ": " + run + " checks, " + failed + " failed");
+            if (failed > 0) System.exit(1);
+            return;
+        }
         same4();
         keyboard();
         foot();
         pointer();
         triggers();
-        alloc();
         System.out.println("first run input: " + run + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -229,7 +236,9 @@ public final class FirstRunInput {
     }
 
     // ---- nothing allocated per frame while the foot crossfades and the hover fades -----------------------------------
-    static void alloc() {
+    static Object sink;
+    static void alloc(boolean control) {
+        // the control allocates 16 bytes beside each frame: the count must see them (it isn't blind under -Xint)
         FirstRunPreview.Scene s = scene();
         com.sun.management.ThreadMXBean mx = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
         long id = Thread.currentThread().getId();
@@ -246,10 +255,12 @@ public final class FirstRunInput {
             for (int i = 0; i < 40; i++) {
                 long a0 = mx.getThreadAllocatedBytes(id);
                 s.frame(c);
+                if (control) sink = new byte[16];
                 total += Math.max(0, mx.getThreadAllocatedBytes(id) - a0 - probe);
                 frames++;
             }
         }
-        check(total == 0, "FirstRunView.onDraw with a keyboard and a mouse: " + frames + " frames, " + total + " bytes allocated");
+        if (control) check(total > 0, "the control's allocations are seen (" + total + " bytes): the count isn't blind");
+        else check(total == 0, "FirstRunView.onDraw with a keyboard and a mouse: " + frames + " frames, " + total + " bytes allocated");
     }
 }
