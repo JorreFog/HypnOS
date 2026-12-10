@@ -442,6 +442,53 @@ and plurals each (1008 in all):
   contrast` (its lines, mid-glide). **Device only:** the boot count, the toast on the top screen, the frame-commit
   callback at a real boot, B held through the boot animation, safe mode.
 
+#### Every kind of input on the bottom screen (round 6)
+
+Built on the shared table `Input.java` (the kind of input in use, a keyboard's keys as the pad's, the triggers, the
+wheel). The activity passes each key's kind to `Input.seen` before the view has it; touches, the pointer and the wheel
+tell it from the view.
+
+- **A keyboard.** The arrows move the focus as the D-pad does; Tab and Shift+Tab go through the reading order (the
+  grid row by row, then the search pill and the tabs before it; on Running the cards, then Close all); Home and End
+  the first and the last item; PgUp and PgDn page as L2 and R2; Enter and Space open (A); Esc is B (it closes the
+  options and the search field); the menu key opens an item's options (START); Shift+F10 pins as X does and Ctrl+D or
+  Ctrl+F open the search (Y), as the shared table has them; Ctrl+Tab and Ctrl+Shift+Tab switch tabs (R1, L1). A
+  letter or a digit typed with no field open opens the search with it in the field (Apps first if Running was
+  shown); from then on the field has every key it needs (the letters, the arrows inside it, Backspace) and only Esc
+  (or B) closes it and Down goes to what it found, the words kept. Nothing is taken with Ctrl, Alt or Meta held
+  except Ctrl+Tab, Ctrl+D and Ctrl+F; a controller's button that carries a character is its button, never typing.
+- **A mouse or a trackpad.** The thing under the pointer (a tab, the search pill, an app, a running card, Close all,
+  a row of the options) gets M3's hover state layer, `onSurface` at 8 %, fading in on the effects fast spring as the
+  one it left fades out; it is not the pad's focus, which a click moves no more than a tap does. The pointer is a
+  hand (`PointerIcon.TYPE_HAND`) over each of them, Android's own elsewhere. The wheel and two fingers scroll the grid
+  or the Running cards on their spatial spring, 64 dp a notch (`BottomView.WHEEL_DP`, Android's scaled scroll
+  factor; a trackpad's fractions as much less), and step along the options' rows. The right button opens an item's
+  options (Android's secondary click, as a long press), and outside the open options closes them; a left click is a
+  tap.
+- **Other controllers.** Xbox, PlayStation and Switch-layout controllers arrive as Android's `KEYCODE_BUTTON_*`; the
+  left stick and the hat are left to Android, which turns them into D-pad keys with repeat. Analog triggers are L2
+  and R2 once past half way (released under 30 %: no flicker), never twice from a controller that sends the
+  buttons as keys too (`Input.Trigger`). A controller's Guide or Home button: `KEYCODE_BUTTON_MODE` is the Thor
+  button's (`Keys.key` hands it to `ThorButton`); one that sends `KEYCODE_HOME` is Android's Home, which the system
+  keeps and which brings Home anyway. HypnOS's A/B swap is the built-in pad's, made in `hypnos-hwd` before Android
+  sees the keys (`padmap.c`, `swap_ab`), so the launcher follows it with nothing to do; other controllers keep
+  Android's own layout for them.
+- **The hints.** They name the keys of what is in use: the pad's glyphs (the pad, touch), a keyboard's keys (Enter
+  Open, Shift+F10 Pin to dock, Menu Options, PgUp PgDn Page, F6 Games; a key the keyboard has nothing for is left
+  out), or nothing while a mouse is used (its clicks need none: the Android and Steam convention). The next pad press
+  brings the glyphs back. A change crossfades the foot on the effects spring (the line before fades out where it was
+  while the new one fades in; nothing moves) and fades the pad's glyphs elsewhere (L1 and R1 by the tabs, Y on the
+  search pill, A on Resume).
+- **Tests.** `BottomInput` (preview.sh, 69 checks) drives real `KeyEvent`s and `MotionEvent`s with their sources:
+  an app's options reached by the pad (Right, START), a keyboard (Tab, Menu), a mouse (its right button) and touch
+  (a long press) land in the same state, and the same app opened by A, Enter, Space, a click; Tab's reading order,
+  Home, End, PgUp, PgDn, Ctrl+F, Ctrl+D, typing (and not with Ctrl or Alt, not from a controller, not under the
+  options), Esc; the hints for each kind and the crossfade on and never back with nothing moving; hover, the hand,
+  the wheel (one notch 64 dp on its spring, a trackpad's quarter, clamped at the top), the right button; the
+  triggers' threshold and the keyed controller. `Preview alloc` gains "BottomView (keyboard, mouse)": 0 bytes per
+  frame. **Device only:** a real keyboard's and trackpad's events (Android's scroll factor on the device, a
+  trackpad's two-finger right click), a Bluetooth controller's trigger axes and Guide key.
+
 ## Visual design
 
 The rules the two views follow. The values are in `Tokens.java`; the drawing is in `Draw.java`.

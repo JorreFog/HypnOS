@@ -82,6 +82,17 @@ the chord keys above are taken; the others pass as before.
 "The focused app" is the front app of the screen that has the pad's focus (per-display focus, home-boot.md); when the
 focus is on a launcher, the top screen's app. Up and Down need no focus: each names the screen the app comes from.
 
+### A keyboard, a mouse, other controllers (round 6)
+
+The gestures' windows are overlays that never take the focus (`FLAG_NOT_FOCUSABLE`): a keyboard's keys go to the
+app under them, so the window moves have no keyboard shortcut of their own. A controller's Guide button
+(`KEYCODE_BUTTON_MODE`) is the Thor button for the launcher's own windows (`Keys.key`); the chords come from
+ThorMenu's key handler, which knows the Thor button and Home only, so a Guide-held chord does nothing. A mouse: the hinge strips are touch windows, so a press and drag with the left
+button carries an app as a finger does; on the tray, the chip under the pointer gets M3's hover layer (`onSurface` at
+8 %, `GestureView.hovered`) and a hand pointer, and a click is a tap (restore). `GesturePreview checks` covers the
+hover, the hand and its going with the tray (5 checks). Not checked on a device: a mouse drag through a strip
+window's `MONITOR_INPUT` path.
+
 ### What does not change
 
 - Thor tap: ThorMenu. Thor held 2 s: the bottom screen off or on. Home tap: home. Home held: last app. The pad's
