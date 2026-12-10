@@ -215,6 +215,9 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         subs.add("tasks", foreground::stop);
         hud.start();
         subs.add("hud", () -> ui.post(hud::close));
+        // Extra dim's Auto: the panels' brightness watched while it is chosen (Controls.extraDimWatch), from boot on
+        worker.post(() -> controls.extraDimWatch(worker::post));
+        subs.add("extra-dim", () -> controls.extraDimWatch(null));
         // a theme or wallpaper color change arrives as a configuration change: the open menu takes the new colors
         // and the system short of memory with the menu hidden: the icons go (read again at the next open)
         final android.content.ComponentCallbacks2 config = new android.content.ComponentCallbacks2() {
@@ -486,6 +489,8 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         apply(TAB_MODE, "volume", r -> { controls.setVolume(r.value); return true; });
         apply(TAB_MODE, "screen", r -> applyScreen(r.index < 3 ? r.index : snap.dock));
         apply(TAB_MODE, "hud", r -> hud.setMode(r.index));
+        apply(TAB_MODE, "extradim", r -> controls.setExtraDim(r.index));
+        apply(TAB_MODE, "dimlevel", r -> controls.setExtraDimLevel(r.value));
         apply(TAB_SETTINGS, "pad", r -> controls.setPadLayout(r.index));
         apply(TAB_SETTINGS, "triggers", r -> controls.setTriggers(r.index));
         apply(TAB_SETTINGS, "autolock", r -> controls.setAutoLock(r.index));
@@ -524,6 +529,8 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         set(find(TAB_MODE, "bottom"), s.bottom);
         set(find(TAB_MODE, "volume"), s.volume);
         find(TAB_MODE, "volume").step = controls.volumeStep();
+        choose(find(TAB_MODE, "extradim"), s.extraDim, s.extraDim >= 0);
+        set(find(TAB_MODE, "dimlevel"), s.extraDimLevel);
         choose(find(TAB_MODE, "perf"), s.perf, true);
         r = find(TAB_MODE, "fan"); choose(r, s.fan, true);
         if (s.fan < 0 && s.fanRaw != null) r.valueText = s.fanRaw;

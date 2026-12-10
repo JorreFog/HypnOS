@@ -384,4 +384,9 @@
     <string name="rec_title">Nagrywanie ekranu</string>
     <string name="rec_text">Zapisane w Movies/ThorMenu po zatrzymaniu</string>
     <string name="rec_stop">Zatrzymaj</string>
+    <string name="menu_extra_dim">Dodatkowe przyciemnienie</string>
+    <string name="menu_extra_dim_help">Ciemniej niż przy najniższej jasności, z mniejszym migotaniem. Automatycznie: włączone poniżej %1$s jasności</string>
+    <string name="menu_extra_dim_level">Siła przyciemnienia</string>
+    <string name="menu_extra_dim_level_help">Jak bardzo dodatkowe przyciemnienie ściemnia oba ekrany</string>
+    <string name="extra_dim_auto">Automatycznie</string>
 </resources>

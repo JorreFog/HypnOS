@@ -374,4 +374,9 @@
     <string name="rec_title">Bildschirm wird aufgenommen</string>
     <string name="rec_text">Beim Stoppen in Movies/ThorMenu gespeichert</string>
     <string name="rec_stop">Stopp</string>
+    <string name="menu_extra_dim">Extradunkel</string>
+    <string name="menu_extra_dim_help">Dunkler als die niedrigste Helligkeit, mit weniger Flimmern. Auto: an unter %1$s Helligkeit</string>
+    <string name="menu_extra_dim_level">Stärke von Extradunkel</string>
+    <string name="menu_extra_dim_level_help">Wie viel dunkler Extradunkel beide Bildschirme macht</string>
+    <string name="extra_dim_auto">Automatisch</string>
 </resources>

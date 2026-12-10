@@ -374,4 +374,9 @@
     <string name="rec_title">Ekran kaydediliyor</string>
     <string name="rec_text">Durdurulunca Movies/ThorMenu\'ye kaydedilir</string>
     <string name="rec_stop">Durdur</string>
+    <string name="menu_extra_dim">Ekstra loş</string>
+    <string name="menu_extra_dim_help">En düşük parlaklıktan daha karanlık, daha az titreme ile. Otomatik: parlaklık %1$s altındayken açık</string>
+    <string name="menu_extra_dim_level">Ekstra loş gücü</string>
+    <string name="menu_extra_dim_level_help">Ekstra loşun iki ekranı ne kadar karartacağı</string>
+    <string name="extra_dim_auto">Otomatik</string>
 </resources>

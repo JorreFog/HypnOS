@@ -379,4 +379,9 @@
     <string name="rec_title">Registrazione dello schermo</string>
     <string name="rec_text">Salvato in Movies/ThorMenu all\'arresto</string>
     <string name="rec_stop">Ferma</string>
+    <string name="menu_extra_dim">Attenuazione extra</string>
+    <string name="menu_extra_dim_help">Più scuro della luminosità minima, con meno sfarfallio. Automatica: attiva sotto il %1$s di luminosità</string>
+    <string name="menu_extra_dim_level">Intensità dell\'attenuazione extra</string>
+    <string name="menu_extra_dim_level_help">Quanto l\'attenuazione extra scurisce entrambi gli schermi</string>
+    <string name="extra_dim_auto">Automatica</string>
 </resources>

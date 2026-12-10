@@ -50,6 +50,8 @@ final class Controls {
         int dock = -1;             // the DOCKED device state's id, where the ROM has one (agent 5), or -1
         boolean external;          // an external display (USB-C DisplayPort) is connected and lit
         Boolean bypass, haptics, wifi, bluetooth, landscape;
+        int extraDim = -1;         // ExtraDim.OFF/ON/AUTO; -1: Android has no Extra dim here
+        float extraDimLevel = -1;  // its strength, 0..1 of the framework's range
         int[] rates = new int[0];  // the top panel's (none while it is off: topOff)
         boolean topOff;
         int rate = -1;
@@ -338,7 +340,97 @@ final class Controls {
         long usb = Sys.usbFunctions(c);
         s.usb = usb < 0 ? -1 : (usb & Sys.USB_MTP) != 0 ? 1 : 0;
         s.stats = stats();
+        readExtraDim(s);
         return s;
+    }
+
+    // ---- Extra dim (ExtraDim: Android's "reduce bright colors", and HypnOS's Auto) ---------------------------------
+    /** the framework's Extra dim: { available (1/0), the strength's min, max, default } (config.xml) */
+    static int[] extraDimConfig() {
+        final android.content.res.Resources r = android.content.res.Resources.getSystem();
+        final int avail = r.getIdentifier(ExtraDim.CONFIG_AVAILABLE, "bool", "android");
+        final int min = r.getIdentifier(ExtraDim.CONFIG_MIN, "integer", "android");
+        final int max = r.getIdentifier(ExtraDim.CONFIG_MAX, "integer", "android");
+        final int def = r.getIdentifier(ExtraDim.CONFIG_DEFAULT, "integer", "android");
+        try {
+            return new int[] { avail == 0 || r.getBoolean(avail) ? 1 : 0, min == 0 ? 0 : r.getInteger(min),
+                max == 0 ? 100 : r.getInteger(max), def == 0 ? 0 : r.getInteger(def) };
+        } catch (RuntimeException e) {
+            return new int[] { 1, 0, 100, 0 };
+        }
+    }
+
+    private void readExtraDim(Snapshot s) {
+        final int[] cfg = extraDimConfig();
+        if (cfg[0] == 0) return;
+        final boolean on = Settings.Secure.getInt(cr, ExtraDim.ACTIVATED, 0) != 0;
+        s.extraDim = ExtraDim.mode(prefs.getBoolean(ExtraDim.PREF_AUTO, false), on);
+        s.extraDimLevel = ExtraDim.fraction(Settings.Secure.getInt(cr, ExtraDim.LEVEL, cfg[3]), cfg[1], cfg[2]);
+    }
+
+    /** the Extra dim row: Off, On, or Auto (kept, and watched: extraDimWatch) */
+    boolean setExtraDim(int mode) {
+        prefs.edit().putBoolean(ExtraDim.PREF_AUTO, mode == ExtraDim.AUTO).apply();
+        final int[] w = ExtraDim.write(mode, extraDimBrightness(), Settings.Secure.getInt(cr, ExtraDim.ACTIVATED, 0) != 0);
+        final boolean ok = Settings.Secure.putInt(cr, ExtraDim.PERSIST, w[1]) & Settings.Secure.putInt(cr, ExtraDim.ACTIVATED, w[0]);
+        extraDimWatch();
+        return ok;
+    }
+
+    /** its strength (0..1 of the framework's range); ColorDisplayService applies it at once */
+    boolean setExtraDimLevel(float f) {
+        final int[] cfg = extraDimConfig();
+        return Settings.Secure.putInt(cr, ExtraDim.LEVEL, ExtraDim.level(f, cfg[1], cfg[2]));
+    }
+
+    /** the brightness Auto follows (ExtraDim.watched) */
+    float extraDimBrightness() {
+        final Display top = topDisplay();
+        return ExtraDim.watched(top != null && isLit(top.getState()) ? brightness(top) : -1, brightness(bottomDisplay()));
+    }
+
+    /** (worker) Auto: Extra dim on or off for the brightness now, written only when it changes */
+    void extraDimAuto() {
+        if (!prefs.getBoolean(ExtraDim.PREF_AUTO, false)) return;
+        final boolean on = Settings.Secure.getInt(cr, ExtraDim.ACTIVATED, 0) != 0;
+        final boolean want = ExtraDim.autoOn(extraDimBrightness(), on);
+        if (want != on) Settings.Secure.putInt(cr, ExtraDim.ACTIVATED, want ? 1 : 0);
+    }
+
+    private java.util.concurrent.Executor extraDimOn;
+    private DisplayManager.DisplayListener extraDimListener;
+
+    /**
+     * Auto chosen: the panels' brightness watched (DisplayManager's brightness events, whoever changes it: this menu,
+     * the system's slider, adaptive brightness), Extra dim following it; otherwise nothing is watched. The executor
+     * is ThorMenu's worker (Menu.start); null: stop watching (Menu.stop).
+     */
+    synchronized void extraDimWatch(java.util.concurrent.Executor on) {
+        extraDimOn = on;
+        extraDimWatch();
+    }
+
+    private synchronized void extraDimWatch() {
+        final boolean want = extraDimOn != null && prefs.getBoolean(ExtraDim.PREF_AUTO, false);
+        if (want == (extraDimListener != null)) { if (want) extraDimAuto(); return; }
+        if (!want) {
+            try { dm.unregisterDisplayListener(extraDimListener); } catch (RuntimeException e) { Log.w(TAG, "extra dim", e); }
+            extraDimListener = null;
+            return;
+        }
+        final DisplayManager.DisplayListener l = new DisplayManager.DisplayListener() {
+            @Override public void onDisplayAdded(int id) { }
+            @Override public void onDisplayRemoved(int id) { }
+            @Override public void onDisplayChanged(int id) { extraDimAuto(); }
+        };
+        try {
+            dm.registerDisplayListener(extraDimOn, DisplayManager.EVENT_TYPE_DISPLAY_BRIGHTNESS, l);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "extra dim: brightness events", e);
+            return;
+        }
+        extraDimListener = l;
+        extraDimAuto();
     }
 
     /** the statistics line: hwd's STATS, memory and battery from Android where hwd has none (PROTOCOL.md) */

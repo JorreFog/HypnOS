@@ -824,4 +824,14 @@
     <string name="rec_text">Saved to Movies/ThorMenu when stopped</string>
     <!-- the notification's button -->
     <string name="rec_stop">Stop</string>
+    <!-- row: Android's Extra dim (Settings > Accessibility > Extra dim: use Android's own name in the language) -->
+    <string name="menu_extra_dim">Extra dim</string>
+    <!-- help of Extra dim; %1$s: a brightness in percent (20%) -->
+    <string name="menu_extra_dim_help">Darker than the lowest brightness, with less flicker. Auto: on under %1$s brightness</string>
+    <!-- row: a slider, how strong Extra dim is (Android calls it Intensity) -->
+    <string name="menu_extra_dim_level">Extra dim strength</string>
+    <!-- help of Extra dim strength -->
+    <string name="menu_extra_dim_level_help">How much darker Extra dim makes both screens</string>
+    <!-- Extra dim row's choice: on by itself while the brightness is low -->
+    <string name="extra_dim_auto">Auto</string>
 </resources>

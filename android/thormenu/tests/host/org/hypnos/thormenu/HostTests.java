@@ -523,7 +523,60 @@ public final class HostTests {
         } catch (java.io.IOException e) { check(false, "Menu.java: " + e); }
     }
 
+    // ---- round 6: Extra dim (ExtraDim) ------------------------------------------------------------------------------------
+    static void extraDim() {
+        // the strength slider and Android's level, within the framework's range
+        eq(0, ExtraDim.level(0f, 0, 100), "level at 0");
+        eq(100, ExtraDim.level(1f, 0, 100), "level at 1");
+        eq(55, ExtraDim.level(0.5f, 10, 100), "level within 10..100");
+        eq(100, ExtraDim.level(2f, 0, 100), "level clamped");
+        eq(0.5f, ExtraDim.fraction(55, 10, 100), "fraction back");
+        eq(0f, ExtraDim.fraction(5, 10, 100), "fraction clamped");
+        eq(0f, ExtraDim.fraction(50, 100, 100), "an empty range: 0");
+        for (int l = 0; l <= 100; l++) eq(l, ExtraDim.level(ExtraDim.fraction(l, 0, 100), 0, 100), "level " + l + " round trip");
+        // the row's choice
+        eq(ExtraDim.OFF, ExtraDim.mode(false, false), "off");
+        eq(ExtraDim.ON, ExtraDim.mode(false, true), "on");
+        eq(ExtraDim.AUTO, ExtraDim.mode(true, false), "auto, off now");
+        eq(ExtraDim.AUTO, ExtraDim.mode(true, true), "auto, on now");
+        // Auto: on under 20%, off from 25%; between them it stays as it is (a slider dragged across is calm)
+        check(ExtraDim.autoOn(0.10f, false), "10%: on");
+        check(!ExtraDim.autoOn(0.21f, false), "21%, off: stays off");
+        check(ExtraDim.autoOn(0.21f, true), "21%, on: stays on");
+        check(!ExtraDim.autoOn(0.25f, true), "25%: off");
+        check(ExtraDim.autoOn(-1f, true) && !ExtraDim.autoOn(-1f, false), "unknown brightness: as it is");
+        boolean on = false;
+        int flips = 0;
+        for (int i = 0; i < 200; i++) { // (a slider dragged up and down across 20% and 25%, jittering by 1%)
+            final float b = 0.18f + 0.09f * (float) Math.abs(Math.sin(i / 7.0)) + (i % 2) * 0.01f;
+            final boolean was = on;
+            on = ExtraDim.autoOn(b, on);
+            if (on != was) flips++;
+        }
+        check(flips < 20, "Auto doesn't chatter at its edge (" + flips + " changes in 200 steps)");
+        // the brightness Auto follows: the top screen's, the bottom's with the top off
+        eq(0.4f, ExtraDim.watched(0.4f, 0.1f), "the top's brightness");
+        eq(0.1f, ExtraDim.watched(-1f, 0.1f), "the top off: the bottom's");
+        // what each choice writes: { activated, persist across reboots }
+        check(Arrays.equals(new int[] { 0, 0 }, ExtraDim.write(ExtraDim.OFF, 0.1f, true)), "Off: off, Android's own boot rule");
+        check(Arrays.equals(new int[] { 1, 1 }, ExtraDim.write(ExtraDim.ON, 0.9f, false)), "On: on, kept through a reboot");
+        check(Arrays.equals(new int[] { 1, 1 }, ExtraDim.write(ExtraDim.AUTO, 0.1f, false)), "Auto at 10%: on, kept");
+        check(Arrays.equals(new int[] { 0, 1 }, ExtraDim.write(ExtraDim.AUTO, 0.6f, true)), "Auto at 60%: off");
+        // the rows: Quick has Extra dim (Off, On, Auto) and its strength
+        final List<Row>[] rows = MenuRows.build(false, HudModel.OFF);
+        Row dim = null, lvl = null;
+        for (Row r : rows[MenuRows.TAB_MODE]) { if (r.key.equals("extradim")) dim = r; if (r.key.equals("dimlevel")) lvl = r; }
+        check(dim != null && dim.kind == Row.CHOICE && dim.choices.length == 3, "the Extra dim row: three choices");
+        check(lvl != null && lvl.kind == Row.SLIDER && !lvl.enabled, "its strength: a slider, dimmed until read");
+        check(dim != null && dim.help.contains("20"), "its help names Auto's 20%: " + (dim == null ? "" : dim.help));
+        // Android's names for the settings (frameworks/base Settings.Secure; a typo would be a row that does nothing)
+        eq("reduce_bright_colors_activated", ExtraDim.ACTIVATED, "activated's name");
+        eq("reduce_bright_colors_level", ExtraDim.LEVEL, "level's name");
+        eq("reduce_bright_colors_persist_across_reboots", ExtraDim.PERSIST, "persist's name");
+    }
+
     public static void main(String[] args) {
+        extraDim();
         thorKey();
         options();
         fit();

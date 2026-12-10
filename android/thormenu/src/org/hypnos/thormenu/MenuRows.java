@@ -41,6 +41,11 @@ final class MenuRows {
         m.add(help(Row.choice("screen", Str.t(R.string.menu_screens), Options.screenChoices(false), 0), R.string.menu_screens_help));
         m.add(help(Row.action("record", Str.t(R.string.menu_record), Str.t(R.string.menu_record_start)), R.string.menu_record_help));
         m.add(help(Row.choice("hud", Str.t(R.string.menu_hud), Str.all(HudModel.LABELS), hudMode), R.string.menu_hud_help));
+        // (Android's Extra dim, and HypnOS's Auto for it: the panels' flicker at low brightness, ExtraDim)
+        final Row dim = Row.choice("extradim", Str.t(R.string.menu_extra_dim), Str.all(ExtraDim.LABELS), -1);
+        dim.help = Str.f(R.string.menu_extra_dim_help, Str.f(R.string.value_percent, Str.num(Options.pct(ExtraDim.AUTO_BELOW))));
+        m.add(dim);
+        m.add(help(Row.slider("dimlevel", Str.t(R.string.menu_extra_dim_level), -1, 0.05f), R.string.menu_extra_dim_level_help));
 
         final List<Row> s = rows[TAB_SETTINGS];
         s.add(sec(R.string.menu_sec_controller, help(Row.choice("pad", Str.t(R.string.menu_pad), layouts(), -1), R.string.menu_pad_help)));
