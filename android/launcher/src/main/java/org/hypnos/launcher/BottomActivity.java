@@ -94,7 +94,7 @@ public class BottomActivity extends Activity {
         searchBack();
         // the first appearance after the process starts: the entrance, with the top screen's (the same wait)
         HomeActivity.motionScale();
-        if (HomeActivity.firstAppearance(this)) { view.enterWait(); HomeActivity.afterBootAnimation(view::enterPlay); }
+        if (HomeActivity.firstAppearance(this)) { view.enterWait(); HomeActivity.afterBootAnimation(() -> { if (view != null) view.enterPlay(); }); }
         appsChanged();
         // (the library's games are for the search only: listed after the first frame, the hidden ones read from the
         // preferences then; at once when the search kept from before a process death needs them)
@@ -181,6 +181,11 @@ public class BottomActivity extends Activity {
     }
 
     private final List<Tile> found = new ArrayList<>();
+    /**
+     * a picture came (a cover, an icon, a card's): the view shown now drawn again, not the one there was when it was
+     * asked for (a new density makes the view again: makeView; a bound view::invalidate drew the one let go)
+     */
+    private final Art.Done redraw = () -> { if (view != null) view.invalidate(); };
 
     /** the covers of the games the search shows now (a few), decoded at the grid's size */
     private void covers() {
@@ -190,7 +195,7 @@ public class BottomActivity extends Activity {
         int w = BottomView.coverW(dp), h = BottomView.coverH(dp);
         for (Tile t : found)
             if (t.image == null && t.payload instanceof Library.Game && ((Library.Game) t.payload).cover != null)
-                Art.cover(t, ((Library.Game) t.payload).cover, w, h, x -> true, view::invalidate);
+                Art.cover(t, ((Library.Game) t.payload).cover, w, h, x -> true, redraw);
     }
 
     /** a wide display (a TV): not the Thor's bottom panel (1240x1080) */
@@ -304,7 +309,7 @@ public class BottomActivity extends Activity {
             Tile t = shown.get(i);
             if (!(t.payload instanceof Apps.Entry)) continue;
             keep.add(t);
-            if (t.image == null) Art.icon(t, (Apps.Entry) t.payload, px, view::invalidate);
+            if (t.image == null) Art.icon(t, (Apps.Entry) t.payload, px, redraw);
         }
         for (Tile t : appTiles) if (!keep.contains(t)) t.image = null;
     }
@@ -389,7 +394,7 @@ public class BottomActivity extends Activity {
                     Switcher.Task task = (Switcher.Task) t.payload;
                     int want = BottomView.thumbW(i == 0, W, dp);
                     if (shown && (pictures || t.image == null || t.image.getWidth() < want * 3 / 4))
-                        Art.later(t, () -> task.thumbnail(want), view::invalidate);
+                        Art.later(t, () -> task.thumbnail(want), redraw);
                 }
                 // (a task gone or come: the poll's back to its quickest)
                 if (!before.keySet().equals(taskTiles.keySet()) && quiet > 0) { quiet = 0; pollTasks(); }

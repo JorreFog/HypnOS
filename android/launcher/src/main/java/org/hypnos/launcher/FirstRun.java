@@ -54,6 +54,8 @@ public final class FirstRun {
         void finish();
         /** a page came to the front (what to listen to: FirstRunWatch) */
         void page(int page);
+        /** Open at startup chosen on the last page: an app's choice (AutoRules.app), or null: none (AutoLaunch) */
+        default void autoLaunch(String choice) { }
         /** a word of the pages (an R.string of strings_firstrun.xml or strings.xml), its placeholders filled */
         String word(int id, Object... args);
     }
@@ -71,7 +73,8 @@ public final class FirstRun {
     }
 
     private static final int ID_LOCALE = 1, ID_LOCALE_SETTINGS = 2, ID_WIFI = 3, ID_NET = 4, ID_PANEL = 5, ID_ZONE = 6,
-        ID_AUTOTIME = 7, ID_USE_CARD = 8, ID_FORMAT = 9, ID_INTERNAL = 10, ID_GUIDE = 11, ID_START = 12, ID_INFO = 13, ID_NEXT = 14, ID_DATE_SETTINGS = 15;
+        ID_AUTOTIME = 7, ID_USE_CARD = 8, ID_FORMAT = 9, ID_INTERNAL = 10, ID_GUIDE = 11, ID_START = 12, ID_INFO = 13, ID_NEXT = 14, ID_DATE_SETTINGS = 15,
+        ID_AUTO = 16, ID_AUTO_PICK = 17;
 
     private final Host host;
     private int page;
@@ -104,6 +107,11 @@ public final class FirstRun {
     private int card = CARD_CHECKING;
     private String cardName = "", cardSize = "", gamesPath = "";
     private boolean confirmErase, canFormat, guide;
+    // Open at startup (parity row apps.auto_launch), on the last page: what can open (AutoRules' strings, their names),
+    // the choice now ("": none, the default), and whether its list is open in place of the page's rows
+    private String[] autoChoices = new String[0], autoNames = new String[0];
+    private String autoChoice = "";
+    private boolean choosingAuto;
 
     public FirstRun(Host host) { this(host, 0); }
 
@@ -118,8 +126,9 @@ public final class FirstRun {
     // ---- what is shown --------------------------------------------------------------------------------------------
     public int page() { return page; }
     public boolean finished() { return finished; }
-    public String title() { return host.word(TITLES[page]); }
+    public String title() { return choosingAuto ? host.word(R.string.firstrun_autostart) : host.word(TITLES[page]); }
     public String body() {
+        if (choosingAuto) return host.word(R.string.firstrun_autostart_body);
         return page == STORAGE ? storageBody() : page == DONE ? host.word(BODY[page], host.word(R.string.product_name)) : host.word(BODY[page]);
     }
 
@@ -141,8 +150,8 @@ public final class FirstRun {
         }
     }
 
-    /** the erase question is asked on its row (B takes it back: the foot says "Cancel") */
-    public boolean asking() { return confirmErase; }
+    /** the erase question is asked on its row, or Open at startup's list is open (B takes either back: the foot says "Cancel") */
+    public boolean asking() { return confirmErase || choosingAuto; }
 
     /** the word on the skip button: every page has it */
     public String skipLabel() { return host.word(page == DONE ? R.string.firstrun_finish : done() ? R.string.firstrun_next : R.string.firstrun_skip); }
@@ -235,6 +244,17 @@ public final class FirstRun {
                 return true;
             case ID_INTERNAL: case ID_NEXT: go(1); return true;
             case ID_GUIDE: end(); host.guide(); return true;
+            case ID_AUTO:
+                // (the list in place of the page's rows, the focus on what is chosen now)
+                choosingAuto = true;
+                focusSet[page] = false;
+                build();
+                return true;
+            case ID_AUTO_PICK:
+                autoChoice = r.arg;
+                host.autoLaunch(r.arg.isEmpty() ? null : r.arg);
+                autoBack();
+                return true;
             case ID_START: end(); return true;
             default: return false;
         }
@@ -244,6 +264,7 @@ public final class FirstRun {
     public boolean back() {
         if (finished) return false;
         if (confirmErase) { confirmErase = false; build(); return true; }
+        if (choosingAuto) { autoBack(); return true; }
         if (page == 0) return false;
         go(-1);
         return true;
@@ -255,8 +276,16 @@ public final class FirstRun {
         if (page == DONE) end(); else go(1);
     }
 
+    /** Open at startup's list closed: the page's rows again, the focus on its row */
+    private void autoBack() {
+        choosingAuto = false;
+        build();
+        for (int i = 0; i < count; i++) if (rows[i].id == ID_AUTO) { focus[page] = i; focusSet[page] = true; }
+    }
+
     private void go(int by) {
         confirmErase = false;
+        choosingAuto = false;
         page = Math.max(0, Math.min(DONE, page + by));
         direction = by;
         build();
@@ -341,6 +370,18 @@ public final class FirstRun {
         focusSet[STORAGE] = false;
         if (page == STORAGE) build();
     }
+
+    /**
+     * What can open at startup (AutoRules' strings: the apps, as the Host lists them) and their names, and the choice now
+     * (null or "": none). The last page's row shows only when there is something to choose.
+     */
+    public void startups(String[] choices, String[] names, String current) {
+        autoChoices = choices; autoNames = names; autoChoice = current == null ? "" : current;
+        if (page == DONE) build();
+    }
+
+    /** Open at startup's choice as the pages have it ("": none) */
+    public String autoChoice() { return autoChoice; }
 
     /** whether something answers the button guide's intent (the Thor menu's Help): its row shows only then */
     public void guideAvailable(boolean yes) {
@@ -513,9 +554,22 @@ public final class FirstRun {
                 }
                 break;
             default:
+                if (choosingAuto) {
+                    // Open at startup's list: nothing (the default), then each app; the one chosen now ticked
+                    Row none = add(PICK, ID_AUTO_PICK, host.word(R.string.firstrun_autostart_none), "", "");
+                    none.checked = autoChoice.isEmpty();
+                    for (int i = 0; i < autoChoices.length; i++) {
+                        Row r = add(PICK, ID_AUTO_PICK, autoNames[i], "", autoChoices[i]);
+                        r.checked = autoChoices[i].equals(autoChoice);
+                        if (r.checked) first = count - 1;
+                    }
+                    break;
+                }
+                // (optional, off unless chosen: what opens by itself at each start)
+                if (autoChoices.length > 0) add(ACTION, ID_AUTO, host.word(R.string.firstrun_autostart), autoName(), null);
                 if (guide) add(ACTION, ID_GUIDE, host.word(R.string.firstrun_guide), "", null);
                 add(ACTION, ID_START, host.word(R.string.firstrun_start), "", null);
-                first = count - 1;	// (the focus on Start playing: A ends the first run, the guide is one step up)
+                first = count - 1;	// (the focus on Start playing: A ends the first run, the guide a step up, Open at startup above it)
                 break;
         }
         // the focus: where it was by what the row is (a scan reorders the networks), else the page's first choice; a
@@ -533,6 +587,12 @@ public final class FirstRun {
         }
         focus[page] = f >= 0 ? f : Math.min(first, count - 1);
         version++;
+    }
+
+    /** the choice's name for its row ("Off": none, or a choice the Host did not list) */
+    private String autoName() {
+        for (int i = 0; i < autoChoices.length; i++) if (autoChoices[i].equals(autoChoice)) return autoNames[i];
+        return host.word(R.string.state_off);
     }
 
     private Row add(int kind, int id, String label, String value, String arg) {

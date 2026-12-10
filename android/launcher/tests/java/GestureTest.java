@@ -35,7 +35,7 @@ public final class GestureTest {
         return g.up(x1, y1, t + ms + hold);
     }
 
-    public static void main(String[] a) {
+    public static void main(String[] a) throws Exception {
         strips();
         grab();
         releases();
@@ -45,8 +45,54 @@ public final class GestureTest {
         insets();
         tray();
         displays();
+        if (a.length > 0) worker(java.nio.file.Files.readString(java.nio.file.Path.of(a[0], "Gestures.java")));
         System.out.println("GestureTest: " + run + " checks, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    /**
+     * Gestures' worker (the jobs it hands its single thread: Moves, snapshots, icons) never reads the screens' fields top
+     * and bottom: a display removed meanwhile sets them to null on the main thread (setUp), and a job reading one then
+     * ended the launcher (an exception on the worker). Each job takes the displays it needs from the main thread; what it
+     * posts back to the main thread (Core.ui.post) may read them there. Read in the source (Gestures can't run on a PC),
+     * with a control that reads them on the worker.
+     */
+    static void worker(String src) {
+        String code = src.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "").replaceAll("\"(\\\\.|[^\"\\\\])*\"", "\"\"");
+        int jobs = 0;
+        for (int i = code.indexOf("work.execute("); i >= 0; i = code.indexOf("work.execute(", i + 1)) jobs++;
+        java.util.List<String> bad = workerReads(code);
+        check(jobs >= 6 && bad.isEmpty(), "Gestures: " + jobs + " worker jobs, none reads top or bottom " + bad);
+        String control = "class X { void f() { work.execute(() -> { Moves.swap(app, top.display, bottom.display); Core.ui.post(() -> top.view.go()); }); "
+                + "work.execute(() -> { Core.ui.post(() -> { if (top == null) return; }); }); } }";
+        check(workerReads(control).size() == 1, "the worker check isn't blind (a made-up job reading top and bottom on the worker: " + workerReads(control).size() + ")");
+    }
+
+    /** each work.execute job (its posts to the main thread taken out) that names top or bottom */
+    static java.util.List<String> workerReads(String code) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        java.util.regex.Pattern screen = java.util.regex.Pattern.compile("(?<![\\w.])(top|bottom)\\b");
+        for (int i = code.indexOf("work.execute("); i >= 0; i = code.indexOf("work.execute(", i + 1)) {
+            String job = code.substring(i, close(code, i + "work.execute".length()) + 1);
+            // (the main thread's parts: Core.ui.post(...) and Core.ui.postDelayed(...) inside it)
+            for (int k = job.indexOf("Core.ui.post"); k >= 0; k = job.indexOf("Core.ui.post")) {
+                int open = job.indexOf('(', k);
+                job = job.substring(0, k) + job.substring(close(job, open) + 1);
+            }
+            if (screen.matcher(job).find()) out.add(job.length() > 80 ? job.substring(0, 80) + "..." : job);
+        }
+        return out;
+    }
+
+    /** the index of the parenthesis that closes the one at open */
+    static int close(String s, int open) {
+        int depth = 0;
+        for (int i = open; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '(') depth++;
+            else if (ch == ')' && --depth == 0) return i;
+        }
+        return s.length() - 1;
     }
 
     /**

@@ -33,6 +33,7 @@ public final class FirstRunTest {
         @Override public void guide() { calls.add("guide"); }
         @Override public void finish() { finishes++; calls.add("finish"); }
         @Override public void page(int page) { calls.add("page " + page); }
+        @Override public void autoLaunch(String choice) { calls.add("autostart " + choice); }
         // (the words from the real XML, through the host stand-in: res/values, in the host's locale)
         @Override public String word(int id, Object... args) { return android.content.res.Resources.HOST.getString(id, args); }
         String last() { return calls.get(calls.size() - 1); }
@@ -56,6 +57,7 @@ public final class FirstRunTest {
         zone();
         storage();
         done();
+        autostart();
         helpers();
         restored();
         watched();
@@ -348,6 +350,54 @@ public final class FirstRunTest {
         Log h3 = new Log();
         FirstRun b = new FirstRun(h3, FirstRun.DONE);
         check(b.back() && b.page() == FirstRun.STORAGE && h3.finishes == 0, "B on the last page goes back, it does not end");
+    }
+
+    /**
+     * Open at startup on the last page (parity row apps.auto_launch): optional, off by default, a row that opens a list
+     * (Nothing, then the apps), A picks one and the row says it, B takes the list back with nothing changed, Skip and
+     * Start playing end the pages as ever, never choosing anything by themselves.
+     */
+    static void autostart() {
+        String player = "app:org.example.player/org.example.player.Main", emu = "app:org.example.emu/org.example.emu.Main";
+        Log h = new Log();
+        FirstRun m = new FirstRun(h, FirstRun.DONE);
+        m.guideAvailable(true);
+        check(m.rows() == 2, "nothing to open listed: no Open at startup row");
+        m.startups(new String[] { player, emu }, new String[] { "Player", "Emu Station" }, null);
+        check(m.rows() == 3 && m.row(0).label.equals("Open at startup") && m.row(0).value.equals("Off") && m.row(0).kind == FirstRun.ACTION,
+            "the apps listed: Open at startup first, Off (" + m.row(0).value + ")");
+        check(m.row(m.focus()).label.equals("Start playing"), "the focus still on Start playing (the row is optional)");
+        m.move(-2);
+        check(m.press() && m.asking() && m.title().equals("Open at startup") && m.body().contains("Hold B"),
+            "A on it: its list, its own title and what it does (" + m.body() + ")");
+        check(m.rows() == 3 && m.row(0).label.equals("Nothing: stay on Home") && m.row(0).checked && m.row(1).label.equals("Player")
+            && m.row(2).label.equals("Emu Station") && m.focus() == 0, "the list: Nothing (ticked, the focus on it), then the apps");
+        check(!h.calls.toString().contains("autostart"), "opening the list changes nothing");
+        m.move(2);
+        m.press();
+        check(h.last().equals("autostart " + emu) && !m.asking() && m.autoChoice().equals(emu), "A on an app: chosen, the list closed");
+        check(m.rows() == 3 && m.row(0).value.equals("Emu Station") && m.focus() == 0, "the row says it, the focus back on it");
+        m.press();
+        check(m.row(2).checked && m.focus() == 2, "the list again: the one chosen ticked, the focus on it");
+        int n = h.calls.size();
+        check(m.back() && !m.asking() && m.page() == FirstRun.DONE && h.calls.size() == n && m.row(0).value.equals("Emu Station") && m.focus() == 0,
+            "B takes the list back: nothing changed, still the last page");
+        m.press();
+        m.move(-5);
+        m.press();
+        check(h.last().equals("autostart null") && m.row(0).value.equals("Off"), "Nothing picked: none opens at startup (null), the row Off");
+        m.press();
+        m.skip();
+        check(h.finishes == 1 && !h.calls.toString().contains("autostart " + player), "Skip with the list open ends the pages, choosing nothing");
+        Log h2 = new Log();
+        FirstRun k = new FirstRun(h2, FirstRun.STORAGE);
+        k.startups(new String[] { player }, new String[] { "Player" }, player);
+        k.skip();
+        check(k.page() == FirstRun.DONE && k.row(0).value.equals("Player") && !k.asking(), "a choice made before: the row says it");
+        k.move(-1); k.move(-1);
+        k.press();
+        check(k.back() && k.page() == FirstRun.DONE && !k.asking() && k.back() && k.page() == FirstRun.STORAGE, "B on the page (the list closed): the page before");
+        check(!h2.calls.toString().contains("autostart"), "nothing chosen by moving through");
     }
 
     static final String GMT = "GMT%1$s";

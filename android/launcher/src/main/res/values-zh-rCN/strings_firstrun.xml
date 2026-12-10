@@ -54,4 +54,7 @@
     <string name="firstrun_continue">继续</string>
     <string name="firstrun_guide">显示按键指南</string>
     <string name="firstrun_start">开始游戏</string>
+    <string name="firstrun_autostart">开机时打开</string>
+    <string name="firstrun_autostart_body">每次重启后自动打开。按住 B 可留在主屏幕。</string>
+    <string name="firstrun_autostart_none">无:留在主屏幕</string>
 </resources>

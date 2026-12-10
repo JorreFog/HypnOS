@@ -113,4 +113,11 @@
     <string name="firstrun_guide">Show the button guide</string>
     <!-- A row on the last page: the first run ends and the launcher shows. ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_start">Start playing</string>
+    <!-- A row on the last page (optional): the app that opens by itself at each start; its value is the app's name or Off.
+         ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_autostart">Open at startup</string>
+    <!-- Open at startup's list: what it does, under its title (two lines of ~60 characters). -->
+    <string name="firstrun_autostart_body">Opens by itself after each restart. Hold B to stay on Home.</string>
+    <!-- Open at startup's list: its first row, nothing opens by itself (the default). ~30 characters. -->
+    <string name="firstrun_autostart_none">Nothing: stay on Home</string>
 </resources>

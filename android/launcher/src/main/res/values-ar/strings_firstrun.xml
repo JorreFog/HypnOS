@@ -54,4 +54,7 @@
     <string name="firstrun_continue">متابعة</string>
     <string name="firstrun_guide">عرض دليل الأزرار</string>
     <string name="firstrun_start">بدء اللعب</string>
+    <string name="firstrun_autostart">الفتح عند التشغيل</string>
+    <string name="firstrun_autostart_body">يُفتح تلقائيًا بعد كل إعادة تشغيل. اضغط مطولًا على B للبقاء في الشاشة الرئيسية.</string>
+    <string name="firstrun_autostart_none">لا شيء: البقاء في الشاشة الرئيسية</string>
 </resources>

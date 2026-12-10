@@ -54,4 +54,7 @@
     <string name="firstrun_continue">Continua</string>
     <string name="firstrun_guide">Mostra la guida ai pulsanti</string>
     <string name="firstrun_start">Inizia a giocare</string>
+    <string name="firstrun_autostart">Apri all\'avvio</string>
+    <string name="firstrun_autostart_body">Si apre da sola dopo ogni riavvio. Tieni premuto B per restare nella Home.</string>
+    <string name="firstrun_autostart_none">Niente: resta nella Home</string>
 </resources>

@@ -54,4 +54,7 @@
     <string name="firstrun_continue">계속</string>
     <string name="firstrun_guide">버튼 가이드 보기</string>
     <string name="firstrun_start">플레이 시작</string>
+    <string name="firstrun_autostart">시작할 때 열기</string>
+    <string name="firstrun_autostart_body">다시 시작할 때마다 자동으로 열립니다. 홈에 머무르려면 B를 길게 누르세요.</string>
+    <string name="firstrun_autostart_none">없음: 홈에 머무르기</string>
 </resources>

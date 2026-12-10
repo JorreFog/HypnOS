@@ -352,7 +352,7 @@ public final class Preview {
     /** the Recently added tab (HomeActivity: the 10 newest files, for a week after something new came) */
     static boolean added;
 
-    /** the font scale Preview.top's views are made for (TopFilm's -Dfilm.scale) */
+    /** the font scale top() and bottom() lay out for (1; a film in a larger size sets it: TopFilm's -Dfilm.scale) */
     static float fontScale = 1f;
 
     static TopView top(Tokens tk, boolean pictures, boolean games) {
@@ -402,7 +402,7 @@ public final class Preview {
     }
 
     static BottomView bottom(Tokens tk, boolean pictures, boolean running) {
-        BottomView v = new BottomView(new Context(), tk, DENSITY);
+        BottomView v = new BottomView(new Context(), tk, DENSITY, fontScale);
         List<Tile> apps = new ArrayList<>();
         for (String a : APPS) apps.add(app(a, 128, pictures));
         v.setApps(apps);
@@ -1596,6 +1596,19 @@ public final class Preview {
         b.setQuery("");
         check("no query: only the apps", !b.shownLine().contains("game "));
         check("the search settles", settles(b));
+        // (each title lowered once, as its list came, not again at every letter typed: a word typed letter by letter,
+        // with 2000 games, costs no more than the lists themselves)
+        {
+            BottomView s = bottom(tk, false, false);
+            List<Tile> many = new ArrayList<>();
+            for (int i = 0; i < 2000; i++) many.add(new Tile("Game Number " + i, "System " + (i % 20), null));
+            s.setGames(many);
+            int made = s.keysMade;
+            for (String q : new String[] { "g", "ga", "gam", "game", "game ", "game n", "game nu", "game num", "" }) s.setQuery(q);
+            same("a search typed letter by letter lowers no title again", s.keysMade, made);
+            s.setQuery("NUMBER 1999");
+            check("the search ignores case (" + s.shownLine() + ")", s.shownLine().startsWith("game Game Number 1999"));
+        }
         b = bottom(tk, true, true);
         key(b, U);
         same("up from the grid: the search pill", b.focus(), "search");

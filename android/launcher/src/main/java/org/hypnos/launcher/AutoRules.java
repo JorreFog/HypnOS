@@ -63,6 +63,8 @@ final class AutoRules {
 
     /** how long the notice shows before the choice opens (ms): time to hold B */
     static final long GRACE_MS = 3000;
+    /** the most the start waits for the launcher's first frame (ms): Countdown.late */
+    static final long FRAME_WAIT_MS = 10_000;
 
     /**
      * One start's steps: WAIT (for the launcher's first frame and the boot animation's end), COUNT (the notice shown,
@@ -72,7 +74,11 @@ final class AutoRules {
         static final int WAIT = 0, COUNT = 1, OPENED = 2, KEPT = 3;
         private int state = WAIT;
         private boolean framed, bootGone;
-        private long countFrom;
+        private long countFrom, made = -1;
+
+        Countdown() { }
+        /** made at now (uptime ms): late() counts FRAME_WAIT_MS from here */
+        Countdown(long now) { made = now; }
 
         int state() { return state; }
 
@@ -80,6 +86,16 @@ final class AutoRules {
         boolean frame(long now) { framed = true; return begin(now); }
         /** the boot animation is gone. true: the notice is to be shown now */
         boolean bootGone(long now) { bootGone = true; return begin(now); }
+
+        /**
+         * FRAME_WAIT_MS after it was made, the window's first frame never heard of (the screen that offered was made again
+         * or hidden before it drew: its frame-commit callback never comes): taken as drawn, so the notice still shows and
+         * B is not held for ever as the notice's. true: the notice is to be shown now
+         */
+        boolean late(long now) {
+            if (made >= 0 && now - made >= FRAME_WAIT_MS) framed = true;
+            return begin(now);
+        }
 
         private boolean begin(long now) {
             if (state != WAIT || !framed || !bootGone) return false;

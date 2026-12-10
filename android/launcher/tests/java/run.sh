@@ -14,7 +14,7 @@ javac --release 17 -Xlint:all -Werror -d "$out" "$src/Lru.java" "$src/TaskRules.
 java -cp "$out" org.hypnos.launcher.SwitcherRulesTest
 # the window gestures' recogniser and the tray (docs/gaming-lineage/gestures.md)
 javac --release 17 -Xlint:all -Werror -d "$out" "$src/EdgeGesture.java" "$src/Tray.java" "$src/Screens.java" "$here/GestureTest.java"
-java -cp "$out" org.hypnos.launcher.GestureTest
+java -cp "$out" org.hypnos.launcher.GestureTest "$src"
 # Open at startup (AutoRules, AutoLaunch: parity row apps.auto_launch; docs/gaming-lineage/launcher.md)
 javac --release 17 -Xlint:all -Werror -d "$out" "$src/AutoRules.java" "$here/AutoTest.java"
 java -cp "$out" org.hypnos.launcher.AutoTest "$src"

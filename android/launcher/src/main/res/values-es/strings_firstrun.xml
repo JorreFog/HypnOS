@@ -54,4 +54,7 @@
     <string name="firstrun_continue">Continuar</string>
     <string name="firstrun_guide">Ver la guía de botones</string>
     <string name="firstrun_start">Empezar a jugar</string>
+    <string name="firstrun_autostart">Abrir al iniciar</string>
+    <string name="firstrun_autostart_body">Se abre sola tras cada reinicio. Mantén B para quedarte en Inicio.</string>
+    <string name="firstrun_autostart_none">Nada: quedarse en Inicio</string>
 </resources>

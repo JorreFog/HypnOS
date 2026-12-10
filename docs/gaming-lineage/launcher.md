@@ -570,6 +570,16 @@ code before it.
   (`view.post`), at once only when a search kept from before a process death needs them; `AutoLaunch.offer` reads
   its choice, the boot count, safe mode and first run's state on a thread of its own. `BottomPerf cold` (seven fresh
   JVMs each): first frame 454.9 ms before, 408.7 ms now on the host, 5.3 to 3.7 MB allocated before it.
+- Round 8, the search lowers each title once, when the lists arrive (`BottomView.setApps`, `setGames`: `appKeys`,
+  `gameKeys`, in `Locale.ROOT`), not each title at each typed letter; `Preview checks` types "game num" letter by
+  letter over 2000 games and counts no title lowered again (`keysMade`).
+- Round 8, the options sheet fits the screen at every font scale: with too many rows for the room above the foot
+  its paddings and row heights tighten (`sheetSq`, in tenths, worked out with the rows) down to the text's own height.
+  At font scale 2 it used to rise 46 px past the top of the screen; `Robust` opens it in English and en-XA at 0.85 to
+  2 and finds its top on the screen and its bottom above the foot.
+- Round 8, the pictures a remade view asks for (a density or font change: `BottomActivity.remake`) are told to the
+  view in front, not the one let go (`redraw`); `Registrations` refuses a method reference to `view` in a file
+  that makes it again.
 - Round 7, `TaskWatch` is listened to only while the Running tab is looked at (`TaskWatch.want`,
   `TaskRules.wakes`): with a game in front, the system's task calls are dropped on the binder thread, and the main
   thread wakes 0 times in an hour of play (87 calls), not 149 (`SwitcherRulesTest`). The Running tab reads the list
@@ -672,7 +682,10 @@ code before it.
   (`AutoRules.GRACE_MS`) on the top screen, as the drawer would (`Games.app`, `Games.launch`; a game waits up to 30 s
   for the library when the card is read late). B, Back or Esc at any moment before (from the boot animation on: the
   launcher's window has the keys under it) keeps Home and says so. A chosen app uninstalled or a game no longer in the
-  library: nothing opens, the choice stays (the card may be back). `AutoTest` (run.sh, 49 checks): the choice's form,
+  library: nothing opens, the choice stays (the card may be back). The first run's last page offers the same choice
+  as a row (firstrun.md; optional, off by default). If the window's first frame is never reported (the frame-commit
+  callback lost: round 8), the wait gives up on it after 10 s (`AutoRules.FRAME_WAIT_MS`, `Countdown.late`) instead
+  of waiting, and keeping B, for the life of the process. `AutoTest` (run.sh, 59 checks): the choice's form,
   the switch, every reason not to open, the steps (frame and boot animation in either order, the notice's time, B,
   Back and Esc counting or waiting, each step once) and the Android side read from the sources; `Preview checks`
   (29 checks: START, the menu key, the rows, the switch, B, Esc, a long press held and lifted, a tap outside, a

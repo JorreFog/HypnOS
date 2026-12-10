@@ -87,6 +87,20 @@ public final class AutoTest {
         c = new AutoRules.Countdown();
         check(c.key(AutoRules.KEYCODE_BUTTON_B) && c.state() == AutoRules.Countdown.KEPT, "B during the boot animation (before the frame): Home stays");
         check(!c.frame(10) && !c.bootGone(20) && !c.fire(AutoRules.GRACE_MS * 3), "kept while waiting: no notice, nothing opens later");
+
+        // the window's first frame never comes (the screen that offered made again or hidden before it drew): the start
+        // goes on FRAME_WAIT_MS after it was decided, not never (B was the notice's for the whole process's life)
+        c = new AutoRules.Countdown(1000);
+        check(c.bootGone(1200) == false && !c.late(1000 + AutoRules.FRAME_WAIT_MS - 1), "no frame yet: waiting until FRAME_WAIT_MS");
+        check(c.late(1000 + AutoRules.FRAME_WAIT_MS) && c.state() == AutoRules.Countdown.COUNT
+                && c.due() == 1000 + AutoRules.FRAME_WAIT_MS + AutoRules.GRACE_MS, "no frame in FRAME_WAIT_MS: the notice then, the start GRACE_MS later");
+        check(!c.frame(1000 + AutoRules.FRAME_WAIT_MS + 5), "the frame coming after all doesn't start it again");
+        c = new AutoRules.Countdown(0);
+        check(!c.late(AutoRules.FRAME_WAIT_MS) && c.state() == AutoRules.Countdown.WAIT, "no frame, the boot animation still up: still waiting for it");
+        check(c.bootGone(AutoRules.FRAME_WAIT_MS + 50) && c.due() == AutoRules.FRAME_WAIT_MS + 50 + AutoRules.GRACE_MS, "then the boot animation gone: the notice");
+        c = new AutoRules.Countdown(0);
+        c.frame(10); c.bootGone(20);
+        check(!c.late(AutoRules.FRAME_WAIT_MS) && c.due() == 20 + AutoRules.GRACE_MS, "drawn in time: the late call changes nothing");
     }
 
     /** the Android side does what the rules assume (it can't run on a PC: read) */
@@ -97,6 +111,7 @@ public final class AutoTest {
         check(auto.contains("Settings.Global.BOOT_COUNT"), "AutoLaunch reads the boot's number (Settings.Global.BOOT_COUNT)");
         check(auto.contains("registerFrameCommitCallback"), "AutoLaunch waits for the window's first frame");
         check(auto.contains("HomeActivity.afterBootAnimation"), "AutoLaunch waits for the boot animation's end");
+        check(auto.contains("cd.late(now())") && auto.contains("AutoRules.FRAME_WAIT_MS);"), "AutoLaunch goes on without a first frame that never comes (Countdown.late)");
         check(auto.contains("FirstRunActivity.pending("), "AutoLaunch asks whether the first run is finished");
         check(first.contains("static boolean pending(Context c)"), "FirstRunActivity says whether the first run is pending");
         check(auto.indexOf("putInt(KEY_BOOT, boot)") > 0 && auto.indexOf("putInt(KEY_BOOT, boot)") < auto.indexOf("registerFrameCommitCallback"),

@@ -288,6 +288,22 @@ public final class Robust {
             gr.dispose();
             words("the tray at font scale " + fs, c.log, Preview.BOTTOM_W, Preview.BOTTOM_H, false);
         }
+        // an app's options (the sheet, its four rows, Open at startup's two lines) at every font scale, in English and the
+        // longer pseudo-locale: whole on the screen, its foot over the hints' line (at 2.0 it rose past the top: the rows
+        // give back the room around their words, never the words' size)
+        for (String lang : new String[] { "en", "en-XA" }) {
+            android.content.res.Resources.hostLocale(lang);
+            for (float fs : SCALES) {
+                BottomView v = state("apps", fs, null);
+                Preview.key(v, KeyEvent.KEYCODE_DPAD_DOWN);
+                Preview.key(v, 108);	// (START: the options)
+                Preview.settle(v);
+                draw(v, new BufferedImage(Preview.BOTTOM_W, Preview.BOTTOM_H, BufferedImage.TYPE_INT_RGB));
+                check(v.sheetOpen() && v.sheetDrawnT >= 8 * Preview.DENSITY && v.sheetDrawnB <= v.footTop(), lang + " at font scale " + fs
+                        + ": the options sheet on the screen (" + Math.round(v.sheetDrawnT) + ".." + Math.round(v.sheetDrawnB) + ", the foot from " + Math.round(v.footTop()) + ")");
+            }
+        }
+        android.content.res.Resources.hostLocale("en");
         // the system's font scale is honoured: the tab's word is drawn twice as tall at 2.0 as at 1.0
         double[] tall = new double[2];
         for (int i = 0; i < 2; i++) {
