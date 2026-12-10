@@ -64,13 +64,35 @@ public class Resources {
         return String.format(config.locale, getQuantityString(id, quantity), args);
     }
 
-    /** CLDR's plural category of a count in the host's language (English's and Arabic's; others as English) */
+    /**
+     * CLDR's plural category of a whole count in the host's language, as ICU picks it on a device (the languages the
+     * launcher is translated into; any other as English): ar zero/one/two/few/many/other; ru and pl one/few/many/other;
+     * fr and pt one for 0 and 1; es, it, fr, pt many for a million's multiples; ja, ko, zh other only
+     */
+    public String hostQuantity(int n) { return quantity(n); }
     String quantity(int n) {
-        if (config.locale.getLanguage().equals("ar") && !"XB".equals(config.locale.getCountry())) {
-            int h = n % 100;
-            return n == 0 ? "zero" : n == 1 ? "one" : n == 2 ? "two" : h >= 3 && h <= 10 ? "few" : h >= 11 ? "many" : "other";
+        String g = config.locale.getLanguage();
+        if ("XB".equals(config.locale.getCountry()) || "XA".equals(config.locale.getCountry())) g = "en";
+        int t = n % 10, h = n % 100;
+        switch (g) {
+            case "ar": return n == 0 ? "zero" : n == 1 ? "one" : n == 2 ? "two" : h >= 3 && h <= 10 ? "few" : h >= 11 ? "many" : "other";
+            case "ru": case "uk": return t == 1 && h != 11 ? "one" : t >= 2 && t <= 4 && (h < 12 || h > 14) ? "few" : "many";
+            case "pl": return n == 1 ? "one" : t >= 2 && t <= 4 && (h < 12 || h > 14) ? "few" : "many";
+            case "ja": case "ko": case "zh": return "other";
+            case "fr": case "pt": return n == 0 || n == 1 ? "one" : n != 0 && n % 1000000 == 0 ? "many" : "other";
+            case "es": case "it": return n == 1 ? "one" : n != 0 && n % 1000000 == 0 ? "many" : "other";
+            default: return n == 1 ? "one" : "other";
         }
-        return n == 1 ? "one" : "other";
+    }
+    /** the plural categories a language's translation must give (CLDR's, as above) */
+    public static String[] hostCategories(String language) {
+        switch (language) {
+            case "ar": return new String[] { "zero", "one", "two", "few", "many", "other" };
+            case "ru": case "uk": case "pl": return new String[] { "one", "few", "many", "other" };
+            case "ja": case "ko": case "zh": return new String[] { "other" };
+            case "fr": case "pt": case "es": case "it": return new String[] { "one", "many", "other" };
+            default: return new String[] { "one", "other" };
+        }
     }
 
     public static class NotFoundException extends RuntimeException {

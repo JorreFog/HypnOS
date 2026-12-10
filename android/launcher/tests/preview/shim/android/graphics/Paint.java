@@ -47,7 +47,7 @@ public class Paint {
         for (int i = start; i < end; ) {
             int j = i;
             while (j < end && !(s.charAt(j) >= '\u2066' && s.charAt(j) <= '\u2069')) j++;
-            if (j > i) w += (float) font().getStringBounds(s, i, j, FRC).getWidth();
+            if (j > i) w += tf.covers(s, i, j) ? (float) font().getStringBounds(s, i, j, FRC).getWidth() : tf.layout(s, i, j, size).getAdvance();
             i = j + 1;
         }
         return w;

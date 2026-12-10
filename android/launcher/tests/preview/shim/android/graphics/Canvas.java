@@ -72,6 +72,7 @@ public class Canvas {
         if (paint(p)) {
             s = bidiFree(s);
             g.setFont(p.font());
+            if (!s.isEmpty() && !p.tf.covers(s, 0, s.length())) { fallbackText(s, x, y, p); return; }
             if (p.style == Paint.Style.STROKE) {
                 // (text's outline, as a stroke paint draws it: high contrast text's halo; the words are logged by their fill)
                 if (!s.isEmpty()) g.draw(new java.awt.font.TextLayout(s, p.font(), Paint.FRC).getOutline(AffineTransform.getTranslateInstance(x, y)));
@@ -91,6 +92,29 @@ public class Canvas {
                 if (s.equals(strokeS) && x == strokeX && y == strokeY) l.outline = strokeColor;
                 log.add(l);
             }
+        }
+    }
+
+    /**
+     * text with characters the paint's font lacks (CJK, Arabic...): drawn as Android does, each in the first host font
+     * that has it (Typeface's fallbacks), shaped and in bidi order; outlined, logged and measured as drawText's own
+     */
+    private void fallbackText(String s, float x, float y, Paint p) {
+        java.awt.font.TextLayout t = p.tf.layout(s, 0, s.length(), p.size);
+        if (p.style == Paint.Style.STROKE) {
+            g.draw(t.getOutline(AffineTransform.getTranslateInstance(x, y)));
+            strokeS = s; strokeX = x; strokeY = y; strokeColor = p.color;
+            return;
+        }
+        t.draw(g, x, y);
+        if (log != null && (p.color >>> 24) > 8) {
+            Rectangle2D b = t.getBounds();
+            b.setRect(b.getX() + x, b.getY() + y, b.getWidth(), b.getHeight());
+            Logged l = new Logged(s, g.getTransform().createTransformedShape(b).getBounds2D(), false, (p.color >>> 24) / 255f, g.getTransform().getScaleX() < 0, p.color);
+            Rectangle2D adv = new Rectangle2D.Float(x, y - t.getAscent(), t.getAdvance(), t.getAscent() + t.getDescent());
+            l.advance = g.getTransform().createTransformedShape(adv).getBounds2D();
+            if (s.equals(strokeS) && x == strokeX && y == strokeY) l.outline = strokeColor;
+            log.add(l);
         }
     }
 

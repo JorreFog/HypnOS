@@ -43,7 +43,27 @@ public final class StringsTest {
         check(Lang.number(c, 12).equals(java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("ar")).format(12)), "ar: the locale's digits");
         check(Lang.isolate("Zelda").equals("⁨Zelda⁩") && Lang.isolate(null).isEmpty(), "isolate: FSI name PDI");
 
+        // the host's fonts for the real languages (Typeface's fallbacks: /usr/share/fonts, the test only): each script
+        // has letters, measured wider than nothing and laid out in its own font (no boxes)
+        for (String w : new String[] { "Продолжить", "Wznów", "再開", "계속", "继续", "استئناف", "Devam et", "Fortsetzen" }) {
+            check(android.graphics.Typeface.hostHasGlyphs(w), "the host has letters for " + w + " (install fonts-noto-cjk or fonts-wqy-zenhei, fonts-dejavu)");
+            android.graphics.Paint p = new android.graphics.Paint();
+            p.setTextSize(20);
+            check(p.measureText(w) > w.codePointCount(0, w.length()) * 4, "measured as letters: " + w + " " + p.measureText(w));
+        }
+        // plurals: CLDR's category for each count, as ICU picks it
+        String[][] q = { { "ru", "1:one 2:few 5:many 11:many 21:one 22:few 112:many" }, { "pl", "1:one 2:few 5:many 22:few 21:many 112:many" },
+            { "ar", "0:zero 1:one 2:two 3:few 11:many 100:other 102:other 103:few" }, { "ja", "1:other 2:other" },
+            { "fr", "0:one 1:one 2:other" }, { "de", "0:other 1:one 2:other" }, { "pt-BR", "0:one 1:one 2:other" } };
+        for (String[] l : q) {
+            Resources.hostLocale(l[0]);
+            for (String e : l[1].split(" ")) {
+                String[] kv = e.split(":");
+                check(c.getResources().hostQuantity(Integer.parseInt(kv[0])).equals(kv[1]), l[0] + ": " + kv[0] + " is " + kv[1]);
+            }
+        }
+
         Resources.hostLocale("en");
-        System.out.println("StringsTest: " + checks + " checks (the XML read, en-XA, ar-XB, plurals, numbers, direction)");
+        System.out.println("StringsTest: " + checks + " checks (the XML read, en-XA, ar-XB, plurals in 7 languages, numbers, direction, the host fonts for 8 scripts)");
     }
 }
