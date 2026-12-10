@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 
 import java.awt.Color;
@@ -915,6 +916,23 @@ public final class GesturePreview {
             System.out.println("tray scrim " + (way == 0 ? "coming" : "going") + ", its last steps in 8-bit levels: " + lastTail);
             settle(s);
         }
+        // a mouse's or a trackpad's pointer on the tray (Input): the chip under it gets the hover layer and a hand, not
+        // the pad's selection; gone with the pointer and with the tray
+        B.showTray(0);
+        settle(s);
+        float[] at = chipCentre(s, 0);
+        B.onHoverEvent(new MotionEvent(MotionEvent.ACTION_HOVER_MOVE, at[0], at[1], 0x2002, MotionEvent.TOOL_TYPE_MOUSE, 0, 11));
+        check(B.hovered() == 0, "the pointer on the tray's chip: its hover (" + B.hovered() + ")");
+        android.view.PointerIcon hand = B.onResolvePointerIcon(new MotionEvent(MotionEvent.ACTION_HOVER_MOVE, at[0], at[1], 0x2002, MotionEvent.TOOL_TYPE_MOUSE, 0, 11), 0);
+        check(hand != null && hand.type == android.view.PointerIcon.TYPE_HAND, "...a hand over it");
+        check(B.onResolvePointerIcon(new MotionEvent(MotionEvent.ACTION_HOVER_MOVE, 4, 4, 0x2002, MotionEvent.TOOL_TYPE_MOUSE, 0, 11), 0) == null,
+            "...Android's own pointer above the tray");
+        B.onHoverEvent(new MotionEvent(MotionEvent.ACTION_HOVER_MOVE, 4, 4, 0x2002, MotionEvent.TOOL_TYPE_MOUSE, 0, 11));
+        check(B.hovered() == -1, "...none off the chips");
+        B.onHoverEvent(new MotionEvent(MotionEvent.ACTION_HOVER_MOVE, at[0], at[1], 0x2002, MotionEvent.TOOL_TYPE_MOUSE, 0, 11));
+        B.hideTray();
+        check(B.hovered() == -1, "...none once the tray goes");
+        settle(s);
         System.out.println("GestureView: " + run + " checks, " + failed + " failed");
         if (failed != 0) System.exit(1);
     }

@@ -236,6 +236,12 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN && view != null) {
+            // the kind of input in use (a pad's, a full keyboard's): the foot names its keys (Input)
+            android.view.InputDevice dev = e.getDevice();
+            Input.seen(Input.kindOfKey(e.getKeyCode(), e.getSource(), dev != null && dev.getKeyboardType() == android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC));
+            view.kindCheck();
+        }
         if (Keys.repeat(e)) return true;
         if (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_START) {
             if (e.getAction() == KeyEvent.ACTION_DOWN) view.skip();

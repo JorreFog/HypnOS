@@ -31,9 +31,12 @@ java -cp "$out/model" org.hypnos.launcher.FirstRunTest
 javac --release 17 -nowarn -d "$out/view" "$here/preview/shim/android/content/res/HostXml.java"
 java -cp "$out/view" android.content.res.HostXml "$here/../src/main/res" "$out/gen" "$out/view"
 javac --release 17 -nowarn -d "$out/view" $(find "$here/preview/shim" "$here/firstrun" -name '*.java') "$out/gen/org/hypnos/launcher/R.java" \
-	"$src/Lang.java" "$src/FirstRun.java" "$src/FirstRunView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
+	"$src/Lang.java" "$src/Input.java" "$src/FirstRun.java" "$src/FirstRunView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
 	"$src/Shapes.java" "$src/Systems.java" "$src/Nodes.java" "$here/preview/org/hypnos/launcher/NodeCheck.java" "$here/preview/org/hypnos/launcher/HighTextCheck.java" "$here/preview/org/hypnos/launcher/MirrorCheck.java"
 java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview checks
+# a keyboard, a mouse or a trackpad, another controller's triggers and touch: the same state each way, the foot
+# naming the keys in use, nothing allocated per frame (FirstRunInput)
+java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunInput
 java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview alloc
 java -Xint -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview control
 java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview contrast

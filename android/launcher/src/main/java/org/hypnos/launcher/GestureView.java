@@ -501,7 +501,44 @@ public final class GestureView extends View {
         invalidate();
     }
 
-    public void hideTray() { trayShown = false; sheet.to(0); trayScrim.to(0); ringIn.to(0); slotOpen.to(0); a11y(); invalidate(); }
+    public void hideTray() { trayShown = false; sheet.to(0); trayScrim.to(0); ringIn.to(0); slotOpen.to(0); hoverTo(-1); a11y(); invalidate(); }
+
+    // ---- a mouse's or a trackpad's pointer on the tray (Input): the chip under it gets a state layer (onSurface at 8%,
+    // M3's hover; not the pad's selection) and a hand; a click is a tap (Gestures.trayTouch). The overlay is touchable,
+    // so it has the pointer, only while the tray shows.
+    static final float HOVER = 0.08f;
+    private int hovChip = -1;
+    private final Spring hoverIn = new Spring(0, Tokens.EFFECTS_FAST);
+
+    /** the chip the pointer is over, or -1 (the checks ask) */
+    int hovered() { return hovChip; }
+
+    private void hoverTo(int i) {
+        if (i == hovChip) return;
+        hovChip = i;
+        hoverIn.snap(0);
+        if (i >= 0) hoverIn.to(1);
+        invalidate();
+    }
+
+    @Override
+    public boolean onHoverEvent(MotionEvent e) {
+        if (!Input.pointer(e.getSource())) return super.onHoverEvent(e);
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_HOVER_EXIT) { hoverTo(-1); return true; }
+        if (a == MotionEvent.ACTION_HOVER_ENTER || a == MotionEvent.ACTION_HOVER_MOVE) {
+            Input.seen(Input.kindOfMotion(e.getSource(), e.getToolType(0), 0f));
+            hoverTo(chipAt(e.getX(), e.getY()));
+            return true;
+        }
+        return super.onHoverEvent(e);
+    }
+
+    @Override
+    public android.view.PointerIcon onResolvePointerIcon(MotionEvent e, int pointer) {
+        if (chipAt(e.getX(), e.getY()) >= 0) return android.view.PointerIcon.getSystemIcon(getContext(), android.view.PointerIcon.TYPE_HAND);
+        return super.onResolvePointerIcon(e, pointer);
+    }
 
     public boolean trayShown() { return trayShown; }
 
@@ -578,7 +615,7 @@ public final class GestureView extends View {
         boolean moving = handleX.step(dt) | handleIn.step(dt) | handleMorph.step(dt) | cx.step(dt) | cy.step(dt)
                 | scale.step(dt) | corner.step(dt) | scrim.step(dt) | cardIn.step(dt) | toChip.step(dt) | tilt.step(dt)
                 | glow.step(dt) | tvHint.step(dt) | sheet.step(dt) | slotOpen.step(dt) | ringX.step(dt) | ringY.step(dt)
-                | ringIn.step(dt) | sheetH.step(dt) | trayScrim.step(dt);
+                | ringIn.step(dt) | sheetH.step(dt) | trayScrim.step(dt) | hoverIn.step(dt);
         for (int i = 0; i < MAX_CHIPS; i++) moving |= chipDX[i].step(dt) | chipDY[i].step(dt);
         float trayT = (now - sheetAt) / 1e6f / Math.max(Spring.durationScale, 1e-3f);	// (ms since the tray came out)
         boolean stagger = trayShown && Spring.durationScale > 0f && trayT < STAGGER_MS * MAX_CHIPS + 600;
@@ -865,6 +902,11 @@ public final class GestureView extends View {
             float g = 1f + (Tokens.FOCUS_SCALE - 1f) * emph, ccx = (slot[0] + slot[2]) / 2 + dx, ccy = (slot[1] + slot[3]) / 2 + dy;
             float hw = (slot[2] - slot[0]) / 2 * g, hh = (slot[3] - slot[1]) / 2 * g;
             drawChipBody(c, tile, ccx - hw, ccy - hh, ccx + hw, ccy + hh, emph);
+            if (i == hovChip && hoverIn.value > 0.004f) {
+                d.fade = keep * p * hoverIn.value;
+                d.round(c, ccx - hw, ccy - hh, ccx + hw, ccy + hh, Tokens.PILL, Draw.withAlpha(d.t.onSurface, HOVER));
+                d.fade = keep * p;
+            }
             if (emph > 0.01f) d.focusRing(c, ccx - hw, ccy - hh, ccx + hw, ccy + hh, Tokens.PILL, emph * Math.min(1f, ringIn.value));
         }
         // the pad's keys while it holds the tray (Thor + R1): drawn where they apply, as the launcher's tabs are
