@@ -380,7 +380,7 @@ untrimmed). `desc.txt` lists `part1` 30 times as an `f 1` part (played once), th
 part: the same frames, no frame stored twice (each part line maps the zip's entries again), the same picture and the
 same fade. Until the endless part starts, 1 + 30 x 3.25 = 98.5 s in, only one frame's texture is held.
 
-Round 4 halves what is held: lineage-24.0 decodes an opaque frame to RGB_565 (2 bytes a pixel) when
+Half of what is held goes: lineage-24.0 decodes an opaque frame to RGB_565 (2 bytes a pixel) when
 `persist.sys.bootanim.decode.rgb565` is set (`decodeImage`, read once in `movie()`). Our frames are opaque palette
 PNGs (no alpha, no `tRNS`: `test-homeboot.sh` checks), so `home-boot.mk` sets it in the product `build.prop` (read
 before /data is up), and `sepolicy/private/property_contexts` labels it `bootanim_config_prop`, which bootanim reads
@@ -395,7 +395,7 @@ zip entry per part, `createEntryFileMap`): 30 lines are 5,900 maps; 10 minutes (
 boot. A shorter endless loop (a single morph, 39 frames: 7.3 MB) would change the picture after 98 s; not done. The
 cost of a part played once is a PNG decode per frame (16 colours, 256x375 at most: 0.74 ms on the build host).
 
-Frame pacing and the first frame (round 7, `tests/BootBudget.java` in `test-homeboot.sh`, on the launcher's
+Frame pacing and the first frame (`tests/BootBudget.java` in `test-homeboot.sh`, on the launcher's
 `Budget` harness, pinned to one core with a busy sibling): each frame of part0 and two passes of the loop (450) read
 from a dropped page cache, decoded (javax.imageio, not AImageDecoder) and made RGB_565 as the upload takes it: 1.2 ms
 p50, 2.0 ms p99, 4.1 ms worst, against 4.17 ms (a quarter of the 16.7 ms frame) at p99; none past 16.7 ms, so none

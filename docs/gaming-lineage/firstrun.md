@@ -67,7 +67,7 @@ translations, not these pages.
 - The end is reached once, whatever the path, and nothing acts after it.
 - Up and down move a row, L1 and R1 (L2, R2) a screenful. A held button acts once; only the d-pad repeats.
 - Touch: a tap on a row, on Skip, on the "B Back" hint; a drag scrolls the rows and picks nothing.
-- Every kind of input (round 6, `Input.java`): a keyboard's Tab and Shift+Tab move down and up the rows, Home and
+- Every kind of input (`Input.java`): a keyboard's Tab and Shift+Tab move down and up the rows, Home and
   End to the first and the last, PgUp and PgDn a screenful, Enter and Space are A, Esc is B, Ctrl+D (the launcher's
   Y) and the menu key (the pad's Start) skip; Alt and Meta chords are the system's. A mouse or a trackpad: the row,
   Back or Skip under the pointer gets M3's hover layer (`onSurface` at 8 %, not the pad's focus) and a hand pointer,
@@ -86,7 +86,7 @@ in from black. Frames are asked for only while one of them moves, or a row shows
 allocates nothing: text is cut and wrapped when the model changes. The activity's worker thread ends with it; after
 the first run nothing of it stays in memory but the classes.
 
-Round 7: the guide's activity is looked for on the worker with the lists (`load`), not in `onCreate`, so the first
+The guide's activity is looked for on the worker with the lists (`load`), not in `onCreate`, so the first
 frame waits on no package-manager call (`AutoTest`). `FirstRunPerf` (firstrun-test.sh) measures the language page
 (26 languages) and the time zone page (every zone) with the launcher's shared frame budget (`tests/java/Budget.java`,
 one core and a busy sibling, p99 within 120 Hz / 4 = 2.08 ms): on the host, frames 0.023 and 0.063 ms, keys 0.103
@@ -116,17 +116,16 @@ app compiled against the SDK. `PREVIEW_OUT=<dir>` renders each page and state (`
 the pages walked through at 60 fps. Host renders of the real `onDraw` with made-up networks and a made-up card; not
 device screenshots.
 
-Round 3: the pages honour the system's font scale (the rows, the foot and the left column grow; the title at most
+The pages honour the system's font scale (the rows, the foot and the left column grow; the title at most
 1.35x; a long network or card name gives way to the row's label, a value cut to a few letters is dropped);
 `FirstRunPreview robust` checks every page at 0.85, 1, 1.3 and 2 with long names (21 checks). Each page is an
 `AccessibilityNodeProvider`: its title (a heading, "Step n of 5"), its words, the list of its rows in view
 (switches, choices and actions, their values as state; a time zone list of 489 is the dozen rows in view, not 489
 nodes), Back and Skip; the pad's focus and TalkBack's in step and a ring of its own where they differ.
 `FirstRunPreview a11y` checks the trees at font scale 1 and 2, 48 dp targets, the switch's click, the focus, Skip;
-`PREVIEW_A11Y=<dir>` writes each page's tree and an outlined render. (Round 3 polled the Wi-Fi and storage pages
-every 1.5 s; round 5 replaced it, below.)
+`PREVIEW_A11Y=<dir>` writes each page's tree and an outlined render.
 
-Round 4: every word is a string resource (`strings_firstrun.xml`, 52; the model's titles and bodies are ids read
+Every word is a string resource (`strings_firstrun.xml`, 52; the model's titles and bodies are ids read
 through `FirstRun.Host.word`, so `FirstRunTest` reads the same XML), sizes and GMT offsets in the locale's digits,
 network and card names isolated in sentences. Right to left the page is mirrored (the rows' column on the left, the
 switches and chevrons mirrored, the foot's keys swapped) with the words, the HypnOS mark and the tick the right way
@@ -135,7 +134,7 @@ the en words, each page the left-to-right one reflected item by item within 1 px
 a control; `FirstRunPreview hightext` checks High contrast text: 362 words pure white or black, outlined, 7:1 or
 more around them (the lowest 8.1:1). `PREVIEW_LOCALES` and `PREVIEW_HIGHTEXT` write the renders.
 
-Round 5:
+Lifecycle and cost:
 - **Told, not polled.** The pages are told what changed (`FirstRunWatch`): Wi-Fi's state and network broadcasts
   (not exported) and a `NetworkCallback` for Wi-Fi while the Wi-Fi page is in front, the storage volumes' callback
   while the storage page is; a scan every 10 s only on the Wi-Fi page with Wi-Fi on (as Settings' picker: the
@@ -166,9 +165,9 @@ Everything here was compiled against the public SDK and run on a PC; none of it 
 - The 1.5 s after Home's first resume against the boot animation's end: if the pages start under the last frames of
   the animation, only their fade-in is missed.
 - A card's `description` and `size` as vold reports them for the Thor's slot.
-- Round 6: a real keyboard's, mouse's and Bluetooth controller's events on the first run (hover only reaches the
+- A real keyboard's, mouse's and Bluetooth controller's events on the first run (hover only reaches the
   view while no TalkBack touch exploration takes it first).
-- Round 5: the Wi-Fi broadcasts, the `NetworkCallback` and `StorageManager.registerStorageVolumeCallback` arriving as
+- The Wi-Fi broadcasts, the `NetworkCallback` and `StorageManager.registerStorageVolumeCallback` arriving as
   the stand-ins say (a card put in or taken out while the storage page is up; Wi-Fi joined from the panel).
-- Round 5: the page and row coming back after the launcher's process is killed in the background (`adb shell am
+- The page and row coming back after the launcher's process is killed in the background (`adb shell am
   kill` while another app is in front, then back).
