@@ -71,14 +71,15 @@ granted() {
 }
 
 # follow REGEX FILE: the log lines matching REGEX (awk's), each with the exception and stack lines after it from the
-# same tag and process (a logged Throwable), at most 30 each
+# same tag and process (a logged Throwable), at most 30 each. (REGEX through the environment, not -v: gawk reads -v's
+# backslashes as escapes, so "\(" became "(" and no line matched; mawk kept them)
 follow() {
-	awk -v pat="$1" '
+	FOLLOW_PAT="$1" awk '
 		on && index($0, pre) == 1 && n < 30 {
 			m = substr($0, length(pre) + 1)
 			if (m ~ /^[ \t]*(at |Caused by|\.\.\. [0-9]+ more)/ || m ~ /^ *[A-Za-z0-9_.$]+(Exception|Error)(: |$)/) { print; n++; next }
 		}
 		{ on = 0 }
-		$0 ~ pat { print; on = 1; n = 0; pre = substr($0, 1, index($0, "):") + 1) }
+		$0 ~ ENVIRON["FOLLOW_PAT"] { print; on = 1; n = 0; pre = substr($0, 1, index($0, "):") + 1) }
 	' "$2"
 }
