@@ -68,6 +68,21 @@ has "Volume Down + Power"
 [ -e "$KEYS" ] && bad "defaults: a dry run created $KEYS" || ok
 
 # --- everything on ------------------------------------------------------------------------------------------------
+hasnt "--depth=1"
+hasnt "USE_CCACHE"
+
+# --- --shallow and --ccache: a smaller tree, a compiler cache counted in the disk check ---------------------------
+CASE=shallow-ccache
+dry --shallow --ccache 15
+status 0
+has "--no-clone-bundle --depth=1"
+has "(need 235 GB)"      # 220 shallow + 15 of cache
+has "export USE_CCACHE=1 CCACHE_EXEC="
+has "ccache -M 15G"
+CASE=ccache-not-a-number
+dry --ccache lots
+status 2
+
 CASE=full-cocoon
 touch "$WORK/Cocoon.apk"
 dry --edition full --launcher cocoon --cocoon-apk "$WORK/Cocoon.apk" --emulators all --aurora-store \

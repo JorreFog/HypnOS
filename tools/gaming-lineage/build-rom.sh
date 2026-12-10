@@ -37,6 +37,10 @@
 #   --set NAME=VALUE        any other HYPNOS_* switch (repeatable), e.g. --set HYPNOS_PERF_MGLRU=true
 #   --variant userdebug|user  build variant (default userdebug, LineageOS's)
 #   --jobs N                parallel jobs (default: number of CPUs)
+#   --shallow               sync only the newest commit of each project (repo --depth=1): about 80-100 GB less disk,
+#                           no history to look back through; chosen at the first init (a later change needs --force)
+#   --ccache GB             keep a compiler cache of GB gigabytes (default 0: off) for faster rebuilds; counted in the
+#                           disk check. CCACHE_DIR is ~/.cache/hypnos-ccache unless set.
 #   --hypnos-from local|github  vendor/hypnos from this checkout (default) or from the manifest's GitHub repository
 #   --force                 ignore the "already done" stamps and run every step again
 #   --dry-run               print every command instead of running it; preflight problems are reported, not fatal
@@ -68,6 +72,8 @@ JOBS=$(nproc 2>/dev/null || echo 8)
 HYPNOS_FROM=local
 FORCE=false
 DRY=false
+SHALLOW=false
+CCACHE_GB=0
 declare -a EXTRA_SETS=()
 
 die_usage() { echo "build-rom.sh: $*" >&2; echo "build-rom.sh: see --help" >&2; exit 2; }
@@ -100,6 +106,8 @@ while [ $# -gt 0 ]; do
         --variant) need_arg "$@"; one_of "$2" userdebug user || die_usage "--variant must be userdebug or user"; VARIANT=$2; shift 2 ;;
         --jobs) need_arg "$@"; [[ "$2" =~ ^[1-9][0-9]*$ ]] || die_usage "--jobs must be a positive number"; JOBS=$2; shift 2 ;;
         --hypnos-from) need_arg "$@"; one_of "$2" local github || die_usage "--hypnos-from must be local or github"; HYPNOS_FROM=$2; shift 2 ;;
+        --shallow) SHALLOW=true; shift ;;
+        --ccache) need_arg "$@"; [[ "$2" =~ ^[0-9]+$ ]] || die_usage "--ccache must be a number of GB (0: off)"; CCACHE_GB=$2; shift 2 ;;
         --force) FORCE=true; shift ;;
         --dry-run) DRY=true; shift ;;
         -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -218,10 +226,13 @@ preflight() {
     # directory whose absolute path contains a space character").
     case "$TOP" in *[[:space:]]*) problem "the tree's path has a space in it, which the Android build refuses: $TOP" ;; esac
 
-    # Disk: a lineage-24.0 checkout plus one build of this product is ~300 GB.
+    # Disk: a lineage-24.0 checkout plus one build of this product is ~300 GB, ~220 GB synced shallow (--shallow),
+    # plus the compiler cache (--ccache)
     local probe=$TOP need_gb=300
+    $SHALLOW && need_gb=220
     while [ ! -d "$probe" ]; do probe=$(dirname "$probe"); done
     [ -d "$TOP/.repo" ] && need_gb=150   # already synced: the build and the output still need room
+    need_gb=$(( need_gb + CCACHE_GB ))
     local free_gb
     free_gb=$(df -Pk "$probe" 2>/dev/null | awk 'NR==2 {print int($4/1024/1024)}' || true)
     free_gb=${free_gb:-0}   # df unable to read it: counted as no room (a problem), not a shell error
@@ -244,13 +255,13 @@ preflight() {
     fi
 
     # Host tools (LineageOS's build guide: bc bison build-essential ccache curl flex g++-multilib gcc-multilib git
-    # git-lfs gnupg gperf imagemagick lib32readline-dev lib32z1-dev libelf-dev liblz4-tool lz4 libsdl1.2-dev
+    # git-lfs gnupg gperf imagemagick lib32readline-dev lib32z1-dev libelf-dev lz4 libsdl1.2-dev
     # libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev).
     local missing=() t
     for t in git python3 curl openssl bc bison flex gperf lz4 lzop rsync xsltproc zip unzip make gcc; do
         command -v "$t" >/dev/null 2>&1 || missing+=("$t")
     done
-    [ ${#missing[@]} -eq 0 ] || problem "missing tools: ${missing[*]} (Ubuntu: sudo apt install bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32readline-dev lib32z1-dev libelf-dev liblz4-tool lz4 libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev)"
+    [ ${#missing[@]} -eq 0 ] || problem "missing tools: ${missing[*]} (Ubuntu: sudo apt install bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32readline-dev lib32z1-dev libelf-dev lz4 libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev)"
     if ! git lfs version >/dev/null 2>&1; then
         problem "git-lfs is missing: the Thor's firmware images are Git LFS files (sudo apt install git-lfs; git lfs install)"
     fi
@@ -280,10 +291,11 @@ preflight() {
 
 step_init() {
     say "init: LineageOS $BRANCH in $TOP"
-    local key="$MANIFEST_URL $BRANCH lfs"
+    local key="$MANIFEST_URL $BRANCH lfs" depth=""
+    $SHALLOW && { key+=" shallow"; depth=" --depth=1"; }
     if [ -d "$TOP/.repo/manifests" ] && stamp_ok init "$key"; then note "done before; skipped"; return; fi
     run mkdir -p "$TOP"
-    run_script "$TOP" "repo init -u $MANIFEST_URL -b $BRANCH --git-lfs --no-clone-bundle"
+    run_script "$TOP" "repo init -u $MANIFEST_URL -b $BRANCH --git-lfs --no-clone-bundle$depth"
     stamp_set init "$key"
 }
 
@@ -559,9 +571,15 @@ step_build() {
     [ -z "$stray" ] || note "not passed to the build (set in your environment; use the options or --set): $stray"
     # envsetup.sh and its functions are not written for set -u or set -e (unset variables such as TOP, tests
     # that fail on purpose), so they run without them and each step's status is checked by hand
+    # the compiler cache (--ccache GB; LineageOS's build guide: USE_CCACHE, CCACHE_EXEC, ccache -M)
+    local cache=""
+    if [ "$CCACHE_GB" -gt 0 ]; then
+        cache="export USE_CCACHE=1 CCACHE_EXEC=\$(command -v ccache) CCACHE_DIR=\${CCACHE_DIR:-\$HOME/.cache/hypnos-ccache}
+ccache -M ${CCACHE_GB}G >/dev/null || exit 1"$'\n'
+    fi
     run_script "$TOP" "set +e +u +o pipefail
 for v in \$(compgen -e); do case \$v in HYPNOS_*|WITH_GMS) unset \$v ;; esac; done
-${exports}source build/envsetup.sh || exit 1
+${cache}${exports}source build/envsetup.sh || exit 1
 breakfast $PRODUCT $VARIANT || exit 1
 m -j$JOBS bacon || exit 1"
     if ! $DRY; then
