@@ -42,7 +42,7 @@ final class Controls {
         String caps = "";
         int screen = Options.STATE_DUAL;
         float top = -1, bottom = -1, volume = -1;  // 0..1
-        int perf = -1, fan = -1, leds = -1, ledLevel = -1, padStyle = -1, triggers = -1, autoLock = 0, usb = -1;
+        int perf = -1, fan = -1, leds = -1, ledLevel = -1, triggers = -1, autoLock = 0, usb = -1;
         int padLayout = -1;          // the pad's layout whatever its lock (Options.padLayoutIndex)
         Boolean padLocked;           // every input ignored ("Lock controller"); null: no pad settings here
         String fanRaw, profiled;   // profiled: the game whose profile holds (agent 9), or null
@@ -318,7 +318,6 @@ final class Controls {
         String pad = Hwd.request("PAD");
         if (pad != null) {
             Map<String, String> p = Options.kv(pad);
-            s.padStyle = Options.padStyleIndex(p);
             s.padLayout = Options.padLayoutIndex(p);
             s.padLocked = Options.padLocked(p);
             s.triggers = Options.indexOf(Options.TRIGGERS, p.get("triggers"));
@@ -346,7 +345,6 @@ final class Controls {
     }
 
     // ---- Extra dim (ExtraDim: Android's "reduce bright colors", and HypnOS's Auto) ---------------------------------
-    /** the framework's Extra dim: { available (1/0), the strength's min, max, default } (config.xml) */
     /**
      * Extra dim's framework limits { available, min, max, default }: read once (the framework's config.xml, fixed for
      * the boot). Read at each write before, a dragged strength slider looked four resource names up per step on the
@@ -465,8 +463,9 @@ final class Controls {
             m.put("mem_total_mb", Long.toString(mi.totalMem >> 20));
         }
         if (!m.containsKey("battery")) {
-            BatteryManager b = c.getSystemService(BatteryManager.class);
-            m.put("battery", Integer.toString(b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)));
+            // (Integer.MIN_VALUE where the property isn't there: left out, not shown as a number)
+            final int b = c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            if (b >= 0) m.put("battery", Integer.toString(b));
         }
         return m;
     }
@@ -518,13 +517,6 @@ final class Controls {
     /** the pad's layout alone (Options.PAD_STYLE below PAD_LAYOUTS); the lock stays as it is */
     boolean setPadLayout(int i) {
         return i >= 0 && i < Options.PAD_LAYOUTS && Hwd.ok("PAD LAYOUT " + Options.PAD_STYLE[i].value);
-    }
-
-    /** controller style through hwd's PAD (agent 5): a layout, or every input ignored ("Ban on use") */
-    boolean setPadStyle(int i) {
-        String v = Options.PAD_STYLE[i].value;
-        if (v.equals("ban")) return Hwd.ok("PAD IGNORE " + Options.PAD_IGNORE_ALL);
-        return Hwd.ok("PAD IGNORE " + Options.PAD_IGNORE_NONE) & Hwd.ok("PAD LAYOUT " + v);
     }
 
     boolean setTriggers(int i) { return Hwd.ok("PAD TRIGGERS " + Options.TRIGGERS[i].value); }

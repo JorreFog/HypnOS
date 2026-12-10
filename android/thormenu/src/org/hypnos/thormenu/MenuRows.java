@@ -158,7 +158,8 @@ final class MenuRows {
         }
         if (!Double.isNaN(v = num(m.get("fan_pct")))) line = join(line, Str.f(R.string.stats_fan, Str.num(v, 0, 1)));
         if (!Double.isNaN(mw)) line = join(line, Str.f(R.string.stats_power, signed(mw / 1000.0)));
-        if (!Double.isNaN(v = num(m.get("battery")))) line = join(line, Str.f(R.string.stats_battery, Str.num(v, 0, 1)));
+        // (a charge outside 0-100 is no charge: Android's "not there" is Integer.MIN_VALUE)
+        if (!Double.isNaN(v = num(m.get("battery"))) && v >= 0 && v <= 100) line = join(line, Str.f(R.string.stats_battery, Str.num(v, 0, 1)));
         return line;
     }
 

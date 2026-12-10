@@ -267,7 +267,6 @@ final class MenuView extends View {
         setFocusable(true);
         setFocusableInTouchMode(true);
         words();
-        setAccessibilityPaneTitle(pane);
         Shapes.outline(shape, Shapes.CIRCLE, Shapes.CIRCLE, 0, 0, 0, 1, 0); // (sizes the morph path's storage now)
     }
 
@@ -410,6 +409,8 @@ final class MenuView extends View {
         hAdjust = Str.t(HINT_ADJUST); hChange = Str.t(HINT_CHANGE); hSwitch = Str.t(HINT_SWITCH); hSelect = Str.t(HINT_SELECT);
         hClose = Str.t(HINT_CLOSE);
         pane = Str.t(R.string.menu_pane);
+        // (the window's name for the screen reader in the new language too; a page of HypnOS settings is its title)
+        setAccessibilityPaneTitle(hub && !title.isEmpty() ? title : pane);
         kL1 = Str.t(R.string.btn_l1); kR1 = Str.t(R.string.btn_r1); kX = Str.t(R.string.btn_x); kA = Str.t(R.string.btn_a);
         kEnter = Str.t(R.string.key_enter); kDel = Str.t(R.string.key_del);
         rtl = Str.rtl();
@@ -2323,6 +2324,7 @@ final class MenuView extends View {
             case MotionEvent.ACTION_DOWN: {
                 dragRow = -1;
                 downRow = -1;
+                downBar = -1;
                 downY = y;
                 listDown = false;
                 scrolling = false;
@@ -2345,10 +2347,9 @@ final class MenuView extends View {
                     return true;
                 }
                 if (y > h - footH()) {
-                    final int col = (int) ((x - pad / 2) / (btnW() + pad));
-                    final int row = barRows < 2 || y < btnTop(0) + btnH + BAR_GAP * dp / 2 ? 0 : 1;
-                    final int i = col < 0 || col >= barCols() ? -1 : row * barCols() + col;
-                    if (y < h - hintH && i >= 0 && i < footer.length && (hub || i != CLOSE_GAME || hasGame)) { moveFocus(nRows() + i); press(nRows() + i); cb.footer(i); }
+                    // (pressed now, done as the finger lifts on it, as a row is: one that slides off is taken back)
+                    final int i = barAt(x, y);
+                    if (i >= 0 && (hub || i != CLOSE_GAME || hasGame)) { moveFocus(nRows() + i); press(nRows() + i); downBar = i; }
                     return true;
                 }
                 listDown = true;
@@ -2362,6 +2363,7 @@ final class MenuView extends View {
             }
             case MotionEvent.ACTION_MOVE:
                 if (dragRow >= 0 && dragRow < nRows()) { slide(cur().get(dragRow), x); return true; }
+                if (downBar >= 0) { if (barAt(x, y) != downBar) { release(); downBar = -1; } return true; }
                 // (a finger, or a touchpad's two, dragged along the list past the tap's slop: the list follows it,
                 // and what went down is not pressed)
                 if (listDown && !scrolling && Math.abs(y - downY) >= TAP_SLOP * dp) { startScroll(downY); release(); downRow = -1; }
@@ -2375,8 +2377,10 @@ final class MenuView extends View {
                 // a tap: the row touched, the finger still where it went down (the row may have scrolled under it
                 // into view meanwhile)
                 if (dragRow < 0 && downRow >= 0 && downRow == sel && Math.abs(y - downY) < TAP_SLOP * dp) activate();
+                if (downBar >= 0 && barAt(x, y) == downBar) cb.footer(downBar);
                 dragRow = -1;
                 downRow = -1;
+                downBar = -1;
                 listDown = false;
                 scrolling = false;
                 invalidate();
@@ -2386,12 +2390,23 @@ final class MenuView extends View {
                 release();
                 dragRow = -1;
                 downRow = -1;
+                downBar = -1;
                 listDown = false;
                 scrolling = false;
                 return true;
             default:
                 return true;
         }
+    }
+
+    /** the bar button at (x, y) as drawn, its half of the gaps beside it counted; -1: none */
+    private int barAt(float x, float y) {
+        final int h = getHeight();
+        if (y <= h - footH() || y >= h - hintH) return -1;
+        final int col = (int) ((x - pad / 2) / (btnW() + pad));
+        final int row = barRows < 2 || y < btnTop(0) + btnH + BAR_GAP * dp / 2 ? 0 : 1;
+        final int i = col < 0 || col >= barCols() ? -1 : row * barCols() + col;
+        return i < footer.length ? i : -1;
     }
 
     /** MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE (API 34): a touchpad's two-finger scroll, as one moving pointer */
@@ -2426,10 +2441,8 @@ final class MenuView extends View {
             return NO_HOVER;
         }
         if (y > h - footH()) {
-            final int col = (int) ((x - pad / 2) / (btnW() + pad));
-            final int row = barRows < 2 || y < btnTop(0) + btnH + BAR_GAP * dp / 2 ? 0 : 1;
-            final int i = col < 0 || col >= barCols() ? -1 : row * barCols() + col;
-            return y < h - hintH && i >= 0 && i < footer.length && x >= btnLeft(i) && x <= btnLeft(i) + btnW() ? nRows() + i : NO_HOVER;
+            final int i = barAt(x, y);
+            return i >= 0 && x >= btnLeft(i) && x <= btnLeft(i) + btnW() ? nRows() + i : NO_HOVER;
         }
         final int i = rowAt(y);
         return i >= 0 && x >= rowLeft() && x <= rowRight() ? i : NO_HOVER;
@@ -2514,6 +2527,8 @@ final class MenuView extends View {
 
     /** the row a touch went down on (-1: none) and where */
     private int downRow = -1;
+    /** the bar button a finger (or a click) went down on, done if it comes up on it too; -1: none */
+    private int downBar = -1;
     private float downY;
 
     private void moveFocus(int i) {

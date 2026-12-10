@@ -112,7 +112,9 @@ app's rate (not checked).
   the d-pad (rows, a slider): A, B, X, Y, L1 and R1 act once per press, so a held X never answers Close game's
   question by itself. Unverified on device.
 - **Touch**: tap a tab, a row, a button; drag a slider; drag the list (past a 12 dp slop: what the finger went down
-  on is not pressed then). Every target is 48 dp at least (`Nodes` checks it).
+  on is not pressed then). A bar button (Resume, Home, Screenshot, Close game) is pressed as the finger goes down and
+  acts as it lifts on the same button; slid off, it is let go and does nothing (round 8). Every target is 48 dp at
+  least (`Nodes` checks it).
 - **Keyboard, mouse, touchpad, other controllers**: below, "Input".
 - **Light**: no libraries. The menu is one canvas-drawn view (`MenuView`): nothing is inflated or laid out when it
   opens; every string is made when its value changes, never in `onDraw`. The process is persistent (always warm).
@@ -231,6 +233,8 @@ Stock AYN firmware has no DC dimming (to confirm). HypnOS offers what Android ha
   off) is under 20% brightness, off again from 25% (a gap, so a slider dragged across it doesn't flicker it on and
   off). It follows DisplayManager's brightness events (`EVENT_TYPE_DISPLAY_BRIGHTNESS`), so it works whoever changes
   the brightness (this menu, the system's slider, adaptive brightness), and is watched only while Auto is chosen.
+  When the panel it follows changes (the top one turned off or back, a device state swap), Auto's rule is applied
+  again at once against the new panel's brightness (`Menu.refreshScreen`, round 8).
   Auto is kept in ThorMenu's device-protected settings and taken up again at ThorMenu's start.
 - **Kept through a reboot**: On and Auto set `reduce_bright_colors_persist_across_reboots` to 1 (Android turns Extra
   dim off at boot otherwise); Off sets it back to 0. A change made in Android's own Settings or tile shows in the
@@ -346,6 +350,9 @@ the host builds; the ROM's come from aapt2). Words are resolved when rows are ma
 `HubModel` for HypnOS settings, `Guide` for Help) and kept until the configuration changes: Menu's
 `onConfigurationChanged` applies the new language and makes the rows again with their values (`Menu.relang`), the
 views take their own words once per change (`MenuView.words`, checked against `Str.generation()`), never per frame.
+Only a new language or direction is a change of words (`Str.change`, round 8): a font, density, night mode, orientation
+or window change (the strip appearing is one) keeps the words and their generation, so nothing is looked up again.
+The accessibility pane title follows the language too.
 
 **Right to left** (Arabic, Hebrew, Persian; the host's `ar-XB`): the menu and the hub are drawn mirrored as M3
 asks: tabs and rows run right to left, labels start at the right, values and switches at the left, sliders fill
@@ -452,7 +459,12 @@ with the focused row in view. A controller remap half done is put back (`HubMode
 3. The hub makes its page again where it was (`HubModel.reconfigure`). The menu's overlay gets the same from
    Menu's component callbacks, after the rows are made again in the new language (`Menu.relang`).
 
-High contrast text has its own observer.
+High contrast text has its own observer; it restyles the in-game strip too, as a new palette does (`Hud.restyle`).
+
+**Closed by Android.** When MenuActivity stops under the menu (Home, another app brought over it, its task
+removed) the menu ends as B does (`Menu.closed`, round 8): Close game's question is disarmed, the stats tick
+stops, the icon cache is emptied. Before round 8 the question stayed armed, the tick ran and the icons were kept
+until the next open.
 
 **Displays turning off or going missing.**
 
@@ -471,7 +483,7 @@ callback.
 
 **Checked** (host):
 
-- `tests/host/Lifecycle.java` (58 checks):
+- `tests/host/Lifecycle.java` (75 checks; round 8's source checks among them):
   - Each register call in the sources has its undo: 14, plus 2 kept for their process's life with their reasons
     (system_server's key-handler thread, and `Lang.watch` itself). On round 4's sources: 8 failures.
   - `Subs` undoes in reverse, once, past one that throws.
@@ -479,7 +491,7 @@ callback.
     plugged in again; no display at all.
   - The Screens page follows 2, 1, 0 and 2 displays.
   - The hub's state brings the same page, rows and Help tab back on a new model.
-- `tests/preview/Survive.java` (79 checks, 1648 drawn items compared):
+- `tests/preview/Survive.java` (85 checks; the pane title in the new language among them):
   - A view made again from the saved state is drawn the same as the one saved, item by item. This holds for the
     menu scrolled on its Device tab, the Controller page, Help's third tab, the list of pages and About.
   - Each configuration change done in place is drawn as a fresh view made in the new configuration, within 1 px,
@@ -832,21 +844,43 @@ vendor/lineage's overlay sets `config_enableAutoPowerModes` true. **Unchecked**:
 ThorMenu's pipe (`fd use`, `fifo_file write` on `platform_app`); if not, the command fails and is logged, nothing
 else changes.
 
+## Round 8: the audit
+
+A fresh read of the whole app. Each fix has a host check that fails on the code before it.
+
+| Found | Fix | Check |
+|---|---|---|
+| The menu closed by Android (MenuActivity stopped) left Close game's question armed, the stats tick running, the icons cached | `Menu.closed`, shared with `dismiss` | `Lifecycle` |
+| Every configuration change (even the strip's window appearing) made the rows again and looked every word up | `Str.change`: words change only with the language or direction; `relang` only then | `HostTests`, `Lifecycle` |
+| The pane title a screen reader announces stayed in the old language | `MenuView.words` sets it | `Survive` |
+| The strip kept the palette and high contrast it was shown with | `Hud.restyle` from the palette and contrast watchers; `HudView.setTheme` redraws | `HudTest`, `Lifecycle` |
+| The strip did not look again when displays or the device state changed, or the game moved display | `Hud.displaysChanged`, `onTaskDisplayChanged` | `Lifecycle` |
+| Extra dim's Auto did not apply its rule again when the panel it follows changed | `Menu.refreshScreen` | `Lifecycle` |
+| The stats line could say "Battery -2147483648%" (no battery reading) | the battery shown only within 0 to 100 | `HostTests` |
+| A bar button acted as the finger went down | it acts on lift over the same button | `InputChecks` |
+| Clean-up: a duplicate import, two schedulers and two preference objects where one does, backends loaded twice at boot, `setPadStyle` and `short_no_game` unused, stale comments | removed | the build |
+
+Films (`tests/build.sh` with `PREVIEW_FILMS=<dir>`, `PREVIEW_FILM_SCRIPT`, `PREVIEW_FILM_PALETTE=blue`): round 8 adds
+`menu-extradim` (On, the strength, Auto following the brightness, drawn with Android's Extra dim matrix),
+`menu-input` (Guide, the pad, a keyboard, a mouse with its pointer, a finger, the stick), `menu-rtl` (Arabic at font
+scale 1.3) and `menu-hud-modes` (the In-game display row; `hud-test.sh` with `HUD_FILM_MODES=<dir>` draws the strip at
+the same moments, to put over it). Host renders, not device recordings.
+
 ## Checked here, and not
 
 Checked without a Thor:
 
 - `tests/build.sh`: compiles every source with `javac -Xlint:all -Werror` against the API 37 SDK `android.jar`
   (platform-37.0_r02) plus compile-only stand-ins (`tests/stubs`, copied signatures) for the hidden classes; runs
-  504 host checks (`tests/host`: round 6's input rules and Extra dim, Inputs' numbers against `android.jar`'s, the motion tokens and shapes, the text cut (`Fit`), the icon cache, the tap/hold machine with both key sources, their
+  534 host checks (`tests/host`: round 6's input rules and Extra dim, Inputs' numbers against `android.jar`'s, the motion tokens and shapes, the text cut (`Fit`), the icon cache, the tap/hold machine with both key sources, their
   echoes and hwd's restart mid-press, the backend name tables, hwd replies, rows, a dimmed row's reason and its short
   form, the asked-once question, profile events and the owner's rates recorded "unset", the PROFILE FOREGROUND
   line, the stats line, the open path (`Front`), touch per screen state, the menu's display per state, the panels by address, dock
   offering, recording sizes) and 93 `ChordsTest` checks; runs the no-allocation and motion checks of `onDraw`
   (above, and "Motion"; 950 frames, including a row asking and dimmed rows with their reasons, and text measured at
   most once a frame; 43 motion checks, with X asking then closing on an app's row, its 3 s window, and a held
-  button's repeats); 559 `HubTests` checks; 27792 `Words` checks (the 12 translations' among them); 59 `Lifecycle` and
-  79 `Survive` checks; every kind of input (`InputChecks`, 79 checks and 0 bytes a frame: "Input"); the accessibility tree (4672 checks, and 0 bytes per frame with a screen reader on), the font
+  button's repeats); 559 `HubTests` checks; 27717 `Words` checks (the 12 translations' among them); 75 `Lifecycle` and
+  85 `Survive` checks; every kind of input (`InputChecks`, 82 checks and 0 bytes a frame: "Input"); the accessibility tree (4672 checks, and 0 bytes per frame with a screen reader on), the font
   scales, pseudo-locales and translations (307095 checks) and `Locales` (4873 checks), above; packages a real APK with aapt2, d8, zipalign and apksigner
   (build-tools 37); links both overlays.
 - Every framework call, permission and protection level was read in frameworks/base lineage-24.0; the device
@@ -883,3 +917,6 @@ Not checked (needs the ROM build and a Thor):
 - Round 6: a USB or Bluetooth keyboard, mouse, touchpad and controller on the menu's screen; each controller's Guide
   button as `KEYCODE_BUTTON_MODE` from an external device; the hand pointer; Extra dim's look on each panel, its
   strength's direction, Auto following the system's slider, and the flicker to a camera ("Input", "Extra dim").
+- Round 8: the strip restyled on a real wallpaper colour change; the strip following a device state swap and a game
+  moved between panels; Auto applied again when the top panel is turned off; MenuActivity stopped by Home with the
+  menu open (the menu then closed, its question disarmed).

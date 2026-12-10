@@ -21,7 +21,7 @@ final class ExtraDim {
     // Settings.Secure's names (hidden constants: frameworks/base core/java/android/provider/Settings.java)
     static final String ACTIVATED = "reduce_bright_colors_activated", LEVEL = "reduce_bright_colors_level",
         PERSIST = "reduce_bright_colors_persist_across_reboots";
-    // the framework's limits and default (config.xml; Resources.getSystem: Controls.extraDimRange)
+    // the framework's limits and default (config.xml; Resources.getSystem, read once: Controls.extraDimConfig)
     static final String CONFIG_AVAILABLE = "config_reduceBrightColorsAvailable", CONFIG_MIN = "config_reduceBrightColorsStrengthMin",
         CONFIG_MAX = "config_reduceBrightColorsStrengthMax", CONFIG_DEFAULT = "config_reduceBrightColorsStrengthDefault";
 

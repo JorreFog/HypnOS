@@ -270,6 +270,15 @@ public final class HudTest {
         Canvas hc = new Canvas(null);
         hv.hostDraw(hc);
         check(hc.texts == 8, "high contrast: each field's text outlined, then filled (" + hc.texts + " texts drawn)");
+        // (round 8) the system's colors changed while the strip shows (Hud.restyle): it is drawn again at once, in them,
+        // not left in the old ones until its text changes (a minute away in Battery and time)
+        HudView tv = view(big);
+        tv.hostDraw(new Canvas(null));
+        final int before = tv.invalidations;
+        final int[] blue = Theme17.fallback().c.clone();
+        blue[Theme17.PRIMARY] = 0xFF9ECAFF;
+        tv.setTheme(new Theme17(blue));
+        check(tv.invalidations > before, "a new palette while shown: the strip is drawn again at once");
         Canvas count = new Canvas(null);
         HudModel off = new HudModel();
         view(off).hostDraw(count);

@@ -160,6 +160,9 @@ public final class Survive {
             check(a.saveState()[0] == before[0] && a.saveState()[1] == before[1], name + ": the menu's tab and focus kept " + java.util.Arrays.toString(a.saveState()));
             final MenuView b = menu(0);
             b.restoreState(a.saveState());
+            // (round 8) the window's name a screen reader says is in the new language too, as a new menu's is
+            check(String.valueOf(b.getAccessibilityPaneTitle()).equals(String.valueOf(a.getAccessibilityPaneTitle())),
+                name + ": the menu's pane title in the new words (\"" + a.getAccessibilityPaneTitle() + "\" against \"" + b.getAccessibilityPaneTitle() + "\")");
             String d = same(drawn(a), drawn(b));
             check(d == null, name + ": the menu changed in place is drawn as one made in the new configuration (" + d + ")");
             // (control: the words and colors as Menu would set them, but not configured: the check sees the old sizes)

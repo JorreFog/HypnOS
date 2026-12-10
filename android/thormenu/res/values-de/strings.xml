@@ -44,7 +44,6 @@
     <string name="short_rate">Nur eine Rate</string>
     <string name="short_system">Von Android nicht gemeldet</string>
     <string name="short_top_off">Oberer Bildschirm aus</string>
-    <string name="short_no_game">Kein Spiel läuft</string>
     <string name="value_on">An</string>
     <string name="value_off">Aus</string>
     <string name="value_percent">%1$s %%</string>

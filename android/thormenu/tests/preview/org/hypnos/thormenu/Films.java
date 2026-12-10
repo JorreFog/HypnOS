@@ -124,10 +124,13 @@ public final class Films {
         long closedAt = -1;
         int footers;
         long waitMs = WAIT_MS;
+        /** what a row's change does to the picture (menu-extradim: Extra dim's simulated effect) */
+        Runnable onChange;
 
         void later(long ms, Runnable r) { laterAt.add(SystemClock.now + ms); later.add(r); }
 
         @Override public void changed(Row r) {
+            if (onChange != null) onChange.run();
             if (r.kind == Row.SLIDER) return;
             r.busyAt = SystemClock.now; r.idleAt = -1;
             if (!waiting.contains(r)) waiting.add(r);
@@ -207,7 +210,7 @@ public final class Films {
         MHost h = new MHost();
         h.rows = Preview.model();
         h.icons = icons();
-        MenuView v = new MenuView(new android.content.Context(2f), h, theme);
+        MenuView v = new MenuView(new android.content.Context(2f, Preview.fontScale), h, theme);
         h.v = v;
         v.hostLayout(W, H);
         v.setModel(Preview.tabs(), h.rows);
@@ -468,6 +471,248 @@ public final class Films {
         menuFilm(out, h, s, 7000);
     }
 
+    // ---- round 8's films: features added since round 2 -----------------------------------------------------------------
+    /**
+     * Extra dim's effect as SurfaceFlinger draws it (ColorDisplayService's ReduceBrightColorsTintController): every
+     * channel times c0 s^2 + c1 s + c2 at strength s (0..1 of the framework's range), with AOSP's default
+     * config_reduceBrightColorsCoefficients. A simulation on the host: on the device the compositor darkens the whole
+     * screen, the menu with the game.
+     */
+    static final double[] RBC = { -0.4429953456, -0.2434077725, 1.0 };
+    static float dim = 1f;
+
+    static float rbc(float strength) { return (float) (RBC[0] * strength * strength + RBC[1] * strength + RBC[2]); }
+
+    static BufferedImage dimmed(BufferedImage img, float f) {
+        if (f >= 1f) return img;
+        final int[] px = img.getRGB(0, 0, img.getWidth(), img.getHeight(), null, 0, img.getWidth());
+        for (int i = 0; i < px.length; i++) {
+            final int c = px[i];
+            px[i] = 0xFF000000 | Math.round(((c >> 16) & 255) * f) << 16 | Math.round(((c >> 8) & 255) * f) << 8 | Math.round((c & 255) * f);
+        }
+        img.setRGB(0, 0, img.getWidth(), img.getHeight(), px, 0, img.getWidth());
+        return img;
+    }
+
+    static Row row(MHost h, String key) { for (Row r : h.rows[0]) if (r.key.equals(key)) return r; return null; }
+
+    /** Quick's Extra dim: Off, On (the strength stepped both ways, the picture darker and lighter), Auto following the
+     *  top screen's brightness down past 20% (on) and back up past 25% (off), then Off */
+    static void extraDim(String out) throws Exception {
+        SystemClock.now = 1_000_000;
+        MHost h = menu(0);
+        MenuView v = h.v;
+        final Row mode = row(h, "extradim"), level = row(h, "dimlevel"), top = row(h, "top");
+        mode.index = ExtraDim.OFF; mode.text();
+        level.value = 0.4f; level.text();
+        final boolean[] on = { false };
+        h.onChange = () -> {
+            // (Controls.setExtraDim and its Auto: ExtraDim's rules on the top screen's brightness)
+            on[0] = mode.index == ExtraDim.ON || mode.index == ExtraDim.AUTO && ExtraDim.autoOn(top.value, on[0]);
+            dim = on[0] ? rbc(level.value) : 1f;
+        };
+        dim = 1f;
+        Script s = new Script();
+        long t = 800;
+        for (int i = 0; i < 8; i++) s.on(t += 160, "Down (to Extra dim)", key(v, DOWN));
+        s.on(t += 900, "Right (On: the screen darker, strength 40%)", key(v, RIGHT));
+        s.on(t += 1500, "Down (Extra dim strength)", key(v, DOWN));
+        for (int i = 0; i < 8; i++) s.on(t += (i == 0 ? 700 : 300), "Right (stronger: darker)", key(v, RIGHT));
+        for (int i = 0; i < 10; i++) s.on(t += (i == 0 ? 900 : 260), "Left (weaker: lighter)", key(v, LEFT));
+        s.on(t += 900, "Up (Extra dim)", key(v, UP));
+        s.on(t += 700, "Right (Auto: the top screen at 65%, so off)", key(v, RIGHT));
+        for (int i = 0; i < 7; i++) s.on(t += (i == 0 ? 1500 : 150), "Up (to Top screen brightness)", key(v, UP));
+        for (int i = 0; i < 10; i++) s.on(t += (i == 0 ? 800 : 350), "Left (the top screen dimmer; under 20%: Auto turns Extra dim on)", key(v, LEFT));
+        for (int i = 0; i < 3; i++) s.on(t += (i == 0 ? 1200 : 450), "Right (brighter; from 25%: Auto turns it off)", key(v, RIGHT));
+        for (int i = 0; i < 7; i++) s.on(t += (i == 0 ? 1200 : 150), "Down (to Extra dim)", key(v, DOWN));
+        s.on(t += 800, "Left (On)", key(v, LEFT));
+        s.on(t += 1300, "Left (Off)", key(v, LEFT));
+        s.on(t += 1300, "B", key(v, B));
+        shoot(out, s, t + 1500, h::tick, () -> dimmed(grab(h.v), dim), () -> h.closed && SystemClock.now - h.closedAt > 150);
+        dim = 1f;
+    }
+
+    /** where the film's mouse is (drawn over the frame as a pointer while it is used); x < 0: not shown */
+    static float mouseX = -1, mouseY;
+
+    static BufferedImage pointer(BufferedImage img) {
+        if (mouseX < 0) return img;
+        final Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        final float k = 2f;
+        final java.awt.geom.Path2D.Float p = new java.awt.geom.Path2D.Float();
+        p.moveTo(0, 0); p.lineTo(0, 17 * k); p.lineTo(4.5f * k, 13 * k); p.lineTo(7.5f * k, 20 * k); p.lineTo(10 * k, 19 * k);
+        p.lineTo(7 * k, 12 * k); p.lineTo(12.5f * k, 12 * k); p.closePath();
+        g.translate(mouseX, mouseY);
+        g.setColor(java.awt.Color.WHITE); g.fill(p);
+        g.setColor(java.awt.Color.BLACK); g.setStroke(new java.awt.BasicStroke(1.5f)); g.draw(p);
+        g.dispose();
+        return img;
+    }
+
+    static Runnable kb(MenuView[] v, int code, int meta) {
+        return () -> {
+            v[0].dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code, 0, KeyEvent.SOURCE_KEYS, 5, meta));
+            v[0].dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code, 0, KeyEvent.SOURCE_KEYS, 5, meta));
+        };
+    }
+
+    static Runnable pad(MenuView[] v, int code) { return () -> key(v[0], code).run(); }
+
+    /** the mouse glides to (x, y) over ms, hovering (the item under it lit) */
+    static void glide(Script s, long at, long ms, MenuView[] v, float x, float y) {
+        final float[] from = new float[2];
+        s.on(at, "mouse moves", () -> { from[0] = mouseX < 0 ? x + 200 : mouseX; from[1] = mouseX < 0 ? y + 120 : mouseY; });
+        for (long d = 16; d <= ms; d += 16) {
+            final float f = (float) d / ms, e = f * f * (3 - 2 * f);
+            s.on(at + d, "(hover)", () -> {
+                mouseX = from[0] + (x - from[0]) * e; mouseY = from[1] + (y - from[1]) * e;
+                v[0].dispatchHoverEvent(MotionEvent.mouse(MotionEvent.ACTION_HOVER_MOVE, mouseX, mouseY, 0));
+            });
+        }
+    }
+
+    static Runnable click(MenuView[] v, boolean down) {
+        return () -> v[0].onTouchEvent(MotionEvent.mouse(down ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_UP, mouseX, mouseY,
+            down ? MotionEvent.BUTTON_PRIMARY : 0));
+    }
+
+    static Runnable stick(MenuView[] v, float y) { return () -> v[0].onGenericMotionEvent(MotionEvent.joystick(MotionEvent.AXIS_X, 0f, MotionEvent.AXIS_Y, y)); }
+
+    static Runnable touch2(MenuView[] v, int action, float x, float y) { return () -> v[0].onTouchEvent(new MotionEvent(action, x, y)); }
+
+    /**
+     * Every way to drive the menu: a controller's Guide (Home, PS) button opens it over the game (KeyHandler, Menu:
+     * simulated here, the menu made at the press); the pad (its badges in the hints), a keyboard (keycaps: arrows,
+     * Tab, Ctrl+Tab, Enter), a mouse (hover, the wheel, clicks on a row, a tab and a switch: the pointer drawn by the
+     * film), a finger, the stick held (repeats); the Guide button again closes it.
+     */
+    static void input(String out) throws Exception {
+        SystemClock.now = 1_000_000;
+        final MHost[] hh = { null };
+        final MenuView[] vv = { null };
+        mouseX = -1;
+        Script s = new Script();
+        long t = 900;
+        s.on(t, "Guide (another controller's Home button): the menu opens", () -> { hh[0] = menu(0); vv[0] = hh[0].v; });
+        s.on(t += 1300, "pad: Down", pad(vv, DOWN));
+        s.on(t += 500, "pad: Down (Top screen brightness)", pad(vv, DOWN));
+        s.on(t += 500, "pad: Right (slider)", pad(vv, RIGHT));
+        s.on(t += 700, "pad: R1 (Apps)", pad(vv, R1));
+        s.on(t += 1100, "keyboard: Down arrow (the hints become keycaps)", kb(vv, DOWN, 0));
+        s.on(t += 700, "keyboard: Down arrow", kb(vv, DOWN, 0));
+        s.on(t += 700, "keyboard: Tab", kb(vv, KeyEvent.KEYCODE_TAB, 0));
+        s.on(t += 700, "keyboard: Ctrl+Tab (Device)", kb(vv, KeyEvent.KEYCODE_TAB, KeyEvent.META_CTRL_ON));
+        s.on(t += 1000, "keyboard: Down arrow", kb(vv, DOWN, 0));
+        s.on(t += 600, "keyboard: Enter (the choice moves on)", kb(vv, KeyEvent.KEYCODE_ENTER, 0));
+        s.on(t += 900, "keyboard: Ctrl+Shift+Tab (Apps)", kb(vv, KeyEvent.KEYCODE_TAB, KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON));
+        s.on(t += 700, "keyboard: Ctrl+Shift+Tab (Quick)", kb(vv, KeyEvent.KEYCODE_TAB, KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON));
+        // the mouse: over the rows (hover), the wheel, a click on a choice, on the Device tab, on a switch
+        glide(s, t += 1000, 700, vv, 600, 380);
+        glide(s, t += 900, 500, vv, 620, 720);
+        s.on(t += 700, "mouse: wheel down x3", () -> { for (int i = 0; i < 3; i++) vv[0].onGenericMotionEvent(MotionEvent.wheel(mouseX, mouseY, -1)); });
+        s.on(t += 900, "mouse: wheel up x3", () -> { for (int i = 0; i < 3; i++) vv[0].onGenericMotionEvent(MotionEvent.wheel(mouseX, mouseY, 1)); });
+        glide(s, t += 900, 500, vv, 620, 604);
+        s.on(t += 700, "mouse: click Fan (the choice moves on)", click(vv, true));
+        s.on(t += 100, "(up)", click(vv, false));
+        glide(s, t += 800, 600, vv, 580, 68);
+        s.on(t += 800, "mouse: click the Device tab", click(vv, true));
+        s.on(t += 100, "(up)", click(vv, false));
+        glide(s, t += 900, 600, vv, 500, 888);
+        s.on(t += 800, "mouse: click Vibration (a switch)", click(vv, true));
+        s.on(t += 100, "(up)", click(vv, false));
+        glide(s, t += 900, 700, vv, 1150, 1040);
+        s.on(t += 900, "the mouse leaves", () -> { vv[0].dispatchHoverEvent(MotionEvent.mouse(MotionEvent.ACTION_HOVER_EXIT, mouseX, mouseY, 0)); mouseX = -1; });
+        // a finger: a tap on the Quick tab (the hints stay the mouse's: a finger changes nothing)
+        s.on(t += 500, "finger: tap the Quick tab", touch2(vv, MotionEvent.ACTION_DOWN, 140, 68));
+        s.on(t += 90, "(up)", touch2(vv, MotionEvent.ACTION_UP, 140, 68));
+        // the stick: pushed down and held (repeats as a held d-pad), let go; the hints are the pad's again
+        s.on(t += 1000, "stick: down, held (the pad's hints again; it repeats)", stick(vv, 0.9f));
+        s.on(t += 1300, "stick: let go", stick(vv, 0f));
+        s.on(t += 700, "stick: up, held", stick(vv, -0.9f));
+        s.on(t += 900, "stick: let go", stick(vv, 0f));
+        s.on(t += 1200, "Guide again: the menu closes", () -> hh[0].close());
+        shoot(out, s, t + 1500, () -> { if (hh[0] != null) hh[0].tick(); }, () -> pointer(hh[0] == null ? grabGame() : grab(vv[0])),
+            () -> hh[0] != null && hh[0].closed && SystemClock.now - hh[0].closedAt > 150);
+        mouseX = -1;
+    }
+
+    /** the game alone (no menu yet) */
+    static BufferedImage grabGame() {
+        final BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+        final Graphics2D g = img.createGraphics();
+        if (game != null) g.drawImage(game, 0, 0, null);
+        else { g.setColor(new java.awt.Color(0x202830)); g.fillRect(0, 0, W, H); }
+        g.dispose();
+        return img;
+    }
+
+    /** right to left in Arabic at font scale 1.3: rows stepped (a slider's track runs right to left), every tab (the
+     *  row scrolling with the selection, L1 the next tab as it is at the left), a long list, the bar in two rows along
+     *  both ways, Close game asked, the exit */
+    static void rtl(String out) throws Exception {
+        SystemClock.now = 1_000_000;
+        Fonts.install();
+        HostStr.use("ar");
+        final float was = Preview.fontScale;
+        Preview.fontScale = 1.3f;
+        try {
+            MHost h = menu(0);
+            MenuView v = h.v;
+            Script s = new Script();
+            long t = 900;
+            s.on(t, "Down (Top screen brightness)", key(v, DOWN));
+            s.on(t += 600, "Right x3 (in Arabic the screen's right is down)", key(v, RIGHT));
+            s.on(t += 250, "Right", key(v, RIGHT));
+            s.on(t += 250, "Right", key(v, RIGHT));
+            s.on(t += 700, "Left x2", key(v, LEFT));
+            s.on(t += 250, "Left", key(v, LEFT));
+            s.on(t += 700, "Down (Bottom screen brightness)", key(v, DOWN));
+            s.on(t += 400, "Down (Fan)", key(v, DOWN));
+            s.on(t += 600, "Left (the next choice)", key(v, LEFT));
+            s.on(t += 900, "L1 (the next tab, at the left: Apps)", key(v, L1));
+            s.on(t += 1200, "L1 (Device: the tab row scrolls)", key(v, L1));
+            for (int i = 0; i < 14; i++) s.on(t += (i == 0 ? 1200 : 220), "Down (Device scrolls)", key(v, DOWN));
+            s.on(t += 700, "A (a switch)", key(v, A));
+            s.on(t += 900, "R1 (back: Apps)", key(v, R1));
+            s.on(t += 1100, "R1 (Quick)", key(v, R1));
+            s.on(t += 1100, "Up (the bar)", key(v, UP));
+            s.on(t += 600, "Left along the bar (the next button)", key(v, LEFT));
+            s.on(t += 500, "Left", key(v, LEFT));
+            s.on(t += 500, "Down (the bar's second row, if it has one)", key(v, DOWN));
+            s.on(t += 600, "Right", key(v, RIGHT));
+            s.on(t += 700, "X (Close game asks)", key(v, X));
+            s.on(t += 1500, "B", key(v, B));
+            menuFilm(out, h, s, t + 1500);
+        } finally {
+            Preview.fontScale = was;
+            HostStr.en();
+            HostStr.onUse = null;
+        }
+    }
+
+    /** when menu-hud-modes changes the In-game display row (ms): HudFilm's "modes" draws the strip at the same moments */
+    static final long[] HUD_AT = { 2700, 6200, 11200, 13700, 18200 };
+
+    /** the Quick tab's In-game display row cycled: Battery and time, Full, Off, Full, Battery and time (the menu's half
+     *  of menu-hud-modes; HudFilm modes is the strip's, the two put one over the other) */
+    static void hudModes(String out) throws Exception {
+        SystemClock.now = 1_000_000;
+        MHost h = menu(0);
+        MenuView v = h.v;
+        Script s = new Script();
+        long t = 700;
+        for (int i = 0; i < 7; i++) s.on(t += 180, "Down (to In-game display)", key(v, DOWN));
+        s.on(HUD_AT[0], "Right (Battery and time)", key(v, RIGHT));
+        s.on(HUD_AT[1], "Right (Full)", key(v, RIGHT));
+        s.on(HUD_AT[2], "Right (Off)", key(v, RIGHT));
+        s.on(HUD_AT[3], "Left (Full)", key(v, LEFT));
+        s.on(HUD_AT[4], "Left (Battery and time)", key(v, LEFT));
+        s.on(HUD_AT[4] + 3800, "B", key(v, B));
+        menuFilm(out, h, s, HUD_AT[4] + 5300);
+    }
+
+
     // ---- HypnOS settings' films -----------------------------------------------------------------------------------------
     static Runnable hk(HubPreview.Host h, int code) { return () -> h.key(code); }
 
@@ -578,7 +823,8 @@ public final class Films {
             File f = new File(media, System.getProperty("film.game", "GameCube/Animal Crossing.snap.png"));
             if (f.isFile()) game = cover(f);
         }
-        String[] all = { "menu-walk", "menu-tabs", "menu-rows", "menu-close", "menu-loading", "menu-dimmed", "hub-walk", "hub-pages", "hub-remap", "menu-touch", "hub-reset" };
+        String[] all = { "menu-walk", "menu-tabs", "menu-rows", "menu-close", "menu-loading", "menu-dimmed", "hub-walk", "hub-pages", "hub-remap", "menu-touch", "hub-reset",
+            "menu-extradim", "menu-input", "menu-rtl", "menu-hud-modes" };
         for (String f : which.equals("all") ? all : which.split(",")) {
             String out = new File(dir, f).getPath();
             switch (f) {
@@ -593,6 +839,10 @@ public final class Films {
                 case "hub-remap": hubRemap(out); break;
                 case "menu-touch": touchFilm(out); break;
                 case "hub-reset": hubReset(out); break;
+                case "menu-extradim": extraDim(out); break;
+                case "menu-input": input(out); break;
+                case "menu-rtl": rtl(out); break;
+                case "menu-hud-modes": hudModes(out); break;
                 default: throw new IllegalArgumentException(f);
             }
         }

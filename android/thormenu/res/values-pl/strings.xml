@@ -44,7 +44,6 @@
     <string name="short_rate">Jedna częstotliwość</string>
     <string name="short_system">Brak danych z Androida</string>
     <string name="short_top_off">Górny wyłączony</string>
-    <string name="short_no_game">Wymaga gry</string>
     <string name="value_on">Wł.</string>
     <string name="value_off">Wył.</string>
     <string name="value_percent">%1$s%%</string>

@@ -44,7 +44,6 @@
     <string name="short_rate">재생 빈도 하나뿐</string>
     <string name="short_system">Android에서 알 수 없음</string>
     <string name="short_top_off">위쪽 화면 꺼짐</string>
-    <string name="short_no_game">게임 실행 필요</string>
     <string name="value_on">사용</string>
     <string name="value_off">사용 안함</string>
     <string name="value_percent">%1$s%%</string>

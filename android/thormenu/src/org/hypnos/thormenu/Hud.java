@@ -63,7 +63,7 @@ final class Hud {
     private final SharedPreferences prefs;
     final HudModel model = new HudModel();
 
-    private boolean armed;              // a mode other than Off: the task listener is registered
+    private volatile boolean armed;     // a mode other than Off: the task listener is registered (read by displaysChanged)
     private TaskStackListener listener;
     // while shown (main thread)
     private HudView view;
@@ -124,6 +124,8 @@ final class Hud {
                 @Override public void onTaskStackChanged() { changed(); }
                 @Override public void onTaskMovedToFront(ActivityManager.RunningTaskInfo info) { changed(); }
                 @Override public void onTaskRemoved(int taskId) { changed(); }
+                // (the game moved to the other screen: the strip is the top screen's)
+                @Override public void onTaskDisplayChanged(int taskId, int displayId) { changed(); }
             };
             try {
                 ActivityTaskManager.getInstance().registerTaskStackListener(listener);
@@ -159,6 +161,19 @@ final class Hud {
         worker.postDelayed(look, SETTLE_MS);
     }
 
+    /**
+     * (any thread: Menu's display listener and the screens' state) a display came, went or changed, or the screens'
+     * mode did: the top screen may have gone dark or come back without a task changing. Off: nothing (no lookup).
+     */
+    void displaysChanged() { if (armed) changed(); }
+
+    /** (main) the colors or "High contrast text" changed: the strip shown takes them now, not at the next game */
+    void restyle() {
+        if (view == null) return;
+        view.setTheme(Palette.read(app));
+        view.setHighContrast(Lang.highTextContrast(app));
+    }
+
     /** (worker) after a burst of task changes: is a game in front on the top screen? */
     private void look() {
         final Tasks.Entry game = tasks.game();
@@ -166,7 +181,7 @@ final class Hud {
         final boolean on = game != null && top != null && game.displayId == top.getDisplayId();
         ui.post(() -> {
             if (!armed) return;
-            boolean lit = top != null && top.getState() == Display.STATE_ON;
+            final boolean lit = top != null && Controls.isLit(top.getState());
             if (!HudModel.visible(model.mode(), on, lit)) { hide(); return; }
             if (view != null && shownTask == game.taskId) return;
             hide();

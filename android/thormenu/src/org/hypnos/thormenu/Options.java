@@ -279,7 +279,7 @@ public final class Options {
     /** the same reasons, short enough for the line under a row's label (or a button's) */
     public static final int SHORT_HWD = R.string.short_hwd, SHORT_DEVICE = R.string.short_device,
         SHORT_SCREEN = R.string.short_screen, SHORT_RATE = R.string.short_rate, SHORT_SYSTEM = R.string.short_system,
-        SHORT_TOP_OFF = R.string.short_top_off, SHORT_NO_GAME = R.string.short_no_game;
+        SHORT_TOP_OFF = R.string.short_top_off;
 
     /** offReason's short form, for the line under the row */
     public static String offShort(String key, String caps) {

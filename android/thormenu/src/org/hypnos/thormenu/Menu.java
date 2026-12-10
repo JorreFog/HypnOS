@@ -19,7 +19,6 @@ import android.os.Message;
 import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
-import android.hardware.display.DisplayManager;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -121,23 +120,20 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         profiles = new Profiles(app);
         dock = new Dock(app, controls, tasks, worker);
         recorder = new Recorder(app);
-        deepSleep = new DeepSleep(app.createDeviceProtectedStorageContext().getSharedPreferences("thormenu", Context.MODE_PRIVATE));
-        hud = new Hud(app, controls, tasks, ui, worker, app.createDeviceProtectedStorageContext().getSharedPreferences("thormenu", Context.MODE_PRIVATE));
-        key = new ThorKey(new ThorKey.Scheduler() {
+        final android.content.SharedPreferences prefs = app.createDeviceProtectedStorageContext().getSharedPreferences("thormenu", Context.MODE_PRIVATE);
+        deepSleep = new DeepSleep(prefs);
+        hud = new Hud(app, controls, tasks, ui, worker, prefs);
+        // (the three keys' hold timers, on the main thread)
+        final ThorKey.Scheduler onUi = new ThorKey.Scheduler() {
             @Override public void schedule(Runnable r, long ms) { ui.postDelayed(r, ms); }
             @Override public void cancel(Runnable r) { ui.removeCallbacks(r); }
-        }, this, HOLD_MS);
-        appSwitch = new ThorKey(new ThorKey.Scheduler() {
-            @Override public void schedule(Runnable r, long ms) { ui.postDelayed(r, ms); }
-            @Override public void cancel(Runnable r) { ui.removeCallbacks(r); }
-        }, new ThorKey.Listener() {
+        };
+        key = new ThorKey(onUi, this, HOLD_MS);
+        appSwitch = new ThorKey(onUi, new ThorKey.Listener() {
             @Override public void onTap() { if (shown) dismiss(true); else open(TAB_TASK); }
             @Override public void onHold() { if (shown) dismiss(false); worker.post(tasks::lastApp); }
         }, APP_SWITCH_HOLD_MS);
-        guide = new ThorKey(new ThorKey.Scheduler() {
-            @Override public void schedule(Runnable r, long ms) { ui.postDelayed(r, ms); }
-            @Override public void cancel(Runnable r) { ui.removeCallbacks(r); }
-        }, new ThorKey.Listener() {
+        guide = new ThorKey(onUi, new ThorKey.Listener() {
             @Override public void onTap() { Menu.this.onTap(); }
             @Override public void onHold() { } // (the Thor key's hold turns a screen off: not another controller's)
         }, HOLD_MS);
@@ -197,7 +193,8 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         }, pkgs, null, worker, Context.RECEIVER_NOT_EXPORTED);
         // the display the menu opens on, looked up again on the worker when a display comes, goes or changes (its power
         // state: a panel turned off) and when the screen state changes: open() then asks nothing on the main thread
-        final Runnable relook = () -> { this.screen.invalidate(); worker.removeCallbacks(lookScreen); worker.postDelayed(lookScreen, 50); };
+        // (the in-game strip looks again too: the top screen it is on may have gone dark, or the game moved off it)
+        final Runnable relook = () -> { this.screen.invalidate(); worker.removeCallbacks(lookScreen); worker.postDelayed(lookScreen, 50); hud.displaysChanged(); };
         // (and the menu shown on a display that went, or went dark: closed, as the screen going off closes it; the
         // next open finds a lit display: Options.menuDisplay)
         final DisplayManager dm = app.getSystemService(DisplayManager.class);
@@ -216,7 +213,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         subs.add("device-states", controls::close);
         worker.post(lookScreen);
         highContrast = Lang.highTextContrast(app);
-        final android.database.ContentObserver contrast = Lang.watch(app, on -> { highContrast = on; if (view != null) view.setHighContrast(on); });
+        final android.database.ContentObserver contrast = Lang.watch(app, on -> { highContrast = on; if (view != null) view.setHighContrast(on); hud.restyle(); });
         subs.add("contrast", () -> app.getContentResolver().unregisterContentObserver(contrast));
         worker.post(deepSleep::unforce); // (a forced idle left by a ThorMenu that died while the screen was off)
         worker.post(tasks::homePackages); // (the launchers looked up now, not on the main thread at the first open)
@@ -233,13 +230,14 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             @Override public void onConfigurationChanged(android.content.res.Configuration cfg) {
                 // (a language picked: the words again, and the rows made again in it with the values they had; the
                 // open menu takes the new sizes too, a font size or a display size changed: in place, where it was)
-                final int was = Str.generation();
+                // (rowsWords: whichever of this and MenuActivity's own callback took the new language first)
                 Lang.apply(app);
-                if (Str.generation() != was) relang();
+                if (Str.generation() != rowsWords) relang();
                 if (view != null) {
                     final android.content.res.Resources r = view.getContext().getResources();
                     view.configure(r.getDisplayMetrics().density, r.getConfiguration().fontScale, Palette.read(app));
                 }
+                hud.restyle(); // (the strip shown over the game takes the new colors too)
             }
             @Override public void onTrimMemory(int level) {
                 final boolean up = shown;
@@ -251,8 +249,8 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         subs.add("config", () -> app.unregisterComponentCallbacks(config));
         worker.post(() -> {
             controls.applyAutoLock();
-            if (controls.load().landscape == Boolean.TRUE) controls.applyLandscape();
-            Controls.Snapshot s = controls.load();
+            final Controls.Snapshot s = controls.load();
+            if (s.landscape == Boolean.TRUE) controls.applyLandscape();
             ui.post(() -> bind(s));
         });
         // the menu's drawing run once off screen, a while after the start, so the first press after a boot doesn't
@@ -322,7 +320,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     /** held: the bottom screen off, or both screens on again (stock's long press) */
     @Override public void onHold() {
         final int next = Options.stateAfterHold(controls.screenState());
-        Log.i(TAG, "Thor key held: screen state " + controls.screenState() + " -> " + next);
+        Log.i(TAG, "Thor key held: screen state -> " + next);
         if (shown) dismiss(false);
         worker.post(() -> applyScreen(next));
     }
@@ -409,12 +407,25 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
 
     /** MenuActivity went away by itself (another app over it, Home): the menu is closed */
     void detached(MenuActivity a) {
-        if (activity != a) return;
+        if (activity != a || !shown) return;
         activity = null;
+        closed();
         view = null;
+    }
+
+    /**
+     * The menu is gone from the screen, however it went (dismiss, or its activity stopped by itself: Home, another
+     * app over it): the tick stopped, Close game's or an app row's question withdrawn (asked before, a press within
+     * its 3 s after the menu opened again would have closed the game at once), the Apps tab's icons let go.
+     */
+    private void closed() {
         shown = false;
         shownOn = -1;
         ui.removeCallbacks(tick);
+        disarm.run();
+        // nothing of the Apps tab is kept closed: its icons (up to ICON_BYTES; a list's worth is 10 x 20 KB) are drawn
+        // again when it opens next (on the worker, with its rows); the closing view keeps the ones it draws
+        worker.post(iconCache::clear);
     }
 
     private void attach(MenuView v) {
@@ -436,13 +447,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
      */
     void dismiss(boolean toGame) {
         if (!shown) return;
-        shown = false;
-        shownOn = -1;
-        ui.removeCallbacks(tick);
-        disarm.run();
-        // nothing of the Apps tab is kept closed: its icons (up to ICON_BYTES; a list's worth is 10 x 20 KB) are drawn
-        // again when it opens next (on the worker, with its rows); the closing view keeps the ones it draws
-        worker.post(iconCache::clear);
+        closed();
         final MenuView v = view;
         final WindowManager wm = overlayWm;
         final MenuActivity a = activity;
@@ -509,7 +514,11 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     // ---- the model -------------------------------------------------------------------------------------------------
     /** (worker) the display the menu goes on, looked up again (screen) */
     private final Runnable lookScreen = this::refreshScreen;
-    private void refreshScreen() { screen.refresh(); }
+    /** (and Extra dim's Auto looked at again: the screen it follows is the bottom one while the top one is dark) */
+    private void refreshScreen() { screen.refresh(); controls.extraDimAuto(); }
+
+    /** the words the rows were made in (Str.generation) */
+    private int rowsWords;
 
     /** the language changed: the rows made again in it (with the values read last), the open menu's too */
     private void relang() {
@@ -525,6 +534,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
 
     /** the rows (MenuRows: their words and order) and what each change does (on the worker) */
     private void buildRows() {
+        rowsWords = Str.generation();
         tabs = MenuRows.tabs();
         rows = MenuRows.build(deepSleep.enabled(), hud.mode());
         apply(TAB_MODE, "perf", r -> controls.setPerf(r.index, profiles.active()));
