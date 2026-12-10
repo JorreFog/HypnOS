@@ -37,6 +37,7 @@ check "$(has "$out/good.out" 'PASS  process                      pid 1234$')" "g
 check "$(test ! -s "$out/good.unanswered"; echo $?)" "good: every adb command the kit runs has a recorded answer ($(cat "$out/good.unanswered" 2>/dev/null | tr '\n' ';'))"
 check "$(has "$out/good.txt" '^device:      odin2thor / AYN Thor$')" "good: the report names the device"
 check "$(has "$out/good.txt" '^build:       hypnos/lineage_hypnos_thor/odin2thor:16/')" "good: the report has the build (CRLF dropped)"
+check "$(has "$out/good.txt" '^hypnos:      thor lite, LineageOS 24.0-')" "good: the report has the HypnOS product, edition and LineageOS version"
 check "$(has "$out/good.txt" '^result:      27 passed, 0 warnings, 0 failed$')" "good: the report's result line"
 check "$(has "$out/good.txt" 'android.permission.REAL_GET_TASKS: granted=true')" "good: the report lists the permissions"
 

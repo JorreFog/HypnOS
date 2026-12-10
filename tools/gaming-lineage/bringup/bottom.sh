@@ -142,7 +142,7 @@ else result PASS crashes "none in logcat -b crash"; fi
 	echo "HypnOS bring-up: bottom screen"
 	echo "device:      $(prop ro.product.device) / $(prop ro.product.model)"
 	echo "build:       $(prop ro.build.fingerprint)"
-	echo "hypnos:      $(prop ro.hypnos.version)"
+	echo "hypnos:      $(prop ro.hypnos.product) $(prop ro.hypnos.edition), LineageOS $(prop ro.lineage.version)"
 	echo "date:        $(date -u '+%Y-%m-%d %H:%M UTC')"
 	echo "result:      $passes passed, $warns warnings, $fails failed"
 	echo

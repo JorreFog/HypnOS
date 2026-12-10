@@ -1,3 +1,6 @@
 [ro.build.fingerprint]: [hypnos/lineage_hypnos_thor/odin2thor:16/BP2A.250805.005/eng.hypnos:userdebug/test-keys]
 [ro.product.device]: [odin2thor]
 [ro.product.model]: [AYN Thor]
+[ro.hypnos.edition]: [lite]
+[ro.hypnos.product]: [thor]
+[ro.lineage.version]: [24.0-20261201-UNOFFICIAL-odin2thor]
