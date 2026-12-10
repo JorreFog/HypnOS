@@ -586,6 +586,39 @@ public final class FirstRunPreview {
         System.out.println(frameNo + " frames in " + dir);
     }
 
+    /**
+     * FILM-AUTOSTART <dir>: Open at startup on the last page, at 60 fps: the page with the row (Off), its list opened
+     * (Nothing ticked), an app picked (the row names it), the list again with B taking it back unchanged, Nothing
+     * picked (Off again), then an app for good and Start playing. film.palette=blue: the blue system palette.
+     */
+    static void filmAutostart(String dir) throws Exception {
+        new File(dir).mkdirs();
+        Tokens tk = tokens("blue".equals(System.getProperty("film.palette", "")) ? BLUE : null);
+        int D = KeyEvent.KEYCODE_DPAD_DOWN, U = KeyEvent.KEYCODE_DPAD_UP, A = KeyEvent.KEYCODE_BUTTON_A, B = KeyEvent.KEYCODE_BUTTON_B,
+            Y = KeyEvent.KEYCODE_BUTTON_Y;
+        Scene s = new Scene(tk, FirstRun.STORAGE);
+        s.m.card(FirstRun.CARD_READY, "SD card", "128 GB", "SD card > roms", true);
+        s.v.changed();
+        film(s, dir, 50);
+        s.key(Y); film(s, dir, 70);                         // the last page: Open at startup (Off), the focus on Start playing
+        s.key(U); film(s, dir, 16); s.key(U); film(s, dir, 30);
+        s.key(A); film(s, dir, 70);                         // its list: Nothing ticked and focused, then the apps
+        s.key(D); film(s, dir, 16); s.key(D); film(s, dir, 30);
+        s.key(A); film(s, dir, 70);                         // Emu Station: the row names it
+        s.key(A); film(s, dir, 50);                         // the list again, the focus on the one chosen
+        s.key(D); film(s, dir, 30);
+        s.key(B); film(s, dir, 60);                         // B: taken back, nothing changed
+        s.key(A); film(s, dir, 40);
+        s.key(U); film(s, dir, 16); s.key(U); film(s, dir, 30);
+        s.key(A); film(s, dir, 60);                         // Nothing: Off again
+        s.key(A); film(s, dir, 40);
+        s.key(D); film(s, dir, 30);
+        s.key(A); film(s, dir, 60);                         // Banana Player, for good
+        s.key(D); film(s, dir, 16); s.key(D); film(s, dir, 40);
+        s.key(A); film(s, dir, 40);                         // Start playing
+        System.out.println(frameNo + " frames in " + dir + "; chosen: " + s.host.calls);
+    }
+
     // ---- robustness: the system's font scale, long names --------------------------------------------------------------
     static final float[] SCALES = { 0.85f, 1f, 1.3f, 2f };
     static final String LONG_SSID = "The-Neighbours-Extremely-Long-Wi-Fi-Name", GERMAN_SSID = "Donaudampfschifffahrtsgesellschaft",
@@ -1021,6 +1054,7 @@ public final class FirstRunPreview {
         else if (mode.equals("render")) render(a[1]);
         else if (mode.equals("film")) film(a[1]);
         else if (mode.equals("film-states")) filmStates(a[1]);
+        else if (mode.equals("film-autostart")) filmAutostart(a[1]);
         else if (mode.equals("robust")) robust(a.length > 1 ? a[1] : null);
         else if (mode.equals("hightext")) hightext(a.length > 1 ? a[1] : null);
         else if (mode.equals("locales")) locales(a.length > 1 ? a[1] : null);

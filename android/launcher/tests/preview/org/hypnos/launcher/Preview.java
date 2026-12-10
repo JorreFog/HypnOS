@@ -217,6 +217,8 @@ public final class Preview {
     // ---- pictures from a folder instead (render <dir> <media>): <media>/<System>/<Title>.png is a game's box art,
     // <Title>.snap.png beside it a screenshot (a running task's picture). Nothing of it is in the repository.
     static File media;
+    /** the font scale top() and bottom() lay out for (1; a film in a larger size sets it) */
+    static float filmScale = 1f;
 
     /** f decoded to about w x h, or null when it isn't a picture (a broken file in the folder: that game has none) */
     static Bitmap load(File f, int w, int h) {
@@ -353,7 +355,7 @@ public final class Preview {
     static boolean added;
 
     static TopView top(Tokens tk, boolean pictures, boolean games) {
-        TopView v = new TopView(new Context(), tk, DENSITY);
+        TopView v = new TopView(new Context(), tk, DENSITY, filmScale);
         v.setOther(true);	// (as on the Thor: the bottom screen is there, Select goes to it)
         List<Tile> dock = new ArrayList<>();
         for (String a : DOCK) dock.add(app(a, 224, pictures));
@@ -399,7 +401,7 @@ public final class Preview {
     }
 
     static BottomView bottom(Tokens tk, boolean pictures, boolean running) {
-        BottomView v = new BottomView(new Context(), tk, DENSITY);
+        BottomView v = new BottomView(new Context(), tk, DENSITY, filmScale);
         List<Tile> apps = new ArrayList<>();
         for (String a : APPS) apps.add(app(a, 128, pictures));
         v.setApps(apps);
