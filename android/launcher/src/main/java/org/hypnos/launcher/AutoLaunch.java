@@ -93,11 +93,13 @@ final class AutoLaunch {
             if (a == null) return;
             // (kept at once: a launcher that dies while it counts doesn't open it again in the same boot)
             prefs(c).edit().putInt(KEY_BOOT, boot).apply();
-            countdown = new AutoRules.Countdown();
+            final AutoRules.Countdown cd = countdown = new AutoRules.Countdown(now());
             View decor = a.getWindow().getDecorView();
-            decor.getViewTreeObserver().registerFrameCommitCallback(() -> Core.ui.post(() -> { if (countdown != null && countdown.frame(now())) counting(c, choice); }));
+            decor.getViewTreeObserver().registerFrameCommitCallback(() -> Core.ui.post(() -> { if (countdown == cd && cd.frame(now())) counting(c, choice); }));
             decor.invalidate();
-            HomeActivity.afterBootAnimation(() -> { if (countdown != null && countdown.bootGone(now())) counting(c, choice); });
+            HomeActivity.afterBootAnimation(() -> { if (countdown == cd && cd.bootGone(now())) counting(c, choice); });
+            // (the window made again or hidden before it drew: its frame never comes; the start goes on without it)
+            Core.ui.postDelayed(() -> { if (countdown == cd && cd.late(now())) counting(c, choice); }, AutoRules.FRAME_WAIT_MS);
         } catch (RuntimeException e) {
             Log.w(TAG, "open at startup: not offered", e);
         }
