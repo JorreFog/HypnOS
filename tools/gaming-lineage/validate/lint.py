@@ -2,7 +2,9 @@
 """The validator's checks other than SELinux (sepolicy_check.py). One check per sub-command:
 
   bp        Android.bp: Blueprint's parser (bpcheck), bpfmt formatting, module types Soong registers, duplicate
-            module names, files a module names exist, defaults/required/overrides resolve
+            module names, files a module names exist, defaults/required/overrides resolve; apps: privileged
+            permissions allowlisted, components with intent filters say android:exported, permissions declared
+            somewhere, registerReceiver with its RECEIVER_ flag
   mk        Android.mk and product makefiles: conditionals and define blocks balance, continuations, every
             include/inherit-product of vendor/hypnos exists, PRODUCT_PACKAGES resolve, Android.mk module blocks
   props     system properties: syntax; one property set twice with different values in the same partition (the
@@ -10,7 +12,8 @@
             makefiles and what the product inherits from LineageOS, AOSP and the device trees, or between two of
             our own; PRODUCT_DEXPREOPT_SPEED_APPS duplicates
   overlays  resource overlays: manifests and values parse, every overlaid resource exists with the same type in
-            the target package's lineage-24.0 sources
+            the target package's lineage-24.0 sources; lineage-sdk's key handler arrays name an app of this
+            repository by its real install path, a class it has, kept from R8
   initrc    init .rc files: section and command keywords and their argument counts against lineage-24.0's
             system/core/init, service options, users, groups and capabilities, duplicate services
   xml       every XML file parses; privapp-permissions name permissions the platform declares as privileged
@@ -239,6 +242,8 @@ def check_bp():
         # privileged apps: the platform's privapp allowlist must name their privileged permissions
         if m["type"] in ("android_app", "android_app_import"):
             check_privapp(m, names)
+        if m["type"] == "android_app":
+            check_app(m)
 
 
 _priv_perms = None
@@ -324,6 +329,164 @@ def check_privapp(m, names):
                    "ro.control_privapp_permissions=enforce the device does not boot" % (p.get("name"), n, level,
                                                                                        pkg))
             (warn if platform and "signature" in level else error)("bp", f, m["line"], msg)
+
+
+def app_manifest(m):
+    """An android_app's parsed manifest, or None."""
+    d, p = os.path.dirname(m["file"]), m["props"]
+    for path in (os.path.join(d, p.get("manifest") or "AndroidManifest.xml"),
+                 os.path.join(d, "src", "main", "AndroidManifest.xml")):
+        if os.path.exists(path):
+            try:
+                return path, ET.parse(path).getroot()
+            except ET.ParseError:
+                return None
+    return None
+
+
+_declared = None
+
+
+def declared_permissions():
+    """Permissions declared by the framework, lineage-sdk and every manifest in this repository."""
+    global _declared
+    if _declared is None:
+        _declared = set(privileged_permissions())
+        for f in files_named(lambda q: q.endswith("AndroidManifest.xml")):
+            try:
+                for el in ET.parse(f).getroot().iter("permission"):
+                    _declared.add(el.get(ANDROID_NS + "name"))
+            except ET.ParseError:
+                pass
+    return _declared
+
+
+def app_sources(m):
+    d = os.path.dirname(m["file"])
+    out = []
+    for s in m["props"].get("srcs") or []:
+        if isinstance(s, str) and not s.startswith(":") and s.endswith(".java"):
+            out += [f for f in glob.glob(os.path.join(d, s), recursive=True) if os.path.isfile(f)]
+    return sorted(set(out))
+
+
+def call_args(text, i):
+    """The top-level arguments of the call whose '(' is at text[i], or None if it does not close."""
+    depth, args, cur = 0, [], ""
+    for j in range(i, min(len(text), i + 2000)):
+        c = text[j]
+        if c in "([{":
+            depth += 1
+            if depth == 1:
+                continue
+        elif c in ")]}":
+            depth -= 1
+            if depth == 0:
+                args.append(cur.strip())
+                return [a for a in args if a]
+        elif c == "," and depth == 1:
+            args.append(cur.strip())
+            cur = ""
+            continue
+        cur += c
+    return None
+
+
+def check_app(m):
+    """An app's manifest and code against the platform's install-time and runtime rules."""
+    C = "bp"
+    f, p = rel(m["file"]), m["props"]
+    got = app_manifest(m)
+    if got:
+        path, root = got
+        # targetSdk 31+: a component with an intent filter must say android:exported, or the install fails
+        app = root.find("application")
+        for comp in (app if app is not None else []):
+            if comp.tag in ("activity", "activity-alias", "service", "receiver", "provider") \
+                    and comp.find("intent-filter") is not None and comp.get(ANDROID_NS + "exported") is None:
+                error(C, rel(path), 0, "<%s %s> has an intent-filter but no android:exported: the package "
+                      "manager refuses the APK (targetSdk 31 and later)" % (comp.tag, comp.get(ANDROID_NS + "name")))
+        declared = declared_permissions()
+        for up in root.iter("uses-permission"):
+            n = up.get(ANDROID_NS + "name") or ""
+            if n and n not in declared and (n.startswith("android.permission.") or n.startswith("lineageos.")):
+                warn(C, rel(path), 0, "%s uses %s, which neither lineage-24.0's framework nor lineage-sdk nor "
+                     "any manifest here declares: never granted" % (p.get("name"), n))
+    # targetSdk 34+: registerReceiver without RECEIVER_EXPORTED / RECEIVER_NOT_EXPORTED throws SecurityException
+    # unless every action is a protected system broadcast; the flag-taking overloads have 3 or 5 arguments
+    for src in app_sources(m):
+        try:
+            text = open(src, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        # (a file whose filters only name Intent.ACTION_* constants listens to system broadcasts only: fine)
+        actions = re.findall(r"(?:new\s+IntentFilter|\.addAction)\s*\(\s*([^,)]*)", text)
+        if actions and all(re.match(r"(Intent\.)?ACTION_\w+$", a.strip()) for a in actions if a.strip()):
+            continue
+        for mm in re.finditer(r"\bregisterReceiver\s*\(", text):
+            if re.search(r"(void|Intent)\s+registerReceiver\s*\($", text[max(0, mm.start() - 40):mm.end()]):
+                continue  # a declaration, not a call
+            args = call_args(text, mm.end() - 1)
+            if args is not None and len(args) in (2, 4):
+                warn(C, rel(src), text.count("\n", 0, mm.start()) + 1, "registerReceiver without "
+                     "RECEIVER_EXPORTED or RECEIVER_NOT_EXPORTED: SecurityException at targetSdk 34 and later "
+                     "unless every action is a protected system broadcast")
+
+
+def install_path(m):
+    """Where an android_app lands on the device: /<partition>/<priv-app|app>/<name>/<name>.apk"""
+    p = m["props"]
+    part = ("system_ext" if p.get("system_ext_specific") is True else "product" if p.get("product_specific") is True
+            else "vendor" if p.get("vendor") is True or p.get("soc_specific") is True or p.get("proprietary") is True
+            else "odm" if p.get("device_specific") is True else "system")
+    return "/%s/%s/%s/%s.apk" % (part, "priv-app" if p.get("privileged") is True else "app", p.get("name"),
+                                p.get("name"))
+
+
+def check_key_handlers(overlays):
+    """lineage-sdk's config_deviceKeyHandlerLibs/Classes, as our overlays set them: system_server loads each class
+    from each APK path with a (Context) constructor; a wrong path or a class R8 removed is only a line in the log."""
+    C = "overlays"
+    apps = {m["props"].get("name"): m for m in bp_modules()
+            if m.get("kind") == "module" and m["type"] == "android_app"}
+    for name, bp, line, man, dirs in overlays:
+        for d in dirs:
+            for f in sorted(glob.glob(os.path.join(d, "values*", "*.xml"))):
+                try:
+                    vroot = ET.parse(f).getroot()
+                except ET.ParseError:
+                    continue
+                arr = {el.get("name"): [(i.text or "").strip() for i in el.iter("item")] for el in vroot
+                       if el.get("name") in ("config_deviceKeyHandlerLibs", "config_deviceKeyHandlerClasses")}
+                if not arr:
+                    continue
+                libs = arr.get("config_deviceKeyHandlerLibs", [])
+                classes = arr.get("config_deviceKeyHandlerClasses", [])
+                if len(libs) != len(classes):
+                    error(C, rel(f), 0, "config_deviceKeyHandlerLibs has %d entries but ...Classes %d: "
+                          "PhoneWindowManager pairs them by index" % (len(libs), len(classes)))
+                for lib, cls in zip(libs, classes):
+                    mm = re.match(r"/[^/]+/(?:priv-)?app/([^/]+)/([^/]+)\.apk$", lib)
+                    app = apps.get(mm.group(1)) if mm else None
+                    if app is None:
+                        continue  # not built here (LineageOS's own)
+                    if install_path(app) != lib:
+                        error(C, rel(f), 0, "key handler %s: %s installs at %s (Android.bp partition/privileged), "
+                              "so system_server finds no APK there" % (lib, mm.group(1), install_path(app)))
+                    rel_cls = cls.replace(".", "/") + ".java"
+                    if not any(s.endswith("/" + rel_cls) for s in app_sources(app)):
+                        error(C, rel(f), 0, "key handler class %s is not in %s's sources" % (cls, mm.group(1)))
+                    opt = app["props"].get("optimize") or {}
+                    if opt.get("enabled", True) is not False:
+                        keep = ""
+                        for pf in opt.get("proguard_flags_files") or []:
+                            try:
+                                keep += open(os.path.join(os.path.dirname(app["file"]), pf)).read()
+                            except OSError:
+                                pass
+                        if not re.search(r"-keep[^\n]*\b" + re.escape(cls) + r"\b", keep):
+                            error(C, rel(f), 0, "key handler class %s: no -keep for it in %s's proguard flags; R8 "
+                                  "removes or renames a class nothing in the app refers to" % (cls, mm.group(1)))
 
 
 # ------------------------------------------------------------------------------------------------------------- mk
@@ -654,6 +817,7 @@ def check_overlays():
         if res not in named and "/launcher/" not in f:
             warn(C, rel(f), 0, "overlay values not used by any runtime_resource_overlay in an Android.bp")
             named.add(res)
+    key_overlays = []
     for name, bp, line, man, dirs in overlays:
         if not os.path.exists(man):
             error(C, bp, line, "%s: manifest %s does not exist" % (name, rel(man)))
@@ -674,6 +838,8 @@ def check_overlays():
             warn(C, rel(man), 0, "not android:isStatic=\"true\": a non-static overlay can be turned off at runtime")
         if ov.get(ANDROID_NS + "priority") is None and ov.get(ANDROID_NS + "isStatic") == "true":
             warn(C, rel(man), 0, "static overlay without android:priority")
+        if tgt == "lineageos.platform":
+            key_overlays.append((name, bp, line, man, dirs))
         if tgt not in targets:
             warn(C, rel(man), 0, "target package %s: the validator has no lineage-24.0 sources for it (add them to "
                  "upstream.lock and target_res_dirs), so its resources were not checked" % tgt)
@@ -706,6 +872,7 @@ def check_overlays():
                               "does nothing" % (t, tgt, n, tgt))
                     elif known[n] != t and not (known[n] == "item" or t == "item"):
                         error(C, rel(f), 0, "%s is a <%s> in %s but a <%s> here" % (n, known[n], tgt, t))
+    check_key_handlers(key_overlays)
 
 
 # --------------------------------------------------------------------------------------------------------- initrc

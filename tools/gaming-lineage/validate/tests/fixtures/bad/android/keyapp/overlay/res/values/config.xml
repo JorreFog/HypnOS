@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- fixture: FixtureKeys is on /system_ext, not /product; the class is not in its sources nor kept; one class
+         short of the libraries -->
+    <string-array name="config_deviceKeyHandlerLibs" translatable="false">
+        <item>/product/priv-app/FixtureKeys/FixtureKeys.apk</item>
+        <item>/system_ext/priv-app/LineageParts/LineageParts.apk</item>
+    </string-array>
+    <string-array name="config_deviceKeyHandlerClasses" translatable="false">
+        <item>org.hypnos.fixture.NoSuchHandler</item>
+    </string-array>
+</resources>
