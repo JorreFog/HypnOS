@@ -107,7 +107,8 @@ final class AutoLaunch {
                 String choice = choice(c);
                 if (choice == null) { Log.i(TAG, "not opened at this start: nothing chosen"); return; }
                 int boot = Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
-                boolean safe = c.getPackageManager().isSafeMode(), pending = FirstRunActivity.pending(c);
+                // (the launcher's own safe mode, Safe.on, as Android's: a launcher that just crashed twice opens nothing by itself)
+                boolean safe = Safe.on || c.getPackageManager().isSafeMode(), pending = FirstRunActivity.pending(c);
                 int last = AutoRules.bootOf(kept(c, KEY_BOOT));
                 Core.ui.post(() -> decide(a, c, choice, safe, pending, boot, last));
             } catch (RuntimeException e) {

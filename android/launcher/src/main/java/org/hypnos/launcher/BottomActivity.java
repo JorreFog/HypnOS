@@ -45,6 +45,8 @@ public class BottomActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // (Back on Android 16+: replayed as the key the screens read, BackKey)
+        back = BackKey.register(this);
         Core.start(this);
         Core.paletteAgain(this);
         float dp = getResources().getDisplayMetrics().density;
@@ -120,6 +122,8 @@ public class BottomActivity extends Activity {
         view.setListener(listener);
         view.restore(state);
         view.setOther(otherOffered());
+        // (safe mode: the launcher started again after crashing twice within a minute; the chip says so, calmly)
+        view.setSafe(Safe.on);
         root.addView(view, 0);
         // over the drawn search pill's words (BottomView.searchTop and the rest: at font scale 1 the pill at 112dp,
         // 52dp tall, the words from SIDE + 56 = 80dp, the Y button's disc from 64dp before the right edge; taller and
@@ -570,8 +574,12 @@ public class BottomActivity extends Activity {
         Core.ui.removeCallbacks(appsAgain);
         if (current == this) current = null;
         if (onTv == this) onTv = null;
+        BackKey.unregister(this, back);
         super.onDestroy();
     }
+
+    // the Back callback (BackKey: Android 16 and later call it instead of sending the key)
+    private Object back;
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {

@@ -157,9 +157,30 @@ public final class HiddenApiTest {
             check(Apps.list().size() == 1 && !Apps.failed(), variant + ": after RETRY_MS: listed, failed() false");
         });
 
+        if (variant.equals("absent")) back();
         if (a.length > 1) sources(java.nio.file.Path.of(a[1]));
         System.out.println("HiddenApiTest " + variant + ": " + run + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
+    }
+
+    /**
+     * Back on Android 16+ (BackKey): built for API 36 or newer, the system calls the window's OnBackInvokedCallback and
+     * sends no KEYCODE_BACK; the callback must replay one Back press (down, up) through the activity. Below API 33: no
+     * callback, Back comes as a key.
+     */
+    static void back() {
+        android.os.Build.VERSION.SDK_INT = 37;
+        android.app.Activity act = new android.app.Activity();
+        Object h = BackKey.register(act);
+        check(h != null && act.backs.size() == 1, "Android 17: one Back callback registered");
+        if (!act.backs.isEmpty()) act.backs.get(0).onBackInvoked();
+        check(act.keys.equals(List.of("down 4", "up 4")), "Android 17: the system's Back replayed as one Back press, down then up (" + act.keys + ")");
+        BackKey.unregister(act, h);
+        check(act.backs.isEmpty(), "Android 17: the callback let go with the activity");
+        android.os.Build.VERSION.SDK_INT = 31;
+        android.app.Activity old = new android.app.Activity();
+        check(BackKey.register(old) == null && old.backs.isEmpty(), "Android 12: no dispatcher asked for (Back is a key there)");
+        android.os.Build.VERSION.SDK_INT = 37;
     }
 
     /**
@@ -185,6 +206,15 @@ public final class HiddenApiTest {
             check(gestures.contains("R.string.bottom_gestures_off") && gestures.contains("off(\"no SYSTEM_ALERT_WINDOW\")"),
                     "window gestures off: said once on screen, and in the log");
             check(!auto.contains("getString(KEY") && !auto.contains("getInt(KEY_BOOT"), "Open at startup reads its preferences whatever they hold (no ClassCastException)");
+            String first = java.nio.file.Files.readString(src.resolve("FirstRunActivity.java"));
+            for (String[] f : new String[][] { { "BottomActivity", bottom }, { "FirstRunActivity", first } }) {
+                check(f[1].contains("back = BackKey.register(this);") && f[1].contains("BackKey.unregister(this, back);"),
+                        f[0] + ": Back on Android 16+ registered (BackKey) and let go");
+                int ob = f[1].indexOf("public void onBackPressed()");
+                check(ob > 0 && f[1].indexOf("super.onBackPressed()", ob) < 0, f[0] + ": onBackPressed never calls super (it would call the dispatcher's callback again: a loop)");
+            }
+            check(auto.contains("Safe.on ||") && first.contains("if (Safe.on)"), "safe mode: Open at startup and the first run stay off");
+            check(bottom.contains("view.setSafe(Safe.on)"), "safe mode: the bottom screen's chip");
             check(auto.contains("e.commit()") && auto.contains("R.string.bottom_not_saved") && !auto.matches("(?s).*save\\(c, e\\);.*e\\.apply\\(\\);.*"),
                     "Open at startup's choice is committed, and a write the disk refused is said");
         } catch (java.io.IOException e) { check(false, "the sources: " + e); }

@@ -219,6 +219,26 @@ public class BottomView extends View {
 
     int runState() { return runState; }
 
+    /**
+     * Safe mode (Safe.on: the launcher started again after crashing twice within a minute): a calm chip in the status
+     * row, "Safe mode", and what it means beside it as far as the row has room; TalkBack says both with the status
+     */
+    private boolean safe;
+
+    public void setSafe(boolean on) {
+        if (on == safe) return;
+        safe = on;
+        status = null;
+        nodes.changed();
+        invalidate();
+    }
+
+    boolean safe() { return safe; }
+
+    // the safe-mode chip's line as last cut (for a width): cut once, never in every frame
+    private String safeCut;
+    private float safeAt = -1;
+
     /** an empty Apps tab's title and line, by what the list is and whether a search found nothing (into out) */
     private void appsEmpty(String[] out) {
         boolean searched = !query.trim().isEmpty();
@@ -746,6 +766,8 @@ public class BottomView extends View {
         if (battery >= 0 && charging) s = two(s, r.getString(R.string.bottom_status_charging));
         if (wifi == 0) s = two(s, r.getString(R.string.bottom_status_no_wifi));
         else if (wifi > 0) s = two(s, r.getString(R.string.bottom_status_wifi, Lang.number(getContext(), wifi), Lang.number(getContext(), 4)));
+        // (safe mode first: what matters most about the screen now)
+        if (safe) s = two(r.getString(R.string.bottom_title_and_more, wSafe, wSafeBody), s);
         return status = s;
     }
 
@@ -1081,7 +1103,7 @@ public class BottomView extends View {
     // ---- the words (res/values/strings_bottom.xml, strings.xml's shared ones): resolved when the view is made and on
     // a configuration change (a new language), never in onDraw; the buttons' names are the hardware's
     private String wPlaceholder, wSearch, wFound, wLoading, wLoadingMore, wNone, wNoneMore, wRunNone, wRunNoneMore,
-            wAppsNone, wAppsNoneMore, wAppsFailed, wAppsFailedMore, wRunOff, wRunOffMore,
+            wAppsNone, wAppsNoneMore, wAppsFailed, wAppsFailedMore, wRunOff, wRunOffMore, wSafe, wSafeBody,
             wNowPlaying, wLastOpened, wAlso, wCloseAll, wPlay, wOpen, wPin, wResume, wClose, wPage, wGames, wTabs,
             wPlayTop, wPinSaid, bA, bX, bY, bL1, bR1, bL2, bR2, bSelect, bStart,
             wOptions, wAuto, wAutoMore, wUnpin, wInfo, wChoose, wBack, bB;
@@ -1144,6 +1166,9 @@ public class BottomView extends View {
         wAppsFailedMore = r.getString(R.string.bottom_apps_failed_more);
         wRunOff = r.getString(R.string.bottom_running_unavailable);
         wRunOffMore = r.getString(R.string.bottom_running_unavailable_more);
+        wSafe = r.getString(R.string.safe_mode);
+        wSafeBody = r.getString(R.string.safe_mode_body);
+        safeAt = -1;
         java.util.Locale l = r.getConfiguration().getLocales().get(0);
         // (the badge's capitals, the locale's way: none where the script has none)
         wNowPlaying = r.getString(R.string.bottom_now_playing).toUpperCase(l);
@@ -2478,6 +2503,7 @@ public class BottomView extends View {
         d.label(c, pct, W - SIDE * dp - pw, 30 * dp, Tokens.LABEL_LARGE, d.medium, t.onSurface);
         d.battery(c, W - SIDE * dp - pw - 32 * dp, 25 * dp, 11 * dp, Math.max(0, battery), charging, t.onSurface);
         d.wifi(c, W - SIDE * dp - pw - 52 * dp, 33 * dp, 16 * dp, wifi, t.onSurface);
+        if (safe) drawSafe(c, (SIDE + 32) * dp + d.width(time, Tokens.TITLE_MEDIUM, d.medium) + 16 * dp, W - SIDE * dp - pw - 68 * dp);
         drawTabs(c);
         c.restoreToCount(save);
         d.fade = 1f;
@@ -2841,6 +2867,34 @@ public class BottomView extends View {
     private String emptyFor;
     private float emptyAt = -1;
     private final String[] empty2 = new String[2];
+
+    /**
+     * Safe mode's chip in the status row, between the clock (from l) and the signal (to r): "Safe mode" on a tonal pill
+     * (tertiary container: calm, not an error), then what it means in the row's remaining room, cut there (once per
+     * width: safeCut). A row too narrow for the line keeps the chip; one too narrow for the chip cuts its word.
+     */
+    private void drawSafe(Canvas c, float l, float r) {
+        Tokens t = d.t;
+        float dp = d.dp, pad = 12 * dp, h = 28 * dp, top = 24.5f * dp - h / 2, base = 24.5f * dp + 5 * d.sp;
+        if (r - l < 2 * pad + 16 * dp) return;
+        float ww = d.width(wSafe, Tokens.LABEL_LARGE, d.medium), cw = Math.min(ww + 2 * pad, r - l);
+        d.round(c, l, top, l + cw, top + h, Tokens.PILL, t.tertiaryContainer);
+        // (the chip's word, whole or cut to the chip: the same cache as the line's, keyed by its own width)
+        String word = wSafe;
+        if (ww > cw - 2 * pad) {
+            d.text.setTypeface(d.medium);
+            d.text.setTextSize(Tokens.LABEL_LARGE * d.sp);
+            if (safeAt != -2 - cw) { safeAt = -2 - cw; safeCut = d.cut(wSafe, cw - 2 * pad); }
+            word = safeCut;
+        }
+        d.label(c, word, l + pad, base, Tokens.LABEL_LARGE, d.medium, t.onTertiaryContainer);
+        float bl = l + cw + 8 * dp, room = r - bl;
+        if (word != wSafe || room < 48 * dp) return;
+        d.text.setTypeface(d.regular);
+        d.text.setTextSize(Tokens.BODY_MEDIUM * d.sp);
+        if (safeAt != room) { safeAt = room; safeCut = d.cut(wSafeBody, room); }
+        d.label(c, safeCut, bl, base, Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
+    }
 
     /** an empty tab's title and what to do, under its disc (cy): centred, the second line wrapped to the screen */
     private void emptyWords(Canvas c, String s1, String s2, float cy) {

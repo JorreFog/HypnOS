@@ -58,7 +58,7 @@ public final class BottomA11y {
 
     static Rect bounds(AccessibilityNodeInfo i) { Rect r = new Rect(); i.getBoundsInParent(r); return r; }
 
-    static final String[] STATES = { "apps", "search", "nothing", "loading", "huge", "running", "running-long", "running-empty", "apps-failed", "apps-none", "running-off" };
+    static final String[] STATES = { "apps", "search", "nothing", "loading", "huge", "running", "running-long", "running-empty", "apps-failed", "apps-none", "running-off", "safe" };
 
     static BottomView state(String s) {
         BottomView v = Robust.state(s, 1f, null);

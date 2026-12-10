@@ -30,7 +30,7 @@ public final class Robust {
             LONG_APP = "Very Long Application Name For Testing How Labels Wrap Ok", GERMAN = "Donaudampfschifffahrtsgesellschaftskapitänsmütze",
             EMOJI = "🎮🎮🎮🎮🎮🎮🎮🎮🎮🎮🎮🎮 Party",
             LONG_QUERY = "a search far longer than the pill that holds it, typed on and on and on, never stopping";
-    static final String[] STATES = { "apps", "long", "search", "nothing", "loading", "one", "huge", "running", "running-long", "running-empty", "apps-failed", "apps-none", "running-off", "status-low", "status-full", "status-empty" };
+    static final String[] STATES = { "apps", "long", "search", "nothing", "loading", "one", "huge", "running", "running-long", "running-empty", "apps-failed", "apps-none", "running-off", "safe", "status-low", "status-full", "status-empty" };
 
     static int failed, passed;
 
@@ -90,6 +90,7 @@ public final class Robust {
         // (the list's state as the activity tells it: failed, none installed, or still loading; else made)
         v.setAppsState(s.equals("apps-failed") ? BottomView.APPS_FAILED : s.equals("loading") ? BottomView.APPS_LOADING : BottomView.APPS_READY);
         v.setRunState(s.equals("running-off") ? BottomView.RUN_UNAVAILABLE : BottomView.RUN_OK);
+        v.setSafe(s.equals("safe"));
         v.setGames(games(s.equals("huge") ? 2000 : 0));
         List<Tile> run = new ArrayList<>();
         if (s.startsWith("running") && !emptyRun(s)) {
@@ -271,6 +272,11 @@ public final class Robust {
                     check(said.contains(r.getString(R.string.bottom_running_unavailable)) && !said.contains(r.getString(R.string.bottom_running_none)), what + ": says the open apps can't be seen, not Nothing running");
                 if (s.equals("running-empty"))
                     check(said.contains(r.getString(R.string.bottom_running_none)), what + ": nothing running: says so");
+                if (s.equals("safe")) {
+                    check(said.contains(r.getString(R.string.safe_mode)), what + ": the safe mode chip says so");
+                    check(fs > 1.3f || said.contains(r.getString(R.string.safe_mode_body).substring(0, 6)), what + ": what it means beside it (font scale 1.3 and under)");
+                }
+                if (!s.equals("safe")) check(!said.contains(r.getString(R.string.safe_mode)), what + ": no safe mode chip in a normal start");
                 if (s.equals("nothing")) {
                     String q = v.queryShown();
                     check(q.endsWith("…") && q.length() < LONG_QUERY.length(), what + ": a long search cut to the pill (\"" + q + "\")");

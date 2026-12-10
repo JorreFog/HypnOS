@@ -12,7 +12,7 @@ trap 'rm -rf "$out"' EXIT
 trap 'exit 130' INT TERM
 mkdir -p "$out/base" "$out/refused" "$out/broken"
 javac --release 17 -nowarn -d "$out/base" $(find "$here/shim" "$here/stand" -name '*.java') \
-	"$src/Switcher.java" "$src/Moves.java" "$src/TaskWatch.java" "$src/Apps.java" "$src/Lru.java" "$src/TaskRules.java"
+	"$src/Switcher.java" "$src/Moves.java" "$src/TaskWatch.java" "$src/Apps.java" "$src/Lru.java" "$src/TaskRules.java" "$src/BackKey.java"
 for v in refused broken; do
 	javac --release 17 -nowarn -cp "$out/base" -d "$out/$v" $(find "$here/$v" -name '*.java')
 done
