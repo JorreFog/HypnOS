@@ -37,6 +37,12 @@ The strip shows when: the mode is not Off, `Tasks.game()` is a task on the top p
 on. It goes when Home comes forward, the game is closed, the screen turns off (the tick stops; it starts again when
 the screen is on), or the mode becomes Off. A game on the bottom screen gets no strip.
 
+Round 6, input: the strip takes none, by any device. With no input channel a keyboard, a mouse or touchpad and any
+controller go to the game under it, and the pointer passes over it as if it were not there (no hover, no hand
+icon). Nothing to drive, so nothing changed here; the menu's input is in `thormenu.md`, "Input". Extra dim (Quick
+tab) dims the strip with everything else: it is applied in the display's colour matrix, after composition. The
+strip's high-contrast outline keeps it readable dimmed.
+
 ## The frame-rate source
 
 What was looked at, for a platform-signed app on Android 17 without root:
@@ -119,5 +125,6 @@ For a screen reader the strip is one node whose text is its words ("60 FPS, 47°
 - What the extra layer costs: whether the game keeps the composition path it had, at 60 and 120 Hz.
 - `cpu_c` and `gpu_c` from hypnos-hwd under the Thor's SELinux labels (a missing key hides the field).
 - The strip against the top screen's rounded corners and any cutout (8 dp from the edges).
+- The strip's text with Extra dim at its strongest at the lowest brightness (readable in a dark room?).
 - The translated strip in Noto's CJK and Arabic fonts on the panel (the host fonts stand in), and a native
   speaker's review of its words.
