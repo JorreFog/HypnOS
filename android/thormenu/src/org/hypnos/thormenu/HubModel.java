@@ -248,6 +248,26 @@ final class HubModel {
     /** the screen's size changed: Help laid out again for its room (labels round the drawing, or rows) */
     void relayout() { if (page == HELP && screen != null) show(0, screen.sel()); }
 
+    /** the language, the font scale or the density changed in place: the page made again in its words, where it was */
+    void reconfigure() {
+        if (screen == null) return;
+        if (remap.state() != Remap.IDLE) cancelRemap(); // (its prompt's words are the old language's: asked again)
+        show(0, screen.sel());
+    }
+
+    /** what a process death mustn't lose (HubActivity.onSaveInstanceState; with the view's MenuView.saveState): the
+     *  page, the list of pages' focus to come back to, Help's tab. A remap half done is not kept: it is put back. */
+    int[] saveState() { return new int[] { page, hubSel, helpTab }; }
+
+    /** the hub made again after a process death: the page saveState had, its words and rows read again */
+    void restoreState(int[] s) {
+        if (s == null || s.length < 3 || screen == null) return;
+        page = s[0] >= 0 && s[0] < PAGES.length ? s[0] : HUB;
+        hubSel = Math.max(0, s[1]);
+        helpTab = Math.max(0, Math.min(s[2], Guide.TABS.length - 1));
+        show(0, 0);
+    }
+
     /** Help's tab changed (L1, R1, a tap) */
     void tab(int i) {
         if (page != HELP) return;

@@ -33,7 +33,7 @@ echo "== host tests"
 javac --release 17 -d "$OUT/test" -cp "$OUT/classes:$OUT/stubs:$ANDROID_JAR" "$here/tests/host/org/hypnos/thormenu/HostTests.java" \
     "$here/tests/strings/HostStr.java" "$here/tests/host/org/hypnos/thormenu/Words.java" \
     "$here/tests/host/org/hypnos/thormenu/ChordsTest.java" "$here/tests/host/org/hypnos/thormenu/FakeHub.java" \
-    "$here/tests/host/org/hypnos/thormenu/HubTests.java"
+    "$here/tests/host/org/hypnos/thormenu/HubTests.java" "$here/tests/host/org/hypnos/thormenu/Lifecycle.java"
 java -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.HostTests
 # the pad's window chords (Chords.java, docs/gaming-lineage/gestures.md)
 java -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.ChordsTest
@@ -43,6 +43,9 @@ java -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.Hu
 # the words (tests/host Words.java): no shown or spoken word left in the Java, a translator comment on every string,
 # numbered placeholders, plurals, numbers in the locale's form, the pseudo-locales
 java -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.Words
+# the lifecycle (tests/host Lifecycle.java): every register undone, Subs, displays going and coming back, the hub's
+# state across a process death (the view's part, a state saved and a configuration change in place: tests/preview)
+java -Dsrc.dir="$here/src/org/hypnos/thormenu" -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.Lifecycle
 
 echo "== MenuView on the host (tests/preview: Java2D stand-ins for the Android classes it draws with)"
 # onDraw must allocate nothing while it moves (the entrance, focus, presses, tabs, a switch's morph, a slider, the
@@ -83,6 +86,10 @@ java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Nodes
 # Text at any font scale (tests/preview Robust.java): the menu's and the hub's screens at 0.85, 1, 1.3 and 2.0, with
 # everyday names and with long ones (German words with no space to break at): every text inside the view and inside
 # the card, pill or chip it is drawn on, none over another, none cut inside a letter. With ROBUST_OUT, contact sheets.
+# Surviving the lifecycle (tests/preview Survive.java): a state saved and a fresh view made from it drawn the same;
+# each configuration change in place (font scale, language, direction, density, high contrast, palette) drawn as a
+# fresh view made in the new configuration; nothing kept from before
+java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Survive
 java -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Robust checks
 # Right to left and high contrast text (tests/preview Locales.java): every screen mirrored item by item within 1 px
 # (the pad's drawing kept as drawn), nothing drawn backwards; every text 7:1 against what is behind it with "High

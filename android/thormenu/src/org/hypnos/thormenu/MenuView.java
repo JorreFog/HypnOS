@@ -271,6 +271,63 @@ final class MenuView extends View {
     /** a configuration change: the new colors, and the words again if the language changed */
     void setTheme(Theme17 t) { theme = t; words(); invalidate(); }
 
+    /**
+     * A configuration change handled in place (the activities declare locale, fontScale, layoutDirection, density and
+     * uiMode: docs/gaming-lineage/thormenu.md, "Surviving the lifecycle"): every size from the new density and font
+     * scale, the words and the direction from Str (the caller has run Lang.apply), the colors; the tab, the focus and
+     * the list's place kept, the focused row kept in view. Nothing is registered or kept from before: the old
+     * drawing's layout and the text-fit cache are dropped with it.
+     */
+    void configure(float density, float fontScale, Theme17 t) {
+        final float scrollDp = scroll / dp;
+        metrics(density, fontScale);
+        theme = t;
+        words();
+        if (art != null) { art = new PadArt(dp, sp); art.setHighContrast(hct); }
+        nodes.changed();
+        clampSel();
+        hlValid = false; // (the highlight is where the new sizes put it, not sprung from the old place)
+        scrollTo(clampScroll(scrollDp * dp), false);
+        keepVisible();
+        if (hub) cb.resized(); // (Help's labels round the drawing or as rows: at the new sizes)
+        requestLayout();
+        invalidate();
+    }
+
+    /**
+     * What a process death mustn't lose (MenuActivity's and HubActivity's onSaveInstanceState, a few ints in the
+     * Bundle, no bitmaps): the tab, the focused item, the list's place (in dp: a density change between keeps it).
+     */
+    int[] saveState() { return new int[] { tab, sel, Math.round(scroll / dp) }; }
+
+    /** the state saveState gave, on a view made again (its rows set): the same tab, focus and place, at once */
+    void restoreState(int[] s) {
+        if (s == null || s.length < 3 || rows == null) return;
+        tab = tabFrom = Math.max(0, Math.min(s[0], rows.length - 1));
+        segFrom = tab; segV = 0; tabAt = -1;
+        sel = s[1];
+        clampSel();
+        hlValid = false;
+        scrollTo(clampScroll(s[2] * dp), false);
+        keepVisible();
+        // (the focused row is this one now, for a list read again later; the foot's words are its)
+        selN = nRows();
+        focusRow = sel < selN ? cur().get(sel) : null;
+        iconsAt = -1;
+        focusMoved(sel < selN);
+        relight();
+        nodes.tabChanged();
+        invalidate();
+    }
+
+    /** a list place no further than the list's end */
+    private float clampScroll(float y) {
+        if (rows == null || nRows() == 0) return 0;
+        final List<Row> rs = cur();
+        final float area = boxBottom() - boxTop() - 2 * inset;
+        return Math.max(0, Math.min(y, rowY(rs, rs.size() - 1) + rowH - area));
+    }
+
     /** the words the view draws itself, in the configuration's language (Str): made again when they change */
     private void words() {
         if (wordsOf == Str.generation()) return;

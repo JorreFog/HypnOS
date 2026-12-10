@@ -28,6 +28,26 @@ public final class MenuActivity extends Activity {
         setContentView(view);
         view.requestFocus();
         m.attached(this, view);
+        // (made again after a process death, or by a configuration change the manifest doesn't take in place: the
+        // tab, the focus and the list's place as they were)
+        if (state != null) view.restoreState(state.getIntArray(STATE));
+    }
+
+    private static final String STATE = "menu";
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putIntArray(STATE, view.saveState());
+    }
+
+    /** the font size, the display size, the language, the direction or the colors changed: in place (the manifest's
+     *  configChanges), the menu where it was; Menu's own callback has made the rows again in a new language */
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        Lang.apply(this);
+        view.configure(getResources().getDisplayMetrics().density, cfg.fontScale, Palette.read(this));
     }
 
     @Override

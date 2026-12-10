@@ -131,6 +131,9 @@ final class Hud {
         changed();
     }
 
+    /** the process's end (Menu.stop): everything goes, as Off */
+    void close() { stop(); }
+
     /** Off: everything goes */
     private void stop() {
         hide();

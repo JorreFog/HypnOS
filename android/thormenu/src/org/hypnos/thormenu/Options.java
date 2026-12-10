@@ -196,6 +196,14 @@ public final class Options {
         return any >= 0 ? any : 0;
     }
 
+    /**
+     * The menu shown on display shownOn (-1: not shown) is to close: display id changed, and it is that display and it
+     * is gone (present false) or dark (lit false). Any other display's change leaves it open.
+     */
+    public static boolean menuLost(int shownOn, int id, boolean present, boolean lit) {
+        return shownOn >= 0 && id == shownOn && (!present || !lit);
+    }
+
     /** the Screens row offers Dock while the ROM has the state and a TV is connected, and while docked */
     public static boolean dockOffered(int dockState, boolean external, int state) {
         return dockState >= 0 && (external || state == dockState);

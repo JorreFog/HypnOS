@@ -76,7 +76,7 @@
             android:resizeableActivity="true"
             android:screenOrientation="unspecified"
             android:directBootAware="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|locale|fontScale|layoutDirection" />
 
         <!-- HypnOS settings (docs/gaming-lineage/settings.md): the hub and its pages, drawn by the menu's own view.
              Exported: the launcher's options sheet opens it with the action below (extra "page": library, emulators,
@@ -92,7 +92,7 @@
             android:excludeFromRecents="true"
             android:resizeableActivity="true"
             android:screenOrientation="unspecified"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|locale|fontScale|layoutDirection">
             <intent-filter>
                 <action android:name="org.hypnos.settings.OPEN" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -113,7 +113,7 @@
             android:launchMode="singleInstance"
             android:excludeFromRecents="true"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|locale|fontScale|layoutDirection" />
 
         <!-- the performance mode as a Quick Settings tile (the same backend as the menu's row) -->
         <service

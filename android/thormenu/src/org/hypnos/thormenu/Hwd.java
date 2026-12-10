@@ -52,13 +52,17 @@ final class Hwd {
      * (re)connection, lost when that connection ends; a connection that ended is opened again at once, and without
      * the daemon it tries again every 10 s
      */
-    static void subscribe(java.util.function.Consumer<String> sink, Runnable connected, Runnable lost) {
+    static Runnable subscribe(java.util.function.Consumer<String> sink, Runnable connected, Runnable lost) {
+        final java.util.concurrent.atomic.AtomicReference<LocalSocket> open = new java.util.concurrent.atomic.AtomicReference<>();
+        final java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
         Thread t = new Thread(() -> {
             boolean said = false;
-            for (;;) {
+            while (!done.get()) {
                 boolean up = false;
                 long since = 0;
                 try (LocalSocket s = new LocalSocket()) {
+                    open.set(s);
+                    if (done.get()) return;
                     s.connect(new LocalSocketAddress(SOCKET, LocalSocketAddress.Namespace.FILESYSTEM));
                     OutputStream out = s.getOutputStream();
                     out.write("SUBSCRIBE\n".getBytes(StandardCharsets.UTF_8));
@@ -75,6 +79,7 @@ final class Hwd {
                         lost.run();
                     }
                 } catch (Exception e) {
+                    if (done.get()) return;
                     if (!said) { Log.i(TAG, "hwd: " + e.getMessage() + " (trying again every 10 s)"); said = true; }
                 }
                 // (a connection that was up and ended: the daemon restarted, so again at once; connected then
@@ -85,6 +90,13 @@ final class Hwd {
         }, "thormenu-hwd");
         t.setDaemon(true);
         t.start();
+        // (the stop: no more connections, the one open closed, so a blocked read ends, and the wait interrupted)
+        return () -> {
+            done.set(true);
+            final LocalSocket s = open.get();
+            if (s != null) try { s.shutdownInput(); s.close(); } catch (Exception e) { /* (closed already) */ }
+            t.interrupt();
+        };
     }
 
     private Hwd() { }

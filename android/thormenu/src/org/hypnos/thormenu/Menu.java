@@ -92,10 +92,14 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     private final Runnable tick = this::tick;
     private Runnable closing;        // the last menu's window, still springing out
 
+    /** everything start() registers and the worker thread, each with its undo (close) */
+    final Subs subs = new Subs();
+
     Menu(Context app) {
         this.app = app;
         HandlerThread t = new HandlerThread("thormenu-worker", Process.THREAD_PRIORITY_DEFAULT);
         t.start();
+        subs.add("worker", t::quitSafely);
         // (what a worker job throws is logged and that job dropped: left to the thread, it would end this persistent
         // process mid-game, and with it the screen state held for its life: dock mode, a screen turned off)
         worker = new Handler(t.getLooper()) {
@@ -140,7 +144,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     void start() {
         // the key from our DeviceKeyHandler in system_server (KeyHandler.java); only a sender holding INJECT_EVENTS
         IntentFilter f = new IntentFilter(KeyHandler.ACTION_KEY);
-        app.registerReceiver(new BroadcastReceiver() {
+        receiver("key", new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
                 boolean down = i.getBooleanExtra(KeyHandler.EXTRA_DOWN, false);
                 if (KeyHandler.KEY_THOR_CANCEL.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) { key.cancel(); return; } // (a window chord: gestures.md)
@@ -150,16 +154,17 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         }, f, KeyHandler.SENDER_PERMISSION, ui, Context.RECEIVER_EXPORTED);
         // the key from hypnos-hwd, where the key handler isn't loaded
         // and per-game profiles' events (fps, dnd: Profiles); a daemon that (re)starts gets the foreground again
-        Hwd.subscribe(line -> {
+        final Runnable unsubscribe = Hwd.subscribe(line -> {
             Profiles.Event pe = Profiles.parse(line);
             if (pe != null) worker.post(() -> profiles.apply(pe));
             else ui.post(() -> key.hwdLine(line, screenOn())); // (a press that wakes the Thor is not the menu's)
         }, foreground::resend, () -> ui.post(key::forget));
+        subs.add("hwd-events", unsubscribe);
         // the screen going off: the menu goes, a recording stops (a dark screen), deep sleep (if chosen) begins;
         // on again: Doze back to its own rules
         IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         screen.addAction(Intent.ACTION_SCREEN_ON);
-        app.registerReceiver(new BroadcastReceiver() {
+        receiver("screen-power", new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
                 // (hypnos-hwd is told both: lit, the stick lights keep the SoC awake; PROTOCOL.md, SUSPEND / RESUME)
                 if (Intent.ACTION_SCREEN_ON.equals(i.getAction())) { worker.post(() -> { Hwd.ok("RESUME"); deepSleep.unforce(); }); return; }
@@ -168,7 +173,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             }
         }, screen, null, ui, Context.RECEIVER_NOT_EXPORTED);
         // the recording notification's Stop (our own PendingIntent, so a receiver closed to others)
-        app.registerReceiver(new BroadcastReceiver() {
+        receiver("record-stop", new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { worker.post(() -> { recorder.stop(); ui.post(Menu.this::recordRow); }); }
         }, new IntentFilter(Recorder.ACTION_STOP), null, ui, Context.RECEIVER_NOT_EXPORTED);
         // a package installed, updated, changed (an app enabled or disabled) or removed: the launchers, the labels and
@@ -178,38 +183,57 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         pkgs.addAction(Intent.ACTION_PACKAGE_CHANGED);
         pkgs.addAction(Intent.ACTION_PACKAGE_REPLACED);
         pkgs.addDataScheme("package");
-        app.registerReceiver(new BroadcastReceiver() {
+        receiver("packages", new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { tasks.packagesChanged(); iconCache.clear(); front.invalidate(); front.refresh(); }
         }, pkgs, null, worker, Context.RECEIVER_NOT_EXPORTED);
         // the display the menu opens on, looked up again on the worker when a display comes, goes or changes (its power
         // state: a panel turned off) and when the screen state changes: open() then asks nothing on the main thread
         final Runnable relook = () -> { this.screen.invalidate(); worker.removeCallbacks(lookScreen); worker.postDelayed(lookScreen, 50); };
-        app.getSystemService(DisplayManager.class).registerDisplayListener(new DisplayManager.DisplayListener() {
+        // (and the menu shown on a display that went, or went dark: closed, as the screen going off closes it; the
+        // next open finds a lit display: Options.menuDisplay)
+        final DisplayManager dm = app.getSystemService(DisplayManager.class);
+        final DisplayManager.DisplayListener displays = new DisplayManager.DisplayListener() {
             @Override public void onDisplayAdded(int id) { relook.run(); }
-            @Override public void onDisplayRemoved(int id) { relook.run(); }
-            @Override public void onDisplayChanged(int id) { relook.run(); }
-        }, worker);
+            @Override public void onDisplayRemoved(int id) { relook.run(); lost(id, false, false); }
+            @Override public void onDisplayChanged(int id) {
+                relook.run();
+                final Display d = dm.getDisplay(id);
+                lost(id, d != null, d != null && Controls.isLit(d.getState()));
+            }
+        };
+        dm.registerDisplayListener(displays, worker);
+        subs.add("displays", () -> dm.unregisterDisplayListener(displays));
         controls.onScreenState(relook);
+        subs.add("device-states", controls::close);
         worker.post(lookScreen);
         highContrast = Lang.highTextContrast(app);
-        Lang.watch(app, on -> { highContrast = on; if (view != null) view.setHighContrast(on); });
+        final android.database.ContentObserver contrast = Lang.watch(app, on -> { highContrast = on; if (view != null) view.setHighContrast(on); });
+        subs.add("contrast", () -> app.getContentResolver().unregisterContentObserver(contrast));
         worker.post(deepSleep::unforce); // (a forced idle left by a ThorMenu that died while the screen was off)
         worker.post(tasks::homePackages); // (the launchers looked up now, not on the main thread at the first open)
         foreground.start();
+        subs.add("tasks", foreground::stop);
         hud.start();
+        subs.add("hud", () -> ui.post(hud::close));
         // a theme or wallpaper color change arrives as a configuration change: the open menu takes the new colors
         // and the system short of memory with the menu hidden: the icons go (read again at the next open)
-        app.registerComponentCallbacks(new android.content.ComponentCallbacks2() {
+        final android.content.ComponentCallbacks2 config = new android.content.ComponentCallbacks2() {
             @Override public void onConfigurationChanged(android.content.res.Configuration cfg) {
-                // (a language picked: the words again, and the rows made again in it with the values they had)
+                // (a language picked: the words again, and the rows made again in it with the values they had; the
+                // open menu takes the new sizes too, a font size or a display size changed: in place, where it was)
                 final int was = Str.generation();
                 Lang.apply(app);
                 if (Str.generation() != was) relang();
-                if (view != null) view.setTheme(Palette.read(app));
+                if (view != null) {
+                    final android.content.res.Resources r = view.getContext().getResources();
+                    view.configure(r.getDisplayMetrics().density, r.getConfiguration().fontScale, Palette.read(app));
+                }
             }
             @Override public void onTrimMemory(int level) { worker.post(() -> iconCache.trim(level)); }
             @Override public void onLowMemory() { worker.post(iconCache::clear); }
-        });
+        };
+        app.registerComponentCallbacks(config);
+        subs.add("config", () -> app.unregisterComponentCallbacks(config));
         worker.post(() -> {
             controls.applyAutoLock();
             if (controls.load().landscape == Boolean.TRUE) controls.applyLandscape();
@@ -217,6 +241,29 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             ui.post(() -> bind(s));
         });
     }
+
+    /** a receiver registered, and its undo kept */
+    private void receiver(String what, BroadcastReceiver r, IntentFilter f, String permission, Handler on, int flags) {
+        app.registerReceiver(r, f, permission, on, flags);
+        subs.add(what, () -> app.unregisterReceiver(r));
+    }
+
+    /**
+     * Everything start() registered undone, the worker thread stopped (the process's end: ThorMenu is persistent, so
+     * this is for an orderly stop and the checks: the system drops them with the process otherwise).
+     */
+    void stop() {
+        if (shown) dismiss(false);
+        subs.close();
+    }
+
+    /** (worker) display id changed: present, lit. The menu shown there, the display gone or dark: closed (main) */
+    private void lost(int id, boolean present, boolean lit) {
+        ui.post(() -> { if (Options.menuLost(shownOn, id, present, lit) && shown) dismiss(false); });
+    }
+
+    /** the display the menu is shown on now (-1: none) */
+    private int shownOn = -1;
 
     // ---- the key ----------------------------------------------------------------------------------------------------
     @Override public void onTap() {
@@ -251,6 +298,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         Display target = screen.now();
         boolean sameScreen = game != null && (game.displayId == target.getDisplayId() || game.displayId < 0);
         this.firstTab = firstTab;
+        shownOn = target.getDisplayId();
         refresh(firstTab);
         if (sameScreen) showOverlay(target);
         else showActivity(target);
@@ -315,6 +363,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         activity = null;
         view = null;
         shown = false;
+        shownOn = -1;
         ui.removeCallbacks(tick);
     }
 
@@ -338,6 +387,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     void dismiss(boolean toGame) {
         if (!shown) return;
         shown = false;
+        shownOn = -1;
         ui.removeCallbacks(tick);
         disarm.run();
         final MenuView v = view;

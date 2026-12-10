@@ -23,6 +23,7 @@ public class View {
     public void setFocusable(boolean f) {}
     public void setFocusableInTouchMode(boolean f) {}
     public void invalidate() { invalidations++; }
+    public void requestLayout() { }
     public void postInvalidateOnAnimation() { animationFrames++; }
     public boolean post(Runnable r) { r.run(); return true; }
     /** (the host never runs delayed work by itself: the preview drives frames by hand; runDelayed runs what is due) */

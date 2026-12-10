@@ -21,6 +21,8 @@ final class FakeHub implements HubModel.Port {
     static boolean longNames;
     Boolean navbar = Boolean.FALSE;
     int games = 412, loads;
+    /** the displays the next load() finds (null: both panels): a test's changing display list */
+    String[] display, displayInfo;
     long now = 1_000_000;
     private final List<Runnable> timers = new ArrayList<>(), held = new ArrayList<>();
     private final List<Long> timerAt = new ArrayList<>();
@@ -105,8 +107,8 @@ final class FakeHub implements HubModel.Port {
             }
         }
         s.navbar = navbar;
-        s.display = new String[] { "Top screen", "Bottom screen" };
-        s.displayInfo = new String[] { "1920 x 1080 · 120 Hz", "1240 x 1080 · 60 Hz" };
+        s.display = display != null ? display.clone() : new String[] { "Top screen", "Bottom screen" };
+        s.displayInfo = displayInfo != null ? displayInfo.clone() : new String[] { "1920 x 1080 · 120 Hz", "1240 x 1080 · 60 Hz" };
         s.version = "24.0-20261208-thor"; s.edition = "lite"; s.android = "17"; s.device = "AYN Thor";
         s.updater = updater;
         s.storage = "182 GB free of 235 GB"; s.card = "301 GB free of 512 GB"; s.memory = "9.4 GB free of 16 GB";
