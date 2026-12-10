@@ -60,6 +60,13 @@ public final class InputTest {
         check(Input.typed(' ', 0) == 0 && Input.typed('-', 0) == 0 && Input.typed(0, 0) == 0, "space, signs, none: nothing");
         check(Input.typed('\u00e9', Input.META_SHIFT_ON) == '\u00c9', "a letter beyond ASCII");
 
+        // ---- held keys: which act once per press (Keys.repeat drops their repeats) ----
+        for (int k : new int[] { Input.KEYCODE_BUTTON_A, Input.KEYCODE_BUTTON_START, Input.KEYCODE_DPAD_CENTER, Input.KEYCODE_ENTER,
+                Input.KEYCODE_NUMPAD_ENTER, Input.KEYCODE_ESCAPE, Input.KEYCODE_MENU })
+            check(Input.once(k), "held, key " + k + " acts once (a held Enter never presses a pill or an option again and again)");
+        for (int k : new int[] { Input.KEYCODE_DPAD_LEFT, Input.KEYCODE_DPAD_RIGHT, Input.KEYCODE_TAB, Input.KEYCODE_PAGE_DOWN, Input.KEYCODE_D })
+            check(!Input.once(k), "held, key " + k + " repeats (it moves, or types)");
+
         // ---- the kinds ----
         check(Input.kindOfKey(Input.KEYCODE_BUTTON_A, Input.SOURCE_KEYBOARD, false) == Input.PAD, "a gamepad button is the pad's, whatever its source");
         check(Input.kindOfKey(Input.KEYCODE_DPAD_LEFT, Input.SOURCE_GAMEPAD | Input.SOURCE_DPAD, false) == Input.PAD, "a pad's D-pad");

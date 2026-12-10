@@ -64,6 +64,17 @@ final class Input {
     }
 
     /**
+     * A key that acts once per press, whose held repeats are dropped (Keys.repeat): the pad's buttons, the D-pad's
+     * centre, and a keyboard's that do what they do (Enter and the keypad's, Esc, the menu key). Before, a held Enter
+     * pressed a game page's pill or an option over and over, and a held menu key opened and shut the options sheet at
+     * the key repeat's rate. The arrows, Tab and Page Up and Down repeat: they move.
+     */
+    static boolean once(int code) {
+        return gamepadButton(code) || code == KEYCODE_DPAD_CENTER || code == KEYCODE_ENTER || code == KEYCODE_NUMPAD_ENTER
+                || code == KEYCODE_ESCAPE || code == KEYCODE_MENU;
+    }
+
+    /**
      * The kind of a key: a gamepad's button, or any key from a gamepad, a joystick or a D-pad device is the pad's; a key
      * from a full keyboard (alphabetic: InputDevice.KEYBOARD_TYPE_ALPHABETIC) a keyboard's. The rest tells nothing
      * (NONE): the Thor's volume and power keys (a gpio keyboard that isn't alphabetic), Home and Back from the system.

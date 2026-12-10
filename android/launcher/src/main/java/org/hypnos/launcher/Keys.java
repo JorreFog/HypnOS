@@ -18,11 +18,10 @@ final class Keys {
     /**
      * A held button's repeats (Android repeats any held key), taken and dropped for the pad's buttons: A, B, X, Y, the
      * shoulders, Start and Select act once per press. Without this a held A started a game twice, a held X on the
-     * bottom screen's Apps pinned and unpinned an app over and over. The d-pad's repeats go on (moving along a shelf).
+     * bottom screen's Apps pinned and unpinned an app over and over. A keyboard's Enter, Esc and menu key the same
+     * (Input.once). The d-pad's repeats go on (moving along a shelf).
      */
-    static boolean repeat(KeyEvent e) {
-        return e.getRepeatCount() > 0 && (KeyEvent.isGamepadButton(e.getKeyCode()) || e.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER);
-    }
+    static boolean repeat(KeyEvent e) { return e.getRepeatCount() > 0 && Input.once(e.getKeyCode()); }
 
     /** true: taken (the Thor button or the mode button, handed to ThorButton) */
     static boolean key(KeyEvent e) {
