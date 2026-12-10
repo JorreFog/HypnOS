@@ -14,8 +14,9 @@ ux_run() {
 ux_check() { grep -q "$2" "$OUT/$size-$1.log" || { echo "FAIL $size ($1): no '$2'"; fail=1; }; }
 # ux_std <png> <w> <h> <x> <y>: the standard deviation of a region given in px of a 640x480 panel
 ux_std() { convert "$1" -crop "$(awk -v k=$ux_k -v w=$2 -v h=$3 -v x=$4 -v y=$5 'BEGIN { printf "%dx%d+%d+%d", w * k, h * k, x * k, y * k }')" -format '%[fx:standard_deviation]' info: 2>/dev/null; }
-# ux_diff <a.png> <b.png>: how many pixels differ
-ux_diff() { compare -metric AE "$1" "$2" null: 2>&1 | cut -d' ' -f1; }
+# ux_diff <a.png> <b.png>: how many pixels differ, as a whole number (newer ImageMagick prints a large count as
+# 1.04842e+06, which a shell compare can't read)
+ux_diff() { compare -metric AE "$1" "$2" null: 2>&1 | awk '{ printf "%d", $1 }'; }
 # ux_lt <value> <limit>: true when value < limit
 ux_lt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a < b) }'; }
 
