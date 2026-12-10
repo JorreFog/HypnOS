@@ -172,7 +172,7 @@ final class Moves {
             }
             if (service == null) return null;
             return Class.forName("android.app.IActivityTaskManager").getMethod(name, args);
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             Log.w(TAG, "no " + name + ": " + e);
             return null;
         }

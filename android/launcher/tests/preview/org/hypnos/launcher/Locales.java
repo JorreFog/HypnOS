@@ -29,7 +29,7 @@ import java.util.List;
  *   render <dir>   each state in en-XA and ar-XB, both palettes, font scale 1 and 1.3, as <locale>-<state>-<scale>[-blue].png
  */
 public final class Locales {
-    static final String[] STATES = { "apps", "long", "search", "nothing", "running", "running-long", "status-low", "tray" };
+    static final String[] STATES = { "apps", "long", "search", "nothing", "running", "running-long", "apps-failed", "running-off", "status-low", "tray" };
     /** the pad's keys pressed from the state (en), and their mirror (ar-XB) */
     static final int[][] KEYS = {
         { KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT },
@@ -154,7 +154,7 @@ public final class Locales {
     /** the 12 languages with translations (docs/gaming-lineage/launcher.md, Languages), as locale tags */
     static final String[] LANGS = { "de", "es", "fr", "it", "pt-BR", "ru", "pl", "tr", "ja", "ko", "zh-CN", "ar" };
     /** every state of the bottom screen and its tray with words of its own */
-    static final String[] LANG_STATES = { "apps", "long", "search", "nothing", "loading", "running", "running-long", "running-empty", "status-low", "tray" };
+    static final String[] LANG_STATES = { "apps", "long", "search", "nothing", "loading", "running", "running-long", "running-empty", "apps-failed", "apps-none", "running-off", "status-low", "tray" };
 
     /** the bottom screen's and the shared words (R.string's bottom_*, and what BottomView draws from strings.xml) in the host's language */
     static java.util.Map<String, String> strings() throws Exception {

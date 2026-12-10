@@ -49,6 +49,9 @@ public class BottomActivity extends Activity {
         Core.paletteAgain(this);
         float dp = getResources().getDisplayMetrics().density;
         HomeActivity.immersive(this);
+        // (the bring-up kit's line: tools/gaming-lineage/bringup/bottom.sh looks for it)
+        Display shown = getDisplay();
+        android.util.Log.i(Core.TAG, "bottom screen on display " + (shown != null ? shown.getDisplayId() : -1) + (isTv() ? " (a TV: the games)" : ""));
         if (isTv()) {
             // docked: the games on the TV, started on the TV (docs/gaming-lineage/parity.md, "Dock")
             tv = new TopView(this, Core.tokens, dp);
@@ -335,17 +338,28 @@ public class BottomActivity extends Activity {
         // (LauncherApps' list is a binder call per profile and a sort: off the main thread, which draws the screen's
         // entrance meanwhile; the icons come as the grid's window asks for them, appsShown)
         final int gen = ++appsGen;
+        Core.ui.removeCallbacks(appsAgain);
         new Thread(() -> {
+            // (Apps.list never throws: a refusal is its failed(), said on screen and asked again, TaskRules.appsRetry)
             List<Apps.Entry> es = Apps.list();
+            boolean failed = Apps.failed();
             Core.ui.post(() -> {
                 if (view == null || gen != appsGen || isDestroyed()) return;
                 List<Tile> tiles = new ArrayList<>();
                 for (Apps.Entry e : es) if (!e.pkg.equals(getPackageName())) tiles.add(new Tile(e.label, null, e));
                 appTiles = tiles;
                 view.setApps(tiles);
+                appsTries = failed ? appsTries + 1 : 0;
+                appsState = failed ? BottomView.APPS_FAILED : BottomView.APPS_READY;
+                view.setAppsState(appsState);
+                if (failed) Core.ui.postDelayed(appsAgain, TaskRules.appsRetry(appsTries));
             });
         }, "hypnos-apps").start();
     }
+
+    // the drawer's list as last made (BottomView.APPS_*), and the failures in a row (its retry's backoff)
+    private int appsState = BottomView.APPS_LOADING, appsTries;
+    private final Runnable appsAgain = this::appsChanged;
 
     /** the running tasks again (a game started or ended, the tab opened); fresh thumbnails come in as they are made */
     void tasksChanged() { tasksChanged(true); }
@@ -353,6 +367,7 @@ public class BottomActivity extends Activity {
     // the cards shown now, by task id: a list made again keeps each card's picture until its new one comes, so the
     // Running tab never flashes back to the plates; listing: a list on its way (another ask waits for it, once)
     private final Map<Integer, Tile> taskTiles = new HashMap<>();
+    private int runState = BottomView.RUN_OK;
     private List<Tile> runTiles = new ArrayList<>();
     private boolean listing, again, againPictures;
 
@@ -365,10 +380,14 @@ public class BottomActivity extends Activity {
         if (listing) { again = true; againPictures |= pictures; return; }
         listing = true;
         new Thread(() -> {
+            // (Switcher.list never throws: a refusal is an empty list and available() false, said on the Running tab)
             List<Switcher.Task> tasks = Switcher.list(12);
+            final boolean seen = Switcher.available();
             Core.ui.post(() -> {
                 // (the activity gone meanwhile: nothing to show it on)
                 if (isDestroyed()) { listing = again = false; return; }
+                runState = seen ? BottomView.RUN_OK : BottomView.RUN_UNAVAILABLE;
+                view.setRunState(runState);
                 Map<Integer, Tile> before = new HashMap<>(taskTiles);
                 taskTiles.clear();
                 List<Tile> tiles = new ArrayList<>();
@@ -474,7 +493,9 @@ public class BottomActivity extends Activity {
             root.removeView(view);
             makeView(state);
             view.setApps(appTiles);
+            view.setAppsState(appsState);
             view.setRunning(runTiles);
+            view.setRunState(runState);
             games();
             status();
             if (focused || search.getVisibility() != View.VISIBLE) view.requestFocus();
@@ -546,6 +567,7 @@ public class BottomActivity extends Activity {
     protected void onDestroy() {
         Core.unlisten(libraryChanged);
         Core.ui.removeCallbacks(poll);
+        Core.ui.removeCallbacks(appsAgain);
         if (current == this) current = null;
         if (onTv == this) onTv = null;
         super.onDestroy();

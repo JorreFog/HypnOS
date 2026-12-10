@@ -43,7 +43,8 @@ final class TaskWatch extends Binder {
             Class.forName("android.app.IActivityTaskManager")
                     .getMethod("registerTaskStackListener", Class.forName("android.app.ITaskStackListener")).invoke(service, listener);
             on = true;
-        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.i(TAG, "task stack listener on: the Running tab is told, no poll");
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             Log.w(TAG, "no task stack listener, the Running tab polls: " + e);
             on = false;
         }
@@ -66,7 +67,7 @@ final class TaskWatch extends Binder {
         try {
             Class.forName("android.app.IActivityTaskManager")
                     .getMethod("unregisterTaskStackListener", Class.forName("android.app.ITaskStackListener")).invoke(service, listener);
-        } catch (ReflectiveOperationException | RuntimeException e) {
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             Log.w(TAG, "unregister: " + e);
         }
     }

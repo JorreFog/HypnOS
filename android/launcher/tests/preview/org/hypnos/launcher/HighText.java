@@ -18,7 +18,7 @@ import java.util.List;
  *   render <dir>   each state as hightext-<state>-<scale>[-blue].png (the evidence)
  */
 public final class HighText {
-    static final String[] STATES = { "apps", "search", "nothing", "running", "status-low", "tray" };
+    static final String[] STATES = { "apps", "search", "nothing", "running", "apps-failed", "running-off", "status-low", "tray" };
     static final float[] SCALES = { 1f, 1.3f };
 
     static View view(String s, float fs, int[] palette) {

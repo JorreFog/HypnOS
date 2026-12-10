@@ -30,7 +30,7 @@ public final class Robust {
             LONG_APP = "Very Long Application Name For Testing How Labels Wrap Ok", GERMAN = "Donaudampfschifffahrtsgesellschaftskapitänsmütze",
             EMOJI = "🎮🎮🎮🎮🎮🎮🎮🎮🎮🎮🎮🎮 Party",
             LONG_QUERY = "a search far longer than the pill that holds it, typed on and on and on, never stopping";
-    static final String[] STATES = { "apps", "long", "search", "nothing", "loading", "one", "huge", "running", "running-long", "running-empty", "status-low", "status-full", "status-empty" };
+    static final String[] STATES = { "apps", "long", "search", "nothing", "loading", "one", "huge", "running", "running-long", "running-empty", "apps-failed", "apps-none", "running-off", "status-low", "status-full", "status-empty" };
 
     static int failed, passed;
 
@@ -67,13 +67,16 @@ public final class Robust {
         @Override public void tabChanged(int tab) { }
     };
 
+    /** a state whose Running tab has nothing: none running, or the system not letting it see them */
+    static boolean emptyRun(String s) { return s.equals("running-empty") || s.equals("running-off"); }
+
     /** the bottom screen in one of STATES at a font scale, settled */
     static BottomView state(String s, float fs, int[] palette) {
         Tokens tk = Preview.tokens(palette);
         BottomView v = new BottomView(new Context(), tk, Preview.DENSITY, fs);
         List<Tile> a;
         switch (s) {
-            case "loading": a = new ArrayList<>(); break;
+            case "loading": case "apps-failed": case "apps-none": a = new ArrayList<>(); break;
             case "one": a = apps("Settings"); break;
             case "long": a = apps("Browser", LONG_APP, GERMAN, EMOJI, "Calculator", "Calendar", "Camera", "Clock", "Files"); break;
             case "huge": {
@@ -84,9 +87,12 @@ public final class Robust {
             default: a = apps(Preview.APPS);
         }
         v.setApps(a);
+        // (the list's state as the activity tells it: failed, none installed, or still loading; else made)
+        v.setAppsState(s.equals("apps-failed") ? BottomView.APPS_FAILED : s.equals("loading") ? BottomView.APPS_LOADING : BottomView.APPS_READY);
+        v.setRunState(s.equals("running-off") ? BottomView.RUN_UNAVAILABLE : BottomView.RUN_OK);
         v.setGames(games(s.equals("huge") ? 2000 : 0));
         List<Tile> run = new ArrayList<>();
-        if (s.startsWith("running") && !s.equals("running-empty")) {
+        if (s.startsWith("running") && !emptyRun(s)) {
             boolean lng = s.equals("running-long");
             Tile t = new Tile(lng ? LONG_GAME : Preview.RUNNING[0], lng ? LONG_SYSTEM : "Pocket Dual", null);
             t.meta = lng ? "1,234 h played in all, since a very long time ago" : android.content.res.Resources.HOST.getQuantityString(R.plurals.top_played_hours, 12, java.text.NumberFormat.getIntegerInstance().format(12));	// (the language's words: "12 h played" in en)
@@ -115,7 +121,7 @@ public final class Robust {
             case "nothing": v.setQuery(LONG_QUERY); break;
             case "huge": for (int i = 0; i < 40; i++) Preview.key(v, 105); break;	// (R2: a page down, to the end)
             default:
-                if (s.startsWith("running")) { Preview.key(v, k(KeyEvent.KEYCODE_BUTTON_R1)); if (!s.equals("running-empty")) Preview.key(v, KeyEvent.KEYCODE_DPAD_DOWN); }
+                if (s.startsWith("running")) { Preview.key(v, k(KeyEvent.KEYCODE_BUTTON_R1)); if (!emptyRun(s)) Preview.key(v, KeyEvent.KEYCODE_DPAD_DOWN); }
         }
         Preview.settle(v);
         return v;
@@ -148,6 +154,13 @@ public final class Robust {
         v.hostDraw(c);
         g.dispose();
         return c.log;
+    }
+
+    /** every word a frame drew, one line each */
+    static String drawnText(List<Canvas.Logged> log) {
+        StringBuilder b = new StringBuilder();
+        for (Canvas.Logged l : log) if (l.text != null) b.append(l.text).append('\n');
+        return b.toString();
     }
 
     static boolean overlap(Rectangle2D a, Rectangle2D b, double tol) {
@@ -229,7 +242,7 @@ public final class Robust {
                 String what = "bottom " + s + " at font scale " + fs;
                 words(what, log, Preview.BOTTOM_W, Preview.BOTTOM_H, !s.startsWith("running") && !s.equals("search"),
                         s.startsWith("running") ? v.runBottom() - 80 * fs * Preview.DENSITY : 0, s.startsWith("running") ? v.runBottom() : 0);
-                if (s.startsWith("running") && !s.equals("running-empty"))
+                if (s.startsWith("running") && !emptyRun(s))
                     check(v.runBottom() <= v.footTop(), what + ": the small cards (to " + v.runBottom() + ") end above the foot (" + v.footTop() + ")");
                 if (s.equals("apps"))
                     check(v.labelBaseline2() + 0.3f * Tokens.LABEL_LARGE * v.fs * Preview.DENSITY <= v.cellHeight(), what + ": a label's second line inside its cell");
@@ -244,6 +257,20 @@ public final class Robust {
                     }
                     check(broken == 0, what + ": no label's first line ends in the middle of a word (" + broken + (broken > 0 ? ": " + which : "") + ")");
                 }
+                // the empty states say why (round 9, fail soft and tell): the list not given by the system, none
+                // installed, the open apps not seen; never "Loading" for ever, never "Nothing running" while unknown
+                String said = drawnText(log);
+                android.content.res.Resources r = android.content.res.Resources.HOST;
+                if (s.equals("apps-failed"))
+                    check(said.contains(r.getString(R.string.bottom_apps_failed)) && !said.contains(r.getString(R.string.bottom_apps_loading)), what + ": says the apps can't be listed, not Loading");
+                if (s.equals("apps-none"))
+                    check(said.contains(r.getString(R.string.bottom_apps_none)) && !said.contains(r.getString(R.string.bottom_apps_loading)), what + ": says there are no apps, not Loading");
+                if (s.equals("loading"))
+                    check(said.contains(r.getString(R.string.bottom_apps_loading)), what + ": still loading: says Loading");
+                if (s.equals("running-off"))
+                    check(said.contains(r.getString(R.string.bottom_running_unavailable)) && !said.contains(r.getString(R.string.bottom_running_none)), what + ": says the open apps can't be seen, not Nothing running");
+                if (s.equals("running-empty"))
+                    check(said.contains(r.getString(R.string.bottom_running_none)), what + ": nothing running: says so");
                 if (s.equals("nothing")) {
                     String q = v.queryShown();
                     check(q.endsWith("…") && q.length() < LONG_QUERY.length(), what + ": a long search cut to the pill (\"" + q + "\")");

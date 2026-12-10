@@ -117,6 +117,17 @@ final class TaskRules {
      * moves the settle (1), and each burst that settles (SETTLE_MS quiet after its last call) wakes it once more. For the
      * checks: TaskWatch does exactly this.
      */
+    /**
+     * The drawer's list asked for again after the system would not give it (Apps.failed): 3 s after the first failure,
+     * then twice as long each time it fails again, up to a minute; never stops while the screen is up (the bottom
+     * screen says "Apps can't be listed... trying again by itself"). tries: the failures in a row so far (1 after the
+     * first).
+     */
+    static final long APPS_RETRY_MIN = 3000, APPS_RETRY_MAX = 60000;
+    static long appsRetry(int tries) {
+        return Math.min(APPS_RETRY_MAX, APPS_RETRY_MIN << Math.min(Math.max(tries - 1, 0), 5));
+    }
+
     static int wakeups(long[] calls, long settleMs, boolean wanted) {
         if (!wakes(true, wanted)) return 0;
         int n = 0;

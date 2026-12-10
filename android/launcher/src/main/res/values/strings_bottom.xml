@@ -114,4 +114,20 @@
     <string name="bottom_autostart_notice">Opening %1$s… Hold B to stay on Home</string>
     <!-- A short message (toast): B was held, the app or game chosen doesn't open this time. ~30 characters. -->
     <string name="bottom_autostart_kept">Staying on Home</string>
+    <!-- The Apps grid empty because no app is installed (the list was read, it has none): title. ~30 characters, one line. -->
+    <string name="bottom_apps_none">No apps yet</string>
+    <!-- The Apps grid with no app installed: the line under the title. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_apps_none_more">Apps you install show up here</string>
+    <!-- The Apps grid empty because the system would not list the apps (it is tried again by itself): title. ~30 characters, one line. -->
+    <string name="bottom_apps_failed">Apps can\'t be listed</string>
+    <!-- The Apps grid when the apps could not be listed: what happens and what still works. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_apps_failed_more">Trying again by itself. Games still start from the top screen</string>
+    <!-- The Running tab empty because the system did not let the launcher see the open games and apps: title. ~30 characters, one line. -->
+    <string name="bottom_running_unavailable">Can\'t see what\'s open</string>
+    <!-- The Running tab when the open apps can't be seen: why, and what still works (the Home button). Wraps to two lines of ~60 characters. -->
+    <string name="bottom_running_unavailable_more">Android didn\'t share the open apps. Home still goes back to a game</string>
+    <!-- A short message (toast), once after the launcher starts: the window gestures (pulling a window between the screens, the tray) can't work on this system. -->
+    <string name="bottom_gestures_off">Window gestures are off on this system</string>
+    <!-- A short message (toast): a choice (Open at startup) could not be written because the device storage is full. -->
+    <string name="bottom_not_saved">Couldn\'t save: the device storage is full</string>
 </resources>

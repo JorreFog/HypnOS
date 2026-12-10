@@ -12,6 +12,8 @@ trap 'exit 130' INT TERM
 javac --release 17 -Xlint:all -Werror -d "$out" "$src/LaunchTable.java" "$src/Library.java" "$here/java/ModelTest.java"
 java -cp "$out" org.hypnos.launcher.ModelTest "$here" "$here/../../.."
 sh "$here/java/run.sh"
+# the bottom screen's system calls when the system says no: hidden calls absent, refused, broken; public ones refused
+sh "$here/hidden/run.sh"
 # the words (docs/gaming-lineage/launcher.md, Languages): R.java made from src/main/res as aapt2 would (HostXml: a
 # string or plural it can't read, or an apostrophe aapt2 refuses, fails here), and no word a person sees or hears
 # written into the Java (Literals; tests/strings-allowed.txt: what isn't translated). Each screen's files are listed.
