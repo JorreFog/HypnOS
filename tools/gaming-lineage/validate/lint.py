@@ -4,7 +4,8 @@
   bp        Android.bp: Blueprint's parser (bpcheck), bpfmt formatting, module types Soong registers, duplicate
             module names, files a module names exist, defaults/required/overrides resolve; apps: privileged
             permissions allowlisted, components with intent filters say android:exported, permissions declared
-            somewhere, registerReceiver with its RECEIVER_ flag
+            somewhere, a persistent app's runtime permissions in default-permissions, registerReceiver with its
+            RECEIVER_ flag
   mk        Android.mk and product makefiles: conditionals and define blocks balance, continuations, every
             include/inherit-product of vendor/hypnos exists, PRODUCT_PACKAGES resolve, Android.mk module blocks
   props     system properties: syntax; one property set twice with different values in the same partition (the
@@ -361,6 +362,21 @@ def declared_permissions():
     return _declared
 
 
+def default_permission_entries():
+    """package -> runtime permissions granted at first boot, from every default-permissions XML here."""
+    out = {}
+    for f in files_named(lambda q: q.endswith(".xml")):
+        try:
+            root = ET.parse(f).getroot()
+        except ET.ParseError:
+            continue
+        if root.tag != "exceptions":
+            continue
+        for ex in root.iter("exception"):
+            out.setdefault(ex.get("package"), set()).update(q.get("name") for q in ex.iter("permission"))
+    return out
+
+
 def app_sources(m):
     d = os.path.dirname(m["file"])
     out = []
@@ -406,6 +422,17 @@ def check_app(m):
                     and comp.find("intent-filter") is not None and comp.get(ANDROID_NS + "exported") is None:
                 error(C, rel(path), 0, "<%s %s> has an intent-filter but no android:exported: the package "
                       "manager refuses the APK (targetSdk 31 and later)" % (comp.tag, comp.get(ANDROID_NS + "name")))
+        # a persistent app has no screen to ask on: its runtime (dangerous) permissions come from
+        # default-permissions at first boot, or never
+        app_el = root.find("application")
+        if app_el is not None and app_el.get(ANDROID_NS + "persistent") == "true":
+            levels = privileged_permissions()
+            granted = default_permission_entries().get(root.get("package") or p.get("package_name"), set())
+            for up in root.iter("uses-permission"):
+                n = up.get(ANDROID_NS + "name") or ""
+                if "dangerous" in levels.get(n, "").split("|") and n not in granted:
+                    warn(C, rel(path), 0, "%s is persistent and uses %s (dangerous) but no default-permissions "
+                         "XML here grants it: never granted, the calls that need it fail" % (p.get("name"), n))
         declared = declared_permissions()
         for up in root.iter("uses-permission"):
             n = up.get(ANDROID_NS + "name") or ""

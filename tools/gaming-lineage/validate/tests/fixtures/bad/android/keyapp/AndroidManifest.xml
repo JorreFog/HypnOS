@@ -3,7 +3,9 @@
     <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="37" />
     <!-- fixture: declared nowhere -->
     <uses-permission android:name="android.permission.FIXTURE_NOT_DECLARED_ANYWHERE" />
-    <application android:label="Fixture">
+    <!-- fixture: dangerous, and the app is persistent with no default-permissions entry -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <application android:label="Fixture" android:persistent="true">
         <!-- fixture: an intent filter without android:exported -->
         <receiver android:name=".Boot">
             <intent-filter>
