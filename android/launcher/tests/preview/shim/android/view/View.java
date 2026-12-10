@@ -15,6 +15,9 @@ public class View {
     public int getLayoutDirection() { return getResources().getConfiguration().getLayoutDirection(); }
     protected void onConfigurationChanged(android.content.res.Configuration c) {}
     public void hostConfigurationChanged() { onConfigurationChanged(getResources().getConfiguration()); }
+    // (the view taken out of its window: an activity ended, or a view made again in its place)
+    protected void onDetachedFromWindow() {}
+    public void hostDetach() { onDetachedFromWindow(); }
     // accessibility: the events the view sends are kept in sent (the host's stand-in for the window), the pane title,
     // where the view is on the screen (hostScreenX/Y: the top screen at 0, 0)
     public final java.util.List<android.view.accessibility.AccessibilityEvent> sent = new java.util.ArrayList<>();

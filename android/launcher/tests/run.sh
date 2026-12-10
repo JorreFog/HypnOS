@@ -23,6 +23,11 @@ java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$s
 # plural categories, nothing left in English unless tests/translations-allowed.txt allows it). The top screen's files:
 javac --release 17 -Xlint:all -Werror -d "$out/res" -cp "$out/res" "$here/java/Translations.java"
 java -cp "$out/res" org.hypnos.launcher.Translations "$here/../src/main/res" "$here/translations-allowed.txt" - strings.xml strings_top.xml
+# the top screen's lifecycle on a PC (LifecycleTest): the other screen as the display list changes, and every receiver,
+# listener, callback and posted runnable of Home and its helpers given back (TopLife, in preview.sh: the state itself)
+javac --release 17 -Xlint:all -Werror -d "$out/life" "$src/Screens.java" "$here/java/LifecycleTest.java"
+java -cp "$out/life" org.hypnos.launcher.LifecycleTest "$src/HomeActivity.java" "$src/Status.java" "$src/Core.java" "$src/TopView.java" \
+	"$src/GamePage.java" "$src/Games.java" "$src/Covers.java" "$src/Art.java"
 # (the top screen: TopView, Home, the game page, what they draw and say with, the starts' errors)
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/TopView.java" "$src/HomeActivity.java" \
 	"$src/GamePage.java" "$src/Covers.java" "$src/Art.java" "$src/Draw.java" "$src/Tile.java" "$src/Status.java" \

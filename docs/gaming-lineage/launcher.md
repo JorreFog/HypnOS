@@ -203,8 +203,82 @@ The launcher's words are string resources (round 4), not Java literals:
   round 3's `TopView`; allowlist `tests/strings-allowed.txt`, lines marked "(not shown").
   `StringsTest` (15) checks the host's XML reading, aapt2's escapes, en-XA, ar-XB, the plurals and the direction.
   `PREVIEW_LANG=<dir>` renders the contact sheets (`lang-en-XA.png`, `lang-ar-XB.png`, `lang-hc.png`).
-  **Not on a device:** Arabic digits render as boxes on the host (Roboto has none; the device has Noto), the
-  reflection for high contrast text, and the locale change while running (`configChanges` includes `locale`).
+  **Not on a device:** the reflection for high contrast text, and the locale change while running (`configChanges`
+  includes `locale`).
+
+#### Real languages (round 5)
+
+**The translations are machine-made and need a native speaker's review before a release.** Each file says so at
+its top. The shared words (`strings.xml`) and the top screen's (`strings_top.xml`) are in 12 languages, 84 strings
+and plurals each (1008 in all):
+
+| folder | language | | folder | language |
+|---|---|---|---|---|
+| `values-de` | German | | `values-ru` | Russian |
+| `values-es` | Spanish | | `values-pl` | Polish |
+| `values-fr` | French | | `values-tr` | Turkish |
+| `values-it` | Italian | | `values-ja` | Japanese |
+| `values-pt-rBR` | Portuguese (Brazil) | | `values-ko` | Korean |
+| `values-zh-rCN` | Chinese (Simplified) | | `values-ar` | Arabic |
+
+(`strings_bottom.xml` and `strings_firstrun.xml` are the bottom screen's and the first run's: their own section.)
+
+- Wording follows the platform's own translations: Wi-Fi as Android says it (WLAN in German and Chinese), the
+  system's words for Home and Settings; product, button and system names are never translated, nor the `roms`
+  folder's name. Short where the comment gives little room (a performance pill: "Режим" in Russian, not
+  "Производительность"; a value pill: "Économie", "Ahorro").
+- Plurals give every CLDR category the language needs: ar zero/one/two/few/many/other, ru and pl one/few/many/other,
+  fr/es/it/pt one/many/other, de/tr one/other, ja/ko/zh other only; where "one" covers more than 1 (ru's 21, fr's 0)
+  the count is in it.
+- The date beside the clock and in the options sheet goes through the locale (`Lang.date`: the locale's best pattern
+  for `EEEMMMd` and `EEEEMMMMd`; `Lang.time`), on the device in `Status` and on the host alike ("So., 6. Dez.",
+  "12月6日(日)", "الأحد، ٦ ديسمبر"). Game names and the made-up library stay as they are, as on a device.
+- The game page's pills, too long for the panel (a long language at a large font size), first get tighter, then the
+  values lose their names, then Favourite shows its star alone (an icon chip; TalkBack and the foot still say it), and
+  only then is the emulator's name cut. The tab strip and the foot never cut a word: the foot sheds whole hints.
+- Checked on a PC: `tests/java/Translations` (`run.sh`, 5460 checks): every translatable default string translated in
+  every language, no unknown names, the same placeholders by number and type, exactly the CLDR plural categories,
+  nothing left word for word English unless `tests/translations-allowed.txt` allows it (Dock, App, Details, System,
+  Emulator: the language's own word). `TopLang` renders each language at font scale 1 and 1.3, both palettes, every
+  state: nothing over, off the screen or cut mid-character, every word in letters the host has, none of the screen's
+  English left (drawn or said), no word of the strip, the foot or the page cut with an ellipsis (the pseudo-locales
+  too), the date in the language, right to left only in Arabic with the pad's sides as in ar-XB. The host draws CJK,
+  Arabic and Cyrillic in fallback fonts from `/usr/share/fonts` (Noto, DejaVu Sans, WenQuanYi Zen Hei, IPAGothic;
+  `-Dfont.fallback=` names others), shaped and in bidi order as Android's font fallback does (the shim's `Typeface`;
+  tests only). `PREVIEW_LANG=<dir>` also writes `lang-<tag>.png` (every state at 1 and 1.3) and `lang-all.png`.
+- **Not on a device:** the fonts (the host's are stand-ins for Noto CJK and Noto Naskh: widths differ slightly), and
+  whether each wording reads naturally: that is the native speakers' review.
+
+### Top screen: surviving the lifecycle (round 5)
+
+- **Process death.** Home saves a small Bundle (`TopView.save`: the tab by its id, the focused game by its name and
+  system, each tab's focus, the game page and its pill, the options sheet and its row; names and numbers only, never
+  a picture) and `onCreate` gives it back (`TopView.restore`) before the library is read: it waits for the tab it
+  names and is applied at rest, so the screen is as it was rather than moving to it. Home is `stateNotNeeded`, so the
+  same state is also kept in the preferences with the boot it was made in: the process ended in the background comes
+  back to it, a new boot starts as a boot does.
+- **Configuration changes while running.** The language and the direction in place (as round 4; the open game page's
+  facts are now asked for again in the new language: they stayed English before). The font size, the display size
+  and the dark theme (`fontScale`, `density`, `uiMode` in `configChanges`) make the view again in place in the same
+  activity, carrying its state; the old view's listener lets go of what it posted (`Listener.gone`: the backdrop's
+  and the stick lights' runnables) and the view takes back its error chip's end when it leaves its window. High
+  contrast text is read on every resume, in place.
+- **The other screen.** Home listens to the displays from onStart to onStop: the bottom panel turned off (its
+  display's state OFF), gone, or an external or virtual display plugged in: Select and its hint are offered only while
+  a screen is on to go to (`Screens.other`, `Core.bottomOn`), and the bottom screen's activity is started again when
+  its display comes back.
+- Checked on a PC: `TopLife` (`preview.sh`, 158 checks): each of six states saved, a fresh view made from the Bundle
+  (the library given at once, and in two steps), the same state and the same frame (every word within 1 px), and a
+  control without the Bundle that differs; the language to German, Arabic and back, Force RTL, high contrast, font
+  scale 1.3, density 2.5 and the other palette while on the page or the sheet: the state kept, no English word left
+  after German, a change told twice changes nothing more, the old view with nothing posted; Select's hint drawn and
+  said through nine display changes. `tests/java/LifecycleTest` (`run.sh`, 64 checks): the other screen through ten
+  display lists, and every receiver, display listener, network callback, library and status listener and posted
+  runnable of Home and its helpers given back, in onStop or onDestroy as registered. `PREVIEW_LIFE=<dir>`:
+  `life-<state>.png`, before and after a process death side by side.
+- **Not on a device:** a real process death (`adb shell am kill` with Home in the background), whether the system
+  gives a `stateNotNeeded` Home its Bundle (the preferences cover it either way), and the Thor's bottom panel switch
+  as `Display.STATE_OFF`.
 
 ### Bottom screen (BottomActivity, `BottomView`)
 

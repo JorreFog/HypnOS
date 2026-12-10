@@ -34,7 +34,11 @@ public class HomeActivity extends Activity {
     static HomeActivity current;
     private boolean stopped = true;
     private TopView view;
+    private TopView.Listener listener;
     private final Runnable libraryChanged = this::fill, statusChanged = this::status;
+    /** what the view was made for: a change of any (font size, display size, dark theme) makes it again, in place */
+    private float madeScale, madeDensity;
+    private int madeNight;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -42,14 +46,13 @@ public class HomeActivity extends Activity {
         super.onCreate(b);
         Core.start(this);
         Core.paletteAgain(this);
-        view = new TopView(this, Core.tokens, getResources().getDisplayMetrics().density, getResources().getConfiguration().fontScale);
-        view.setListener(listener(this, view));
-        setOptions(this, view);
-        setContentView(view);
-        view.requestFocus();
+        makeView();
         immersive(this);
         motionScale();
         if (firstAppearance(this)) { view.enterWait(); afterBootAnimation(view::enterPlay); }
+        // (the process was ended in the background and is back: the tab, the focus, the page or the sheet as they were;
+        // applied once the library has the tab: TopView.restore)
+        view.restore(b != null ? b.getBundle(STATE) : kept(this));
         fill();
         Core.listen(libraryChanged);
         Apps.setListener(HomeActivity::appsChanged);
@@ -129,10 +132,13 @@ public class HomeActivity extends Activity {
             private long lastLeds;
             private Tile lights;	// (the tile the stick lights are to show, sent at most every 250 ms)
             private final Runnable lightsLater = this::lights;
+            private boolean gone;	// (its view was let go: nothing more is posted for it, a late picture is dropped)
+            @Override public void gone() { gone = true; want = null; Core.ui.removeCallbacks(load); Core.ui.removeCallbacks(lightsLater); }
             // the hero's backdrop: the focused game's screenshot, asked for once the focus has rested
             private Tile want;
             private File shown;	// (the game whose screenshot is up: a reload's new tile for it decodes nothing again)
             private final Runnable load = () -> {
+                if (gone) return;
                 final Tile t = want;
                 if (!backdrops || t == null || !(t.payload instanceof Library.Game)) { shown = null; v.setBackdrop(null); return; }
                 final File game = ((Library.Game) t.payload).file;
@@ -185,6 +191,7 @@ public class HomeActivity extends Activity {
                 held.bound();
             }
             @Override public void focused(Tile t) {
+                if (gone) return;
                 want = t;
                 Core.ui.removeCallbacks(load);
                 Core.ui.postDelayed(load, Tokens.BACKDROP_DELAY_MS);
@@ -538,13 +545,117 @@ public class HomeActivity extends Activity {
     /**
      * A language or a direction picked (locale and layoutDirection are handled here, so Home is not made again: the
      * view resolves its own words, onConfigurationChanged): the tabs' names, the play facts and the options again.
+     * The font size, the display size or the dark theme changed (fontScale, density, uiMode: handled here too): the
+     * view is made again for them in place, carrying what it showed (TopView.save and restore), the old one's
+     * callbacks let go (Listener.gone).
      */
     @Override
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
+        int night = c.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        if (c.fontScale != madeScale || getResources().getDisplayMetrics().density != madeDensity || night != madeNight) {
+            Bundle s = new Bundle();
+            view.save(s);
+            if (listener != null) listener.gone();
+            Core.paletteAgain(this);
+            makeView();
+            view.restore(s);
+            status();
+            otherCheck();
+        }
         setOptions(this, view);
         fill();
     }
+
+    /** the top screen's view for the configuration as it is, with its listener and options, shown and focused */
+    private void makeView() {
+        android.content.res.Configuration c = getResources().getConfiguration();
+        madeScale = c.fontScale;
+        madeDensity = getResources().getDisplayMetrics().density;
+        madeNight = c.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        view = new TopView(this, Core.tokens, madeDensity, madeScale);
+        view.setListener(listener = listener(this, view));
+        setOptions(this, view);
+        setContentView(view);
+        view.requestFocus();
+    }
+
+    /** the key of the view's state in the activity's saved state */
+    private static final String STATE = "top";	// (not shown: a Bundle's key)
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        Bundle s = new Bundle();
+        view.save(s);
+        out.putBundle(STATE, s);
+        keep(this, s);
+    }
+
+    // Home is stateNotNeeded (the system may start it again without its saved state), so the same small state is also
+    // kept in the preferences with the boot it was saved in: a process ended in the background and started again in
+    // the same boot gets it back; a new boot starts as a boot does (Jump back in, the first game)
+    private static final String KEPT = "topState.", KEPT_BOOT = "topStateBoot";	// (not shown: preferences' keys)
+
+    /** the boot's start (wall clock), to the second: the same in every process of one boot */
+    private static long bootAt() { return (System.currentTimeMillis() - SystemClock.elapsedRealtime()) / 1000; }
+
+    static void keep(Context c, Bundle b) {
+        SharedPreferences p = c.getSharedPreferences("hypnos", MODE_PRIVATE);
+        SharedPreferences.Editor e = p.edit();
+        for (String k : p.getAll().keySet()) if (k.startsWith(KEPT)) e.remove(k);	// (the last save's, all of it)
+        for (String k : b.keySet()) {
+            Object v = b.get(k);
+            if (v instanceof String) e.putString(KEPT + k, 's' + (String) v);
+            else if (v instanceof Integer) e.putString(KEPT + k, 'i' + String.valueOf(v));
+            else if (v instanceof Boolean) e.putString(KEPT + k, 'b' + String.valueOf(v));
+            else if (v instanceof String[]) e.putString(KEPT + k, 'S' + String.join("\u001f", (String[]) v));
+            else if (v instanceof int[]) e.putString(KEPT + k, 'I' + Arrays.toString((int[]) v).replaceAll("[\\[\\] ]", ""));
+        }
+        e.putLong(KEPT_BOOT, bootAt()).apply();
+    }
+
+    /** the state kept in this boot, or null (none, or from another boot) */
+    static Bundle kept(Context c) {
+        SharedPreferences p = c.getSharedPreferences("hypnos", MODE_PRIVATE);
+        if (Math.abs(p.getLong(KEPT_BOOT, 0) - bootAt()) > 2) return null;
+        Bundle b = new Bundle();
+        for (java.util.Map.Entry<String, ?> en : p.getAll().entrySet()) {
+            if (!en.getKey().startsWith(KEPT) || !(en.getValue() instanceof String) || ((String) en.getValue()).isEmpty()) continue;
+            String k = en.getKey().substring(KEPT.length()), v = (String) en.getValue(), r = v.substring(1);
+            try {
+                switch (v.charAt(0)) {
+                    case 's': b.putString(k, r); break;
+                    case 'i': b.putInt(k, Integer.parseInt(r)); break;
+                    case 'b': b.putBoolean(k, Boolean.parseBoolean(r)); break;
+                    case 'S': b.putStringArray(k, r.isEmpty() ? new String[0] : r.split("\u001f", -1)); break;
+                    case 'I': {
+                        String[] f = r.isEmpty() ? new String[0] : r.split(",");
+                        int[] n = new int[f.length];
+                        for (int i = 0; i < f.length; i++) n[i] = Integer.parseInt(f[i]);
+                        b.putIntArray(k, n);
+                        break;
+                    }
+                    default: break;
+                }
+            } catch (NumberFormatException e) { return null; }
+        }
+        return b;
+    }
+
+    // ---- the other screen: on, off, gone and back ------------------------------------------------------------------
+    // the bottom panel turned off (Thor's own switch), a display unplugged or plugged in: Select and its hint only
+    // while there is a screen on to go to, and the bottom screen's activity started again when it comes back
+    private final DisplayManager.DisplayListener displays = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { otherCheck(); startBottom(); }
+        @Override public void onDisplayRemoved(int id) { otherCheck(); }
+        @Override public void onDisplayChanged(int id) { otherCheck(); }
+    };
+
+    private void otherCheck() { view.setOther(otherOn(this)); }
+
+    /** the launcher's other screen is there and on (Select goes to it) */
+    static boolean otherOn(Context c) { return Core.bottomOn(c.getSystemService(DisplayManager.class)); }
 
     private void status() { view.setStatus(Status.time, Status.day, Status.date, Status.battery, Status.charging, Status.wifi); }
 
@@ -584,6 +695,7 @@ public class HomeActivity extends Activity {
         stopped = false;
         current = this;
         Status.listen(this, statusChanged);
+        getSystemService(DisplayManager.class).registerDisplayListener(displays, Core.ui);
         // (memory given back while hidden: the covers near the view and the backdrop asked for again)
         if (trimmed) { trimmed = false; view.reportAgain(); }
     }
@@ -596,8 +708,8 @@ public class HomeActivity extends Activity {
         view.contrastCheck();
         startBottom();
         Core.storageCheck();
-        // (the hint for Select, only where there is a bottom screen to go to)
-        view.setOther(Core.bottomDisplay(getSystemService(DisplayManager.class)) != null);
+        // (the hint for Select, only where there is a bottom screen on to go to)
+        otherCheck();
         if (Games.earlyExitCheck(this)) view.failed(getString(R.string.top_error_closed), false);
         Games.launcherBack();
         Games.endCheck();
@@ -612,11 +724,18 @@ public class HomeActivity extends Activity {
         super.onStop();
         stopped = true;
         Status.unlisten(this, statusChanged);
+        getSystemService(DisplayManager.class).unregisterDisplayListener(displays);
+        Core.ui.removeCallbacks(emptyTick);
         view.loaded(false);	// (what was starting is in front now: no indicator when Home comes back)
         Games.launcherLeft(this, HomeActivity::shown);
     }
 
-    @Override protected void onDestroy() { Core.unlisten(libraryChanged); if (current == this) current = null; super.onDestroy(); }
+    @Override protected void onDestroy() {
+        Core.unlisten(libraryChanged);
+        if (listener != null) listener.gone();
+        if (current == this) current = null;
+        super.onDestroy();
+    }
 
     // no games yet: the folders looked at again every few seconds while Home is in front, so games copied over USB
     // appear without leaving Home (two stats per folder the last read listed)

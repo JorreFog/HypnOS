@@ -81,6 +81,12 @@ roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
 # (PREVIEW_LANG=<dir>: lang-en-XA.png, lang-ar-XB.png, lang-hc.png and the game page in each)
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopLang checks
+# the top screen surviving the lifecycle (TopLife): a process death in each state (saved, a fresh view made from the
+# Bundle, the same state and frame), the language, direction, contrast, font size, display size and palette changed
+# while running (the state kept, no stale word, nothing left posted), the other screen gone and back
+# (PREVIEW_LIFE=<dir>: life-<state>.png, before and after a process death)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopLife ${PREVIEW_LIFE:+render "$PREVIEW_LIFE"}
 if [ -n "${PREVIEW_LANG:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.TopLang render "$PREVIEW_LANG"

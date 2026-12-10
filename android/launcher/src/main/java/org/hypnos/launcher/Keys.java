@@ -74,6 +74,8 @@ final class Keys {
         if (e.getAction() != KeyEvent.ACTION_DOWN || e.getRepeatCount() > 0) return true;
         Activity to = from instanceof HomeActivity ? BottomActivity.current : HomeActivity.current;
         if (to == null || to == from) return true;
+        // (the bottom screen turned off or gone: nothing to go to; its hint isn't shown either)
+        if (from instanceof HomeActivity && !HomeActivity.otherOn(from)) return true;
         try {
             from.getSystemService(ActivityManager.class).moveTaskToFront(to.getTaskId(), 0);
         } catch (RuntimeException x) {

@@ -170,6 +170,18 @@ public final class Core {
     }
 
     /** the second built-in display (the Thor's bottom screen), or null */
+    /**
+     * the bottom screen is there and on (not the Thor's bottom panel turned off): what Select and its hint need
+     * (Screens.other decides, the host checks it with the display list changing)
+     */
+    static boolean bottomOn(DisplayManager dm) {
+        if (dm == null) return false;
+        Display[] all = dm.getDisplays();
+        int[] ids = new int[all.length], flags = new int[all.length], states = new int[all.length];
+        for (int i = 0; i < all.length; i++) { ids[i] = all[i].getDisplayId(); flags[i] = all[i].getFlags(); states[i] = all[i].getState(); }
+        return Screens.other(ids, flags, states, Display.DEFAULT_DISPLAY, Display.FLAG_PRIVATE | Display.FLAG_PRESENTATION, Display.STATE_OFF, true) >= 0;
+    }
+
     static Display bottomDisplay(DisplayManager dm) {
         for (Display d : dm.getDisplays())
             if (d.getDisplayId() != Display.DEFAULT_DISPLAY && (d.getFlags() & Display.FLAG_PRIVATE) == 0

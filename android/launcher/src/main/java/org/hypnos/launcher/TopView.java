@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -47,6 +48,8 @@ public class TopView extends View {
         void focused(Tile t);
         /** Y on a game: it becomes a favourite, or stops being one (the listener flips Tile.favourite and keeps it) */
         default void favourite(Tile t) { }
+        /** the view is let go (made again for a new font size, or its activity ended): stop what is posted for it */
+        default void gone() { }
         /** A on a row of the options sheet (setOptions); true: the sheet stays open (the row changed its label) */
         default boolean option(int index) { return false; }
         /**
@@ -332,6 +335,8 @@ public class TopView extends View {
             r.labelW = dc.width(r.label, Tokens.LABEL_LARGE, dc.medium);
         }
         focusChanged(false);
+        // (the open page's facts are words too, "Last played ...": asked for again in the new language)
+        if (page && pageTile != null && listener != null) pageFacts = listener.page(pageTile);
         if (page) pageRows();
         stripTarget(true);
         hints();
@@ -514,6 +519,88 @@ public class TopView extends View {
         hints();
         a11y();
         invalidate();
+        if (restoring != null && restoreNow(restoring)) restoring = null;
+    }
+
+    // ---- surviving the process (HomeActivity's onSaveInstanceState): what was on screen comes back as it was --------
+    // A small Bundle (names and numbers, never a picture): the tab by its id, the focused game by its name and system,
+    // each tab's focus, the game page and its pill, the options sheet and its row. Given back before the library is
+    // read again, it waits for the tab it names (or for the games, if that tab is gone) and is applied at rest: the
+    // screen is as it was, not moving to it.
+    private Bundle restoring;
+
+    /** the screen's state into b (onSaveInstanceState) */
+    public void save(Bundle b) {
+        Row r = row();
+        if (r != null) b.putString(S_TAB, r.id);
+        Tile f = focusedTile();
+        if (f != null) { b.putString(S_TITLE, f.title); b.putString(S_SUB, f.subtitle); }
+        b.putInt(S_COL, col);
+        String[] ids = cols.keySet().toArray(new String[0]);
+        int[] at = new int[ids.length];
+        for (int i = 0; i < ids.length; i++) at[i] = cols.get(ids[i]);
+        b.putStringArray(S_IDS, ids);
+        b.putIntArray(S_COLS, at);
+        b.putBoolean(S_PAGE, page && pageTile != null);
+        b.putInt(S_PILL, pill);
+        b.putInt(S_SHEET, sheet);
+        b.putInt(S_SHEET_ROW, sheetSel);
+    }
+
+    /** the state save made (onCreate's or onRestoreInstanceState's Bundle; null: nothing), applied once its tab is there */
+    public void restore(Bundle b) {
+        if (b == null || !b.containsKey(S_COL)) return;
+        restoring = b;
+        if (restoreNow(b)) restoring = null;
+    }
+
+    private static final String S_TAB = "top.tab", S_TITLE = "top.title", S_SUB = "top.sub", S_COL = "top.col";	// (not shown: a Bundle's keys)
+    private static final String S_IDS = "top.ids", S_COLS = "top.cols", S_PAGE = "top.page", S_PILL = "top.pill";	// (not shown: a Bundle's keys)
+    private static final String S_SHEET = "top.sheet", S_SHEET_ROW = "top.sheetRow";	// (not shown: a Bundle's keys)
+
+    /** b applied; false: its tab isn't there yet (the library still being read) */
+    private boolean restoreNow(Bundle b) {
+        String id = b.getString(S_TAB);
+        int t = -1;
+        boolean games = false;
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i).id.equals(id)) t = i;
+            games |= !rows.get(i).apps && !rows.get(i).tiles.isEmpty();
+        }
+        if (t < 0) return games && !rows.isEmpty();	// (the library read and the tab gone: nothing to bring back)
+        String[] ids = b.getStringArray(S_IDS);
+        int[] at = b.getIntArray(S_COLS);
+        for (int i = 0; ids != null && at != null && i < Math.min(ids.length, at.length); i++) cols.put(ids[i], at[i]);
+        tab = t;
+        Row r = row();
+        col = b.getInt(S_COL);
+        String title = b.getString(S_TITLE), sub = b.getString(S_SUB);
+        for (int i = 0; title != null && i < r.tiles.size(); i++)
+            if (title.equals(r.tiles.get(i).title) && (sub == null ? r.tiles.get(i).subtitle == null : sub.equals(r.tiles.get(i).subtitle))) { col = i; break; }
+        tabBefore = -1;
+        tabOn.snap(1);
+        focusChanged(false);
+        stripTarget(false);
+        if (b.getBoolean(S_PAGE) && isGame(focusedTile())) {
+            openPage();
+            pill = Math.max(0, Math.min(b.getInt(S_PILL), pillCount - 1));
+            pillSel.snap(pill);
+            pageIn.snap(PAGE_SPAN);
+            pageFade.snap(1);
+            pageRise.snap(0);
+        }
+        int s = b.getInt(S_SHEET);
+        if (s != NONE) {
+            openSheet(s);
+            sheetSel = Math.max(0, Math.min(b.getInt(S_SHEET_ROW), sheetCount - 1));
+            sheetSelY.snap(sheetSel);
+            sheetIn.snap(1);
+            sheetSlide.snap(1);
+        }
+        hints();
+        a11y();
+        invalidate();
+        return true;
     }
 
     /** the games folder really used ("SD card/roms"), said on the empty panel */
@@ -544,6 +631,13 @@ public class TopView extends View {
         hints();
         a11y();
         invalidate();
+    }
+
+    /** out of its window (Home ended, or the view made again for a new font size): nothing left posted for it */
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(errorEnd);
     }
 
     private void clearError() {
@@ -2092,6 +2186,7 @@ public class TopView extends View {
     String tabTitle(int i) { return rows.get(i).title; }
     int column() { return col; }
     boolean sheetOpen() { return sheet != NONE; }
+    int sheetChosen() { return sheet != NONE ? sheetSel : -1; }
     boolean pageOpen() { return page; }
     /** the game the page is open on, or null */
     Tile pageTile() { return page ? pageTile : null; }
