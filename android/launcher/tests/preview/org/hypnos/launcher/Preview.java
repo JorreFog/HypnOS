@@ -338,6 +338,7 @@ public final class Preview {
     /** what opens at startup in the made-up bottom screen (BottomView.Listener.startAtBoot), its title */
     static String autoStart;
     static int restarts;
+    static String statusTold = "";
     static int openedRow = -2, closedAll, rescans, setups, pageActed = -1, perfAt = 2, emuAt;
     /** the game page's made-up facts (GamePage's on the device): the profile's values, two emulators installed */
     static final String[] PERF_NAMES = { "Default", "Power saving", "Balanced", "High", "Max" }, EMULATORS = { "Arcade Core", "Disc Runner" };
@@ -456,6 +457,9 @@ public final class Preview {
             @Override public void startAtBoot(Tile t) { autoStart = t.title.equals(autoStart) ? null : t.title; }
             @Override public void info(Tile t) { infoTile = t; }
             @Override public void restartNormally() { restarts++; }
+            @Override public void media(int what) { statusTold = "media " + what; }
+            @Override public void notices() { statusTold = "notices"; }
+            @Override public void quick() { statusTold = "quick"; }
         });
         v.setStatus("9:41", 82, false, 3);
         v.hostLayout(BOTTOM_W, BOTTOM_H);

@@ -85,15 +85,22 @@ java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePrevie
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview control
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview checks
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.GesturePreview contrast
+roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
+[ -f "$roboto/Roboto-Regular.ttf" ] || roboto=
 # the bottom screen's quick settings and notifications sheet (round 10, ShadeView): pad, keyboard, mouse, touch and
-# TalkBack along both pages, the plate inside the sheet, the words in every language at font scales to 2; 0 bytes a
+# TalkBack along both pages, the plate inside the sheet, the words in every language at font scales to 2 (in Roboto, as TopLang's); 0 bytes a
 # frame (-Xint, and a control); its colours at 4.5:1 in both palettes and high contrast
-java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.ShadePreview checks
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.ShadePreview checks
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.ShadePreview alloc
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.ShadePreview control
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.ShadePreview contrast
-roboto=/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF
-[ -f "$roboto/Roboto-Regular.ttf" ] || roboto=
+# the status row's buttons (round 10: the player, the bell and its count, the quick settings): up from the tabs, a
+# tap, a mouse, TalkBack, L3 and R3, right to left, safe mode, the words; 0 bytes a frame (-Xint, and a control)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.StatusPreview checks
+java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.StatusPreview alloc
+java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.StatusPreview control
 # the top screen's languages (TopLang): en-XA and ar-XB at font scales 1 and 1.3 in both palettes (nothing over, off
 # or cut, no English left), right to left equal to left to right reflected within 1 px (nodes too), the pad's sides
 # in right to left, high contrast text pure black or white with an outline at 7:1 or more
@@ -249,6 +256,13 @@ if [ -n "${PREVIEW_OUT:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" \
 		-cp "$out" org.hypnos.launcher.GesturePreview render "$PREVIEW_OUT"
+	# the quick settings and notifications sheet (shade-*.png) and the status row's buttons (launcher-design-status*.png)
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" \
+		-cp "$out" org.hypnos.launcher.ShadePreview render "$PREVIEW_OUT"
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" \
+		-cp "$out" org.hypnos.launcher.StatusPreview render "$PREVIEW_OUT"
 	if [ -n "${PREVIEW_MEDIA:-}" ]; then
 		java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 			-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" \

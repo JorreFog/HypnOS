@@ -1157,14 +1157,7 @@ public class ShadeView extends View {
                 f.setColor(d.f(glyphBg));
                 c.drawCircle(cx + 4.5f * u, cy - 3.5f * u, 7 * u, f);
                 break;
-            case Shade.Q_NOTICES:
-                arc.set(cx - 7 * u, cy - 9 * u, cx + 7 * u, cy + 5 * u);
-                c.drawArc(arc, 180, 180, false, p);
-                c.drawLine(cx - 7 * u, cy - 2 * u, cx - 7 * u, cy + 5 * u, p);
-                c.drawLine(cx + 7 * u, cy - 2 * u, cx + 7 * u, cy + 5 * u, p);
-                c.drawLine(cx - 9 * u, cy + 5 * u, cx + 9 * u, cy + 5 * u, p);
-                c.drawCircle(cx, cy + 8.5f * u, 2 * u, f);
-                break;
+            case Shade.Q_NOTICES: d.bell(c, cx, cy, u, color); break;
             default:
                 d.alert(c, cx, cy, 10 * u, color);
         }

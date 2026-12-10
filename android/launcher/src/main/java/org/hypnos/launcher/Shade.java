@@ -25,6 +25,8 @@ final class Shade {
         long when;
         /** the app may be told it was dismissed (not an ongoing one, nor one the app keeps: FLAG_NO_CLEAR) */
         boolean clearable;
+        /** opening it takes it off the list (FLAG_AUTO_CANCEL) */
+        boolean autoCancel;
         /** a group's summary (shown only when none of its group is), and the group */
         boolean summary;
         String group;
@@ -184,4 +186,16 @@ final class Shade {
         return playing || pausedAt > 0 && now - pausedAt <= MEDIA_KEEP_MS;
     }
     static final long MEDIA_KEEP_MS = 10 * 60_000L;
+
+    // ---- the settings kept (the launcher's preferences, "hypnos") and those in HypnOS's backup ----------------------------
+    /** quiet while playing (on by default); whether the Do Not Disturb in force is the one this asked for */
+    static final String KEY_QUIET = "bottom.quiet", KEY_DND_OURS = "bottom.dndOurs";	// (not shown: preferences' keys)
+    /** Open at startup's choice (AutoLaunch's; its boot number is this boot's only) */
+    static final String KEY_AUTOSTART = "autostart";	// (not shown: a preference's key)
+
+    /**
+     * The keys in the backup's "bottom" area (docs/gaming-lineage/backup.md): quiet while playing and the app or game
+     * opened at startup. Not whether Do Not Disturb is ours (this boot's), nor the boot the choice last opened in.
+     */
+    static boolean backedUp(String k) { return KEY_QUIET.equals(k) || KEY_AUTOSTART.equals(k); }
 }

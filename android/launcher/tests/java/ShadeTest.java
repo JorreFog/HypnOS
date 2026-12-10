@@ -26,6 +26,7 @@ public final class ShadeTest {
         layout();
         sliders();
         player();
+        backup();
         System.out.println("ShadeTest: " + run + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -120,6 +121,12 @@ public final class ShadeTest {
         int v = 0, n = 0;
         while (v < 255 && n < 100) { v = Shade.step(v, 255, 1); n++; }
         check(n <= 17, "the whole brightness in at most 17 presses (" + n + ")");
+    }
+
+    static void backup() {
+        check(Shade.backedUp("bottom.quiet") && Shade.backedUp("autostart"), "the backup keeps quiet while playing and Open at startup's choice");
+        check(!Shade.backedUp("bottom.dndOurs") && !Shade.backedUp("autostart.boot") && !Shade.backedUp("backdrop") && !Shade.backedUp("pins"),
+                "but not this boot's (Do Not Disturb ours, the boot's number) nor the top screen's");
     }
 
     static void player() {

@@ -297,8 +297,8 @@ public final class ShadePreview {
         }
         Resources.hostLocale("en");
         System.out.println("shade: " + states + " states' words checked");
-        System.out.println("ShadePreview checks: " + (run - failed) + " passed, " + failed + " failed");
-        if (failed > 0) System.exit(1);
+        System.out.println("ShadePreview checks: " + (run - failed) + " passed, " + failed + " failed; the words: " + Robust.passed + " passed, " + Robust.failed + " failed");
+        if (failed > 0 || Robust.failed > 0) System.exit(1);
     }
 
     // ---- 0 bytes a frame -----------------------------------------------------------------------------------------------
@@ -405,6 +405,8 @@ public final class ShadePreview {
     /** the bottom screen under the sheet, as it shows it (the Apps tab) */
     static BufferedImage under(int[] palette) {
         BottomView b = Preview.bottom(Preview.tokens(palette), true, true);
+        b.setNotices(true, 5);
+        b.setPlayer(true, "Lo-fi Beats to Speedrun To", true);
         Preview.settle(b);
         BufferedImage img = new BufferedImage(Preview.BOTTOM_W, Preview.BOTTOM_H, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
