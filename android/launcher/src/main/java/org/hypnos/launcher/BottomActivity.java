@@ -409,6 +409,8 @@ public class BottomActivity extends Activity {
      */
     private void pollTasks() {
         Core.ui.removeCallbacks(poll);
+        // (the system's word wakes this only while the Running tab is looked at: TaskRules.wakes)
+        watch.want(resumed && view != null && view.tab() == BottomView.RUNNING);
         if (!resumed || view == null || view.tab() != BottomView.RUNNING) return;
         long d = TaskRules.pollDelay(quiet, android.os.SystemClock.uptimeMillis() - inputAt, watch.listening());
         if (d >= 0) Core.ui.postDelayed(poll, d);
@@ -505,7 +507,7 @@ public class BottomActivity extends Activity {
         // never resumes): the game's end and its play time are seen here, as HomeActivity.onResume does on the Thor
         if (tv != null) { Games.earlyExitCheck(this); Games.launcherBack(); Games.endCheck(); }
     }
-    @Override protected void onPause() { super.onPause(); resumed = false; Core.ui.removeCallbacks(poll); }
+    @Override protected void onPause() { super.onPause(); resumed = false; Core.ui.removeCallbacks(poll); watch.want(false); }
     @Override protected void onStop() {
         super.onStop();
         started = false;

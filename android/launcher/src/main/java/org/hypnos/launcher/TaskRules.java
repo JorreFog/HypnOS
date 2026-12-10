@@ -102,4 +102,28 @@ final class TaskRules {
     static long pollDelay(int quiet, long sinceInput, boolean told) {
         return told ? -1 : pollDelay(quiet, sinceInput);
     }
+
+    /**
+     * Whether a call of the system's task listener (TaskWatch.onTransact, on a binder thread) wakes the main thread: only
+     * while someone looks at the list (the Running tab shown, the screen resumed). Otherwise it is dropped where it came
+     * in: a game in front with the bottom screen on Apps (both screens' activities resumed) costs Home no wakeup, where
+     * each call moved the burst's settle (a delayed post, which wakes an idle looper) and the settle woke it again. The
+     * list is made as the tab opens anyway (BottomActivity's tabChanged), so nothing is missed.
+     */
+    static boolean wakes(boolean listening, boolean wanted) { return listening && wanted; }
+
+    /**
+     * The main thread's wakeups for a stream of the listener's calls (at times in ms, in order): each call that wakes
+     * moves the settle (1), and each burst that settles (SETTLE_MS quiet after its last call) wakes it once more. For the
+     * checks: TaskWatch does exactly this.
+     */
+    static int wakeups(long[] calls, long settleMs, boolean wanted) {
+        if (!wakes(true, wanted)) return 0;
+        int n = 0;
+        for (int i = 0; i < calls.length; i++) {
+            n++;
+            if (i == calls.length - 1 || calls[i + 1] - calls[i] >= settleMs) n++;
+        }
+        return n;
+    }
 }
