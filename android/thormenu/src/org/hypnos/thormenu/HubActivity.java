@@ -280,6 +280,8 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         w.postAtTime(job, token, SystemClock.uptimeMillis() + delayMs);
     }
 
+    @Override public void slow(Runnable job) { App.slow().post(job); }
+
     @Override public void ui(Runnable r) { ui.post(() -> { if (!gone) r.run(); }); }
     @Override public void later(Runnable r, long ms) { ui.postDelayed(r, ms); }
     @Override public void cancel(Runnable r) { ui.removeCallbacks(r); }

@@ -22,7 +22,7 @@ import java.io.File;
  */
 public final class App extends Application {
     private static Menu menu;
-    private static Handler spare;
+    private static Handler spare, slow;
 
     /** the menu, or null: another user's copy, or one that couldn't start (logged under Crash.TAG) */
     static Menu menu() { return menu; }
@@ -36,6 +36,17 @@ public final class App extends Application {
             spare = new Handler(t.getLooper());
         }
         return spare;
+    }
+
+    /** a thread for calls that wait on another app (HypnOS settings' Back up and Restore through the launcher, which
+     *  calls back into BackupBridge): never the worker, so the menu's profiles, keys and strip don't wait with them */
+    static synchronized Handler slow() {
+        if (slow == null) {
+            final HandlerThread t = new HandlerThread("thormenu-slow", Process.THREAD_PRIORITY_BACKGROUND);
+            t.start();
+            slow = new Handler(t.getLooper());
+        }
+        return slow;
     }
 
     @Override

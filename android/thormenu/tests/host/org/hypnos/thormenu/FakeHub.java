@@ -170,6 +170,10 @@ final class FakeHub implements HubModel.Port {
         job.run();
     }
 
+    /** the jobs given to the slow thread (the launcher's Back up and Restore), by count; run when given */
+    int slowJobs;
+    @Override public void slow(Runnable job) { slowJobs++; job.run(); }
+
     /** the jobs held back (hold), run in order */
     void runWorker() {
         while (!held.isEmpty()) { heldToken.remove(0); held.remove(0).run(); }

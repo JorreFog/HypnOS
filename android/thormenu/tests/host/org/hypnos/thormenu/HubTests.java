@@ -165,6 +165,18 @@ public final class HubTests {
         check(!row("restore").asking.isEmpty(), "asks");
         model.action(row("restore"));
         eq(hub.launcherCalls, Arrays.asList("backup", "restore merge"), "pressed again: restored, merged");
+        // (round 11) the launcher's restore calls back into BackupBridge, and either may take up to 30 s: never on the
+        // worker the Thor menu's profile events, keys and strip run on (they would wait with it), and what came back
+        // is read again (a restored profile or charge limit shows on the hub's pages at once)
+        eq(hub.slowJobs, 2, "Back up and Restore each ran on the slow thread, not the menu's worker");
+        hub.hold = true;
+        final int loadsBefore = hub.loads;
+        model.action(row("restore"));
+        model.action(row("restore"));
+        eq(hub.heldJobs(), 1, "the worker got only the read-again after the restore");
+        hub.hold = false;
+        hub.runWorker();
+        eq(hub.loads, loadsBefore + 1, "a restore that worked: everything read again");
         hub.launcher = false;
         press("backup");
         eq(row("backup").valueText, "Didn't work", "the launcher doesn't answer: said");

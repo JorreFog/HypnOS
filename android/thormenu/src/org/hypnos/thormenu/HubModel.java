@@ -132,6 +132,9 @@ final class HubModel {
         State load();
         /** run job on the worker thread after delay ms; a job with a token replaces a waiting one with the same token */
         void worker(Object token, Runnable job, long delayMs);
+        /** run job on a thread of its own: a call that waits on another app (the launcher's Back up and Restore, up to
+         *  30 s, which call back into this process), never on the worker the Thor menu's profiles and keys run on */
+        void slow(Runnable job);
         void ui(Runnable r);
         /** UI-thread timers */
         void later(Runnable r, long ms);
@@ -666,7 +669,7 @@ final class HubModel {
         return l;
     }
 
-    /** (worker) the launcher asked to back up or restore; the row says how it went */
+    /** (the slow thread) the launcher asked to back up or restore; the row says how it went */
     private void backupDone(Row r, boolean ok) {
         port.ui(() -> {
             r.idleAt = port.now();
@@ -791,11 +794,11 @@ final class HubModel {
                 clearDelete();
                 r.busyAt = port.now();
                 r.valueText = "";
-                port.worker(null, () -> {
+                port.slow(() -> {
                     boolean ok;
                     try { ok = port.launcher(BACKUP, null); } catch (RuntimeException e) { ok = false; }
                     backupDone(r, ok);
-                }, 0);
+                });
                 screen.redraw();
                 break;
             case "restore":
@@ -804,11 +807,13 @@ final class HubModel {
                     clearDelete();
                     r.busyAt = port.now();
                     r.valueText = "";
-                    port.worker(null, () -> {
+                    port.slow(() -> {
                         boolean ok;
                         try { ok = port.launcher(RESTORE, RESTORE_MERGE); } catch (RuntimeException e) { ok = false; }
                         backupDone(r, ok);
-                    }, 0);
+                        // (what came back shows: the profiles, the charge limit, the launcher's settings read again)
+                        if (ok) reload();
+                    });
                 } else {
                     clearDelete();
                     confirm.clear();
