@@ -341,6 +341,19 @@ final class InputChecks {
         check(Math.abs(v.scrollTarget() - 150) < 0.5f, "a finger dragged 150 px up: the list follows it (" + v.scrollTarget() + ")");
         check(!cb.got.toString().contains("changed"), "the row it started on isn't changed: " + cb.got);
         check(v.inputKind() == Inputs.PAD, "a finger leaves the hints as they were");
+
+        // (round 8) a bar button is done as the finger lifts on it, as a row is: one that slides off it is taken back
+        final Cb c2 = new Cb();
+        final MenuView w = view(c2, MenuRows.TAB_MODE);
+        w.barBounds(1, r);
+        final float bx = r.centerX(), by = r.centerY();
+        w.onTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN, bx, by));
+        check(c2.got.isEmpty(), "a finger down on a bar button: pressed, not yet done: " + c2.got);
+        w.onTouchEvent(new MotionEvent(MotionEvent.ACTION_MOVE, bx, by - 300));
+        w.onTouchEvent(new MotionEvent(MotionEvent.ACTION_UP, bx, by - 300));
+        check(c2.got.isEmpty(), "slid off it and lifted: nothing done: " + c2.got);
+        tap(w, bx, by);
+        check(c2.got.toString().equals("[footer 1]"), "a tap on it: done once: " + c2.got);
     }
 
     // ---- another controller --------------------------------------------------------------------------------------------
