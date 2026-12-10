@@ -138,6 +138,14 @@ if [ -n "${PREVIEW_FILMS:-}" ]; then
         -cp "$OUT/preview" org.hypnos.thormenu.Films "${PREVIEW_FILM_SCRIPT:-all}" "$PREVIEW_FILMS" "${PREVIEW_FILM_PALETTE:-violet}"
 fi
 
+# The frame budget under a CPU throttle (tests/perf.sh: one core shared with a busy sibling): each scenario's p99
+# within 8.33 ms / 4, a dragged slider on the finger, the first press after a start fast (the warm-up); a short run
+# here (PERF=0 skips it; tests/perf.sh alone for the full one, OLD= for before/after)
+if [ "${PERF:-1}" = 1 ]; then
+    echo "== the frame budget (tests/perf.sh, short)"
+    PERF_REPS=${PERF_REPS:-6} PERF_COLD=${PERF_COLD:-3} sh "$here/tests/perf.sh"
+fi
+
 [ -n "${BUILD_TOOLS:-}" ] || { echo "(no BUILD_TOOLS: not packaged)"; exit 0; }
 
 echo "== aapt2 + d8 + zipalign + apksigner"

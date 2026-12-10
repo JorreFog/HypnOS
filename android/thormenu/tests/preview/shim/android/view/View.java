@@ -15,6 +15,9 @@ public class View {
     public View(android.content.Context c) { context = c; }
     public void hostLayout(int w, int h) { final int ow = this.w, oh = this.h; this.w = w; this.h = h; if (w != ow || h != oh) onSizeChanged(w, h, ow, oh); }
     protected void onSizeChanged(int w, int h, int oldW, int oldH) {}
+    /** (as Android's, for a view no window holds: MenuView.warm) */
+    public void layout(int l, int t, int r, int b) { hostLayout(r - l, b - t); }
+    public void draw(android.graphics.Canvas c) { onDraw(c); }
     public final int getWidth() { return w; }
     public final int getHeight() { return h; }
     public final android.content.Context getContext() { return context; }
