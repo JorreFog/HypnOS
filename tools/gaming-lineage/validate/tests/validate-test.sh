@@ -106,6 +106,22 @@ if grep -q "Boot.java:13: registerReceiver" "$out"; then
 else
     pass=$((pass + 1)); echo "ok   registerReceiver with its flag is fine"
 fi
+expect "Back with no opt-out (API 36)" "FixtureBackApp handles Back (android/app/src/org/fixture/back/Main.java) but its manifest's <application> has no"
+expect "receiver without export flag" "android/app/src/org/fixture/back/Main.java:18: registerReceiver without RECEIVER_EXPORTED"
+expect "privapp XML on another partition" "FixtureBackApp is on /system_ext but its privapp-permissions-org.fixture.back.xml installs to /product"
+expect "a privapp entry for a signature permission" "FixtureBackApp's privapp allowlist names android.permission.MONITOR_INPUT (protectionLevel signature|recents): not a privileged"
+expect "a permission capped below the platform" "FixtureBackTwo: uses-permission android.permission.READ_EXTERNAL_STORAGE has maxSdkVersion=32, below the platform's API 37"
+expect "an activity's Back left out of the callbacks" "android/app2/src/org/fixture/two/Forgot.java:7: Forgot overrides onBackPressed but registers no OnBackInvokedCallback"
+if grep -qE "(Covered|Opted|Key).java:[0-9]+: .*onBackPressed|FixtureBackTwo handles Back" "$out"; then
+    fail=$((fail + 1)); echo "FAIL an activity with a callback through its helper, or its own opt-out, was reported"
+else
+    pass=$((pass + 1)); echo "ok   an activity covered through a helper, or opted out on its own, is not reported"
+fi
+if grep -qE "Main.java:(17|19|20): registerReceiver" "$out"; then
+    fail=$((fail + 1)); echo "FAIL a receiver in a comment, or one with its export flag, was reported"
+else
+    pass=$((pass + 1)); echo "ok   receivers with an export flag (3 and 5 arguments) and in comments are not reported"
+fi
 if grep -q "write takes" "$out"; then
     fail=$((fail + 1)); echo "FAIL init's comments and quotes were counted as arguments"
 else

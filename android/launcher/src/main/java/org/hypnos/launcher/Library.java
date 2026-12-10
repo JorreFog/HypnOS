@@ -123,6 +123,8 @@ final class Library {
     void scan(File roms) {
         scanned = roms;
         dirs.clear();
+        // (no storage picked, its service refused: no games, the panel says why; never a throw on the loader)
+        if (roms == null) { for (Sys s : systems) s.games.clear(); return; }
         dirs.add(roms);
         stamped = roms.lastModified();
         for (Sys s : systems) {

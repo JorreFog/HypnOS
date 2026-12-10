@@ -830,6 +830,17 @@ final class Draw {
         c.drawCircle(cx, cy + rad * 0.45f, sw * 0.62f, fill);
     }
 
+    /** something to know, calmly: a ring with an "i" in it (the top screen's notice: safe mode, the storage full) */
+    void info(Canvas c, float cx, float cy, float rad, int color) {
+        float sw = Math.max(1.5f * dp, rad * 0.22f);
+        line.setStrokeWidth(sw);
+        line.setColor(f(color));
+        fill.setColor(f(color));
+        c.drawCircle(cx, cy, rad - sw / 2, line);
+        c.drawLine(cx, cy - rad * 0.1f, cx, cy + rad * 0.48f, line);
+        c.drawCircle(cx, cy - rad * 0.45f, sw * 0.62f, fill);
+    }
+
     void star(Canvas c, float cx, float cy, float rad, int color) {
         int k = straight(c, cx);
         starDrawn(c, cx, cy, rad, color);

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fixture: no android:enableOnBackInvokedCallback="false" on the application -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.fixture.back">
+    <uses-permission android:name="android.permission.REAL_GET_TASKS" />
+    <application android:label="Fixture">
+        <activity android:name=".Main" android:exported="false" />
+    </application>
+</manifest>

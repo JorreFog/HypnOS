@@ -33,4 +33,7 @@
     <string name="key_menu">Menü</string>
     <string name="key_page_up">Bild↑</string>
     <string name="key_page_down">Bild↓</string>
+    <string name="safe_mode">Abgesicherter Modus</string>
+    <string name="safe_mode_body">Nach einem Problem neu gestartet: einige Extras sind aus</string>
+    <string name="safe_mode_restart">Normal neu starten</string>
 </resources>

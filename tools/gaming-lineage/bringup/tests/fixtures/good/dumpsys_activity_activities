@@ -1,0 +1,7 @@
+ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)
+Display #0 (activities from top to bottom):
+  * Task{8a1f0c2 #12 type=home I=org.hypnos.launcher/.HomeActivity}
+    topResumedActivity=ActivityRecord{51d2a03 u0 org.hypnos.launcher/.HomeActivity t12}
+Display #2 (activities from top to bottom):
+    ResumedActivity: ActivityRecord{77e1b0c u0 org.hypnos.launcher/.BottomActivity t14}
+  mFocusedApp=ActivityRecord{51d2a03 u0 org.hypnos.launcher/.HomeActivity t12}

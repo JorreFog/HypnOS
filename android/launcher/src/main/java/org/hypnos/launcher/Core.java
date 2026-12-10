@@ -47,12 +47,39 @@ public final class Core {
     private static final ExecutorService loader = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(() -> {
             try { r.run(); }
-            catch (RuntimeException | OutOfMemoryError e) { Log.e(TAG, "reading the library failed: the last one stays", e); }
+            catch (RuntimeException | OutOfMemoryError | LinkageError e) {
+                Log.e(TAG, "reading the library failed: the last one stays", e);
+                ui.post(() -> { readFailed = true; for (Runnable l : new ArrayList<>(listeners)) l.run(); });
+            }
         }, "hypnos-library");
         t.setDaemon(true);
         return t;
     });
     private static boolean started;
+    /** the last read of the games threw (main thread): the top screen's empty panel says it couldn't read them */
+    static volatile boolean readFailed;
+    /** the storage was picked once (the loader): before it, an empty library is only the start, not no access */
+    static volatile boolean picked;
+    /**
+     * the data folder or the app's own is nearly full (each read): play times and favourites can't be written, the top
+     * screen says so in a notice instead of failing quietly
+     */
+    static volatile boolean storageFull;
+    /** below this, a folder counts as full: a play's line, a settings file and the prefs' copy need a few kB */
+    static final long FULL_BYTES = 2L << 20;
+
+    /** why the library is empty, for the top screen's panel (TopView.EMPTY_*) */
+    static int emptyWhy() {
+        if (readFailed) return TopView.EMPTY_UNREAD;
+        if (picked && !granted) return TopView.EMPTY_NO_ACCESS;
+        return TopView.EMPTY_GAMES;
+    }
+
+    /** a folder is nearly full: never throws (a folder that isn't there, or refused, isn't full) */
+    static boolean full(File dir) {
+        try { return dir != null && dir.isDirectory() && dir.getUsableSpace() < FULL_BYTES; }
+        catch (SecurityException e) { return false; }
+    }
 
     static synchronized void start(Context ctx) {
         if (started) return;
@@ -62,14 +89,34 @@ public final class Core {
         // (the storage picked on the loader, before the first read: its volumes are a binder call and the card's
         // folders are looked at through FUSE, while vold may still be busy with it at boot; never the main thread's)
         loader.execute(Core::pickStorage);
-        watchStorage();
-        Apps.init(app);
-        Apps.warm();	// (the apps listed off the main thread: the dock has them by the time Home is drawn)
+        // (each part on its own: one that throws, a service missing or refused, is logged and the others start; a
+        // throw here would end the process at every start, the HOME app in a crash loop. In safe mode (Safe) the
+        // extras stay off: the window gestures; the screens leave out Open at startup, the first run, the backdrops)
+        // (Apps.warm: the apps listed off the main thread, the dock has them by the time Home is drawn)
+        part("the storage's callback", Core::watchStorage);	// (not shown: a log's words)
+        part("the apps' list", () -> { Apps.init(app); Apps.warm(); });	// (not shown: a log's words)
         try { app.getPackageManager().getPackageInfo(TaskRules.THORMENU, 0); thorMenu = true; }
-        catch (android.content.pm.PackageManager.NameNotFoundException e) { thorMenu = false; }
-        if (!thorMenu) Hwd.listen();
+        catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) { thorMenu = false; }
+        if (!thorMenu) part("hwd's Thor button", Hwd::listen);	// (not shown: a log's words)
         reload();
-        Gestures.start(app); // (window gestures: docs/gaming-lineage/gestures.md)
+        if (!Safe.on) part("the window gestures", () -> Gestures.start(app));	// (not shown: a log's words; docs/gaming-lineage/gestures.md)
+    }
+
+    /** one part of the start: what it throws logged (the part named), never the process's end */
+    static boolean part(String what, Runnable r) {
+        try { r.run(); return true; }
+        catch (RuntimeException | LinkageError e) { Log.e(TAG, "start: " + what + " failed; the launcher goes on without it", e); return false; }
+    }
+
+    /** what the launcher was doing, one line for a crash report (Safe): never throws on a half-made process */
+    static String state() {
+        Library lib = library;
+        int games = 0;
+        for (Library.Sys s : lib.systems) games += s.games.size();
+        return "safe=" + Safe.on + " recent=" + Safe.recent + " home=" + (HomeActivity.current != null)	// (not shown: a crash report's line)
+                + " bottom=" + (BottomActivity.current != null) + " library=" + lib.systems.size() + "/" + games	// (not shown: a crash report's line)
+                + (readFailed ? " (its read failed)" : "") + " roms=" + roms + " data=" + data	// (not shown: a crash report's line)
+                + " thorMenu=" + thorMenu + " game=" + Games.running();	// (not shown: a crash report's line)
     }
 
     /**
@@ -107,11 +154,15 @@ public final class Core {
             catch (IOException | IllegalArgumentException e) { set.clear(); }
             int games = 0;
             for (Library.Sys s : lib.systems) games += s.games.size();
+            final boolean full = full(data) || full(app.getFilesDir());
+            if (full) Log.w(TAG, "storage nearly full: " + data + " or the app's folder");	// (not shown: a log's words)
             Log.i(TAG, "library: " + lib.systems.size() + " systems, " + games + " games in " + (System.currentTimeMillis() - t0) + " ms");
             ui.post(() -> {
                 table = t;
                 library = lib;
                 settings = set;
+                readFailed = false;
+                storageFull = full;
                 for (Runnable r : new ArrayList<>(listeners)) r.run();
             });
         });
@@ -243,11 +294,15 @@ public final class Core {
     private static void pickStorage() {
         granted = Environment.isExternalStorageManager();
         File base = null;
-        StorageManager sm = app.getSystemService(StorageManager.class);
-        for (StorageVolume v : sm.getStorageVolumes()) {
-            File dir = v.getDirectory();
-            if (dir != null && v.isRemovable() && Environment.MEDIA_MOUNTED.equals(v.getState()) && new File(dir, "roms").isDirectory()) { base = dir; break; }
-        }
+        // (the volumes are a binder call: a storage service not up yet, or refusing, leaves the shared storage; the
+        // card is picked again at its next change)
+        try {
+            StorageManager sm = app.getSystemService(StorageManager.class);
+            if (sm != null) for (StorageVolume v : sm.getStorageVolumes()) {
+                File dir = v.getDirectory();
+                if (dir != null && v.isRemovable() && Environment.MEDIA_MOUNTED.equals(v.getState()) && new File(dir, "roms").isDirectory()) { base = dir; break; }
+            }
+        } catch (RuntimeException e) { Log.w(TAG, "the storage volumes couldn't be listed: the shared storage", e); }	// (not shown: a log's words)
         if (base == null) base = Environment.getExternalStorageDirectory();
         roms = new File(base, "roms");
         data = new File(base, "banana");
@@ -256,6 +311,7 @@ public final class Core {
             data = new File(app.getFilesDir(), "banana");
             data.mkdirs();
         }
+        picked = true;
         Log.i(TAG, "games in " + roms + ", data in " + data);
     }
 

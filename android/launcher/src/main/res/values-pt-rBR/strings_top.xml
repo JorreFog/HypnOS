@@ -88,4 +88,12 @@
     </plurals>
     <string name="top_option_hub">Configurações do %1$s</string>
     <string name="top_option_android">Configurações do Android</string>
+    <string name="top_empty_access_title">Sem acesso aos jogos</string>
+    <string name="top_empty_access_body">Permita o acesso a todos os arquivos para que o launcher possa ler a pasta roms.</string>
+    <string name="top_empty_access_action">Permitir</string>
+    <string name="top_empty_failed_title">Não foi possível ler os jogos</string>
+    <string name="top_empty_failed_body">Algo no armazenamento não pôde ser lido. Tente de novo ou verifique o cartão.</string>
+    <string name="top_empty_failed_action">Tentar de novo</string>
+    <string name="top_notice_full">Armazenamento cheio</string>
+    <string name="top_notice_full_body">Tempos de jogo e favoritos não são salvos até haver espaço</string>
 </resources>

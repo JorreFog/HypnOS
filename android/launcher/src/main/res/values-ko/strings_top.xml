@@ -80,4 +80,12 @@
     </plurals>
     <string name="top_option_hub">%1$s 설정</string>
     <string name="top_option_android">Android 설정</string>
+    <string name="top_empty_access_title">게임에 접근할 수 없습니다</string>
+    <string name="top_empty_access_body">런처가 roms 폴더를 읽을 수 있도록 모든 파일에 대한 접근을 허용하세요.</string>
+    <string name="top_empty_access_action">허용</string>
+    <string name="top_empty_failed_title">게임을 읽지 못했습니다</string>
+    <string name="top_empty_failed_body">저장공간의 일부를 읽지 못했습니다. 다시 시도하거나 카드를 확인하세요.</string>
+    <string name="top_empty_failed_action">다시 시도</string>
+    <string name="top_notice_full">저장공간 부족</string>
+    <string name="top_notice_full_body">공간이 생길 때까지 플레이 시간과 즐겨찾기가 저장되지 않습니다</string>
 </resources>

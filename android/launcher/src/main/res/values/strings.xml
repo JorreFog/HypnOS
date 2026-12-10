@@ -80,4 +80,12 @@
         <item quantity="one">%1$s app</item>
         <item quantity="other">%1$s apps</item>
     </plurals>
+
+    <!-- Safe mode (the launcher started again after crashing twice within a minute: docs/gaming-lineage/launcher.md,
+         Fail soft). Its name, on a small chip on each screen. ~20 characters. -->
+    <string name="safe_mode">Safe mode</string>
+    <!-- What safe mode means, beside or under its name: calm, no blame. One line, ~60 characters. -->
+    <string name="safe_mode_body">Restarted after a problem: some extras are off</string>
+    <!-- The options' row that leaves safe mode (the launcher starts again as usual). ~28 characters. -->
+    <string name="safe_mode_restart">Restart normally</string>
 </resources>

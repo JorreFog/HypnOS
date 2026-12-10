@@ -35,4 +35,7 @@
     <string name="key_menu">Menú</string>
     <string name="key_page_up">RePág</string>
     <string name="key_page_down">AvPág</string>
+    <string name="safe_mode">Modo seguro</string>
+    <string name="safe_mode_body">Se reinició tras un problema: algunos extras están desactivados</string>
+    <string name="safe_mode_restart">Reiniciar con normalidad</string>
 </resources>

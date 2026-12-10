@@ -1,0 +1,9 @@
+// fixture: an app whose Back is half moved to callbacks (validate-test.sh): Covered registers one through its helper
+// (Key), Opted opts out on its own activity, Forgot overrides onBackPressed with neither (reported, it alone)
+android_app {
+    name: "FixtureBackTwo",
+    srcs: ["src/**/*.java"],
+    manifest: "AndroidManifest.xml",
+    certificate: "platform",
+    system_ext_specific: true,
+}

@@ -11,6 +11,11 @@ trap 'rm -rf "$out"' EXIT
 trap 'exit 130' INT TERM
 javac --release 17 -Xlint:all -Werror -d "$out" "$src/LaunchTable.java" "$src/Library.java" "$here/java/ModelTest.java"
 java -cp "$out" org.hypnos.launcher.ModelTest "$here" "$here/../../.."
+# the start failing soft (FailSoftTest: preferences of the wrong type, no storage, a damaged card, a full disk, and the
+# safe-mode gates in the source; docs/gaming-lineage/launcher.md, Fail soft). SharedPreferences: java/stub's part of it
+javac --release 17 -Xlint:all -Werror -d "$out/failsoft" "$here/java/stub/android/content/SharedPreferences.java" "$src/Prefs.java" \
+	"$src/LaunchTable.java" "$src/Library.java" "$here/java/FailSoftTest.java"
+java -cp "$out/failsoft" org.hypnos.launcher.FailSoftTest "$src" "$here/../../../buildroot/board/thor/systems.conf"
 sh "$here/java/run.sh"
 # the words (docs/gaming-lineage/launcher.md, Languages): R.java made from src/main/res as aapt2 would (HostXml: a
 # string or plural it can't read, or an apostrophe aapt2 refuses, fails here), and no word a person sees or hears
@@ -33,7 +38,8 @@ java -cp "$out/res" org.hypnos.launcher.Translations "$here/../src/main/res" "$h
 # (the top screen: TopView, Home, the game page, what they draw and say with, the starts' errors)
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/TopView.java" "$src/HomeActivity.java" \
 	"$src/GamePage.java" "$src/Covers.java" "$src/Art.java" "$src/Draw.java" "$src/Tile.java" "$src/Status.java" \
-	"$src/Library.java" "$src/Games.java" "$src/Core.java" "$src/Entrance.java" "$src/Played.java" "$src/Care.java" "$src/Keys.java"
+	"$src/Library.java" "$src/Games.java" "$src/Core.java" "$src/Entrance.java" "$src/Played.java" "$src/Care.java" "$src/Keys.java" \
+	"$src/Safe.java" "$src/App.java"
 # (the bottom screen, the window gestures and their tray, and their activity's helpers: strings_bottom.xml)
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/BottomView.java" "$src/BottomActivity.java" "$src/Apps.java" \
 	"$src/Tray.java" "$src/Switcher.java" "$src/TaskWatch.java" "$src/Decode.java" "$src/GestureView.java" "$src/Gestures.java" "$src/EdgeGesture.java" "$src/Screens.java" \

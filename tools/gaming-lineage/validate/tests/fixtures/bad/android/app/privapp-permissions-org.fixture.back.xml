@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fixture: right package and permission, wrong partition (Android.bp installs it on /product, the app on /system_ext) -->
+<permissions>
+    <privapp-permissions package="org.fixture.back">
+        <permission name="android.permission.REAL_GET_TASKS" />
+        <!-- signature|recents: not a privileged permission, the entry is reported as playing no part -->
+        <permission name="android.permission.MONITOR_INPUT" />
+    </privapp-permissions>
+</permissions>

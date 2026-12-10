@@ -92,4 +92,12 @@
     </plurals>
     <string name="top_option_hub">Ustawienia %1$s</string>
     <string name="top_option_android">Ustawienia Androida</string>
+    <string name="top_empty_access_title">Brak dostępu do gier</string>
+    <string name="top_empty_access_body">Zezwól na dostęp do wszystkich plików, aby launcher mógł odczytać folder roms.</string>
+    <string name="top_empty_access_action">Zezwól</string>
+    <string name="top_empty_failed_title">Nie udało się odczytać gier</string>
+    <string name="top_empty_failed_body">Nie udało się odczytać części pamięci. Spróbuj ponownie lub sprawdź kartę.</string>
+    <string name="top_empty_failed_action">Spróbuj ponownie</string>
+    <string name="top_notice_full">Pamięć pełna</string>
+    <string name="top_notice_full_body">Czas gry i ulubione nie zostaną zapisane, dopóki nie zwolni się miejsce</string>
 </resources>

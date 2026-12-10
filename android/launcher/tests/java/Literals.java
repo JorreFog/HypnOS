@@ -29,7 +29,8 @@ public final class Literals {
             "Uri\\.parse\\(", "new File\\(", "\\.equals\\(\"", "\"\\.equals\\(", "\\.equalsIgnoreCase\\(\"", "startsWith\\(\"", "endsWith\\(\"",
             "contains\\(\"", "\\.split\\(\"", "getOrDefault\\(\"", "\\bHwd\\.", "Core\\.setting\\(", "String\\.format\\(\"%",
             "getAssets\\(\\)\\.open\\(", "@SuppressWarnings\\(", "getBestDateTimePattern\\(", "\\bfault\\(c, ", "Typeface\\.create\\(", "putExtra\\(", "\\.replace\\(\"%",
-            "\\bget\\.invoke\\(", "\\.getInt\\(", "\\.getLong\\(", "putLong\\(", "putBoolean\\(", "putStringSet\\("));
+            "\\bget\\.invoke\\(", "\\.getInt\\(", "\\.getLong\\(", "putLong\\(", "putBoolean\\(", "putStringSet\\(",
+            "\\bPrefs\\.(set|bool|string|number)\\("));
     private static final Pattern LITERAL = Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"");
 
     public static void main(String[] a) throws Exception {

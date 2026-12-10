@@ -92,4 +92,12 @@
     </plurals>
     <string name="top_option_hub">Настройки %1$s</string>
     <string name="top_option_android">Настройки Android</string>
+    <string name="top_empty_access_title">Нет доступа к играм</string>
+    <string name="top_empty_access_body">Разрешите доступ ко всем файлам, чтобы лаунчер мог прочитать папку roms.</string>
+    <string name="top_empty_access_action">Разрешить</string>
+    <string name="top_empty_failed_title">Не удалось прочитать игры</string>
+    <string name="top_empty_failed_body">Часть хранилища не читается. Повторите попытку или проверьте карту.</string>
+    <string name="top_empty_failed_action">Повторить</string>
+    <string name="top_notice_full">Память заполнена</string>
+    <string name="top_notice_full_body">Время игры и избранное не сохраняются, пока не освободится место</string>
 </resources>

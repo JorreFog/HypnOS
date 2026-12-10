@@ -33,4 +33,7 @@
     <string name="key_menu">Menü</string>
     <string name="key_page_up">PgUp</string>
     <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">Güvenli mod</string>
+    <string name="safe_mode_body">Bir sorundan sonra yeniden başlatıldı: bazı ekstralar kapalı</string>
+    <string name="safe_mode_restart">Normal şekilde yeniden başlat</string>
 </resources>

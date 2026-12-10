@@ -100,4 +100,12 @@
     </plurals>
     <string name="top_option_hub">إعدادات %1$s</string>
     <string name="top_option_android">إعدادات Android</string>
+    <string name="top_empty_access_title">لا يمكن الوصول إلى الألعاب</string>
+    <string name="top_empty_access_body">اسمح بالوصول إلى كل الملفات لكي يقرأ المشغّل مجلد roms.</string>
+    <string name="top_empty_access_action">السماح</string>
+    <string name="top_empty_failed_title">تعذّرت قراءة الألعاب</string>
+    <string name="top_empty_failed_body">تعذّرت قراءة شيء ما في مساحة التخزين. أعد المحاولة أو افحص البطاقة.</string>
+    <string name="top_empty_failed_action">إعادة المحاولة</string>
+    <string name="top_notice_full">مساحة التخزين ممتلئة</string>
+    <string name="top_notice_full_body">لا تُحفظ مدد اللعب والمفضّلة حتى تتوفر مساحة</string>
 </resources>

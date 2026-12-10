@@ -80,4 +80,12 @@
     </plurals>
     <string name="top_option_hub">%1$s の設定</string>
     <string name="top_option_android">Android の設定</string>
+    <string name="top_empty_access_title">ゲームにアクセスできません</string>
+    <string name="top_empty_access_body">ランチャーが roms フォルダを読めるように、すべてのファイルへのアクセスを許可してください。</string>
+    <string name="top_empty_access_action">許可</string>
+    <string name="top_empty_failed_title">ゲームを読み込めませんでした</string>
+    <string name="top_empty_failed_body">ストレージの一部を読み込めませんでした。もう一度試すか、カードを確認してください。</string>
+    <string name="top_empty_failed_action">再試行</string>
+    <string name="top_notice_full">ストレージがいっぱいです</string>
+    <string name="top_notice_full_body">空きができるまで、プレイ時間とお気に入りは保存されません</string>
 </resources>
