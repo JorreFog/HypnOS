@@ -169,7 +169,6 @@ public final class Core {
         return c.getString(internal ? R.string.top_storage_internal : R.string.top_storage_card) + "/" + r.getName();
     }
 
-    /** the second built-in display (the Thor's bottom screen), or null */
     /**
      * the bottom screen is there and on (not the Thor's bottom panel turned off): what Select and its hint need
      * (Screens.other decides, the host checks it with the display list changing)
@@ -182,12 +181,14 @@ public final class Core {
         return Screens.other(ids, flags, states, Display.DEFAULT_DISPLAY, Display.FLAG_PRIVATE | Display.FLAG_PRESENTATION, Display.STATE_OFF, true) >= 0;
     }
 
+    /** the second built-in display (the Thor's bottom screen), on or off, or null (Screens.bottom decides, as checked) */
     static Display bottomDisplay(DisplayManager dm) {
-        for (Display d : dm.getDisplays())
-            if (d.getDisplayId() != Display.DEFAULT_DISPLAY && (d.getFlags() & Display.FLAG_PRIVATE) == 0
-                    && (d.getFlags() & Display.FLAG_PRESENTATION) == 0)
-                return d;
-        return null;
+        if (dm == null) return null;
+        Display[] all = dm.getDisplays();
+        int[] ids = new int[all.length], flags = new int[all.length];
+        for (int i = 0; i < all.length; i++) { ids[i] = all[i].getDisplayId(); flags[i] = all[i].getFlags(); }
+        int id = Screens.bottom(ids, flags);
+        return id < 0 ? null : dm.getDisplay(id);
     }
 
     // ---- the card coming and going -----------------------------------------------------------------------------

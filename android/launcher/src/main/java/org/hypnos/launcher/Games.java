@@ -115,7 +115,7 @@ final class Games {
         final LaunchTable t = Core.table;
         final Library.Sys sys = g.sys;
         // (the game's own emulator, chosen on its page, before the card's choice for its system)
-        final String own = HomeActivity.emulatorOf(c, g), variant = own != null ? own : Core.setting("launch." + sys.id),
+        final String own = GamePage.emulatorOf(c, g), variant = own != null ? own : Core.setting("launch." + sys.id),
                 coreSet = Core.setting("core." + sys.id);
         chip = null;
         setup = null;

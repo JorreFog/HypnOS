@@ -116,6 +116,9 @@ public final class LifecycleTest {
                 check(boot.contains("BOOT_COUNT") && !boot.contains("currentTimeMillis"), name + ": the state kept for a boot is told by the boot's"
                         + " number, not the wall clock less the uptime (the network setting the clock after a boot lost it)");
             }
+            if (name.equals("GamePage.java"))
+                check(src.contains("HWD_RETRY_MS") && !Pattern.compile("noHwd\\s*=\\s*true").matcher(src).find(), name
+                        + ": an unanswered PROFILE request hides the Performance pill for a while, not until the next reboot");
             if (name.equals("TopView.java")) {
                 String detach = body(src, "void onDetachedFromWindow()");
                 check(detach.contains("removeCallbacks(errorEnd)"), name + ": the error chip's end taken back when the view leaves its window");

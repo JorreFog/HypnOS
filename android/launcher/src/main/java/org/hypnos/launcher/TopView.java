@@ -1810,11 +1810,11 @@ public class TopView extends View {
         ringAlpha.to(0);
         if (page) {
             // the page: a pill, or above the panel (the picture) to go back
-            float pl = 0, pt = panelB() - (24 + PAGE_PILL_H) * dp;
+            float pt = panelB() - (24 + PAGE_PILL_H) * dp;
             if (y >= pt && y <= pt + PAGE_PILL_H * dp) {
                 for (int i = 0; i < pillCount; i++)
                     if (x >= (SIDE + 24) * dp + pillX[i] && x <= (SIDE + 24) * dp + pillX[i] + pillW[i]) { pillMove(i); pagePress(); break; }
-            } else if (y < panelT() - PAGE_COVER_OUT * dp || x < pl - 2 * getWidth()) closePage();
+            } else if (y < panelT() - PAGE_COVER_OUT * dp) closePage();
             return true;
         }
         if (sheet != NONE) {

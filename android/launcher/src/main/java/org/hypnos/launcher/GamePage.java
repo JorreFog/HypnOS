@@ -37,8 +37,15 @@ final class GamePage {
 
     /** each emulator package's profile value as hwd last said (main thread); absent: not asked yet */
     private static final Map<String, String> perf = new HashMap<>();
-    /** hypnos-hwd answered no PROFILE request (no daemon, an image without profiles): the pill is left out */
-    private static boolean noHwd;
+    /**
+     * when hypnos-hwd last answered no PROFILE request (uptime ms; no daemon, an image without profiles, a daemon busy
+     * or restarting): the pill is left out for a minute, then asked for again. Before, one unanswered request hid it
+     * until the next reboot (the launcher is persistent).
+     */
+    private static long noHwdAt = -1;
+    static final long HWD_RETRY_MS = 60_000;
+
+    private static boolean noHwd() { return noHwdAt >= 0 && android.os.SystemClock.uptimeMillis() - noHwdAt < HWD_RETRY_MS; }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("hypnos", Context.MODE_PRIVATE); }
 
@@ -54,7 +61,7 @@ final class GamePage {
         List<String[]> ways = installed(c, g);
         if (ways.size() > 1) p.emulator = label(c, ways.get(index(ways, chosen(c, g)))[1]);
         String pkg = pkgOf(c, g);
-        if (pkg != null && !noHwd) {
+        if (pkg != null && !noHwd()) {
             String now = perf.get(pkg);
             p.perf = name(c, now == null ? "default" : now);	// (not shown: hypnos-hwd's value)
             if (now == null) ask(c, v, g, pkg);
@@ -82,7 +89,7 @@ final class GamePage {
             final String got = value;
             final boolean none = r == null;
             Core.ui.post(() -> {
-                if (none) noHwd = true; else perf.put(pkg, got);
+                if (none) noHwdAt = android.os.SystemClock.uptimeMillis(); else perf.put(pkg, got);
                 if (showing(v, g)) v.setPage(facts(c, v, g));
             });
         }, "hypnos-profile").start();
@@ -102,7 +109,7 @@ final class GamePage {
         final String line = "PROFILE SET " + pkg + " perf=" + next + " gpuboost=" + (next.equals("superdrastic") ? "on" : "default");
         new Thread(() -> {
             if (Hwd.request(line) != null) return;
-            Core.ui.post(() -> { perf.remove(pkg); noHwd = true; if (showing(v, g)) v.setPage(facts(c, v, g)); });
+            Core.ui.post(() -> { perf.remove(pkg); noHwdAt = android.os.SystemClock.uptimeMillis(); if (showing(v, g)) v.setPage(facts(c, v, g)); });
         }, "hypnos-profile").start();
     }
 

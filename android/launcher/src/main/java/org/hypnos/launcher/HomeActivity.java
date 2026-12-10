@@ -155,7 +155,7 @@ public class HomeActivity extends Activity {
                 Tile t = lights;
                 if (t == null || t.average == 0) return;
                 lastLeds = SystemClock.uptimeMillis();
-                Hwd.latest("LEDS SCREEN " + String.format("%06x", t.average & 0xffffff));
+                Hwd.latest("LEDS SCREEN " + String.format(java.util.Locale.ROOT, "%06x", t.average & 0xffffff));	// (a command: never the locale's digits)
             }
             @Override public void open(Tile t, int row) {
                 // (a start already on its way: this press waits for it to be decided; the indicator shows one card)
@@ -348,9 +348,6 @@ public class HomeActivity extends Activity {
         v.setOptions(options(c), switches, names);
     }
 
-    /** the emulator chosen on this game's page (a launch.conf variant, "" for its system's own), or null: none chosen */
-    static String emulatorOf(Context c, Library.Game g) { return GamePage.emulatorOf(c, g); }
-
     /** the favourite games (Y on a game), as "<system>/<file under its folder>": a copy, to change and store */
     static Set<String> favourites(Context c) {
         return new HashSet<>(c.getSharedPreferences("hypnos", MODE_PRIVATE).getStringSet("favourites", new HashSet<>()));
@@ -516,9 +513,7 @@ public class HomeActivity extends Activity {
     @Override public void onTrimMemory(int level) { super.onTrimMemory(level); trimMemory(level); }
 
     /** "12 h played", "40 min played", "Played once", or "Not played yet", in the person's language */
-    static String played(long seconds, int plays) { return played(Core.app, seconds, plays); }
-
-    static String played(Context c, long seconds, int plays) { return Played.of(c, seconds, plays); }
+    static String played(long seconds, int plays) { return Played.of(Core.app, seconds, plays); }
 
     // ---- the dock: pinned apps (BottomActivity's Apps tab pins and unpins with X or a long press) -----------------
     static final String[] DEFAULT_DOCK = { "com.android.settings", "com.android.documentsui", "org.lineageos.aperture",	// (not shown: packages)
