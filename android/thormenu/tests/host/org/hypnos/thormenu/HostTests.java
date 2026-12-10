@@ -719,6 +719,105 @@ public final class HostTests {
         eq("reduce_bright_colors_persist_across_reboots", ExtraDim.PERSIST, "persist's name");
     }
 
+    /** round 10: a game's profile (GameProfile), the time the battery lasts (BatteryLeft), Do not disturb's rule,
+     *  the charge limit's choices and the new rows */
+    static void round10() {
+        // ---- "Save for this game": the line to hwd
+        eq("PROFILE SET com.x perf=superdrastic gpuboost=on fan=max fps=120", GameProfile.saveLine("com.x", 3, 3, 120), "save: all known");
+        eq("PROFILE SET com.x perf=balanced gpuboost=off", GameProfile.saveLine("com.x", 1, -1, -1), "save: unknown values left out");
+        eq("PROFILE SET com.x fan=stock fps=60", GameProfile.saveLine("com.x", -1, 1, 60), "save: no perf read");
+        eq(null, GameProfile.saveLine("com.x", -1, -1, 0), "save: nothing known, nothing sent");
+        eq("PROFILE SET com.x perf=powersave gpuboost=off", GameProfile.saveLine("com.x", 0, 9, 200), "save: out-of-range left out");
+        eq("perf=default gpuboost=default", GameProfile.perfWords(-1), "perf not set: hwd's word that clears");
+        eq("perf=performance gpuboost=off", GameProfile.perfWords(2), "perf High");
+        // ---- hwd's words back to the rows
+        eq(3, GameProfile.perf(Options.kv("perf=performance gpuboost=on")), "performance + GPU boost is Max");
+        eq(2, GameProfile.perf(Options.kv("perf=performance gpuboost=off")), "performance alone is High");
+        eq(1, GameProfile.perf(Options.kv("perf=steady")), "a word with no row reads as Standard");
+        eq(-1, GameProfile.perf(Options.kv("fan=max")), "perf not set");
+        eq(1, GameProfile.fan(Options.kv("fan=moderate")), "a fan word with no row reads as Smart");
+        eq(3, GameProfile.fan(Options.kv("fan=max")), "fan Max");
+        eq(-1, GameProfile.fps(Options.kv("fps=999")), "fps out of range");
+        eq(90, GameProfile.fps(Options.kv("fps=90")), "fps");
+        eq(-1, GameProfile.fps(Options.kv("fps=fast")), "fps not a number");
+        eq(Options.kv("perf=balanced fan=max"), GameProfile.hwdKeys(Options.kv("active=com.x perf=balanced fan=max junk=1")), "hwd keys only");
+        // ---- ThorMenu's half: kept as sorted words, read back, damaged text no crash
+        final Map<String, String> pad = Options.kv("remap=304:305,305:304 abxy=1 dpad=none");
+        final Map<String, String> mk = GameProfile.menuKeys(ExtraDim.AUTO, HudModel.FULL, pad);
+        eq("abxy=1 dim=auto dpad=none hud=full remap=304:305,305:304", GameProfile.format(mk), "the store's text, sorted");
+        eq(mk, GameProfile.parse(GameProfile.format(mk)), "read back as kept");
+        eq(ExtraDim.AUTO, GameProfile.dim(mk), "dim");
+        eq(HudModel.FULL, GameProfile.hud(mk), "hud");
+        check(GameProfile.hasButtons(mk), "has buttons");
+        eq(3, GameProfile.buttonChanges(mk), "two remaps and the swap");
+        eq("PAD REMAP SET remap=304:305,305:304 abxy=1 dpad=none", GameProfile.buttonsLine(mk), "the buttons line");
+        eq("PAD REMAP SET remap=none abxy=0 dpad=none", GameProfile.buttonsLine(new HashMap<>()), "no remaps: the nothing words (undoes a game's)");
+        final Map<String, String> partial = GameProfile.menuKeys(-1, -1, null);
+        check(partial.isEmpty(), "nothing known: nothing kept");
+        check(!GameProfile.hasButtons(partial), "no buttons");
+        eq(-1, GameProfile.dim(GameProfile.parse("dim=bright hud= =x garbage")), "a damaged entry reads as not set");
+        eq(-1, GameProfile.hud(GameProfile.parse("")), "empty");
+        // ---- hwd says which profile holds
+        Profiles.Event a = Profiles.active("active=com.x perf=balanced fps=60");
+        eq("com.x", a.pkg, "PROFILE ACTIVE: the package");
+        eq(60, Profiles.fps(a.keys), "its fps");
+        check(!a.keys.containsKey("active"), "the active word isn't a key");
+        eq(null, Profiles.active("active=none").pkg, "none active");
+        eq(null, Profiles.active(null), "no answer");
+        eq(Profiles.HOLD, Profiles.step(true, false), "the game sets it: held");
+        eq(Profiles.HOLD, Profiles.step(true, true), "the next game sets it too: held");
+        eq(Profiles.GIVE_BACK, Profiles.step(false, true), "no game sets it, the owner's was kept: given back");
+        eq(Profiles.KEEP, Profiles.step(false, false), "nothing kept: nothing done");
+
+        // ---- the battery's time left
+        BatteryLeft b = new BatteryLeft();
+        eq(240, b.update(4_000_000, -1_000_000, false), "4000 mAh at 1 A: 4 h");
+        eq(240, b.update(4_000_000, 1_000_000, false), "the sign doesn't matter (kernels differ)");
+        int m = b.update(4_000_000, 2_000_000, false);
+        check(m > 120 && m < 240, "one busy reading moves it a quarter of the way, not to 2 h: " + m);
+        eq(-1, b.update(4_000_000, 1_000_000, true), "charging: nothing");
+        eq(240, b.update(4_000_000, 1_000_000, false), "back off the charger: a fresh start");
+        b.reset();
+        eq(120, b.update(4000, 2000, false), "mAh and mA read as such");
+        eq(-1, new BatteryLeft().update(BatteryLeft.UNKNOWN, 1_000_000, false), "no charge counter");
+        eq(-1, new BatteryLeft().update(4_000_000, 0, false), "no draw");
+        eq(-1, new BatteryLeft().update(4_000_000_000L, 6_000, false), "past 99 h: nothing");
+        eq(BatteryLeft.UNKNOWN, BatteryLeft.property(Integer.MIN_VALUE), "BatteryManager's not-there");
+        eq("3 h 5 min left", BatteryLeft.words(185), "the menu's words");
+        eq("45 min left", BatteryLeft.words(45), "under an hour");
+        eq("", BatteryLeft.words(-1), "unknown");
+        eq("Battery 82% · 45 min left", Menu.statsLine(Options.kv("battery=82 left_min=45")), "stats line: the time left after the battery");
+        eq("Battery 82%", Menu.statsLine(Options.kv("battery=82 left_min=-1")), "stats line: unknown left out");
+
+        // ---- Do not disturb
+        check(!Dnd.want(Dnd.OFF, true, false), "Off: never, a game in front or not");
+        check(Dnd.want(Dnd.OFF, false, true), "a profile that asks: on, whatever the row");
+        check(Dnd.want(Dnd.ON, false, false), "On: always");
+        check(Dnd.want(Dnd.AUTO, true, false), "Auto with a game in front: on");
+        check(!Dnd.want(Dnd.AUTO, false, false), "Auto with no game: off");
+        eq(Dnd.OFF, Dnd.clamp(7), "another version's value: Off");
+        eq(Dnd.AUTO, Dnd.clamp(Dnd.AUTO), "kept");
+
+        // ---- the charge limit
+        eq(0, Options.chargeLimitIndex(Options.kv("limit=0 held=0")), "no limit: Off");
+        eq(1, Options.chargeLimitIndex(Options.kv("limit=80")), "80%");
+        eq(3, Options.chargeLimitIndex(Options.kv("limit=95")), "a limit set elsewhere: the nearest");
+        eq(2, Options.chargeLimitIndex(Options.kv("limit=84")), "84: 85");
+        eq(-1, Options.chargeLimitIndex(Options.kv("held=1")), "no answer: unknown");
+        eq("80%", Options.chargeLimitLabels()[1], "a limit");
+        Row cl = MenuRows.chargeLimit();
+        check(cl.kind == Row.CHOICE && cl.choices.length == Options.CHARGE_LIMITS.length, "the Charge limit row");
+
+        // ---- the rows: Quick has Do not disturb and Save for this game; Device's Charge limit is Menu's to add
+        final List<Row>[] rows = MenuRows.build(false, HudModel.OFF);
+        Row dnd = null, save = null, charge = null;
+        for (Row r : rows[MenuRows.TAB_MODE]) { if (r.key.equals("dnd")) dnd = r; if (r.key.equals(MenuRows.SAVE)) save = r; }
+        for (Row r : rows[MenuRows.TAB_SETTINGS]) if (r.key.equals("chargelimit")) charge = r;
+        check(dnd != null && dnd.kind == Row.CHOICE && dnd.choices.length == 3, "the Do not disturb row: Off, On, Auto");
+        check(save != null && save.kind == Row.ACTION, "the Save for this game row");
+        check(charge == null, "no Charge limit row until hwd says it has one");
+    }
+
     public static void main(String[] args) {
         androidNumbers();
         inputs();
@@ -733,6 +832,7 @@ public final class HostTests {
         stats();
         motion();
         front();
+        round10();
         System.out.println(checks + " checks, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
     }

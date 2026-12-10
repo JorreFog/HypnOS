@@ -98,6 +98,22 @@ public final class HudTest {
         check(shown(e).equals("999 FPS | 105°C | 100% | 23:59") && !e.low && e.charging, "the largest values (" + shown(e) + ")");
         e.time(0, 7, false); e.format(0);
         check(e.field(HudModel.TIME).equals("12:07"), "12-hour time: midnight is 12");
+
+        // (round 10) the time the battery lasts: Full only, not while charging, H:MM in the locale's digits
+        HudModel bl = full();
+        bl.left(185);
+        check(bl.format(0) && shown(bl).equals("60 FPS | 47°C | 82% | 3:05 left | 14:05"), "Full: the time left after the battery (" + shown(bl) + ")");
+        HudView blv = new HudView(new Context(), bl, Theme17.fallback(), DP);
+        check(blv.spoken().equals("60 FPS, 47°C, battery 82%, 3:05 left, 14:05"), "accessibility: the time left is said (" + blv.spoken() + ")");
+        bl.battery(82, true);
+        check(bl.format(1) && bl.len[HudModel.LEFT] == 0, "charging: no time left");
+        bl.battery(82, false); bl.left(99 * 60 + 59 + 600);
+        bl.format(2);
+        check(bl.field(HudModel.LEFT).equals("99:59 left"), "past 99 h: capped (" + bl.field(HudModel.LEFT) + ")");
+        bl.left(-1); bl.format(3);
+        check(bl.len[HudModel.LEFT] == 0, "unknown: left out");
+        bl.left(45); bl.mode(HudModel.BASIC); bl.format(4);
+        check(bl.len[HudModel.LEFT] == 0, "Basic: no time left");
         e.time(13, 30, false); e.format(0);
         check(e.field(HudModel.TIME).equals("1:30"), "12-hour time: no leading zero");
         e.time(9, 5, true); e.format(0);
@@ -410,7 +426,10 @@ public final class HudTest {
             save(img, dir, names[i]);
         }
         // the states, enlarged three times over a cut of the scene
-        HudModel[] all = { full, nofps, basic, low, charging };
+        HudModel left = full();
+        left.left(185);
+        left.format(1000);
+        HudModel[] all = { full, nofps, basic, low, charging, left };
         int rowH = wh + 2 * mg;
         BufferedImage small = new BufferedImage(ww + 2 * mg, rowH * all.length, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = small.createGraphics();

@@ -77,10 +77,76 @@ public final class HubTests {
         reset();
         otherPages();
         missingBackends();
+        profilesPage();
         guide();
         contrast();
         System.out.println("HubTests: " + checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
+    }
+
+    /** round 10: the Game profiles page: a heading per game, each key "Not set" or the game's, the lines sent */
+    static void profilesPage() {
+        open(HubModel.HUB);
+        eq(row("profiles").valueText, "2 games", "the hub's row counts the saved games");
+        open(HubModel.PROFILES);
+        eq(model.rows().size(), 14, "seven rows a game");
+        eq(model.rows().get(0).section, "Star Courier", "each game under its name");
+        eq(model.rows().get(7).section, "Moss Kart", "the next");
+        Row perf = row("p_perf");
+        eq(perf.index, 4, "Star Courier: Max (Not set first)");
+        eq(row("p_fan").index, 4, "fan Max");
+        eq(row("p_rate").choices[row("p_rate").index], "120 Hz", "the frame rate it holds");
+        eq(row("p_dim").index, 1, "Extra dim Off");
+        eq(row("p_hud").index, 3, "the strip Full");
+        eq(row("p_buttons").index, 0, "no buttons of its own");
+        // a change: the line sent to hwd, at once
+        hub.sent.clear();
+        nudge("p_perf", -1);
+        eq(hub.last(), "PROFILE SET com.example.starcourier perf=performance gpuboost=off", "Performance down to High");
+        nudge("p_fan", -1); nudge("p_fan", -1); nudge("p_fan", -1); nudge("p_fan", -1);
+        eq(hub.last(), "PROFILE SET com.example.starcourier fan=default", "Fan back to Not set: hwd's word that clears it");
+        check(!hub.profHwd.get("com.example.starcourier").containsKey("fan"), "and the profile has no fan");
+        nudge("p_rate", -1);
+        eq(hub.last(), "PROFILE SET com.example.starcourier fps=90", "Frame rate 90 Hz");
+        nudge("p_hud", -1);
+        eq(hub.last(), "(menu) com.example.starcourier {hud=basic}", "the strip: ThorMenu's half");
+        nudge("p_dim", -1);
+        eq(hub.last(), "(menu) com.example.starcourier {dim=null}", "Extra dim Not set: taken out");
+        // the buttons: Use current takes the pad's remaps as they are now
+        hub.remap.put("remap", "310:311");
+        nudge("p_buttons", 1);
+        eq(hub.last(), "(menu) com.example.starcourier {abxy=0, dpad=none, remap=310:311}", "the current remaps taken");
+        eq(row("p_buttons").choices[1], "1 button remapped", "and said");
+        // Moss Kart's buttons are its own: Not set takes them out
+        Row mossButtons = model.rows().get(12);
+        eq(mossButtons.key, "p_buttons", "Moss Kart's buttons row");
+        eq(mossButtons.index, 1, "its own remaps");
+        // delete: asked once, then gone
+        Row del = model.rows().get(6);
+        eq(del.key, "p_delete", "the delete row");
+        hub.sent.clear();
+        model.action(del);
+        check(!del.asking.isEmpty(), "the first press asks");
+        eq(hub.sent.size(), 0, "nothing deleted yet");
+        hub.advance(Confirm.WINDOW_MS + 10);
+        check(del.asking.isEmpty(), "the question goes after a while");
+        model.action(del);
+        model.action(del);
+        eq(hub.sent, Arrays.asList("PROFILE CLEAR com.example.starcourier"), "pressed again: deleted");
+        eq(model.rows().size(), 7, "one game left");
+        eq(model.rows().get(0).section, "Moss Kart", "Moss Kart");
+        // no games saved: a row that says how to save one; no hwd: dimmed with the reason
+        hub.profHwd.clear();
+        model.reload();
+        eq(model.rows().size(), 1, "no profiles: one row");
+        check(model.rows().get(0).info && model.rows().get(0).help.contains("Save for this game"), "which says how: " + model.rows().get(0).help);
+        hub = new FakeHub();
+        hub.caps = "";
+        screen = new Screen();
+        model = new HubModel(hub);
+        model.attach(screen, HubModel.PROFILES);
+        eq(model.rows().size(), 1, "no hwd: one row");
+        check(!model.rows().get(0).enabled, "dimmed");
     }
 
     static void remapRules() {
