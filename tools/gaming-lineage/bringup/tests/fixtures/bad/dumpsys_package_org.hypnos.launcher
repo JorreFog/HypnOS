@@ -31,6 +31,7 @@ Packages:
       android.permission.ACCESS_NETWORK_STATE
       android.permission.ACCESS_WIFI_STATE
       org.hypnos.permission.FIRSTRUN
+      org.hypnos.permission.BACKUP
       android.permission.READ_EXTERNAL_STORAGE: restricted=true
     install permissions:
       android.permission.MANAGE_EXTERNAL_STORAGE: granted=true
@@ -47,6 +48,7 @@ Packages:
       android.permission.ACCESS_NETWORK_STATE: granted=true
       android.permission.ACCESS_WIFI_STATE: granted=true
       org.hypnos.permission.FIRSTRUN: granted=true
+      org.hypnos.permission.BACKUP: granted=true
     User 0: ceDataInode=2210 installed=true hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 instant=false virtual=false
       gids=[3003]
       runtime permissions:
