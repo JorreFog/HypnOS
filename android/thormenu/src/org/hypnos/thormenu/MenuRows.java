@@ -41,11 +41,15 @@ final class MenuRows {
         m.add(help(Row.choice("screen", Str.t(R.string.menu_screens), Options.screenChoices(false), 0), R.string.menu_screens_help));
         m.add(help(Row.action("record", Str.t(R.string.menu_record), Str.t(R.string.menu_record_start)), R.string.menu_record_help));
         m.add(help(Row.choice("hud", Str.t(R.string.menu_hud), Str.all(HudModel.LABELS), hudMode), R.string.menu_hud_help));
+        // (round 10: Do not disturb while playing, Off / On / Auto: Dnd)
+        m.add(help(Row.choice("dnd", Str.t(R.string.menu_dnd), Str.all(ExtraDim.LABELS), -1), R.string.menu_dnd_help));
         // (Android's Extra dim, and HypnOS's Auto for it: the panels' flicker at low brightness, ExtraDim)
         final Row dim = Row.choice("extradim", Str.t(R.string.menu_extra_dim), Str.all(ExtraDim.LABELS), -1);
         dim.help = Str.f(R.string.menu_extra_dim_help, Str.f(R.string.value_percent, Str.num(Options.pct(ExtraDim.AUTO_BELOW))));
         m.add(dim);
         m.add(help(Row.slider("dimlevel", Str.t(R.string.menu_extra_dim_level), -1, 0.05f), R.string.menu_extra_dim_level_help));
+        // (round 10: the rows above, kept for the game in front: GameProfile, Profiles)
+        m.add(help(Row.action(SAVE, Str.t(R.string.menu_save_profile), ""), R.string.menu_save_profile_help));
 
         final List<Row> s = rows[TAB_SETTINGS];
         s.add(sec(R.string.menu_sec_controller, help(Row.choice("pad", Str.t(R.string.menu_pad), layouts(), -1), R.string.menu_pad_help)));
@@ -71,6 +75,22 @@ final class MenuRows {
         s.add(help(Row.action("settings", Str.t(R.string.menu_all_settings), Str.t(R.string.value_open)), R.string.menu_all_settings_help));
         return rows;
     }
+
+    /** the Quick tab's "Save for this game" row */
+    static final String SAVE = "save";
+
+    /** the Charge limit row (Device, Power): Menu takes it out where hwd has no charge limit (CAPS charge_limit) */
+    static Row chargeLimit() {
+        return help(Row.choice("chargelimit", Str.t(R.string.menu_charge_limit), Options.chargeLimitLabels(), -1), R.string.menu_charge_limit_help);
+    }
+
+    /** the Save row's value: "Saved" once the game in front has a profile, "Didn't save" after one that failed */
+    static String saveValue(boolean profiled) { return profiled ? Str.t(R.string.menu_profile_saved) : ""; }
+    static String saveFailed() { return Str.t(R.string.menu_profile_didnt_save); }
+    /** the Save row's foot while it can save: what it keeps, for this game (its name isolated) */
+    static String saveHelp(String game) { return Str.f(R.string.menu_save_profile_help_game, Str.iso(game)); }
+    /** the tag beside the statistics while a game's profile holds */
+    static String profileTag() { return Str.t(R.string.menu_profile_tag); }
 
     // ---- fail soft (Crash, Menu.start; thormenu.md "Fail soft") ---------------------------------------------------------
     /** the notice row's keys: on the Quick tab's top while ThorMenu runs in safe mode, or with a part that didn't start */
@@ -213,7 +233,13 @@ final class MenuRows {
         if (!Double.isNaN(v = num(m.get("fan_pct")))) line = join(line, Str.f(R.string.stats_fan, Str.num(v, 0, 1)));
         if (!Double.isNaN(mw)) line = join(line, Str.f(R.string.stats_power, signed(mw / 1000.0)));
         // (a charge outside 0-100 is no charge: Android's "not there" is Integer.MIN_VALUE)
-        if (!Double.isNaN(v = num(m.get("battery"))) && v >= 0 && v <= 100) line = join(line, Str.f(R.string.stats_battery, Str.num(v, 0, 1)));
+        final String battery = !Double.isNaN(v = num(m.get("battery"))) && v >= 0 && v <= 100 ? Str.f(R.string.stats_battery, Str.num(v, 0, 1)) : "";
+        // (round 10: how long the battery lasts at the current draw, BatteryLeft; Menu puts it in as left_min. Known,
+        // the battery and it lead the line: how long the game can go on is what a player looks for, and a long line
+        // is cut at its end)
+        final double left = num(m.get("left_min"));
+        if (!Double.isNaN(left) && left >= 0) return join(join(battery, BatteryLeft.words((int) left)), line);
+        line = join(line, battery);
         return line;
     }
 
@@ -226,7 +252,7 @@ final class MenuRows {
         return f.format(w);
     }
 
-    private static String join(String line, String part) { return line.isEmpty() ? part : Str.f(R.string.list_dot, line, part); }
+    private static String join(String line, String part) { return part.isEmpty() ? line : line.isEmpty() ? part : Str.f(R.string.list_dot, line, part); }
 
     /** a number from the daemon, or NaN (missing or not a number: left out, never a crash) */
     private static double num(String s) {

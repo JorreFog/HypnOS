@@ -60,6 +60,10 @@ final class Hud {
     private final Controls controls;
     private final Tasks tasks;
     private final Handler ui, worker;
+    /** the time the battery lasts (worker) */
+    private final BatteryLeft left = new BatteryLeft();
+    /** a per-game profile's mode for the strip (Profiles: the game in front's), -1: the owner's own (kept: KEY) */
+    private int held = -1;
     private final SharedPreferences prefs;
     final HudModel model = new HudModel();
 
@@ -105,12 +109,29 @@ final class Hud {
     /** the process started: the strip as it was left */
     void start() { ui.post(this::apply); }
 
-    /** the Quick tab's row (worker thread): kept, then applied */
+    /** the Quick tab's row (worker thread): kept, then applied (while a game's profile holds the strip, kept only:
+     *  Menu edits the profile then, so this is the owner's own for after it) */
     boolean setMode(int mode) {
         final int m = HudModel.clamp(mode);
         prefs.edit().putInt(KEY, m).apply();
-        ui.post(() -> { model.mode(m); apply(); });
+        ui.post(() -> { if (held < 0) { model.mode(m); apply(); } });
         return true;
+    }
+
+    /** (worker) the kept mode applied again (a backup restored it) */
+    void reload() { setMode(Prefs.getInt(prefs, KEY, HudModel.OFF)); }
+
+    /** (any thread) a per-game profile's mode while its game is in front, or -1: the owner's own again. Not kept */
+    void hold(int mode) {
+        final int m = mode < 0 ? -1 : HudModel.clamp(mode);
+        ui.post(() -> {
+            if (m == held) return;
+            held = m;
+            final int now = m >= 0 ? m : HudModel.clamp(Prefs.getInt(prefs, KEY, HudModel.OFF));
+            if (now == model.mode()) return;
+            model.mode(now);
+            apply();
+        });
     }
 
     // ---- on and off (main thread) --------------------------------------------------------------------------------
@@ -277,7 +298,7 @@ final class Hud {
         final java.util.Locale l = Str.locale();
         final java.text.DecimalFormatSymbols d = java.text.DecimalFormatSymbols.getInstance(l);
         return HudModel.Words.of(Str.t(R.string.hud_fps), Str.t(R.string.hud_temp), Str.t(R.string.hud_battery),
-            DateFormat.getBestDateTimePattern(l, "Hm"), DateFormat.getBestDateTimePattern(l, "hm"),
+            Str.t(R.string.hud_left), DateFormat.getBestDateTimePattern(l, "Hm"), DateFormat.getBestDateTimePattern(l, "hm"),
             d.getZeroDigit(), d.getMinusSign());
     }
 
@@ -295,6 +316,7 @@ final class Hud {
         final long until = SystemClock.uptimeMillis() + EXPECT_MS;
         model.expect(HudModel.FPS, fpsOn ? until : 0);
         model.expect(HudModel.TEMP, HudModel.wantsTemp(model.mode()) ? until : 0);
+        model.expect(HudModel.LEFT, HudModel.wantsTemp(model.mode()) && !model.charging ? until : 0); // (read with it)
     }
 
     private void hide() {
@@ -336,6 +358,7 @@ final class Hud {
             screenOn = false;
             ui.removeCallbacks(tick);
             worker.removeCallbacks(readTemp);
+            worker.post(left::reset); // (the draw while dark is not the game's: the estimate starts again when lit)
             listen();
         } else if (Intent.ACTION_SCREEN_ON.equals(a)) {
             screenOn = true;
@@ -368,12 +391,22 @@ final class Hud {
         ui.postDelayed(tick, HudModel.nextTickMs(model.mode(), System.currentTimeMillis()));
     }
 
-    /** (worker) the temperature from hypnos-hwd; none (no daemon, no zone it may read): the field stays out */
+    /** (worker) the temperature from hypnos-hwd; none (no daemon, no zone it may read): the field stays out. And the
+     *  time the battery lasts (BatteryLeft, from Android's battery counters: no daemon needed) */
     private void readTemp() {
         final int t = HudModel.tempOf(Hwd.request("STATS"));
+        int l = -1;
+        try {
+            final long[] b = controls.battery();
+            l = left.update(b[0], b[1], b[2] != 0);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "hud: battery counters", e);
+        }
+        final int minutes = l;
         ui.post(() -> {
             final boolean first = model.len[HudModel.TEMP] == 0;
             model.temp(t);
+            model.left(minutes);
             if (first) refresh(); // (the first reading shows at once, in its kept place; later ones with the tick)
         });
     }

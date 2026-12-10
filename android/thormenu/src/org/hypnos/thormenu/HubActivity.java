@@ -199,7 +199,64 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
     @Override public boolean guideFits(Guide.Label[] labels) { return view.guideFits(labels); }
 
     // ---- HubModel.Port -------------------------------------------------------------------------------------------------
-    @Override public String hwd(String line) { return Hwd.request(line); }
+    @Override public String hwd(String line) {
+        final String r = Hwd.request(line);
+        // (the Controller page's remaps changed while a game's own hold: that game's, kept in its profile: Profiles)
+        if (r != null && line.startsWith("PAD REMAP ") && !line.trim().equals("PAD REMAP")) {
+            final Menu m = App.menu();
+            if (m != null) m.profiles.buttonsEdited();
+        }
+        return r;
+    }
+
+    /** the profiles' store: the menu's (whose events apply them), or one of the hub's own while there is no menu */
+    private Profiles profiles() {
+        final Menu m = App.menu();
+        return m != null ? m.profiles : new Profiles(getApplicationContext());
+    }
+
+    @Override
+    public boolean profileKeys(String pkg, Map<String, String> changes) {
+        final Profiles p = profiles();
+        final Map<String, String> keys = p.menuKeys(pkg);
+        for (Map.Entry<String, String> e : changes.entrySet()) {
+            if (e.getValue() == null) keys.remove(e.getKey()); else keys.put(e.getKey(), e.getValue());
+        }
+        if (!p.putMenuKeys(pkg, keys)) return false;
+        p.reapply(pkg);
+        return true;
+    }
+
+    @Override public boolean deleteProfile(String pkg) { return profiles().delete(pkg); }
+
+    /**
+     * (worker) the per-game profiles: hwd's list (PROFILE LIST, by pages), each one's keys (PROFILE GET) and ThorMenu's
+     * half (Profiles' store; a package with only that half is listed too), by the games' names. null: hwd didn't answer.
+     */
+    private java.util.List<HubModel.Prof> readProfiles() {
+        final java.util.Set<String> pkgs = Profiles.hwdPackages();
+        if (pkgs == null) return null;
+        final Profiles store = profiles();
+        pkgs.addAll(store.menuPackages());
+        final java.util.List<HubModel.Prof> l = new java.util.ArrayList<>();
+        final PackageManager pm = getPackageManager();
+        for (String pkg : pkgs) {
+            final String got = Hwd.request("PROFILE GET " + pkg);
+            final Map<String, String> hwd = GameProfile.hwdKeys(Options.kv(got));
+            final Map<String, String> menu = store.menuKeys(pkg);
+            if (hwd.isEmpty() && menu.isEmpty()) continue;
+            String label;
+            try {
+                label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+            } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+                label = pkg; // (not installed: a shipped profile for an emulator not here; its package is its name)
+            }
+            l.add(new HubModel.Prof(pkg, label, hwd, menu));
+        }
+        final java.text.Collator c = java.text.Collator.getInstance(Str.locale());
+        l.sort((a, b) -> c.compare(a.label, b.label));
+        return l;
+    }
 
     @Override
     public boolean launcher(String method, String arg) {
@@ -297,6 +354,7 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
             if (name == null) continue; // (virtual displays: a recording, a cast)
             final Display.Mode m = d.getMode();
             names.add(name);
+            if (kind == Options.SCREEN_TOP) s.rates = Controls.rates(d);
             infos.add(HubModel.screenInfo(m.getPhysicalWidth(), m.getPhysicalHeight(), m.getRefreshRate(), Controls.isLit(d.getState())));
         }
         s.display = names.toArray(new String[0]);
@@ -325,6 +383,11 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         final ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
         getSystemService(ActivityManager.class).getMemoryInfo(mi);
         if (mi.totalMem > 0) s.memory = HubModel.freeOf(mi.availMem, mi.totalMem);
+        try {
+            s.profiles = readProfiles();
+        } catch (RuntimeException e) {
+            Log.i(TAG, "the profiles: " + e); // (the page says the service didn't answer)
+        }
         return s;
     }
 

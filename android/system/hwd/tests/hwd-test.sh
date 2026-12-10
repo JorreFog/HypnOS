@@ -172,7 +172,7 @@ words=$(printf 'word%.0s ' $(seq 1 1500))
 "$T/hypnos-hwc" -s "$SOCK" PING $words >/dev/null 2>&1; rc=$?
 [ $rc -eq 2 ] && ok "client: an over-long request refused" || no "client: an over-long request refused" "exit $rc"
 check "caps" "fan fan_trips leds perf backlight_top backlight_bottom temps home" CAPS
-check "caps: parity" "home pad pad_m1 pad_m2 touch_top touch_bottom bypass remap" CAPS
+check "caps: parity" "home pad pad_m1 pad_m2 touch_top touch_bottom bypass charge_limit remap" CAPS
 # the boot default, quiet: the CPU/GPU ladder as at boot, usb-therm's 43/45 C moved to 60/62 C
 file_is "quiet: usb-therm first trip 60 C" "$R/sys/class/thermal/thermal_zone9/trip_point_2_temp" 60000
 file_is "quiet: usb-therm keeps its gap" "$R/sys/class/thermal/thermal_zone9/trip_point_3_temp" 62000
@@ -356,6 +356,51 @@ check "bypass on, level back" "OK" BYPASS ON
 file_is "bypass: level back, charging off" "$R/sys/class/qcom-battery/charging_enabled" 0
 check "bypass off again" "OK" BYPASS OFF
 check "bypass bad" "ERR badarg" BYPASS MAYBE
+# the charge limit (round 10): charging stops at the limit and starts again 3 points under it; kept across starts
+check "charge: no limit" "OK limit=0 held=0 charging_enabled=1 battery=50" CHARGE
+put "$R/sys/class/power_supply/battery/capacity" 80
+check "charge limit 80" "OK" CHARGE LIMIT 80
+file_is "charge limit: at 80 %, charging off" "$R/sys/class/qcom-battery/charging_enabled" 0
+check "charge limit held" "OK limit=80 held=1 charging_enabled=0 battery=80" CHARGE
+put "$R/sys/class/power_supply/battery/capacity" 78
+check "charge limit: 2 under, still held" "held=1" CHARGE
+check "charge limit set again (applied now)" "OK" CHARGE LIMIT 80
+file_is "charge limit: 2 under, still off" "$R/sys/class/qcom-battery/charging_enabled" 0
+put "$R/sys/class/power_supply/battery/capacity" 77
+check "charge limit set again at 77" "OK" CHARGE LIMIT 80
+file_is "charge limit: 3 under, charging again" "$R/sys/class/qcom-battery/charging_enabled" 1
+grep -q '^charge_limit=80$' "$R/data/hwd.state.parity" && ok "charge limit kept in the state" || no "charge limit kept" "$(cat "$R/data/hwd.state.parity")"
+# a level that can't be read charges (as bypass): never stopped blind
+rm "$R/sys/class/power_supply/battery/capacity"
+check "charge limit, level unknown" "OK" CHARGE LIMIT 80
+file_is "charge limit: unknown level, the battery charges" "$R/sys/class/qcom-battery/charging_enabled" 1
+put "$R/sys/class/power_supply/battery/capacity" 90
+check "charge limit 85, at 90" "OK" CHARGE LIMIT 85
+file_is "charge limit: over it, off" "$R/sys/class/qcom-battery/charging_enabled" 0
+check "charge limit off" "OK" CHARGE LIMIT off
+file_is "charge limit off: charging again" "$R/sys/class/qcom-battery/charging_enabled" 1
+check "charge limit 100 is off" "OK" CHARGE LIMIT 100
+check "charge: 100 read back as none" "OK limit=0" CHARGE
+check "charge limit under 50 refused" "ERR badarg" CHARGE LIMIT 49
+check "charge limit over 100 refused" "ERR badarg" CHARGE LIMIT 101
+check "charge limit not a number" "ERR badarg" CHARGE LIMIT 8O
+check "charge limit empty word" "ERR badarg" CHARGE LIMIT
+check "charge limit extra word" "ERR badarg" CHARGE LIMIT 80 now
+check "charge bad" "ERR badarg" CHARGE MAYBE
+# with bypass on, the limit doesn't turn charging on under it: either one holding keeps it off
+put "$R/sys/class/power_supply/battery/capacity" 50
+check "charge limit 80 under it" "OK" CHARGE LIMIT 80
+file_is "charge limit: under it, charging" "$R/sys/class/qcom-battery/charging_enabled" 1
+check "bypass on with a limit" "OK" BYPASS ON
+file_is "bypass with a limit under it: still off" "$R/sys/class/qcom-battery/charging_enabled" 0
+check "bypass off with a limit" "OK" BYPASS OFF
+file_is "bypass off, under the limit: charging" "$R/sys/class/qcom-battery/charging_enabled" 1
+# a kept limit out of range (a damaged state file) is dropped at start, not obeyed
+stop
+sed -i 's/^charge_limit=.*/charge_limit=7/' "$R/data/hwd.state.parity"
+start "$R" "$R/hwd.conf"
+check "charge: a damaged kept limit is dropped" "OK limit=0" CHARGE
+check "charge limit off at the end" "OK" CHARGE LIMIT off
 # a floor under 0 in hwd.conf: not taken (charging would stay off with the level unknown), 15/20 used instead
 stop
 printf '# test\nhome_devices =\nhome_hold_ms = 300\nreassert_ms = 600000\nbypass_floor_pct = -1\n' > "$R/hwd.conf.floor"
@@ -617,6 +662,7 @@ check "backlight top" "OK 10 255" BACKLIGHT top
 check "no bottom backlight node" "ERR unsupported" BACKLIGHT bottom
 check "no pad driver here" "ERR unsupported" PAD LAYOUT xbox
 check "no bypass node here" "ERR unsupported" BYPASS ON
+check "no charge limit here" "ERR unsupported" CHARGE LIMIT 80
 check "no digitiser here" "ERR unsupported" TOUCH top off
 check "resume" "OK" RESUME
 check "profile: none active" "OK active=none" PROFILE

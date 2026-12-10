@@ -627,6 +627,39 @@ final class MenuView extends View {
         invalidate();
     }
 
+    /**
+     * The tag at the end of the statistics' line (round 10: "Game profile" while the game in front's profile holds;
+     * "" none). It fades in and out on the effects spring; the chip beside it gives it room on the spatial one.
+     */
+    void setTag(String s) {
+        s = s == null ? "" : s;
+        if (s.equals(tag)) return;
+        final long t = SystemClock.uptimeMillis();
+        if (hlValid) {
+            tagFrom = tagShown(t);
+            tagOld = tag.isEmpty() ? tagOld : tag;
+            tagAt = t;
+            if (chipW >= 0) { chipFrom = chipW; chipAt = t; statsOld = ""; }
+        } else { tagAt = -1; tagFrom = s.isEmpty() ? 0 : 1; }
+        tag = s;
+        nodes.changed();
+        invalidate();
+    }
+    String tag() { return tag; }
+    private String tag = "", tagOld = "";
+    private long tagAt = -1;
+    private float tagFrom;
+
+    /** how much of the tag shows at t (0..1): toward 1 while there is one, 0 while not, on effects default */
+    private float tagShown(long t) {
+        final float to = tag.isEmpty() ? 0 : 1;
+        if (tagAt < 0) return to;
+        return lerp(tagFrom, to, spring(Theme17.EFFECTS_DEFAULT, since(tagAt, t)));
+    }
+
+    /** the tag's width with its padding (0: no tag, or none on its way out) */
+    private float tagW(String s) { return s.isEmpty() ? 0 : width(hintP, s) + 20 * dp; }
+
     void setTitle(String s) {
         s = s == null ? "" : s;
         if (hlValid && !s.equals(title)) {
@@ -1311,7 +1344,10 @@ final class MenuView extends View {
         final float oldOut = statsOld.isEmpty() ? 0
             : (1 - spring(Theme17.EFFECTS_FAST, ct)) * (1 - spring(Theme17.EFFECTS_DEFAULT, ct - WORDS_THROUGH_MS));
         if (oldOut <= 0 && !statsOld.isEmpty() && Theme17.EFFECTS_DEFAULT.settled(ct - WORDS_THROUGH_MS)) statsOld = "";
-        final float target = stats.isEmpty() ? chipH : fitWidth(value, stats, w - 2 * pad - 24 * dp) + 24 * dp;
+        // (the tag at the line's end takes its room first: the chip's text is cut short of it, never under it)
+        final float tagRoom = tag.isEmpty() ? 0 : tagW(tag) + 8 * dp;
+        final float statsRoom = Math.max(0, w - 2 * pad - 24 * dp - tagRoom);
+        final float target = stats.isEmpty() ? chipH : fitWidth(value, stats, statsRoom) + 24 * dp;
         chipW = chipAt < 0 ? target : lerp(chipFrom, target, spring(Theme17.STANDARD_SPATIAL_DEFAULT, ct));
         final float pill = Math.max(Math.max(here, oldOut), wait);
         if (pill > 0.004f) {
@@ -1325,17 +1361,32 @@ final class MenuView extends View {
             if (oldOut > 0) {
                 a = ha * oldOut;
                 value.setColor(ink(k[Theme17.ON_SURFACE_VARIANT]));
-                drawFit(c, statsOld, pad + 12 * dp, chipTop + chipH / 2 + value.getTextSize() / 3, w - 2 * pad - 24 * dp, value);
+                drawFit(c, statsOld, pad + 12 * dp, chipTop + chipH / 2 + value.getTextSize() / 3, statsRoom, value);
             }
             if (textIn > 0) {
                 // (the new text comes in once the old one has mostly gone, and past the indicator going)
                 a = ha * textIn * (1 - wait);
                 value.setColor(ink(k[Theme17.ON_SURFACE_VARIANT]));
-                drawFit(c, stats, pad + 12 * dp, chipTop + chipH / 2 + value.getTextSize() / 3, w - 2 * pad - 24 * dp, value);
+                drawFit(c, stats, pad + 12 * dp, chipTop + chipH / 2 + value.getTextSize() / 3, statsRoom, value);
             }
             c.restore();
         }
         drawLoading(c, pad + chipH / 2, chipTop + chipH / 2, 9 * dp, statsWaitAt, k[Theme17.PRIMARY], ha * wait);
+        // the tag: a small pill at the line's end, in the primary container's colors, fading in and out
+        final float tagA = tagShown(now);
+        final String tagS = tag.isEmpty() ? tagOld : tag;
+        if (tagA > 0.004f && !tagS.isEmpty()) {
+            a = ha * tagA;
+            final float tw = tagW(tagS), th = Math.min(chipH, hintP.getTextSize() * 2.2f);
+            rect.set(w - pad - tw, chipTop + (chipH - th) / 2, w - pad, chipTop + (chipH + th) / 2);
+            fill.setColor(ink(k[Theme17.PRIMARY_CONTAINER]));
+            c.drawRoundRect(rect, th / 2, th / 2, fill);
+            hintP.setColor(ink(k[Theme17.ON_PRIMARY_CONTAINER]));
+            drawFit(c, tagS, rect.left + 10 * dp, chipTop + chipH / 2 + hintP.getTextSize() * 0.36f, tw - 20 * dp, hintP);
+            a = ha;
+        } else if (tag.isEmpty() && !tagOld.isEmpty() && tagAt >= 0 && Theme17.EFFECTS_DEFAULT.settled(since(tagAt, now))) {
+            tagOld = "";
+        }
         c.restore();
     }
 
@@ -2618,8 +2669,16 @@ final class MenuView extends View {
     }
     boolean chipBounds(RectF out) {
         if (stats.isEmpty()) return false;
-        final float cw = chipW >= 0 ? chipW : fitWidth(value, stats, getWidth() - 2 * pad - 24 * dp) + 24 * dp;
+        final float room = Math.max(0, getWidth() - 2 * pad - 24 * dp - (tag.isEmpty() ? 0 : tagW(tag) + 8 * dp));
+        final float cw = chipW >= 0 ? chipW : fitWidth(value, stats, room) + 24 * dp;
         out.set(pad, chipTop, pad + cw, chipTop + chipH);
+        mirror(out);
+        return true;
+    }
+    /** the tag's place (MenuNodes); false: none */
+    boolean tagBounds(RectF out) {
+        if (tag.isEmpty()) return false;
+        out.set(getWidth() - pad - tagW(tag), chipTop, getWidth() - pad, chipTop + chipH);
         mirror(out);
         return true;
     }

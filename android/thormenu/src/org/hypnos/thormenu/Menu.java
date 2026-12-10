@@ -72,6 +72,9 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     final Recorder recorder;
     final DeepSleep deepSleep;
     final Hud hud;                  // the in-game strip (docs/gaming-lineage/hud.md)
+    final Dnd dnd;                  // Do not disturb while playing (round 10)
+    /** the statistics chip's battery time left (worker) */
+    private final BatteryLeft batteryLeft = new BatteryLeft();
     final ThorKey key;
     final ThorKey appSwitch;        // the pad's APP_SWITCH (cocoon mode): tap the switcher, hold the last app
     final ThorKey guide;            // another controller's Guide (Home, PS) button: a tap is the Thor key's tap
@@ -105,6 +108,17 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     /** everything start() registers and the worker thread, each with its undo (close) */
     final Subs subs = new Subs();
 
+    /** (any thread) a backup was restored (BackupBridge): the strip, Do not disturb and the profile in front as the
+     *  restored preferences say (not in safe mode: none of them run then) */
+    void restored() {
+        if (safe) return;
+        worker.post(() -> {
+            hud.reload();
+            dnd.setMode(dnd.mode());
+            profiles.resync();
+        });
+    }
+
     Menu(Context app, boolean safe) {
         this.app = app;
         this.safe = safe;
@@ -134,6 +148,8 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         final android.content.SharedPreferences prefs = app.createDeviceProtectedStorageContext().getSharedPreferences("thormenu", Context.MODE_PRIVATE);
         deepSleep = new DeepSleep(prefs);
         hud = new Hud(app, controls, tasks, ui, worker, prefs);
+        dnd = new Dnd(app, prefs);
+        profiles.wire(controls, hud, dnd);
         // (the three keys' hold timers, on the main thread)
         final ThorKey.Scheduler onUi = new ThorKey.Scheduler() {
             @Override public void schedule(Runnable r, long ms) { ui.postDelayed(r, ms); }
@@ -179,9 +195,9 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         part("hwd-events", () -> {
             final Runnable unsubscribe = Hwd.subscribe(line -> {
                 Profiles.Event pe = Profiles.parse(line);
-                if (pe != null) { if (!safe) worker.post(() -> profiles.apply(pe)); }
+                if (pe != null) { if (!safe) worker.post(() -> { profiles.apply(pe); ui.post(this::profileChanged); }); }
                 else ui.post(() -> key.hwdLine(line, screenOn())); // (a press that wakes the Thor is not the menu's)
-            }, safe ? () -> { } : foreground::resend, () -> ui.post(key::forget));
+            }, safe ? () -> { } : () -> { foreground.resend(); worker.post(profiles::resync); }, () -> ui.post(key::forget));
             subs.add("hwd-events", unsubscribe);
         });
         // the screen going off: the menu goes, a recording stops (a dark screen), deep sleep (if chosen) begins;
@@ -246,6 +262,14 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         });
         worker.post(deepSleep::unforce); // (a forced idle left by a ThorMenu that died while the screen was off)
         worker.post(tasks::homePackages); // (the launchers looked up now, not on the main thread at the first open)
+        // Do not disturb while playing: the rule as the row says (an older ThorMenu's filter put back; in safe mode
+        // only turned off), and its Auto told whether a game is in front (a profiled package counts as one)
+        worker.post(() -> part("dnd", () -> dnd.start(safe)));
+        if (!safe) foreground.onFront(pkgs -> {
+            boolean g = profiles.active() != null;
+            for (String p : pkgs) if (!g) g = tasks.isGame(p);
+            dnd.game(g);
+        });
         if (!safe) part("foreground", () -> {
             foreground.start();
             subs.add("tasks", foreground::stop);
@@ -500,6 +524,8 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         // nothing of the Apps tab is kept closed: its icons (up to ICON_BYTES; a list's worth is 10 x 20 KB) are drawn
         // again when it opens next (on the worker, with its rows); the closing view keeps the ones it draws
         worker.post(iconCache::clear);
+        worker.post(batteryLeft::reset); // (the next open's estimate starts from its own readings)
+        saveFailed = false;
     }
 
     private void attach(MenuView v) {
@@ -567,7 +593,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             statsAsked = true;
             worker.post(() -> {
                 String s;
-                try { s = statsLine(controls.stats()); }
+                try { s = statsLine(withLeft(controls.stats())); }
                 finally { ui.post(() -> statsAsked = false); }
                 ui.post(() -> { if (view != null) view.setStats(s); });
             });
@@ -591,6 +617,18 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     static final long RECORD_SAID_MS = 4000;
 
     static String statsLine(Map<String, String> m) { return MenuRows.statsLine(m); }
+
+    /** (worker) the statistics with the battery's time left at the current draw (BatteryLeft: left_min) */
+    private Map<String, String> withLeft(Map<String, String> m) {
+        try {
+            final long[] b = controls.battery();
+            final int left = batteryLeft.update(b[0], b[1], b[2] != 0);
+            if (left >= 0) m.put("left_min", Integer.toString(left));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "battery counters", e); // (the line without it)
+        }
+        return m;
+    }
 
     // ---- the model -------------------------------------------------------------------------------------------------
     /** (worker) the display the menu goes on, looked up again (screen) */
@@ -630,8 +668,10 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         apply(TAB_MODE, "fan", r -> controls.setFan(r.index, profiles.active(), snap.profiledFan));
         apply(TAB_MODE, "volume", r -> { controls.setVolume(r.value); return true; });
         apply(TAB_MODE, "screen", r -> applyScreen(r.index < 3 ? r.index : snap.dock));
-        apply(TAB_MODE, "hud", r -> hud.setMode(r.index));
-        apply(TAB_MODE, "extradim", r -> controls.setExtraDim(r.index));
+        // (the strip and Extra dim: the game in front's own while its profile sets them, as the performance row)
+        apply(TAB_MODE, "hud", r -> profiles.holds(GameProfile.HUD) ? profiles.holdHud(r.index) : hud.setMode(r.index));
+        apply(TAB_MODE, "extradim", r -> profiles.holds(GameProfile.DIM) ? profiles.holdDim(r.index) : controls.setExtraDim(r.index));
+        apply(TAB_MODE, "dnd", r -> dnd.setMode(r.index));
         apply(TAB_MODE, "dimlevel", r -> controls.setExtraDimLevel(r.value));
         apply(TAB_SETTINGS, "pad", r -> controls.setPadLayout(r.index));
         apply(TAB_SETTINGS, "triggers", r -> controls.setTriggers(r.index));
@@ -643,6 +683,9 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         apply(TAB_SETTINGS, "rate", r -> { profiles.ownRate(snap.rates[r.index]); return controls.setRate(snap.rates[r.index]); });
         apply(TAB_SETTINGS, "landscape", r -> controls.setLandscape(r.on));
         apply(TAB_SETTINGS, "bypass", r -> controls.setBypass(snap.caps, r.on));
+        // (the Charge limit row: in only where hwd has a charge limit, bindChargeLimit)
+        chargeRow = MenuRows.chargeLimit();
+        chargeRow.apply = r -> controls.setChargeLimit(r.index);
         apply(TAB_SETTINGS, "deepsleep", r -> deepSleep.setEnabled(r.on));
         apply(TAB_SETTINGS, "wifi", r -> controls.setWifi(r.on));
         apply(TAB_SETTINGS, "bt", r -> controls.setBluetooth(r.on));
@@ -650,6 +693,9 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     }
 
     private void apply(int tab, String key, Row.Apply a) { find(tab, key).apply = a; }
+
+    /** the Charge limit row: in the Device tab's Power group only where hwd has a charge limit (bindChargeLimit) */
+    private Row chargeRow;
 
     private Row find(int tab, String key) {
         for (Row r : rows[tab]) if (r.key.equals(key)) return r;
@@ -667,6 +713,15 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         r = find(TAB_MODE, "perf");
         // (a profiled game in front: the row edits that game's own profile; say so, not its package name)
         r.hint = s.profiled == null ? "" : MenuRows.profiled();
+        find(TAB_MODE, "fan").hint = s.profiledFan ? MenuRows.profiled() : "";
+        find(TAB_MODE, "hud").hint = profiles.holds(GameProfile.HUD) ? MenuRows.profiled() : "";
+        find(TAB_MODE, "extradim").hint = profiles.holds(GameProfile.DIM) ? MenuRows.profiled() : "";
+        // (the in-game strip's row shows the mode in force: a game's profile may hold another)
+        r = find(TAB_MODE, "hud");
+        r.index = hud.mode();
+        r.text();
+        choose(find(TAB_MODE, "dnd"), s.dnd, s.dndAccess != Boolean.FALSE && s.dnd >= 0);
+        bindChargeLimit(s);
         set(find(TAB_MODE, "top"), s.top);
         set(find(TAB_MODE, "bottom"), s.bottom);
         set(find(TAB_MODE, "volume"), s.volume);
@@ -699,8 +754,44 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             }
         final Row rate = find(TAB_SETTINGS, "rate");
         if (!rate.enabled && s.topOff) { rate.off = Str.t(Options.OFF_TOP_OFF); rate.offShort = Str.t(Options.SHORT_TOP_OFF); }
-        if (safe) MenuRows.offInSafeMode(find(TAB_MODE, "hud")); // (the strip isn't started in safe mode)
-        if (view != null) view.invalidate(); // (the statistics are the tick's: one STATS a second, Controls.read)
+        final Row dndRow = find(TAB_MODE, "dnd");
+        if (!dndRow.enabled && s.dndAccess == Boolean.FALSE) { dndRow.off = Str.t(Options.OFF_DND); dndRow.offShort = Str.t(Options.SHORT_DND); }
+        bindSave(s); // (after the loop: its own reasons)
+        if (safe) {
+            MenuRows.offInSafeMode(find(TAB_MODE, "hud"));         // (the strip isn't started in safe mode)
+            MenuRows.offInSafeMode(dndRow);                         // (nor Do not disturb's rule)
+            MenuRows.offInSafeMode(find(TAB_MODE, MenuRows.SAVE)); // (nor are profiles applied)
+        }
+        if (view != null) { view.setTag(s.profiled != null && !safe ? MenuRows.profileTag() : ""); view.invalidate(); }
+    }
+
+    /** the Save for this game row: what it saves for, whether that game has a profile now, or why it can't */
+    private void bindSave(Controls.Snapshot s) {
+        final Row r = find(TAB_MODE, MenuRows.SAVE);
+        final Tasks.Entry g = game;
+        final boolean daemon = !s.caps.isEmpty();
+        r.enabled = g != null && daemon;
+        if (!r.busy() && !saveFailed) r.valueText = MenuRows.saveValue(g != null && g.packageName.equals(s.profiled));
+        r.help = g == null ? "" : MenuRows.saveHelp(g.label);
+        r.off = g == null ? Str.t(Options.OFF_SAVE_NO_GAME) : daemon ? "" : Str.t(Options.OFF_HWD);
+        r.offShort = g == null ? Str.t(Options.SHORT_NO_GAME) : daemon ? "" : Str.t(Options.SHORT_HWD);
+    }
+    /** the last save didn't take: the row says so until the menu closes */
+    private boolean saveFailed;
+
+    /** the Charge limit row put in (after Direct power supply) or taken out, as hwd has a charge limit or not */
+    private void bindChargeLimit(Controls.Snapshot s) {
+        final List<Row> d = rows[TAB_SETTINGS];
+        final boolean in = d.contains(chargeRow);
+        if (s.chargeLimitCap && !in) d.add(d.indexOf(find(TAB_SETTINGS, "bypass")) + 1, chargeRow);
+        else if (!s.chargeLimitCap && in) d.remove(chargeRow);
+        if (s.chargeLimitCap) choose(chargeRow, s.chargeLimit, s.chargeLimit >= 0);
+        if (in != s.chargeLimitCap && view != null) view.setModel(tabs, rows);
+    }
+
+    /** (main) a profile came or went while the menu is up: its rows and its tag read again */
+    private void profileChanged() {
+        if (shown && view != null) refresh(view.tab());
     }
 
     private static void set(Row r, float v) { r.value = v; r.enabled = v >= 0; r.text(); }
@@ -724,6 +815,8 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     /** (worker) every backend read, then shown (main) */
     private void load() {
         final Controls.Snapshot s = controls.load();
+        s.dnd = dnd.mode();
+        s.dndAccess = dnd.access();
         ui.post(() -> bind(s));
     }
 
@@ -795,8 +888,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             try { ok = r.apply.apply(r); } catch (RuntimeException e) { Log.w(TAG, r.key, e); ok = false; }
             if (!ok) {
                 Log.i(TAG, "didn't take: " + r.key);
-                Controls.Snapshot s = controls.load();
-                ui.post(() -> bind(s));
+                load();
             }
             if (wait) ui.post(() -> idle(r));
         }, r, SystemClock.uptimeMillis());
@@ -875,6 +967,8 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
                     });
                 });
             }
+        } else if (r.key.equals(MenuRows.SAVE)) {
+            saveProfile(r);
         } else if (r.key.startsWith("hub")) {
             // HypnOS settings (HubActivity) on the menu's own screen: its list of pages, or the page the row names
             final int target = screen.now().getDisplayId();
@@ -912,6 +1006,38 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
                 });
             });
         }
+    }
+
+    /**
+     * Save for this game: the menu's values now (performance, fan, the top screen's rate, Extra dim, the strip, the
+     * button remaps) kept as the game's profile (GameProfile, Profiles.save); hwd applies its half at once (the game
+     * is in front), the event brings the rest and the tag. The row says Saved, or that it didn't.
+     */
+    private void saveProfile(Row r) {
+        final Tasks.Entry g = game;
+        if (g == null || r.busy() || !r.enabled) return;
+        final Controls.Snapshot s = snap;
+        final int hudMode = hud.mode();
+        r.busyAt = SystemClock.uptimeMillis();
+        if (view != null) view.invalidate();
+        worker.post(() -> {
+            final int hz = s.rate >= 0 && s.rate < s.rates.length ? s.rates[s.rate] : -1;
+            boolean ok;
+            try {
+                ok = profiles.save(g.packageName, GameProfile.saveLine(g.packageName, s.perf, s.fan, hz),
+                    GameProfile.menuKeys(s.extraDim, hudMode, s.remap));
+            } catch (RuntimeException e) {
+                Log.w(TAG, "save for this game", e);
+                ok = false;
+            }
+            final boolean took = ok;
+            ui.post(() -> {
+                saveFailed = !took;
+                r.valueText = took ? MenuRows.saveValue(true) : MenuRows.saveFailed();
+                idle(r);
+                if (shown && view != null) refresh(view.tab());
+            });
+        });
     }
 
     @Override public void footer(int i) {

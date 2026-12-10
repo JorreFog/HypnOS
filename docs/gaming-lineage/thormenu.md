@@ -17,7 +17,9 @@ The sources (`android/thormenu/src/org/hypnos/thormenu/`):
 | `Controls`, `Sys`, `Hwd` | every control's backend; the hidden framework calls; hypnos-hwd's client |
 | `KeyHandler`, `ThorKey` | the key in system_server; its presses as tap and hold |
 | `Tasks`, `Foreground` | the game, the switcher, Home, close and clean; the foreground packages for hwd's profiles |
-| `Profiles`, `PerfTile` | per-game refresh rate and DND; the Quick Settings performance tile |
+| `Profiles`, `GameProfile`, `PerfTile` | per-game profiles (round 10: Save for this game, both halves, applied and given back); the Quick Settings performance tile |
+| `Dnd`, `BatteryLeft` | Do not disturb while playing (an automatic zen rule); the battery's time left at the current draw |
+| `BackupBridge`, `ThorBackup`, `Json`, `BackupFormat` | the Thor menu's area of HypnOS's backup ([backup.md](backup.md)) |
 | `Dock`, `DockActivity` | dock mode; its dark top panel |
 | `Recorder`, `DeepSleep` | screen recording; opt-in deep sleep |
 | `Theme17`, `Palette`, `Shapes` | the look: tokens, dynamic colour, shapes |
@@ -774,8 +776,11 @@ Agent 9's per-game profiles: ThorMenu sends `PROFILE FOREGROUND <pkg> [<pkg>...]
 first) on every task change (a `TaskStackListener`, no polling), and on each reconnection to hwd; reads
 `PROFILE ACTIVE`; while a profiled game is active the performance row sends `PROFILE SET <pkg> perf=.. gpuboost=..`
 instead of `PERF SET`. It applies the events `EVENT profile <pkg> fps=N dnd=on|off` / `EVENT profile none`: the top
-screen's refresh held at N Hz, Do Not Disturb (priority) on, both put back to the owner's own values after (DND
-access is granted at first boot by `ThorMenuFrameworkOverlay`, `config_defaultDndAccessPackages`). The owner's
+screen's refresh held at N Hz, Do not disturb on (round 10: through `Dnd`'s rule, below), both put back to the owner's
+own values after (DND access is granted at first boot by `ThorMenuFrameworkOverlay`,
+`config_defaultDndAccessPackages`). Round 10 adds `PROFILE SET` from Save for this game and the Game profiles page,
+`PROFILE GET`, `PROFILE LIST`, `PROFILE CLEAR`, `PAD REMAP SET remap=.. abxy=.. dpad=..` (a game's buttons and the
+owner's back), `CHARGE` and `CHARGE LIMIT <50-100>|off`. The owner's
 refresh rates are recorded as they were, a setting never set as "unset", which is put back by deleting the setting
 (not by writing 0, a value the display-mode code reads); an older record's 0 is taken as unset. Other rows (fan, lights) stay global during a game: hwd keeps such a change when the game's profile leaves that key unset, and undoes it when the game leaves if the profile sets it (gaming.md, "Per-game profiles"); no menu change is needed for that.
 
@@ -1005,6 +1010,105 @@ plus the classes it needs missing; the validator's rules on the fixtures).
 
 Before and after: `before-after-sheet.png` (host renders, violet and blue, Arabic, German, Japanese) with the round's
 outputs, not in the repository.
+
+## Round 10: per-game profiles, Do not disturb while playing, the battery
+
+### Per-game profiles
+
+**Save for this game** (Quick tab, last row; dimmed with "No game running" when the menu was opened from Home) keeps
+what the game in front runs with now, in two halves:
+
+| Half | Keys | Kept by |
+|---|---|---|
+| hwd's | performance mode (with its GPU boost), fan, top screen's frame rate (`fps`) | hypnos-hwd, `PROFILE SET <pkg> perf=.. gpuboost=.. fan=.. fps=..` (android/gaming/profiles) |
+| ThorMenu's | Extra dim (`dim`), the in-game strip's mode (`hud`), the button remaps (`remap`, `abxy`, `dpad`, as `PAD REMAP` has them) | ThorMenu's device-protected preferences, `profile.<pkg>` (`GameProfile.format`: sorted `k=v` words) |
+
+hwd decides which profile holds (`PROFILE FOREGROUND`, as before) and says so (`EVENT profile <pkg> ...`); ThorMenu
+then applies its half for the same package: Extra dim's mode, the strip's mode (held: the row edits the profile
+while it holds, and the owner's own mode is untouched), the remaps (`PAD REMAP SET`). At `EVENT profile none` each
+key the game set is given back to what the owner had (recorded once, `own_dim` / `own_buttons`, removed when given
+back: `Profiles.step`). A ThorMenu that restarts mid-game reads `PROFILE ACTIVE` when hwd's connection opens again.
+While a profile holds, a **Game profile** tag sits beside the statistics (a virtual node for a screen reader) and
+the performance, fan, strip and Extra dim rows say "Profile" and change the profile, not the owner's setting.
+
+**HypnOS settings > Game profiles** lists every saved game by name (hwd's `PROFILE LIST` and ThorMenu's store):
+Performance, Fan, Frame rate, Extra dim, In-game display, each "Not set" (the owner's own is used) or the game's;
+Button remaps ("Not set", or "Use current": the pad's remaps now); **Delete profile**, asked once (both halves; if
+the game is in front, the owner's settings come back at once). Without hwd the page says why.
+
+### Do not disturb while playing
+
+Quick tab, **Do not disturb**: Off, On, Auto (on whenever a game is in front: `Tasks.isGame`, the app's
+`CATEGORY_GAME`, or a game with a profile). It is an `AutomaticZenRule` of ThorMenu's (`Dnd`; "Playing games" in
+Android's Settings > Modes, configured from HypnOS settings) with a `ZenPolicy` that silences notification sounds,
+calls and messages, heads-up, the lights and the ambient screen, and lets media and alarms through: the game's own
+sound plays on. ThorMenu sets the rule's condition true or false (`setAutomaticZenRuleState`), so Android itself
+puts the owner's own Do Not Disturb back. A profile's `dnd=on` asks for it too. **No new permission or privapp
+entry**: `ACCESS_NOTIFICATION_POLICY` was in the manifest and DND access is granted at first boot by the overlay's
+`config_defaultDndAccessPackages` (round 3); without the access the row is dimmed and says so. An older ThorMenu's
+recorded filter (`own_filter`) is put back once. Off in safe mode (the rule set off).
+
+### The battery: time left, charge limit
+
+**Time left** at the current draw: `BatteryManager`'s `CHARGE_COUNTER` (µAh) over `CURRENT_NOW` (µA), smoothed
+(`BatteryLeft`: a quarter of each new reading, reset when the charger is plugged or the screen goes off). The
+direction comes from the battery's status, never the current's sign (kernels differ), and numbers too small to be
+µAh / µA are read as mAh / mA. Shown at the head of the statistics line ("Battery 82% · 3 h 5 min left"), and in the
+strip's Full mode (`3:05 left`, hud.md). Nothing while charging or when either number is missing.
+
+**Charge limit** (Device tab, Power): Off, 80, 85, 90 %. hypnos-hwd's `CHARGE LIMIT` (PROTOCOL.md) stops charging at
+the limit and lets it start again 3 % under it, through the same node as Charge bypass,
+`/sys/class/qcom-battery/charging_enabled` (kernel/ayn `qti_battery_charger.c`; LineageOS's Charging control uses
+it too). **Not confirmed on a Thor**: the row is there only where hwd's `CAPS` says `charge_limit`, which it does
+only when the node exists; anywhere else it is left out, not dimmed.
+
+### Backup
+
+The Thor menu's area of HypnOS's backup file (`backup.md`): `BackupBridge` answers the launcher on
+`content://org.hypnos.thormenu.backup` (`call()` only; `org.hypnos.permission.BACKUP` checked in `call()` itself).
+The area holds the strip's mode, Do not disturb's mode, each game's half kept here, hwd's profiles (`PROFILE GET`) and
+the charge limit; a restore puts them back (merge or replace) and sends only lines built from whole words
+(`ThorBackup.lines`: an edited file can't add a command). Never in the file: the owner's values recorded mid-game,
+the zen rule's id. HypnOS settings > Updates has **Back up HypnOS** and **Restore HypnOS** (asked once), because the
+launcher's options sheet is on the top screen: they ask the launcher's hub bridge (`backup`, `restore merge`) and
+say "Didn't work", with where else to do it, if it doesn't answer. **The launcher's `HubBridge` doesn't answer those
+two calls yet** (the top screen's change; until then the rows say so).
+
+### Presses, before and after
+
+Counted on the host model (rows in `MenuRows.build`'s order; a press is one button); "each time" is every play
+session of that game.
+
+| Task | Before | After |
+|---|---|---|
+| A game always on Max performance, Max fan, strip Full | 15 presses each time (Thor, 2 right, 3 down, 2 right, 4 down, 2 right, B), and 15 again to undo after | 20 once (the same, then 4 down and A on Save for this game); 0 each time, 0 to undo |
+| Change one key of a saved profile | not possible in the UI (`PROFILE SET` by adb) | from the hub's Game profiles page: down to the row, left or right (3 to 8) |
+| Silence notifications while playing | 3 touches on Android's shade each time, 3 to undo | 12 once (Thor, 8 down, 2 right, B: Auto); 0 each time |
+| See how long the battery lasts | not shown | 1 (Thor: the statistics line); 0 with the strip on Full |
+| Stop charging at 80 % | not possible from the menu (Android's Settings by touch, where LineageOS offers it) | about 17 once (Thor, R1 twice, about 12 down, right, B) |
+| Back up HypnOS from the menu | not possible (the launcher's sheet, START on the top screen) | the hub's Updates page: down to the row, A |
+
+### Tests and pictures
+
+`tests/build.sh`: HostTests (616: the Save line, hwd's words back to rows, the store's text read back, PROFILE
+ACTIVE, the hold/give-back step, BatteryLeft's units, smoothing and charging, the statistics line, `Dnd.want`, the
+charge limit's choices, the new rows, the backup area and a hostile file), HubTests (626: the Game profiles page's
+lines, Not set, Use current, delete asked once, no profiles, no hwd; the backup rows), and every earlier suite;
+`hud-test.sh` (163: the time-left field). hwd: `tests/hwd-test.sh` (the charge limit's ~30 checks). Renders:
+`tests/preview` `Round10 <dir> [violet|blue]` (`-Dstr.mode=ar` right to left): the Quick tab with a profile holding,
+the Device tab's Charge limit, the Game profiles page and a delete asking, the Updates page's backup rows; made-up
+games and art only.
+
+### Not checked on a Thor (round 10)
+
+- `CHARGE_COUNTER` and `CURRENT_NOW`'s units and sign on the Thor's fuel gauge (`dumpsys battery`).
+- The charge limit's node stopping and restarting the charger (and that it doesn't fight Charge bypass: hwd holds
+  charging off if either asks).
+- The zen rule in Android 17's Settings > Modes, its policy letting the game's own sound through, and Android putting
+  the owner's DND back when the rule goes false.
+- `CATEGORY_GAME` on the emulators HypnOS installs (a profile counts as a game too).
+- A profile's remaps applied as the game comes to front with the pad held (hwd's remap layer swaps mid-press).
+- The launcher answering Back up / Restore from the hub, and a restore's lines reaching hwd.
 
 ## Checked here, and not
 

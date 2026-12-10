@@ -12,6 +12,11 @@ construction, `hud.start()` and the row.
 It lives in ThorMenu because everything it needs is already there: a persistent process, which task is the game
 (`Tasks.game()`), which display is the top panel (`Controls.topDisplay()`), hypnos-hwd's client, the palette.
 
+Round 10: Full also shows **how long the battery lasts** at the current draw (`3:05 left`, after the battery; not
+while charging; hours capped at 99), from `BatteryLeft` (thormenu.md, "The battery"), read with the temperature
+every third second. A game's profile can set the strip's mode (`hud=`): it holds while that game is in front, the
+row then changes the profile, and the owner's own mode comes back after.
+
 ## What it must never do
 
 | Requirement | How |
@@ -109,7 +114,7 @@ glyphs are in the font, and that Arabic's strip sits at the left, mirrored, with
 
 ## Tests and pictures
 
-`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 157 checks of the model and the view
+`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 163 checks (round 10: the time-left field) of the model and the view
 (each mode's fields, the frame rate hidden without a source and once stale, every field's text at its edges, a
 change told from none, when the strip is on screen, hwd's `STATS` parsed, the clock, the longest text fitting the
 window, Off drawing nothing, the words a screen reader says, the next tick's time: ten minutes of "Battery and

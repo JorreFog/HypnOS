@@ -68,8 +68,9 @@ emulator from the screen, a stick calibration entry.
 | **Library** | Games folder (shown); Rescan games, with the count; Game backdrops; Box art: how many games have none | the launcher: `HubBridge` `state`, `rescan`, `backdrop on\|off` (`Core.roms`, `Core.reload`, the `backdrop` preference) |
 | **Emulators** | one row per system that has games: the app that starts it, and "not installed" or "No emulator set" | the launcher's launch table and settings.conf (`launch.<id>`, `core.<id>`), and the package manager. Shown, not changed |
 | **Controller** | below | hypnos-hwd |
+| **Game profiles** (round 10) | per saved game, under its name: Performance, Fan, Frame rate, Extra dim, In-game display, Button remaps (each Not set or the game's), Delete profile (asked once) | hypnos-hwd `PROFILE LIST/GET/SET/CLEAR`; ThorMenu's own store (thormenu.md, "Per-game profiles") |
 | **Screens and dock** | Navigation bar on the top screen (after a restart); the screens now: size, refresh rate, off | `persist.hypnos.navbar` (settable by `platform_app`: `android/homeboot/sepolicy`); `DisplayManager` |
-| **Updates** | This build. With an OTA feed in the build (`lineage.updater.uri` set and the Updater installed): Check for updates. Without: how to update, in four steps (RELEASE.md, "Updating") | the build's properties |
+| **Updates** | Round 10: Back up HypnOS, Restore HypnOS (asked once), asked of the launcher's bridge (`backup`, `restore merge`; [backup.md](backup.md)). This build. With an OTA feed in the build (`lineage.updater.uri` set and the Updater installed): Check for updates. Without: how to update, in four steps (RELEASE.md, "Updating") | the build's properties |
 | **Help** | the button guide, below | none |
 | **About** | HypnOS version, edition, Android, device, controller firmware, memory, internal storage, SD card | `ro.lineage.version` (else the build's display id), `ro.hypnos.edition`, `Build`, hypnos-hwd `PAD`, `StatFs` |
 
@@ -201,7 +202,7 @@ No new SELinux rule. Unverified on a device, as the rest: that the property writ
 
 `ANDROID_JAR=.../android.jar sh android/thormenu/tests/build.sh`
 
-- `HubTests` (559 checks): `Remap`'s list rules; the hub's navigation (every page opens and comes back to its row,
+- `HubTests` (626 checks; round 10: the Game profiles page and the backup rows): `Remap`'s list rules; the hub's navigation (every page opens and comes back to its row,
   no page has a third level, the bar, a page named by the intent, Help's tabs); every Controller row's exact line,
   checked against the protocol's grammar; a held slider sent once; a refused line read back; the values read from the
   daemon; the remap flow (each state, the list lifted and put back, the timeout, Back, the page going away, B taken

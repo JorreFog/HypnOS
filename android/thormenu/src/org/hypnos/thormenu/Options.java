@@ -290,11 +290,11 @@ public final class Options {
     // label, always, and the whole sentence at the foot while it has the focus
     public static final int OFF_HWD = R.string.off_hwd, OFF_DEVICE = R.string.off_device, OFF_SCREEN = R.string.off_screen,
         OFF_RATE = R.string.off_rate, OFF_SYSTEM = R.string.off_system, OFF_TOP_OFF = R.string.off_top_off,
-        OFF_NO_GAME = R.string.off_no_game;
+        OFF_NO_GAME = R.string.off_no_game, OFF_DND = R.string.off_dnd, OFF_SAVE_NO_GAME = R.string.off_save_no_game;
     /** the same reasons, short enough for the line under a row's label (or a button's) */
     public static final int SHORT_HWD = R.string.short_hwd, SHORT_DEVICE = R.string.short_device,
         SHORT_SCREEN = R.string.short_screen, SHORT_RATE = R.string.short_rate, SHORT_SYSTEM = R.string.short_system,
-        SHORT_TOP_OFF = R.string.short_top_off;
+        SHORT_TOP_OFF = R.string.short_top_off, SHORT_DND = R.string.short_dnd, SHORT_NO_GAME = R.string.short_no_game;
 
     /** offReason's short form, for the line under the row */
     public static String offShort(String key, String caps) {
@@ -311,7 +311,7 @@ public final class Options {
 
     private static int offId(String key, String caps) {
         switch (key) {
-            case "perf": case "fan": case "pad": case "triggers": case "padlock": case "leds": case "ledlevel": case "bypass":
+            case "perf": case "fan": case "pad": case "triggers": case "padlock": case "leds": case "ledlevel": case "bypass": case "chargelimit":
                 return caps == null || caps.trim().isEmpty() ? OFF_HWD : OFF_DEVICE;
             case "top": case "bottom":
                 return OFF_SCREEN;
@@ -320,6 +320,27 @@ public final class Options {
             default:
                 return OFF_SYSTEM;
         }
+    }
+
+    // ---- the charge limit (round 10): hwd's CHARGE LIMIT, where CAPS says charge_limit. 0: none
+    public static final int[] CHARGE_LIMITS = { 0, 80, 85, 90 };
+
+    /** the Charge limit row's choices: Off, then each limit as a percent */
+    public static String[] chargeLimitLabels() {
+        final String[] l = new String[CHARGE_LIMITS.length];
+        for (int i = 0; i < l.length; i++)
+            l[i] = CHARGE_LIMITS[i] <= 0 ? Str.t(R.string.value_off) : Str.f(R.string.value_percent, Str.num(CHARGE_LIMITS[i]));
+        return l;
+    }
+
+    /** "CHARGE"'s answer (limit=N) as an index of CHARGE_LIMITS: the nearest one (a limit set elsewhere), -1 unknown */
+    public static int chargeLimitIndex(Map<String, String> charge) {
+        final int v;
+        try { v = Integer.parseInt(charge.get("limit")); } catch (RuntimeException e) { return -1; }
+        if (v <= 0 || v >= 100) return 0;
+        int best = 1;
+        for (int i = 2; i < CHARGE_LIMITS.length; i++) if (Math.abs(CHARGE_LIMITS[i] - v) < Math.abs(CHARGE_LIMITS[best] - v)) best = i;
+        return best;
     }
 
     /** CAPS' words: does the daemon have this one */

@@ -24,6 +24,10 @@ final class FakeHub implements HubModel.Port {
     /** the displays the next load() finds (null: both panels): a test's changing display list */
     String[] display, displayInfo;
     long now = 1_000_000;
+    /** (round 10) the saved game profiles: hwd's half (PROFILE SET's keys) and ThorMenu's (GameProfile's), by package;
+     *  made-up games and names */
+    final Map<String, Map<String, String>> profHwd = new java.util.LinkedHashMap<>(), profMenu = new HashMap<>();
+    final Map<String, String> profLabel = new HashMap<>();
     private final List<Runnable> timers = new ArrayList<>(), held = new ArrayList<>();
     private final List<Long> timerAt = new ArrayList<>();
     private final List<Object> heldToken = new ArrayList<>();
@@ -32,6 +36,25 @@ final class FakeHub implements HubModel.Port {
         pad.put("layout", "xbox"); pad.put("triggers", "both"); pad.put("threshold", "127");
         pad.put("m1", "none"); pad.put("m2", "none"); pad.put("firmware", "1.07");
         defaults();
+        profile("com.example.starcourier", "Star Courier", "perf=superdrastic gpuboost=on fan=max fps=120", "hud=full dim=off");
+        profile("com.example.mosskart", "Moss Kart", "perf=balanced gpuboost=off", "remap=304:305,305:304 abxy=0 dpad=none");
+    }
+
+    void profile(String pkg, String label, String hwd, String menu) {
+        profHwd.put(pkg, Options.kv(hwd)); profMenu.put(pkg, Options.kv(menu)); profLabel.put(pkg, label);
+    }
+
+    @Override public boolean profileKeys(String pkg, Map<String, String> changes) {
+        sent.add("(menu) " + pkg + " " + new java.util.TreeMap<>(changes));
+        final Map<String, String> m = profMenu.computeIfAbsent(pkg, k -> new HashMap<>());
+        for (Map.Entry<String, String> e : changes.entrySet()) if (e.getValue() == null) m.remove(e.getKey()); else m.put(e.getKey(), e.getValue());
+        return true;
+    }
+
+    @Override public boolean deleteProfile(String pkg) {
+        sent.add("PROFILE CLEAR " + pkg);
+        profHwd.remove(pkg); profMenu.remove(pkg);
+        return true;
     }
 
     private void defaults() {
@@ -55,6 +78,11 @@ final class FakeHub implements HubModel.Port {
         if (failNext) { failNext = false; return null; }
         if (caps.isEmpty()) return null;
         final String[] w = line.trim().split("\\s+");
+        if (w.length == 2 && w[0].equals("PAD") && w[1].equals("REMAP")) {
+            final StringBuilder b = new StringBuilder();
+            for (Map.Entry<String, String> e : new java.util.TreeMap<>(remap).entrySet()) b.append(b.length() > 0 ? " " : "").append(e.getKey()).append('=').append(e.getValue());
+            return b.toString();
+        }
         if (w[0].equals("PAD") && w.length >= 3 && w[1].equals("REMAP")) {
             if (w[2].equals("RESET") || w[2].equals("OFF")) defaults();
             else if (w[2].equals("SET")) {
@@ -64,6 +92,13 @@ final class FakeHub implements HubModel.Port {
                     remap.put(w[i].substring(0, e), w[i].substring(e + 1));
                 }
                 remap.put("state", "on");
+            }
+        } else if (w[0].equals("PROFILE") && w.length >= 3 && w[1].equals("SET")) {
+            final Map<String, String> h = profHwd.computeIfAbsent(w[2], k -> new HashMap<>());
+            for (int i = 3; i < w.length; i++) {
+                final int e = w[i].indexOf('=');
+                if (e <= 0) return null;
+                if (w[i].substring(e + 1).equals("default")) h.remove(w[i].substring(0, e)); else h.put(w[i].substring(0, e), w[i].substring(e + 1));
             }
         } else if (w[0].equals("PAD") && w.length == 3) {
             if (w[1].equals("M1")) pad.put("m1", w[2]);
@@ -110,6 +145,13 @@ final class FakeHub implements HubModel.Port {
                 s.roms = "SD card/Emulation/Roms/Collections/Every Console Ever Made Including The Obscure Ones";
             }
         }
+        if (!caps.isEmpty()) {
+            s.profiles = new ArrayList<>();
+            for (String pkg : profHwd.keySet())
+                s.profiles.add(new HubModel.Prof(pkg, profLabel.getOrDefault(pkg, pkg), new HashMap<>(profHwd.get(pkg)),
+                    new HashMap<>(profMenu.getOrDefault(pkg, new HashMap<>()))));
+        }
+        s.rates = new int[] { 60, 90, 120 };
         s.navbar = navbar;
         s.display = display != null ? display.clone() : new String[] { "Top screen", "Bottom screen" };
         s.displayInfo = displayInfo != null ? displayInfo.clone() : new String[] { "1920 x 1080 · 120 Hz", "1240 x 1080 · 60 Hz" };

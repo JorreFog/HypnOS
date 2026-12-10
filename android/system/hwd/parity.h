@@ -28,12 +28,17 @@ struct parity_config {
     char reassert_ms[64];        /* after start, when the pad and lights are checked and put back ("10000,30000,...") */
 };
 
+/* the charge limit's range and how far under it the level falls before charging starts again */
+#define CHARGE_LIMIT_MIN 50
+#define CHARGE_LIMIT_BACK 3
+
 struct parity_state {
     /* the pad: empty or -1 means "never set here": left as the kernel or AynParts has it */
     char layout[16], triggers[16], m1[24], m2[24], ignore[16], calibration[160];
     int threshold;
     char remap[512];             /* padmap's words; empty: the layer is off */
     int bypass;                  /* asked for */
+    int charge_limit;            /* charging stops at this percent (CHARGE_LIMIT_MIN-99); 0: no limit */
 };
 
 struct parity {
@@ -42,6 +47,7 @@ struct parity {
     char state_file[HWD_PATH + 16];
     /* running */
     int bypass_held;             /* bypass suspended: the battery under the floor */
+    int limit_held;              /* the charge limit reached: no charging until the level is CHARGE_LIMIT_BACK under it */
     int touch_fd[2];             /* top, bottom: the grabbed digitiser (touch off), or -1 (not kept across starts) */
     struct padmap map;
     int pad_fd, ui_pad_fd, ui_mouse_fd;   /* the grabbed pad, the virtual pad and mouse (uinput) */

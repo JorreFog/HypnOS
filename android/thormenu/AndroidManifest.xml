@@ -116,6 +116,16 @@
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|locale|fontScale|layoutDirection" />
 
+        <!-- HypnOS's backup (docs/gaming-lineage/backup.md): the launcher asks for the Thor menu's area (profiles, Do not
+             disturb, the strip's mode, the charge limit) and gives it back. call() only, and only to a caller holding
+             the launcher's signature permission (BackupBridge checks it in call() too) -->
+        <provider
+            android:name=".BackupBridge"
+            android:authorities="org.hypnos.thormenu.backup"
+            android:exported="true"
+            android:directBootAware="true"
+            android:permission="org.hypnos.permission.BACKUP" />
+
         <!-- the performance mode as a Quick Settings tile (the same backend as the menu's row) -->
         <service
             android:name=".PerfTile"
