@@ -381,10 +381,14 @@ public class HomeActivity extends Activity {
         Library lib = Core.library;
         List<TopView.Row> rows = new ArrayList<>();
         List<Tile> recent = new ArrayList<>();
-        for (Library.Game g : lib.recent(10)) recent.add(tile(g));
+        // (each game's facts said once per value: a library of thousands says a few things; Played.Memo)
+        Played.Memo said = new Played.Memo(a);
+        for (Library.Game g : lib.recent(10)) recent.add(tile(g, said));
         rows.add(new TopView.Row(Systems.RECENTS, a.getString(R.string.top_row_recents), true, recent));
         Set<String> fav = favourites(a), hidden = GamePage.hidden(a);
-        for (Tile t : recent) t.favourite = fav.contains(key(t));
+        // (no favourite or no hidden game, the common case: no key made per game to look for)
+        boolean anyFav = !fav.isEmpty(), anyHidden = !hidden.isEmpty();
+        for (Tile t : recent) t.favourite = anyFav && fav.contains(key(t));
         // the favourites (Y on a game), in the library's order: a tab of their own after the games played last
         List<Tile> starred = new ArrayList<>();
         rows.add(new TopView.Row(Systems.FAVOURITES, a.getString(R.string.top_row_favourites), true, starred));
@@ -392,9 +396,9 @@ public class HomeActivity extends Activity {
         if (GamePage.arrived(a, lib)) {
             List<Tile> added = new ArrayList<>();
             for (Library.Game g : lib.newest(10 + hidden.size())) {
-                if (added.size() >= 10 || hidden.contains(g.sys.id + "/" + g.rel)) continue;
-                Tile t = tile(g);
-                t.favourite = fav.contains(key(t));
+                if (added.size() >= 10 || anyHidden && hidden.contains(g.sys.id + "/" + g.rel)) continue;
+                Tile t = tile(g, said);
+                t.favourite = anyFav && fav.contains(key(t));
                 added.add(t);
             }
             rows.add(new TopView.Row(Systems.ADDED, a.getString(R.string.top_row_added), true, added));
@@ -403,18 +407,18 @@ public class HomeActivity extends Activity {
             if (s.games.isEmpty()) continue;
             List<Tile> l = new ArrayList<>();
             for (Library.Game g : s.games) {
-                if (hidden.contains(g.sys.id + "/" + g.rel)) continue;	// (hidden from its page; Options shows them again)
-                Tile t = tile(g);
+                if (anyHidden && hidden.contains(g.sys.id + "/" + g.rel)) continue;	// (hidden from its page; Options shows them again)
+                Tile t = tile(g, said);
                 l.add(t);
-                if (!fav.contains(key(t))) continue;
+                if (!anyFav || !fav.contains(key(t))) continue;
                 t.favourite = true;
-                Tile f = tile(g);
+                Tile f = tile(g, said);
                 f.favourite = true;
                 starred.add(f);
             }
             if (!l.isEmpty()) rows.add(new TopView.Row(s.name, false, l));
         }
-        recent.removeIf(t -> hidden.contains(key(t)));
+        if (anyHidden) recent.removeIf(t -> hidden.contains(key(t)));
         v.setFolder(Core.romsLabel(a));
         v.setData(rows, dock(a, (int) (TopView.DOCK_ICON * dp), v));
         player(a, v);
@@ -469,10 +473,10 @@ public class HomeActivity extends Activity {
      * a game's tile: its system as the subtitle, its play time for the hero, a plate in its system's tone. Its cover
      * is decoded once the card comes near the view (the listener's showing), not here for every game of the library.
      */
-    private static Tile tile(Library.Game g) {
+    private static Tile tile(Library.Game g, Played.Memo said) {
         Tile t = new Tile(g.title, g.sys.name, g);
         // (a game with a last-played time was played, whatever its counters say: never "Not played yet" in the recent row)
-        t.meta = played(Core.app, g.seconds, Math.max(g.plays, g.last > 0 ? 1 : 0));
+        t.meta = said.of(g.seconds, Math.max(g.plays, g.last > 0 ? 1 : 0));
         if (g.sys.name != null) t.tone = (g.sys.name.hashCode() & 0x7fffffff) % 3;
         return t;
     }
@@ -496,9 +500,10 @@ public class HomeActivity extends Activity {
      * decoded again once its card comes near the view.
      */
     static void trimMemory(int level) {
-        if (level < TRIM_MEMORY_UI_HIDDEN) return;
+        int plan = Covers.plan(level);
+        if (plan == Covers.KEEP) return;
         Art.trim();
-        boolean all = level >= TRIM_MEMORY_BACKGROUND;
+        boolean all = plan == Covers.ALL;
         for (java.util.Map.Entry<Activity, Covers> e : covers.entrySet()) {
             TopView v = coverViews.get(e.getKey());
             e.getValue().trim(all || v == null ? null : v::onScreen);
@@ -513,12 +518,7 @@ public class HomeActivity extends Activity {
     /** "12 h played", "40 min played", "Played once", or "Not played yet", in the person's language */
     static String played(long seconds, int plays) { return played(Core.app, seconds, plays); }
 
-    static String played(Context c, long seconds, int plays) {
-        android.content.res.Resources r = c.getResources();
-        if (seconds >= 3600) return r.getQuantityString(R.plurals.top_played_hours, (int) (seconds / 3600), Lang.number(c, seconds / 3600));
-        if (seconds >= 60) return r.getQuantityString(R.plurals.top_played_minutes, (int) (seconds / 60), Lang.number(c, seconds / 60));
-        return plays >= 1 ? r.getQuantityString(R.plurals.top_played_times, plays, Lang.number(c, plays)) : c.getString(R.string.top_not_played);
-    }
+    static String played(Context c, long seconds, int plays) { return Played.of(c, seconds, plays); }
 
     // ---- the dock: pinned apps (BottomActivity's Apps tab pins and unpins with X or a long press) -----------------
     static final String[] DEFAULT_DOCK = { "com.android.settings", "com.android.documentsui", "org.lineageos.aperture",	// (not shown: packages)

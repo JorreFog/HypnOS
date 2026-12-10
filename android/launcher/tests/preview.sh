@@ -52,7 +52,7 @@ javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') "$ou
 	"$src/TopView.java" "$src/BottomView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
 	"$src/Shapes.java" "$src/Entrance.java" "$src/Systems.java" "$src/GestureView.java" "$src/EdgeGesture.java" "$src/Tray.java" \
 	"$src/Nodes.java" "$src/Covers.java" "$src/Decode.java" "$src/Lang.java" "$src/Input.java" "$src/Care.java" \
-	"$here/java/Budget.java"
+	"$src/Played.java" "$here/java/Budget.java"
 # the frame budget's squeeze (tests/java/Budget.java): a timing run as `$budget java ...` is pinned to one core, where
 # Budget.squeeze() starts a busy sibling; without taskset the timings run free and say so
 budget=; command -v taskset >/dev/null 2>&1 && budget="taskset -c 0"
@@ -66,6 +66,12 @@ java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopA11y checks
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopStress checks
 # what it costs: covers decoded at their size and bounded in bytes, idle with no frames, no text measured again (TopLean)
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopLean
+# the top screen against its frame budget (TopBudget: every film's onDraw and keys at 120 Hz within 2.08 ms at p99 on
+# one core shared with a busy sibling; input to settle; screen care's step; cold start's share of the view; 1000 to
+# 10000 games; onTrimMemory at every level) and its covers on a cold cache (TopCovers: the decode, a cover's arrival
+# on the main thread, Art's worker after a start in a long row and a held key). PREVIEW_BUDGET=<dir>: CSVs and charts
+$budget java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopBudget ${PREVIEW_BUDGET:+evidence "$PREVIEW_BUDGET"}
+$budget java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.TopCovers ${PREVIEW_BUDGET:+evidence "$PREVIEW_BUDGET"}
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview checks
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview alloc
 java -Xint -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Preview control
