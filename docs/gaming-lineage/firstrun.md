@@ -83,6 +83,13 @@ in from black. Frames are asked for only while one of them moves, or a row shows
 allocates nothing: text is cut and wrapped when the model changes. The activity's worker thread ends with it; after
 the first run nothing of it stays in memory but the classes.
 
+Round 7: the guide's activity is looked for on the worker with the lists (`load`), not in `onCreate`, so the first
+frame waits on no package-manager call (`AutoTest`). `FirstRunPerf` (firstrun-test.sh) measures the language page
+(26 languages) and the time zone page (every zone) with the launcher's shared frame budget (`tests/java/Budget.java`,
+one core and a busy sibling, p99 within 120 Hz / 4 = 2.08 ms): on the host, frames 0.023 and 0.063 ms, keys 0.103
+and 0.033 ms at p99; and the cold start in fresh JVMs: the first frame at 622 ms median on the host, the lists 522 ms
+later on the worker. `PREVIEW_PERF=<dir>` writes the CSVs, `firstrun-budget.png` and `firstrun-cold.txt`.
+
 ## The guide
 
 The last page links to the button guide (R5): the Thor menu's HypnOS settings answers it with its Help page

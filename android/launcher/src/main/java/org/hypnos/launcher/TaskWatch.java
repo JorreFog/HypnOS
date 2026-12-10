@@ -26,7 +26,7 @@ final class TaskWatch extends Binder {
 
     private final Runnable settled;
     private Object listener, service;
-    private volatile boolean on;
+    private volatile boolean on, wanted;
 
     /** changed: run on the main thread a moment after the system's tasks changed (a burst once) */
     TaskWatch(Runnable changed) {
@@ -49,6 +49,12 @@ final class TaskWatch extends Binder {
         }
         return on;
     }
+
+    /**
+     * Whether anyone looks at the list now (BottomActivity: the Running tab shown, the screen resumed): while not, the
+     * system's calls wake nothing (TaskRules.wakes); the list is made as the tab opens
+     */
+    void want(boolean w) { wanted = w; if (!w) Core.ui.removeCallbacks(settled); }
 
     /** whether the system tells this one of its tasks' changes */
     boolean listening() { return on; }
@@ -73,7 +79,7 @@ final class TaskWatch extends Binder {
         }
         if (code >= FIRST_CALL_TRANSACTION && code <= LAST_CALL_TRANSACTION) {
             // (any of the listener's calls: the tasks, or one of them, changed; the arguments aren't needed)
-            if (on) {
+            if (TaskRules.wakes(on, wanted)) {
                 Core.ui.removeCallbacks(settled);
                 Core.ui.postDelayed(settled, SETTLE_MS);
             }

@@ -85,6 +85,22 @@ public final class SwitcherRulesTest {
         int told = 0;
         for (long at = 0; at < TaskRules.POLL_IDLE; at += 1000) if (TaskRules.pollDelay(0, at, true) >= 0) told++;
         check(told == 0 && TaskRules.pollDelay(0, 0, false) == 3000, "poll none while the task stack listener tells (" + told + " polls in the first 5 idle minutes; without it 3 s)");
+        // an hour's game while the bottom screen shows Apps (both screens resumed): the listener's calls as the system
+        // makes them (the game started: a burst of 12 in 400 ms; then a task's picture or label changed once a minute,
+        // which is more than a game in front does; Home pressed and back twice: bursts of 8), its wakeups counted
+        List<Long> c = new ArrayList<>();
+        for (int i = 0; i < 12; i++) c.add(i * 35L);
+        for (long m = 1; m < 60; m++) c.add(m * 60_000L);
+        for (long at : new long[] { 20 * 60_000L + 500, 40 * 60_000L + 500 }) for (int i = 0; i < 8; i++) c.add(at + i * 40L);
+        c.sort(null);
+        long[] calls = new long[c.size()];
+        for (int i = 0; i < calls.length; i++) calls[i] = c.get(i);
+        int apps = TaskRules.wakeups(calls, 300, false), running = TaskRules.wakeups(calls, 300, true);
+        System.out.println("task listener: an hour's game, " + calls.length + " calls: " + apps + " wakeups with Apps shown (before round 7: "
+                + running + ", as with the Running tab shown now)");
+        check(apps == 0, "a game in front, the bottom screen on Apps: the task listener wakes Home 0 times (" + apps + ")");
+        check(running == calls.length + 1 + 59 + 2, "the Running tab shown: each call and each settled burst (" + running + ")");
+        check(TaskRules.wakes(true, true) && !TaskRules.wakes(true, false) && !TaskRules.wakes(false, true), "wakes: only listening and looked at");
     }
 
     static void hide() {

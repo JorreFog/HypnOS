@@ -171,7 +171,10 @@ public class BottomView extends View {
     public BottomView(Context c, Tokens t, float density, float fontScale) {
         super(c);
         fs = Math.max(0.5f, fontScale);
+        footScale = footScaleOf[0] = footScaleOf[1] = footScaleOf[2] = footScaleOf[3] = fs;
+        java.util.Arrays.fill(footHOf, footFor(1, fs));
         metrics();
+        footH.snap(FOOT);
         d = new Draw(t, density, fs);
         words();
         nodes = new Nodes(this, nodeHost);
@@ -375,6 +378,7 @@ public class BottomView extends View {
         tabIn.to(1);
         tabSlide.snap(back > 0f ? backSlide : t > tabBefore ? 1 : -1);
         tabSlide.to(0);
+        footMode(false);
         endReflow();	// (a reflow belongs to the tab it was in)
         hovArea = pvArea = -1;	// (the pointer's layer was the tab before's)
         if (onTabs) { area = TABS; index = t; } else { area = ITEMS; index = 0; }
@@ -544,6 +548,7 @@ public class BottomView extends View {
         tab = b.getInt(S_TAB) == RUNNING ? RUNNING : APPS;
         tabPos.snap(tab);
         tabIn.snap(1); tabSlide.snap(0); tabBefore = -1;
+        footMode(true);
         restoreArea = Math.max(TABS, Math.min(CLEAR, b.getInt(S_AREA)));
         restoreIndex = Math.max(0, b.getInt(S_INDEX));
         restoreTitle = b.getString(S_TITLE);
@@ -915,6 +920,61 @@ public class BottomView extends View {
     List<Tile> shownApps() { return shown; }
     /** the window told again at the next frame (the activity let its icons go) */
     void windowAgain() { windowFirst = -1; invalidate(); }
+
+    // ---- memory given back (BottomActivity.onTrimMemory; docs/gaming-lineage/launcher.md, Memory) --------------------
+    /** onTrimMemory's levels (ComponentCallbacks2's values: the view compiles without it) */
+    static final int TRIM_RUNNING_MODERATE = 5, TRIM_RUNNING_LOW = 10, TRIM_UI_HIDDEN = 20;
+
+    /**
+     * The system asks for memory at a level (ComponentCallbacks2): the pictures this screen holds let go as far as it
+     * asks; returns the bytes the view's tiles held that it let go (a picture also in Apps' cache stays there until the
+     * activity trims that). Nothing is made again here, nor until it is drawn: a tile drawn without its picture shows
+     * its plate, and the grid's window is asked for again (appsShown) when the screen draws next.
+     *   RUNNING_MODERATE and up: the pictures of the tab not shown (the Running cards' on Apps, the drawer's on Running)
+     *   RUNNING_LOW and up: as well, the drawer's icons outside the rows in view and the games' covers out of view
+     *   UI_HIDDEN and up: every picture (nothing of this screen is on a display), as before
+     */
+    long trim(int level) {
+        if (level < TRIM_RUNNING_MODERATE) return 0;
+        long freed = 0;
+        boolean all = level >= TRIM_UI_HIDDEN, low = level >= TRIM_RUNNING_LOW;
+        if (all || tab != RUNNING) for (int i = 0; i < running.size(); i++) freed += drop(running.get(i));
+        if (all || tab != APPS) {
+            for (int i = 0; i < apps.size(); i++) freed += drop(apps.get(i));
+            for (int i = 0; i < games.size(); i++) freed += drop(games.get(i));
+            // (the grid's window asked for again when it is drawn next: its icons come back as it shows)
+            windowFirst = -1;
+        } else if (low) {
+            // (the rows in view, and only those, keep theirs: the shown list's, the rest of the apps and games all go)
+            int cols = getWidth() > 0 ? cols() : 1;
+            float row = CELL_H * d.dp;
+            int first = getWidth() > 0 ? Math.max(0, (int) (scroll.value / row) * cols) : 0,
+                    last = getWidth() > 0 ? first + ((int) Math.ceil(gridView() / row) + 1) * cols : -1;
+            java.util.Set<Tile> keep = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            for (int i = first; i < last && i < shown.size(); i++) keep.add(shown.get(i));
+            for (int i = 0; i < apps.size(); i++) if (!keep.contains(apps.get(i))) freed += drop(apps.get(i));
+            for (int i = 0; i < games.size(); i++) if (!keep.contains(games.get(i))) freed += drop(games.get(i));
+        }
+        if (freed > 0) invalidate();
+        return freed;
+    }
+
+    private static long drop(Tile t) {
+        if (t.image == null) return 0;
+        long b = t.image.getAllocationByteCount();
+        t.image = null;
+        return b;
+    }
+
+    /** the Running tab's tiles (the checks ask) */
+    List<Tile> runningTiles() { return running; }
+    /** the bytes of the pictures the view's tiles hold now (the checks ask) */
+    long held() {
+        long b = 0;
+        for (List<Tile> l : heldLists) for (int i = 0; i < l.size(); i++) if (l.get(i).image != null) b += l.get(i).image.getAllocationByteCount();
+        return b;
+    }
+    @SuppressWarnings("unchecked") private final List<Tile>[] heldLists = new List[] { apps, games, running };
     // the window last told (appsShown), -1: none yet or the list changed
     private int windowFirst = -1, windowCount;
     /**
@@ -941,15 +1001,22 @@ public class BottomView extends View {
         // out of its own plate, at any font scale; 112 at least, as before)
         CELL_H = Math.max(112f, ICON + 8 + (32 + LABEL_DESCENT) * fs + 4 + PLATE_TOP);
         NOW_TOP = TABS_TOP + TABS_H + 24;
-        NOW_H = NOW_H0 - 40 * g;
+        // (the Running tab gives a taller foot (the taller of the pad's and a keyboard's: footFit) the room it takes from
+        // its large card first, down to NOW_MIN, then from its small cards' pictures)
+        float foot1 = 44 + 14 * g;
+        int k = hintMode == MODE_KEYS ? 1 : 0;
+        FOOT = footHOf[k];
+        FOOT_RUN = footHOf[2 + k];
+        float give = Math.max(0f, Math.max(footHOf[2], footHOf[3]) - foot1),
+                fromCard = Math.min(give, Math.max(0f, NOW_H0 - 40 * g - (NOW_MIN + 24 * g)));
+        NOW_H = NOW_H0 - 40 * g - fromCard;
         CLEAR_H = 32 + 14 * g;
         // ("Also running" 3 dp further up from the cards than it was: its descenders clear the focused card's ring)
         ALSO_BASE = NOW_TOP + NOW_H + 31 + 4 * g;
         RUN_TOP = ALSO_BASE + 17 + 12 * g;
-        RUN_THUMB = 76 - 20 * g;
+        RUN_THUMB = 76 - 20 * g - (give - fromCard);
         RUN_FOOT = 38 + 18 * g;
         RUN_H = 8 + RUN_THUMB + RUN_FOOT;
-        FOOT = 44 + 14 * g;
     }
     /** the tabs' names (Apps, Running), in the person's language (words()) */
     private final String[] TAB = new String[2];
@@ -1060,6 +1127,8 @@ public class BottomView extends View {
         super.onConfigurationChanged(c);
         words();
         if (battery >= 0) pct = Lang.percent(getContext(), battery);
+        // (a foot of more or fewer lines: the grid's rows in view change, the focus kept in them)
+        if (footFit()) focusChanged(false);
         hints();
         a11y();
         invalidate();
@@ -1207,25 +1276,187 @@ public class BottomView extends View {
             else if (area == SEARCH) hint(nA, wSearch);
             // (on the search pill A already says it: one hint per action)
             if (area != SEARCH && f == null) hint(nY, wSearch);
-            // a grid longer than the screen: L2 and R2 page through it, when the foot has room for it
-            if (area == ITEMS && !sheet && nL2 != null && getWidth() > 0 && rowsPerScreen() < (shown.size() + cols() - 1) / cols()) {
-                float dp = d.dp, room = getWidth() - 2 * SIDE * dp - selectW() - 28 * dp;
-                for (int i = 0; i < hintCount; i++) room -= d.hintWidth(hintButton[i], hintWord[i]) + 28 * dp;
-                pageHint = room >= d.hintWidth(nL2, "") + 6 * dp + d.hintWidth(nR2, wPage);
-            }
+            // a grid longer than the screen: L2 and R2 page through it
+            pageHint = area == ITEMS && nL2 != null && getWidth() > 0 && rowsPerScreen() < (shown.size() + cols() - 1) / cols();
         } else if (!running.isEmpty()) {
             if (area == ITEMS) { hint(nA, wResume); hint(nX, wClose); }
             else if (area == CLEAR) hint(nA, wCloseAll);
             if (area != CLEAR) hint(nStart, wCloseAll);
         }
-        // (a large font: the hints that do not fit before Select's go, the last first; A's is kept, it says what
-        // the focus does; never two drawn over each other)
+        // (where each is drawn: the foot has the lines the most any place needs (footFit), so all of them fit; the last
+        // would go only if a place were left out of footFit's, never two drawn over each other)
         if (getWidth() > 0) {
-            float dp = d.dp, room = getWidth() - 2 * SIDE * dp - selectW() - 16 * dp;
-            for (int i = 0; i < hintCount; i++) room -= d.hintWidth(hintButton[i], hintWord[i]) + 28 * dp;
-            while (hintCount > 1 && room < 0) { hintCount--; room += d.hintWidth(hintButton[hintCount], hintWord[hintCount]) + 28 * dp; }
+            d.scaleFor(footScale);
+            while (flow(hintButton, hintWord, hintCount, pageHint && tab == APPS, nL2, nR2, wPage, selOn(), nSel, hintX, hintL) > footLines) {
+                if (pageHint) pageHint = false; else if (hintCount > 1) hintCount--; else break;
+            }
+            d.scaleBack();
         }
     }
+
+    // ---- the foot's lines -------------------------------------------------------------------------------------------
+    // The hints flow from the foot's start, a line after another when the next does not fit (words are never dropped
+    // or cut for room), Select's at the end of the last line. Each tab's foot has the lines its place with the most
+    // hints asks for (Apps: an app in a long grid, A, X, START, L2 R2 and Select; a game; the pill; Running: a card, A,
+    // X, START and Select; both: an item's options), two at most, as far as the screen has room: the Apps grid gives a
+    // second line what it takes, the Running tab gives it from its large card and its small cards' pictures down to
+    // what their words need (NOW_MIN, THUMB_MIN). Where that room would not hold them at the system's font scale, the
+    // foot's words and buttons are drawn at the largest scale that fits (a long language at 2.0, the pseudo-locales).
+    // Worked out for the pad's names and a keyboard's when the words, the font, the width or Select's offer change
+    // (footFit, never in onDraw): the foot never changes as the focus moves, and springs to its height as the tab or
+    // the kind of input changes. The Running tab is laid out for the taller of its two feet: its cards never move.
+    /** the gap between two hints on a line (dp) */
+    static final float HINT_GAP = 16;
+    /** the most lines the foot has */
+    static final int FOOT_MAX_LINES = 2;
+    /** the large card's least height (dp, at font scale 1, and 24 more at 2: its badge, name and facts) and the small cards' pictures' */
+    static final float NOW_MIN = 140, THUMB_MIN = 28;
+    // the lines and the scale the foot's words are drawn at, by tab and kind: [tab * 2 + 0] the pad's names, + 1 a keyboard's
+    private final int[] footLinesOf = { 1, 1, 1, 1 };
+    private final float[] footScaleOf = { 1f, 1f, 1f, 1f };
+    /** the foot's height by tab and kind (dp): a keyboard's never under the pad's (fitMode) */
+    private final float[] footHOf = { 44, 44, 44, 44 };
+    /** the lines and the font scale of the foot now (the tab's, the kind of input in use's: a mouse keeps the pad's) */
+    private int footLines = 1;
+    private float footScale = 1f;
+    /** the foot's height as drawn (dp): the tab's, sprung there as the tab or the kind of input changes */
+    private final Spring footH = new Spring(0, Tokens.SPATIAL_DEFAULT);
+    /** the Running tab's foot for the kind in use (dp; FOOT: the Apps tab's) */
+    private float FOOT_RUN;
+    // where each hint is drawn: its x from the foot's start and its line; 0..3 the hints, 4 L2 R2 Page, 5 Select
+    private final float[] hintX = new float[6], prevHintX = new float[6];
+    private final int[] hintL = new int[6], prevHintL = new int[6];
+    private int prevLines;
+    private float prevScale = 1f;
+    // (footFit's made-up places, kept: nothing allocated as it runs again)
+    private final String[] fitButton = new String[4], fitWord = new String[4];
+    private final float[] fitX = new float[6];
+    private final int[] fitL = new int[6];
+
+    /** the lines the hints need (1 or more), laid out into xs and ls, at Draw's scale now (outside onDraw: it measures) */
+    private int flow(String[] button, String[] word, int count, boolean page, String l2, String r2, String pageWord, boolean selOn,
+            String sel, float[] xs, int[] ls) {
+        float dp = d.dp, avail = getWidth() - 2 * SIDE * dp, gap = HINT_GAP * dp, x = 0;
+        int line = 0;
+        for (int i = 0; i <= count; i++) {
+            int at = i < count ? i : 4;
+            if (i == count && (!page || l2 == null)) break;
+            float w = i < count ? d.hintWidth(button[i], word[i]) : d.hintWidth(l2, "") + 6 * dp + d.hintWidth(r2, pageWord);
+            if (x > 0 && x + w > avail) { line++; x = 0; }
+            xs[at] = x;
+            ls[at] = line;
+            x += w + gap;
+        }
+        if (selOn && sel != null) {
+            float w = d.hintWidth(sel, wGames);
+            // (Select's at the line's end, 16 dp at least from the hint before it)
+            if (x > 0 && x - gap + 16 * dp + w > avail) line++;
+            xs[5] = avail - w;
+            ls[5] = line;
+        }
+        return line + 1;
+    }
+
+    /** the lines the tab's place with the most hints needs, with names a, b, x, y, start, l2, r2, select (null: no such key) */
+    private int fitPlaces(int t, String a, String b, String x, String y, String start, String l2, String r2, String sel) {
+        boolean s = other && sel != null;
+        int n, most = 1;
+        if (t == APPS) {
+            // (an app in a long grid; a game; the search pill)
+            n = 0; if (a != null) { fitButton[n] = a; fitWord[n++] = wOpen; } if (x != null) { fitButton[n] = x; fitWord[n++] = wPin; }
+            if (start != null) { fitButton[n] = start; fitWord[n++] = wOptions; }
+            most = Math.max(most, flow(fitButton, fitWord, n, true, l2, r2, wPage, s, sel, fitX, fitL));
+            n = 0; if (a != null) { fitButton[n] = a; fitWord[n++] = wPlay; } if (start != null) { fitButton[n] = start; fitWord[n++] = wOptions; }
+            most = Math.max(most, flow(fitButton, fitWord, n, true, l2, r2, wPage, s, sel, fitX, fitL));
+            n = 0; if (a != null) { fitButton[n] = a; fitWord[n++] = wSearch; } if (y != null) { fitButton[n] = y; fitWord[n++] = wSearch; }
+            most = Math.max(most, flow(fitButton, fitWord, n, false, l2, r2, wPage, s, sel, fitX, fitL));
+        } else {
+            // (a card; Close all)
+            n = 0; if (a != null) { fitButton[n] = a; fitWord[n++] = wResume; } if (x != null) { fitButton[n] = x; fitWord[n++] = wClose; }
+            if (start != null) { fitButton[n] = start; fitWord[n++] = wCloseAll; }
+            most = Math.max(most, flow(fitButton, fitWord, n, false, l2, r2, wPage, s, sel, fitX, fitL));
+            n = 0; if (a != null) { fitButton[n] = a; fitWord[n++] = wCloseAll; }
+            most = Math.max(most, flow(fitButton, fitWord, n, false, l2, r2, wPage, s, sel, fitX, fitL));
+        }
+        // (an item's options)
+        n = 0; if (a != null) { fitButton[n] = a; fitWord[n++] = wChoose; } if (b != null) { fitButton[n] = b; fitWord[n++] = wBack; }
+        most = Math.max(most, flow(fitButton, fitWord, n, false, l2, r2, wPage, s, sel, fitX, fitL));
+        return most;
+    }
+
+    /** the lines and scale for a tab and one set of names (k: 0 the pad's, 1 a keyboard's) */
+    private void fitMode(int t, int k, String a, String b, String x, String y, String start, String l2, String r2, String sel) {
+        float g = Math.max(0f, Math.min(1f, fs - 1f)), foot1 = 44 + 14 * g;
+        // (the room a taller foot may take: the Apps grid's is its own; the Running tab's what its cards can give)
+        float room = t == APPS ? Float.MAX_VALUE : (NOW_H0 - 40 * g) - (NOW_MIN + 24 * g) + (76 - 20 * g) - THUMB_MIN;
+        float s = fs;
+        int lines;
+        // (a keyboard's longer names in the pad's foot first, its words down to font scale 0.85 at least: nothing moves
+        // as the kind of input changes; only where they do not fit even so is the foot taller for them)
+        if (k == 1) {
+            float padH = footHOf[t * 2];
+            while (true) {
+                d.scaleFor(s);
+                lines = fitPlaces(t, a, b, x, y, start, l2, r2, sel);
+                d.scaleBack();
+                if (lines <= FOOT_MAX_LINES && footFor(lines, s) <= padH + 0.01f) {
+                    footLinesOf[t * 2 + 1] = lines;
+                    footScaleOf[t * 2 + 1] = s;
+                    footHOf[t * 2 + 1] = padH;
+                    return;
+                }
+                if (s <= 0.85f) break;
+                s = Math.max(0.85f, s - 0.05f);
+            }
+            s = fs;
+        }
+        while (true) {
+            d.scaleFor(s);
+            lines = fitPlaces(t, a, b, x, y, start, l2, r2, sel);
+            d.scaleBack();
+            if (lines <= FOOT_MAX_LINES && footFor(lines, s) - foot1 <= room || s <= 0.85f) break;
+            s = Math.max(0.85f, s - 0.05f);
+        }
+        footLinesOf[t * 2 + k] = Math.min(lines, FOOT_MAX_LINES);
+        footScaleOf[t * 2 + k] = s;
+        footHOf[t * 2 + k] = Math.max(footFor(footLinesOf[t * 2 + k], s), k == 1 ? footHOf[t * 2] : 0f);
+    }
+
+    /** the foot's height for lines of hints at a scale (dp) */
+    private static float footFor(int lines, float scale) {
+        return 44 + 14 * Math.max(0f, Math.min(1f, scale - 1f)) + (lines - 1) * (24 * scale + 8);
+    }
+
+    /**
+     * The foot's lines and scale for these words, this font, this width and Select's offer, with the pad's names and a
+     * keyboard's (outside onDraw); FOOT follows, the grid's rows follow it and the Running tab is laid out for the
+     * taller (metrics()).
+     */
+    private boolean footFit() {
+        if (getWidth() == 0 || bA == null) return false;
+        for (int t = APPS; t <= RUNNING; t++) {
+            fitMode(t, 0, bA, bB, bX, bY, bStart, bL2, bR2, bSelect);
+            fitMode(t, 1, keyOf(Input.KEYCODE_BUTTON_A), keyOf(Input.KEYCODE_BUTTON_B), keyOf(Input.KEYCODE_BUTTON_X),
+                    keyOf(Input.KEYCODE_BUTTON_Y), keyOf(Input.KEYCODE_BUTTON_START), keyOf(Input.KEYCODE_BUTTON_L2),
+                    keyOf(Input.KEYCODE_BUTTON_R2), keyOf(Input.KEYCODE_BUTTON_SELECT));
+        }
+        return footMode(true);
+    }
+
+    /** the foot of the tab and the kind of input in use (snap: at once, else sprung); true: the Apps grid's changed */
+    private boolean footMode(boolean snap) {
+        int k = tab * 2 + (hintMode == MODE_KEYS ? 1 : 0);
+        footLines = footLinesOf[k];
+        footScale = footScaleOf[k];
+        float was = FOOT;
+        metrics();
+        float h = tab == APPS ? FOOT : FOOT_RUN;
+        if (snap || footH.value == 0) footH.snap(h); else footH.to(h);
+        return FOOT != was;
+    }
+    /** the lines the foot has, and the font scale its words are drawn at (the checks ask) */
+    int footLines() { return footLines; }
+    float footScale() { return footScale; }
 
     /** a hint, unless the kind of input in use has no key for it (null: a mouse, a keyboard without the key) */
     private void hint(String button, String word) { if (button != null) { hintButton[hintCount] = button; hintWord[hintCount++] = word; } }
@@ -1281,11 +1512,16 @@ public class BottomView extends View {
         System.arraycopy(hintWord, 0, prevWord, 0, hintCount);
         prevCount = hintCount; prevPage = pageHint; prevL2 = nL2; prevR2 = nR2; prevPageWord = wPage;
         prevSelOn = selOn(); prevSel = nSel; prevPrimary = nA;
+        System.arraycopy(hintX, 0, prevHintX, 0, 6);
+        System.arraycopy(hintL, 0, prevHintL, 0, 6);
+        prevLines = footLines; prevScale = footScale;
         hintMode = m;
         modeNames();
         footIn.snap(0);
         footIn.to(1);
         padGlyphs.to(m == MODE_PAD ? 1f : 0f);
+        // (a keyboard's names may need another line, or a smaller scale: the foot springs to its height)
+        if (footMode(false)) focusChanged(true);
         hints();
         nodes.changed();
         invalidate();
@@ -1316,7 +1552,7 @@ public class BottomView extends View {
     // ---- what the checks ask (tests/preview) -------------------------------------------------------------------------
     /** the small cards' foot and the hints' line's top (px): the one above the other at every font scale */
     float runBottom() { return (RUN_TOP + RUN_H) * d.dp; }
-    float footTop() { return getHeight() - FOOT * d.dp; }
+    float footTop() { return getHeight() - footH.value * d.dp; }
     /** an app's cell height and its label's second line's baseline under the cell's top (px) */
     float cellHeight() { return CELL_H * d.dp; }
     float labelBaseline2() { return ICON * d.dp + 8 * d.dp + 32 * d.sp; }
@@ -2051,7 +2287,7 @@ public class BottomView extends View {
 
     // ---- drawing -----------------------------------------------------------------------------------------------
     @Override
-    protected void onSizeChanged(int w, int h, int ow, int oh) { if (sheetItem != null) sheetRows(); focusChanged(false); }
+    protected void onSizeChanged(int w, int h, int ow, int oh) { footFit(); if (sheetItem != null) sheetRows(); focusChanged(false); }
 
     /** the system's focus came to this screen's window or went to the other screen's (Select): the ring dims there */
     @Override
@@ -2128,7 +2364,7 @@ public class BottomView extends View {
                 | ringW.step(dt) | ringH.step(dt) | ringR.step(dt) | grow.step(dt) | growOut.step(dt) | ringAlpha.step(dt)
                 | tabIn.step(dt) | tabSlide.step(dt) | reflow.step(dt) | kick.step(dt) | reflowIn.step(dt) | reflowEnter.step(dt) | ringDim.step(dt)
                 | ringOffX.step(dt) | ringOffY.step(dt) | ringHand.step(dt) | sheetIn.step(dt) | sheetUp.step(dt) | sheetSelY.step(dt)
-                | autoPos.step(dt) | footIn.step(dt) | padGlyphs.step(dt) | hoverIn.step(dt) | hoverOut.step(dt);
+                | autoPos.step(dt) | footIn.step(dt) | footH.step(dt) | padGlyphs.step(dt) | hoverIn.step(dt) | hoverOut.step(dt);
         if (handStage != 0 && flowPhase == 0) {
             // the reflow over (or never on this tab) with the hand-over not done: it finishes on the focus's own place
             if (handStage == 1) { handStage = 2; ringHand.to(1); ringX.snap(ringX.target); ringY.snap(ringY.target); }
@@ -2400,13 +2636,14 @@ public class BottomView extends View {
         c.drawRect(-W, 0, 2 * W, edge, d.fill);
         d.unit(c, fade, -W, edge + FADE * dp, 2 * W, edge);
         // and at the foot: the grid fades out above the line that says what the buttons do
-        d.unit(c, fade, -W, H - (FOOT + FADE) * dp, 2 * W, H - FOOT * dp);
-        c.drawRect(-W, H - FOOT * dp, 2 * W, H, d.fill);
+        float foot = footH.value;
+        d.unit(c, fade, -W, H - (foot + FADE) * dp, 2 * W, H - foot * dp);
+        c.drawRect(-W, H - foot * dp, 2 * W, H, d.fill);
         if (in.playing() && current) {
             // (the entrance's black, again over the edges just drawn: the top's and the foot's)
             d.fill.setColor(Draw.withAlpha(0xFF000000, 1f - in.background()));
             c.drawRect(-W, 0, 2 * W, edge + FADE * dp, d.fill);
-            c.drawRect(-W, H - (FOOT + FADE) * dp, 2 * W, H, d.fill);
+            c.drawRect(-W, H - (foot + FADE) * dp, 2 * W, H, d.fill);
         }
         d.fade = a * in.alpha(ENTER_SEARCH);
         int save = c.save();
@@ -2423,21 +2660,28 @@ public class BottomView extends View {
         // (the kind of input changed: the line before fades out where it was as the new one fades in)
         if (k < 1f) {
             d.fade = base * (1f - k);
-            drawHints(c, prevButton, prevWord, prevCount, prevPrimary, prevPage, prevL2, prevR2, prevPageWord, prevSelOn, prevSel);
+            drawHints(c, prevButton, prevWord, prevCount, prevPrimary, prevPage, prevL2, prevR2, prevPageWord, prevSelOn, prevSel, prevHintX, prevHintL, prevLines, prevScale);
         }
         d.fade = base * k;
-        drawHints(c, hintButton, hintWord, hintCount, nA, pageHint, nL2, nR2, wPage, selOn(), nSel);
+        drawHints(c, hintButton, hintWord, hintCount, nA, pageHint, nL2, nR2, wPage, selOn(), nSel, hintX, hintL, footLines, footScale);
         d.fade = base;
     }
 
     private void drawHints(Canvas c, String[] button, String[] word, int count, String primary, boolean page, String l2, String r2,
-            String pageWord, boolean selOn, String sel) {
+            String pageWord, boolean selOn, String sel, float[] xs, int[] ls, int lines, float scale) {
         if (d.fade <= 0.004f) return;
-        float dp = d.dp, cy = getHeight() - FOOT * dp / 2, x = SIDE * dp;
-        for (int i = 0; i < count; i++) x += d.hint(c, button[i], word[i], x, cy, i == 0 && button[i] == primary) + 28 * dp;
-        // (L2 and R2 page the grid, when the foot has room: hints())
-        if (page && tab == APPS) { x += d.hint(c, l2, "", x, cy, false) + 6 * dp; d.hint(c, r2, pageWord, x, cy, false); }
-        if (selOn) d.hint(c, sel, wGames, getWidth() - SIDE * dp - d.hintWidth(sel, wGames), cy, false);
+        // (each where hints() laid it out: flow(); the lines centred in the foot as drawn, a button's disc and 8 dp apart)
+        float dp = d.dp, x0 = SIDE * dp, step = (24 * scale + 8) * dp, cy0 = getHeight() - footH.value * dp / 2 - (lines - 1) * step / 2;
+        d.scaleFor(scale);
+        for (int i = 0; i < count; i++) d.hint(c, button[i], word[i], x0 + xs[i], cy0 + ls[i] * step, i == 0 && button[i] == primary);
+        // (L2 and R2 page the grid)
+        if (page && tab == APPS && l2 != null) {
+            float x = x0 + xs[4], cy = cy0 + ls[4] * step;
+            x += d.hint(c, l2, "", x, cy, false) + 6 * dp;
+            d.hint(c, r2, pageWord, x, cy, false);
+        }
+        if (selOn && sel != null) d.hint(c, sel, wGames, x0 + xs[5], cy0 + ls[5] * step, false);
+        d.scaleBack();
     }
 
     /**
@@ -2447,13 +2691,12 @@ public class BottomView extends View {
     public void setOther(boolean on) {
         if (on == other) return;
         other = on;
+        if (footFit()) focusChanged(false);
         hints();
         nodes.changed();
         invalidate();
     }
     private boolean other = true;
-    /** Select's hint's room at the foot's right (none while it isn't offered) */
-    private float selectW() { return selOn() ? d.hintWidth(nSel, wGames) : 0f; }
 
     /**
      * The Running tab: the task used last as one large card (its last picture under a scrim, what it is, its name,

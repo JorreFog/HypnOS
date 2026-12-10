@@ -96,7 +96,9 @@ public class BottomActivity extends Activity {
         HomeActivity.motionScale();
         if (HomeActivity.firstAppearance(this)) { view.enterWait(); HomeActivity.afterBootAnimation(view::enterPlay); }
         appsChanged();
-        games();
+        // (the library's games are for the search only: listed after the first frame, the hidden ones read from the
+        // preferences then; at once when the search kept from before a process death needs them)
+        if (view.query().isEmpty()) view.post(this::games); else games();
         Core.listen(libraryChanged);
     }
 
@@ -279,7 +281,11 @@ public class BottomActivity extends Activity {
             search.append(String.valueOf(c));
             search.setSelection(search.length());
         }
-        @Override public void tabChanged(int tab) { if (tab == BottomView.RUNNING) { quiet = 0; tasksChanged(); pollTasks(); } }
+        @Override public void tabChanged(int tab) {
+            if (tab == BottomView.RUNNING) { quiet = 0; tasksChanged(); pollTasks(); }
+            // (the found games' covers, if memory was given back while the Running tab showed: BottomView.trim)
+            else covers();
+        }
         @Override public void appsShown(int first, int count) { Core.ui.post(() -> icons(first, count)); }
     };
 
@@ -403,6 +409,8 @@ public class BottomActivity extends Activity {
      */
     private void pollTasks() {
         Core.ui.removeCallbacks(poll);
+        // (the system's word wakes this only while the Running tab is looked at: TaskRules.wakes)
+        watch.want(resumed && view != null && view.tab() == BottomView.RUNNING);
         if (!resumed || view == null || view.tab() != BottomView.RUNNING) return;
         long d = TaskRules.pollDelay(quiet, android.os.SystemClock.uptimeMillis() - inputAt, watch.listening());
         if (d >= 0) Core.ui.postDelayed(poll, d);
@@ -422,20 +430,22 @@ public class BottomActivity extends Activity {
     @Override public void onUserInteraction() { input(); }
 
     /**
-     * The launcher's windows all hidden (UI_HIDDEN and past it: the screen off, an app over both screens): the pictures
-     * let go, the drawer's icons, the Running cards' and the found games' covers (the caches keep what they hold
-     * within their bounds). They come back as the screen is drawn again: the grid's window asks (appsShown), the
-     * Running tab's list is made again on resume, the search's covers with its next letter.
+     * The system asks for memory (docs/gaming-lineage/launcher.md, Memory): the view lets its pictures go as far as the
+     * level asks (BottomView.trim: the tab not shown's from RUNNING_MODERATE, what is out of view from RUNNING_LOW, all
+     * of them once the launcher's windows are all hidden, UI_HIDDEN: the screen off, an app over both screens), and
+     * Apps' icon cache goes when memory is short (RUNNING_LOW, RUNNING_CRITICAL) or the process is in the background's
+     * list; a screen merely hidden keeps it, so the drawer is quick to come back. Nothing is made again until it is
+     * drawn: the grid's window asks (appsShown), the Running tab's list is made again as it opens or on resume, the
+     * search's covers with the tab or the next letter.
      */
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         // (docked: the TV's covers are Home's kind, given back with them, even when the top screen's Home is gone)
         if (tv != null) HomeActivity.trimMemory(level);
-        if (level < TRIM_MEMORY_UI_HIDDEN || view == null) return;
-        for (Tile t : appTiles) t.image = null;
-        for (Tile t : taskTiles.values()) t.image = null;
-        for (Tile t : found) t.image = null;
-        view.windowAgain();
+        if (view == null) return;
+        long freed = view.trim(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) Apps.trim();
+        android.util.Log.i(Core.TAG, "trim " + level + ": " + freed / 1024 + " KB of pictures let go");
     }
 
     private void status() {
@@ -497,7 +507,7 @@ public class BottomActivity extends Activity {
         // never resumes): the game's end and its play time are seen here, as HomeActivity.onResume does on the Thor
         if (tv != null) { Games.earlyExitCheck(this); Games.launcherBack(); Games.endCheck(); }
     }
-    @Override protected void onPause() { super.onPause(); resumed = false; Core.ui.removeCallbacks(poll); }
+    @Override protected void onPause() { super.onPause(); resumed = false; Core.ui.removeCallbacks(poll); watch.want(false); }
     @Override protected void onStop() {
         super.onStop();
         started = false;

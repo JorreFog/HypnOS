@@ -177,7 +177,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         view.requestFocus();
         HomeActivity.immersive(this);
         HomeActivity.motionScale();
-        model.guideAvailable(getPackageManager().resolveActivity(new Intent(ACTION_GUIDE), 0) != null);
+        // (what the first frame needs is above; the rest is read on the worker: load)
         work(this::load);
     }
 
@@ -291,6 +291,9 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         loadLocales();
         loadZones();
         readCard();
+        // (the last page's guide row: a package manager call, off the first frame's path; that page is pages away)
+        final boolean guide = getPackageManager().resolveActivity(new Intent(ACTION_GUIDE), 0) != null;
+        tell(() -> model.guideAvailable(guide));
     }
 
     private void loadLocales() {
