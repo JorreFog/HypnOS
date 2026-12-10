@@ -375,4 +375,23 @@
     <string name="extra_dim_auto">자동</string>
     <string name="key_enter">Enter</string>
     <string name="key_del">Del</string>
+
+    <string name="notice_safe">안전 모드</string>
+    <string name="notice_safe_note">문제로 인해 다시 시작됨</string>
+    <string name="notice_safe_help">Thor를 다시 시작할 때까지 필수 기능만 작동합니다</string>
+    <string name="off_safe">안전 모드에서는 꺼짐 (Thor 다시 시작 전까지)</string>
+    <string name="short_safe">안전 모드에서 꺼짐</string>
+    <string name="notice_partial">일부 기능이 꺼져 있음</string>
+    <string name="notice_partial_note">메뉴 일부가 시작되지 않음</string>
+    <string name="notice_partial_help">시작되지 않음: %1$s. 나머지는 작동합니다</string>
+    <string name="notice_part_key">Thor 버튼</string>
+    <string name="notice_part_profiles">게임별 프로필</string>
+    <string name="notice_part_startup">시작 시 설정</string>
+    <string name="notice_part_hwd">하드웨어 이벤트</string>
+    <string name="notice_part_other">백그라운드 작업</string>
+    <string name="rec_full">저장공간 가득 참</string>
+    <string name="rec_locked">먼저 잠금 해제</string>
+    <string name="rec_failed">시작 안 됨</string>
+    <string name="rec_failed_title">화면 녹화가 시작되지 않음</string>
+    <string name="rec_failed_text">저장공간이 가득 찼거나 이 화면은 녹화할 수 없습니다</string>
 </resources>

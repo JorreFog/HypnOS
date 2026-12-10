@@ -59,6 +59,40 @@ final class Recorder {
     /** seconds recorded so far, or -1 */
     long seconds() { long t = startedAt; return t < 0 ? -1 : (SystemClock.elapsedRealtime() - t) / 1000; }
 
+    /**
+     * (worker) why a recording of src can't start (Options.recordBlocked: a string id for the row), or 0: the user's
+     * storage unlocked, room on it, the display there. Never throws: what can't be read is tried anyway.
+     */
+    int blocked(Display src) {
+        boolean unlocked = true;
+        long free = -1;
+        try { unlocked = c.getSystemService(UserManager.class).isUserUnlocked(); } catch (RuntimeException e) { Log.w(TAG, "record: unlocked?", e); }
+        try { free = new android.os.StatFs(Environment.getExternalStorageDirectory().getPath()).getAvailableBytes(); }
+        catch (RuntimeException e) { Log.w(TAG, "record: free space?", e); }
+        final int why = Options.recordBlocked(unlocked, free, src != null);
+        if (why != 0) Log.i(TAG, "record: can't start (unlocked " + unlocked + ", " + free + " bytes free, display " + (src != null) + ")");
+        return why;
+    }
+
+    /** (worker) a recording that didn't start after the menu went: said in a notification, where the player looks */
+    void failed() {
+        try {
+            final NotificationManager nm = c.getSystemService(NotificationManager.class);
+            nm.createNotificationChannel(new NotificationChannel(CHANNEL, Str.t(R.string.rec_channel), NotificationManager.IMPORTANCE_LOW));
+            nm.notify(NOTIFICATION_FAILED, new Notification.Builder(c, CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setContentTitle(Str.t(R.string.rec_failed_title))
+                .setContentText(Str.t(R.string.rec_failed_text))
+                .setTimeoutAfter(15_000)
+                .setAutoCancel(true)
+                .build());
+        } catch (RuntimeException e) {
+            Log.w(TAG, "record: the failure's notification", e);
+        }
+    }
+
+    private static final int NOTIFICATION_FAILED = 2;
+
     /** (worker) start recording a display */
     boolean start(Display src) {
         if (recording() || src == null) return false;

@@ -385,4 +385,23 @@
     <string name="extra_dim_auto">Automática</string>
     <string name="key_enter">Intro</string>
     <string name="key_del">Supr</string>
+
+    <string name="notice_safe">Modo seguro</string>
+    <string name="notice_safe_note">Reiniciado tras un problema</string>
+    <string name="notice_safe_help">Solo lo esencial funciona hasta reiniciar la Thor</string>
+    <string name="off_safe">Desactivado en modo seguro hasta reiniciar la Thor</string>
+    <string name="short_safe">Desactivado en modo seguro</string>
+    <string name="notice_partial">Algunas funciones están desactivadas</string>
+    <string name="notice_partial_note">Una parte del menú no se inició</string>
+    <string name="notice_partial_help">No se inició: %1$s. Todo lo demás funciona</string>
+    <string name="notice_part_key">Botón Thor</string>
+    <string name="notice_part_profiles">Perfiles por juego</string>
+    <string name="notice_part_startup">Ajustes de inicio</string>
+    <string name="notice_part_hwd">Eventos del hardware</string>
+    <string name="notice_part_other">Tareas en segundo plano</string>
+    <string name="rec_full">Almacenamiento lleno</string>
+    <string name="rec_locked">Desbloquea antes</string>
+    <string name="rec_failed">No se inició</string>
+    <string name="rec_failed_title">La grabación de pantalla no se inició</string>
+    <string name="rec_failed_text">Puede que el almacenamiento esté lleno o que esta pantalla no se pueda grabar</string>
 </resources>

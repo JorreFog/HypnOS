@@ -380,4 +380,23 @@
     <string name="extra_dim_auto">Automatisch</string>
     <string name="key_enter">Enter</string>
     <string name="key_del">Entf</string>
+
+    <string name="notice_safe">Abgesicherter Modus</string>
+    <string name="notice_safe_note">Nach einem Fehler neu gestartet</string>
+    <string name="notice_safe_help">Nur das Nötigste läuft, bis der Thor neu startet</string>
+    <string name="off_safe">Im abgesicherten Modus aus, bis der Thor neu startet</string>
+    <string name="short_safe">Aus im abgesicherten Modus</string>
+    <string name="notice_partial">Einige Funktionen sind aus</string>
+    <string name="notice_partial_note">Ein Teil des Menüs startete nicht</string>
+    <string name="notice_partial_help">Nicht gestartet: %1$s. Alles andere funktioniert</string>
+    <string name="notice_part_key">Thor-Taste</string>
+    <string name="notice_part_profiles">Spielprofile</string>
+    <string name="notice_part_startup">Starteinstellungen</string>
+    <string name="notice_part_hwd">Hardware-Ereignisse</string>
+    <string name="notice_part_other">Hintergrundaufgaben</string>
+    <string name="rec_full">Speicher voll</string>
+    <string name="rec_locked">Erst entsperren</string>
+    <string name="rec_failed">Nicht gestartet</string>
+    <string name="rec_failed_title">Bildschirmaufnahme nicht gestartet</string>
+    <string name="rec_failed_text">Der Speicher ist vielleicht voll, oder dieser Bildschirm lässt sich nicht aufnehmen</string>
 </resources>

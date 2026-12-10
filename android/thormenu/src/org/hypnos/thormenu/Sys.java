@@ -61,10 +61,6 @@ final class Sys {
         }
     }
 
-    private static Object windowManager() throws Exception {
-        return Class.forName("android.view.WindowManagerGlobal").getMethod("getWindowManagerService").invoke(null);
-    }
-
     /**
      * Force landscape on a display: IWindowManager.setIgnoreOrientationRequest(displayId, true) and
      * freezeDisplayRotation(displayId, rotation, caller) (core/java/android/view/IWindowManager.aidl; SET_ORIENTATION),
@@ -72,7 +68,7 @@ final class Sys {
      */
     static boolean forceLandscape(int displayId, boolean on, int rotation) {
         try {
-            Object wm = windowManager();
+            Object wm = Class.forName("android.view.WindowManagerGlobal").getMethod("getWindowManagerService").invoke(null);
             Class<?> c = Class.forName("android.view.IWindowManager");
             c.getMethod("setIgnoreOrientationRequest", int.class, boolean.class).invoke(wm, displayId, on);
             if (on) c.getMethod("freezeDisplayRotation", int.class, int.class, String.class).invoke(wm, displayId, rotation, "ThorMenu");
@@ -145,6 +141,30 @@ final class Sys {
             int f = d.getFlags();
             return d.getDisplayId() != android.view.Display.DEFAULT_DISPLAY
                 && (f & android.view.Display.FLAG_PRIVATE) == 0 && (f & android.view.Display.FLAG_PRESENTATION) != 0;
+        }
+    }
+
+    /**
+     * A system property (android.os.SystemProperties, hidden; core/java/android/os/SystemProperties.java), or def when
+     * it can't be read: the class or method gone, or SELinux refusing the property's context
+     */
+    static String prop(String name, String def) {
+        try {
+            return android.os.SystemProperties.get(name, def);
+        } catch (Throwable e) {
+            Log.w(TAG, "property " + name, e);
+            return def;
+        }
+    }
+
+    /** a system property set; false: refused (SELinux, the class gone) */
+    static boolean setProp(String name, String value) {
+        try {
+            android.os.SystemProperties.set(name, value);
+            return true;
+        } catch (Throwable e) {
+            Log.w(TAG, "property " + name, e);
+            return false;
         }
     }
 

@@ -33,8 +33,13 @@ echo "== host tests"
 javac --release 17 -d "$OUT/test" -cp "$OUT/classes:$OUT/stubs:$ANDROID_JAR" "$here/tests/host/org/hypnos/thormenu/HostTests.java" \
     "$here/tests/strings/HostStr.java" "$here/tests/host/org/hypnos/thormenu/Words.java" \
     "$here/tests/host/org/hypnos/thormenu/ChordsTest.java" "$here/tests/host/org/hypnos/thormenu/FakeHub.java" \
-    "$here/tests/host/org/hypnos/thormenu/HubTests.java" "$here/tests/host/org/hypnos/thormenu/Lifecycle.java"
+    "$here/tests/host/org/hypnos/thormenu/HubTests.java" "$here/tests/host/org/hypnos/thormenu/Lifecycle.java" \
+    "$here/tests/host/org/hypnos/thormenu/FailSoft.java"
 java -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.HostTests
+# fail soft (tests/host FailSoft.java, thormenu.md "Fail soft"): the crash record and safe mode, a bad preference
+# file, the key handler never throwing in system_server, every hidden API call guarded, the notices in each
+# language, a recording that can't start, HypnOS settings' read throwing
+java -Dsrc.dir="$here/src/org/hypnos/thormenu" -Dstubs.dir="$here/tests/stubs" -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.FailSoft
 # the pad's window chords (Chords.java, docs/gaming-lineage/gestures.md)
 java -cp "$OUT/test:$OUT/classes:$OUT/stubs:$ANDROID_JAR" org.hypnos.thormenu.ChordsTest
 # HypnOS settings (HubModel, Remap, docs/gaming-lineage/settings.md): the lines sent to hypnos-hwd, the remap flow,
@@ -61,7 +66,7 @@ javac -nowarn --release 17 -d "$OUT/preview" $(find "$here/tests/preview" -name 
     "$here/src/org/hypnos/thormenu/Options.java" "$here/src/org/hypnos/thormenu/Theme17.java" \
     "$here/src/org/hypnos/thormenu/Shapes.java" "$here/src/org/hypnos/thormenu/Confirm.java" \
     "$here/src/org/hypnos/thormenu/PadArt.java" "$here/src/org/hypnos/thormenu/Guide.java" \
-    "$here/src/org/hypnos/thormenu/Remap.java" "$here/src/org/hypnos/thormenu/HubModel.java" \
+    "$here/src/org/hypnos/thormenu/Remap.java" "$here/src/org/hypnos/thormenu/HubModel.java" "$here/src/org/hypnos/thormenu/Crash.java" \
     "$here/src/org/hypnos/thormenu/Fit.java" "$here/src/org/hypnos/thormenu/Str.java" \
     "$here/src/org/hypnos/thormenu/MenuRows.java" "$here/src/org/hypnos/thormenu/HudModel.java" \
     "$here/src/org/hypnos/thormenu/Inputs.java" "$here/src/org/hypnos/thormenu/ExtraDim.java" \

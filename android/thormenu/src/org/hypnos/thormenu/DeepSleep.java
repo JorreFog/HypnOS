@@ -38,7 +38,7 @@ final class DeepSleep {
 
     DeepSleep(SharedPreferences prefs) { this.prefs = prefs; }
 
-    boolean enabled() { return prefs.getBoolean(PREF, false); }
+    boolean enabled() { return Prefs.getBoolean(prefs, PREF, false); }
 
     boolean setEnabled(boolean on) {
         prefs.edit().putBoolean(PREF, on).apply();

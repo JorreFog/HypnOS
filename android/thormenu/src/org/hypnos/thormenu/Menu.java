@@ -52,7 +52,17 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     private String[] tabs;
 
     final Context app;
-    final Handler ui = new Handler(Looper.getMainLooper());
+    /** the main thread's jobs: one that throws (a receiver's, a timer's, a posted one) is logged under ThorMenuCrash
+     *  and dropped, and the menu goes on: a crash here would end the process, and the screen state it holds */
+    final Handler ui = new Handler(Looper.getMainLooper()) {
+        @Override public void dispatchMessage(Message m) {
+            try {
+                super.dispatchMessage(m);
+            } catch (RuntimeException e) {
+                Crash.caught("a main-thread job", e);
+            }
+        }
+    };
     final Handler worker;
     final Controls controls;
     final Tasks tasks;
@@ -95,8 +105,9 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     /** everything start() registers and the worker thread, each with its undo (close) */
     final Subs subs = new Subs();
 
-    Menu(Context app) {
+    Menu(Context app, boolean safe) {
         this.app = app;
+        this.safe = safe;
         HandlerThread t = new HandlerThread("thormenu-worker", Process.THREAD_PRIORITY_DEFAULT);
         t.start();
         subs.add("worker", t::quitSafely);
@@ -107,7 +118,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
                 try {
                     super.dispatchMessage(m);
                 } catch (RuntimeException e) {
-                    Log.e(TAG, "a worker job failed", e);
+                    Crash.caught("a worker job", e);
                 }
             }
         };
@@ -146,117 +157,180 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     }
 
     void start() {
+        // each part on its own (part): one that throws is logged under ThorMenuCrash and named in the Quick tab's
+        // notice, and the rest start; in safe mode the extras don't start at all (the in-game strip, per-game
+        // profiles, Extra dim's Auto, the settings applied at start-up, the warm-up)
         // the key from our DeviceKeyHandler in system_server (KeyHandler.java); only a sender holding INJECT_EVENTS
-        IntentFilter f = new IntentFilter(KeyHandler.ACTION_KEY);
-        receiver("key", new BroadcastReceiver() {
-            @Override public void onReceive(Context c, Intent i) {
-                boolean down = i.getBooleanExtra(KeyHandler.EXTRA_DOWN, false);
-                if (KeyHandler.KEY_THOR_CANCEL.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) { key.cancel(); return; } // (a window chord: gestures.md)
-                if (KeyHandler.KEY_APP_SWITCH.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) appSwitch.edge(down, ThorKey.KEY_HANDLER);
-                else if (KeyHandler.KEY_GUIDE.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) guide.edge(down, ThorKey.KEY_HANDLER);
-                else key.edge(down, ThorKey.KEY_HANDLER);
-            }
-        }, f, KeyHandler.SENDER_PERMISSION, ui, Context.RECEIVER_EXPORTED);
+        part("key", () -> {
+            IntentFilter f = new IntentFilter(KeyHandler.ACTION_KEY);
+            receiver("key", new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) {
+                    boolean down = i.getBooleanExtra(KeyHandler.EXTRA_DOWN, false);
+                    if (KeyHandler.KEY_THOR_CANCEL.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) { key.cancel(); return; } // (a window chord: gestures.md)
+                    if (KeyHandler.KEY_APP_SWITCH.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) appSwitch.edge(down, ThorKey.KEY_HANDLER);
+                    else if (KeyHandler.KEY_GUIDE.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) guide.edge(down, ThorKey.KEY_HANDLER);
+                    else key.edge(down, ThorKey.KEY_HANDLER);
+                }
+            }, f, KeyHandler.SENDER_PERMISSION, ui, Context.RECEIVER_EXPORTED);
+        });
         // the key from hypnos-hwd, where the key handler isn't loaded
-        // and per-game profiles' events (fps, dnd: Profiles); a daemon that (re)starts gets the foreground again
-        final Runnable unsubscribe = Hwd.subscribe(line -> {
-            Profiles.Event pe = Profiles.parse(line);
-            if (pe != null) worker.post(() -> profiles.apply(pe));
-            else ui.post(() -> key.hwdLine(line, screenOn())); // (a press that wakes the Thor is not the menu's)
-        }, foreground::resend, () -> ui.post(key::forget));
-        subs.add("hwd-events", unsubscribe);
+        // and per-game profiles' events (fps, dnd: Profiles; not in safe mode); a daemon that (re)starts gets the
+        // foreground again
+        part("hwd-events", () -> {
+            final Runnable unsubscribe = Hwd.subscribe(line -> {
+                Profiles.Event pe = Profiles.parse(line);
+                if (pe != null) { if (!safe) worker.post(() -> profiles.apply(pe)); }
+                else ui.post(() -> key.hwdLine(line, screenOn())); // (a press that wakes the Thor is not the menu's)
+            }, safe ? () -> { } : foreground::resend, () -> ui.post(key::forget));
+            subs.add("hwd-events", unsubscribe);
+        });
         // the screen going off: the menu goes, a recording stops (a dark screen), deep sleep (if chosen) begins;
         // on again: Doze back to its own rules
-        IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_OFF);
-        screen.addAction(Intent.ACTION_SCREEN_ON);
-        receiver("screen-power", new BroadcastReceiver() {
-            @Override public void onReceive(Context c, Intent i) {
-                // (hypnos-hwd is told both: lit, the stick lights keep the SoC awake; PROTOCOL.md, SUSPEND / RESUME)
-                if (Intent.ACTION_SCREEN_ON.equals(i.getAction())) { worker.post(() -> { Hwd.ok("RESUME"); deepSleep.unforce(); }); return; }
-                if (shown) dismiss(false);
-                worker.post(() -> { recorder.stop(); deepSleep.screenOff(); Hwd.ok("SUSPEND"); });
-            }
-        }, screen, null, ui, Context.RECEIVER_NOT_EXPORTED);
+        part("screen-power", () -> {
+            IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+            screen.addAction(Intent.ACTION_SCREEN_ON);
+            receiver("screen-power", new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) {
+                    // (hypnos-hwd is told both: lit, the stick lights keep the SoC awake; PROTOCOL.md, SUSPEND / RESUME)
+                    if (Intent.ACTION_SCREEN_ON.equals(i.getAction())) { worker.post(() -> { Hwd.ok("RESUME"); deepSleep.unforce(); }); return; }
+                    if (shown) dismiss(false);
+                    worker.post(() -> { recorder.stop(); deepSleep.screenOff(); Hwd.ok("SUSPEND"); });
+                }
+            }, screen, null, ui, Context.RECEIVER_NOT_EXPORTED);
+        });
         // the recording notification's Stop (our own PendingIntent, so a receiver closed to others)
-        receiver("record-stop", new BroadcastReceiver() {
+        part("record-stop", () -> receiver("record-stop", new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { worker.post(() -> { recorder.stop(); ui.post(Menu.this::recordRow); }); }
-        }, new IntentFilter(Recorder.ACTION_STOP), null, ui, Context.RECEIVER_NOT_EXPORTED);
+        }, new IntentFilter(Recorder.ACTION_STOP), null, ui, Context.RECEIVER_NOT_EXPORTED));
         // a package installed, updated, changed (an app enabled or disabled) or removed: the launchers, the labels and
         // the icons are looked up again (the launchers at once, here on the worker: open reads them on the main thread)
-        IntentFilter pkgs = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
-        pkgs.addAction(Intent.ACTION_PACKAGE_REMOVED);
-        pkgs.addAction(Intent.ACTION_PACKAGE_CHANGED);
-        pkgs.addAction(Intent.ACTION_PACKAGE_REPLACED);
-        pkgs.addDataScheme("package");
-        receiver("packages", new BroadcastReceiver() {
-            @Override public void onReceive(Context c, Intent i) { tasks.packagesChanged(); iconCache.clear(); front.invalidate(); front.refresh(); }
-        }, pkgs, null, worker, Context.RECEIVER_NOT_EXPORTED);
+        part("packages", () -> {
+            IntentFilter pkgs = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+            pkgs.addAction(Intent.ACTION_PACKAGE_REMOVED);
+            pkgs.addAction(Intent.ACTION_PACKAGE_CHANGED);
+            pkgs.addAction(Intent.ACTION_PACKAGE_REPLACED);
+            pkgs.addDataScheme("package");
+            receiver("packages", new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) { tasks.packagesChanged(); iconCache.clear(); front.invalidate(); front.refresh(); }
+            }, pkgs, null, worker, Context.RECEIVER_NOT_EXPORTED);
+        });
         // the display the menu opens on, looked up again on the worker when a display comes, goes or changes (its power
         // state: a panel turned off) and when the screen state changes: open() then asks nothing on the main thread
         // (the in-game strip looks again too: the top screen it is on may have gone dark, or the game moved off it)
         final Runnable relook = () -> { this.screen.invalidate(); worker.removeCallbacks(lookScreen); worker.postDelayed(lookScreen, 50); hud.displaysChanged(); };
         // (and the menu shown on a display that went, or went dark: closed, as the screen going off closes it; the
         // next open finds a lit display: Options.menuDisplay)
-        final DisplayManager dm = app.getSystemService(DisplayManager.class);
-        final DisplayManager.DisplayListener displays = new DisplayManager.DisplayListener() {
-            @Override public void onDisplayAdded(int id) { relook.run(); }
-            @Override public void onDisplayRemoved(int id) { relook.run(); lost(id, false, false); }
-            @Override public void onDisplayChanged(int id) {
-                relook.run();
-                final Display d = dm.getDisplay(id);
-                lost(id, d != null, d != null && Controls.isLit(d.getState()));
-            }
-        };
-        dm.registerDisplayListener(displays, worker);
-        subs.add("displays", () -> dm.unregisterDisplayListener(displays));
-        controls.onScreenState(relook);
-        subs.add("device-states", controls::close);
+        part("displays", () -> {
+            final DisplayManager dm = app.getSystemService(DisplayManager.class);
+            final DisplayManager.DisplayListener displays = new DisplayManager.DisplayListener() {
+                @Override public void onDisplayAdded(int id) { relook.run(); }
+                @Override public void onDisplayRemoved(int id) { relook.run(); lost(id, false, false); }
+                @Override public void onDisplayChanged(int id) {
+                    relook.run();
+                    final Display d = dm.getDisplay(id);
+                    lost(id, d != null, d != null && Controls.isLit(d.getState()));
+                }
+            };
+            dm.registerDisplayListener(displays, worker);
+            subs.add("displays", () -> dm.unregisterDisplayListener(displays));
+        });
+        part("device-states", () -> {
+            controls.onScreenState(relook);
+            subs.add("device-states", controls::close);
+        });
         worker.post(lookScreen);
-        highContrast = Lang.highTextContrast(app);
-        final android.database.ContentObserver contrast = Lang.watch(app, on -> { highContrast = on; if (view != null) view.setHighContrast(on); hud.restyle(); });
-        subs.add("contrast", () -> app.getContentResolver().unregisterContentObserver(contrast));
+        part("contrast", () -> {
+            highContrast = Lang.highTextContrast(app);
+            final android.database.ContentObserver contrast = Lang.watch(app, on -> { highContrast = on; if (view != null) view.setHighContrast(on); hud.restyle(); });
+            subs.add("contrast", () -> app.getContentResolver().unregisterContentObserver(contrast));
+        });
         worker.post(deepSleep::unforce); // (a forced idle left by a ThorMenu that died while the screen was off)
         worker.post(tasks::homePackages); // (the launchers looked up now, not on the main thread at the first open)
-        foreground.start();
-        subs.add("tasks", foreground::stop);
-        hud.start();
-        subs.add("hud", () -> ui.post(hud::close));
+        if (!safe) part("foreground", () -> {
+            foreground.start();
+            subs.add("tasks", foreground::stop);
+        });
+        if (!safe) part("hud", () -> {
+            hud.start();
+            subs.add("hud", () -> ui.post(hud::close));
+        });
         // Extra dim's Auto: the panels' brightness watched while it is chosen (Controls.extraDimWatch), from boot on
-        worker.post(() -> controls.extraDimWatch(worker::post));
-        subs.add("extra-dim", () -> controls.extraDimWatch(null));
+        if (!safe) part("extra-dim", () -> {
+            worker.post(() -> controls.extraDimWatch(worker::post));
+            subs.add("extra-dim", () -> controls.extraDimWatch(null));
+        });
         // a theme or wallpaper color change arrives as a configuration change: the open menu takes the new colors
         // and the system short of memory: the icons go (closed, at any level; drawn again when the Apps tab opens)
-        final android.content.ComponentCallbacks2 config = new android.content.ComponentCallbacks2() {
-            @Override public void onConfigurationChanged(android.content.res.Configuration cfg) {
-                // (a language picked: the words again, and the rows made again in it with the values they had; the
-                // open menu takes the new sizes too, a font size or a display size changed: in place, where it was)
-                // (rowsWords: whichever of this and MenuActivity's own callback took the new language first)
-                Lang.apply(app);
-                if (Str.generation() != rowsWords) relang();
-                if (view != null) {
-                    final android.content.res.Resources r = view.getContext().getResources();
-                    view.configure(r.getDisplayMetrics().density, r.getConfiguration().fontScale, Palette.read(app));
+        part("config", () -> {
+            final android.content.ComponentCallbacks2 config = new android.content.ComponentCallbacks2() {
+                @Override public void onConfigurationChanged(android.content.res.Configuration cfg) {
+                    // (a language picked: the words again, and the rows made again in it with the values they had; the
+                    // open menu takes the new sizes too, a font size or a display size changed: in place, where it was)
+                    // (rowsWords: whichever of this and MenuActivity's own callback took the new language first)
+                    Lang.apply(app);
+                    if (Str.generation() != rowsWords) relang();
+                    if (view != null) {
+                        final android.content.res.Resources r = view.getContext().getResources();
+                        view.configure(r.getDisplayMetrics().density, r.getConfiguration().fontScale, Palette.read(app));
+                    }
+                    hud.restyle(); // (the strip shown over the game takes the new colors too)
                 }
-                hud.restyle(); // (the strip shown over the game takes the new colors too)
-            }
-            @Override public void onTrimMemory(int level) {
-                final boolean up = shown;
-                worker.post(() -> iconCache.trim(level, up));
-            }
-            @Override public void onLowMemory() { worker.post(iconCache::clear); }
-        };
-        app.registerComponentCallbacks(config);
-        subs.add("config", () -> app.unregisterComponentCallbacks(config));
+                @Override public void onTrimMemory(int level) {
+                    final boolean up = shown;
+                    worker.post(() -> iconCache.trim(level, up));
+                }
+                @Override public void onLowMemory() { worker.post(iconCache::clear); }
+            };
+            app.registerComponentCallbacks(config);
+            subs.add("config", () -> app.unregisterComponentCallbacks(config));
+        });
+        // (the controller's screen and force landscape applied as they were left: not in safe mode, where one of them
+        // may be what failed)
         worker.post(() -> {
-            controls.applyAutoLock();
+            if (!safe) part("start-settings", controls::applyAutoLock);
             final Controls.Snapshot s = controls.load();
-            if (s.landscape == Boolean.TRUE) controls.applyLandscape();
+            if (!safe && s.landscape == Boolean.TRUE) part("start-settings", controls::applyLandscape);
             ui.post(() -> bind(s));
         });
         // the menu's drawing run once off screen, a while after the start, so the first press after a boot doesn't
         // pay for it (MenuView.warm); once, never again
-        ui.postDelayed(warm, WARM_MS);
-        subs.add("warm-up", () -> ui.removeCallbacks(warm));
+        if (!safe) {
+            ui.postDelayed(warm, WARM_MS);
+            subs.add("warm-up", () -> ui.removeCallbacks(warm));
+        }
+        renotice();
+    }
+
+    /** ThorMenu started in safe mode (Crash: two crashes in a minute): the extras stay off, and the menu says so */
+    final boolean safe;
+    /** the start-up parts that failed (part), in order: named in the Quick tab's notice */
+    private final List<String> failed = new ArrayList<>();
+
+    /**
+     * One part of the start: run, or (it threw) logged under ThorMenuCrash, kept in failed and the notice shown; the
+     * start goes on. Any thread; the notice is made again on the main thread.
+     */
+    void part(String name, Runnable r) {
+        try {
+            r.run();
+        } catch (RuntimeException | LinkageError e) {
+            Crash.caught("the start's part " + name, e);
+            synchronized (failed) { if (!failed.contains(name)) failed.add(name); }
+            if (Looper.myLooper() == Looper.getMainLooper()) renotice(); else ui.post(this::renotice);
+        }
+    }
+
+    /** the parts that failed so far (for the checks) */
+    List<String> failed() { synchronized (failed) { return new ArrayList<>(failed); } }
+
+    /** (main) the Quick tab's notice made again (MenuRows.notice): put on top, or taken away, the open menu too */
+    private void renotice() {
+        final List<Row> q = rows[TAB_MODE];
+        for (int i = q.size() - 1; i >= 0; i--) if (q.get(i).key.equals(MenuRows.SAFE) || q.get(i).key.equals(MenuRows.PARTIAL)) q.remove(i);
+        final Row n = MenuRows.notice(safe, failed());
+        if (n != null) q.add(0, n);
+        if (safe) MenuRows.offInSafeMode(find(TAB_MODE, "hud"));
+        if (view != null) view.setModel(tabs, rows);
     }
 
     /** how long after ThorMenu's start the menu's drawing is warmed up (the boot's own work mostly done) */
@@ -505,9 +579,16 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     /** the Screen recording row's text: Start, or the time so far and Stop */
     private void recordRow() {
         Row r = find(TAB_MODE, "record");
+        // (why it couldn't start stays on the row RECORD_SAID_MS, then Start again)
+        if (recordSaid >= 0 && SystemClock.uptimeMillis() - recordSaid < RECORD_SAID_MS && !recorder.recording()) return;
+        recordSaid = -1;
         String t = MenuRows.record(recorder.seconds());
         if (!t.equals(r.valueText)) { r.valueText = t; if (view != null) view.invalidate(); }
     }
+
+    /** when the recording row last said why it couldn't start (-1: it doesn't); it says so for RECORD_SAID_MS */
+    private long recordSaid = -1;
+    static final long RECORD_SAID_MS = 4000;
 
     static String statsLine(Map<String, String> m) { return MenuRows.statsLine(m); }
 
@@ -524,6 +605,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     private void relang() {
         final List<Row>[] old = rows;
         buildRows();
+        renotice();
         rows[TAB_TASK].addAll(old[TAB_TASK]); // (the apps' rows are made again by the next loadTasks)
         bind(snap);
         tasks.packagesChanged(); // (the apps' labels are in the new language too)
@@ -617,6 +699,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             }
         final Row rate = find(TAB_SETTINGS, "rate");
         if (!rate.enabled && s.topOff) { rate.off = Str.t(Options.OFF_TOP_OFF); rate.offShort = Str.t(Options.SHORT_TOP_OFF); }
+        if (safe) MenuRows.offInSafeMode(find(TAB_MODE, "hud")); // (the strip isn't started in safe mode)
         if (view != null) view.invalidate(); // (the statistics are the tick's: one STATS a second, Controls.read)
     }
 
@@ -771,12 +854,25 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             if (recorder.recording()) {
                 worker.post(() -> { recorder.stop(); ui.post(this::recordRow); });
             } else {
-                // the game's screen, without the menu over it: the menu goes first
+                // the game's screen, without the menu over it: asked first whether it can start (unlocked, room on
+                // the storage, the display there), the menu still up, so a reason shows on the row; then the menu
+                // goes, and a start that fails after all says so in a notification
                 final int target = game != null && game.displayId >= 0 ? game.displayId : android.view.Display.DEFAULT_DISPLAY;
-                dismiss(true);
+                if (r.busy()) return;
+                r.busyAt = SystemClock.uptimeMillis();
+                if (view != null) view.invalidate();
                 worker.post(() -> {
-                    Display d = app.getSystemService(DisplayManager.class).getDisplay(target);
-                    if (!recorder.start(d)) Log.w(TAG, "recording did not start");
+                    final Display d = app.getSystemService(DisplayManager.class).getDisplay(target);
+                    final int why = recorder.blocked(d);
+                    ui.post(() -> {
+                        idle(r);
+                        if (why != 0) { r.valueText = MenuRows.recordBlocked(why); recordSaid = SystemClock.uptimeMillis(); if (view != null) view.invalidate(); return; }
+                        if (!shown) return; // (the menu closed meanwhile: no recording it didn't see start)
+                        dismiss(true);
+                        worker.post(() -> {
+                            if (!recorder.start(d)) { Log.w(TAG, "recording did not start"); recorder.failed(); }
+                        });
+                    });
                 });
             }
         } else if (r.key.startsWith("hub")) {

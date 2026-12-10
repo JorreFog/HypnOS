@@ -380,4 +380,23 @@
     <string name="extra_dim_auto">Otomatik</string>
     <string name="key_enter">Enter</string>
     <string name="key_del">Del</string>
+
+    <string name="notice_safe">Güvenli mod</string>
+    <string name="notice_safe_note">Bir sorundan sonra yeniden başladı</string>
+    <string name="notice_safe_help">Thor yeniden başlayana dek yalnızca temel işlevler çalışır</string>
+    <string name="off_safe">Güvenli modda kapalı, Thor yeniden başlayana dek</string>
+    <string name="short_safe">Güvenli modda kapalı</string>
+    <string name="notice_partial">Bazı özellikler kapalı</string>
+    <string name="notice_partial_note">Menünün bir kısmı başlamadı</string>
+    <string name="notice_partial_help">Başlamadı: %1$s. Geri kalan her şey çalışıyor</string>
+    <string name="notice_part_key">Thor düğmesi</string>
+    <string name="notice_part_profiles">Oyun profilleri</string>
+    <string name="notice_part_startup">Başlangıç ayarları</string>
+    <string name="notice_part_hwd">Donanım olayları</string>
+    <string name="notice_part_other">Arka plan görevleri</string>
+    <string name="rec_full">Depolama dolu</string>
+    <string name="rec_locked">Önce kilidi açın</string>
+    <string name="rec_failed">Başlamadı</string>
+    <string name="rec_failed_title">Ekran kaydı başlamadı</string>
+    <string name="rec_failed_text">Depolama dolu olabilir ya da bu ekran kaydedilemiyor</string>
 </resources>

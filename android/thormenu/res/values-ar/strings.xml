@@ -400,4 +400,23 @@
     <string name="extra_dim_auto">تلقائي</string>
     <string name="key_enter">Enter</string>
     <string name="key_del">Del</string>
+
+    <string name="notice_safe">الوضع الآمن</string>
+    <string name="notice_safe_note">أُعيد التشغيل بعد مشكلة</string>
+    <string name="notice_safe_help">تعمل الأساسيات فقط حتى إعادة تشغيل Thor</string>
+    <string name="off_safe">متوقف في الوضع الآمن حتى إعادة تشغيل Thor</string>
+    <string name="short_safe">متوقف في الوضع الآمن</string>
+    <string name="notice_partial">بعض الميزات متوقفة</string>
+    <string name="notice_partial_note">لم يبدأ جزء من القائمة</string>
+    <string name="notice_partial_help">لم يبدأ: %1$s. كل ما عداه يعمل</string>
+    <string name="notice_part_key">زر Thor</string>
+    <string name="notice_part_profiles">ملفات تعريف الألعاب</string>
+    <string name="notice_part_startup">إعدادات البدء</string>
+    <string name="notice_part_hwd">أحداث العتاد</string>
+    <string name="notice_part_other">مهام في الخلفية</string>
+    <string name="rec_full">مساحة التخزين ممتلئة</string>
+    <string name="rec_locked">افتح القفل أولًا</string>
+    <string name="rec_failed">لم يبدأ</string>
+    <string name="rec_failed_title">لم يبدأ تسجيل الشاشة</string>
+    <string name="rec_failed_text">ربما مساحة التخزين ممتلئة، أو لا يمكن تسجيل هذه الشاشة</string>
 </resources>

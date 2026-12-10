@@ -375,4 +375,23 @@
     <string name="extra_dim_auto">自動</string>
     <string name="key_enter">Enter</string>
     <string name="key_del">Del</string>
+
+    <string name="notice_safe">セーフモード</string>
+    <string name="notice_safe_note">問題のため再起動しました</string>
+    <string name="notice_safe_help">Thor を再起動するまで必要な機能だけが動きます</string>
+    <string name="off_safe">セーフモード中はオフ (Thor の再起動まで)</string>
+    <string name="short_safe">セーフモード中はオフ</string>
+    <string name="notice_partial">一部の機能がオフです</string>
+    <string name="notice_partial_note">メニューの一部が起動しませんでした</string>
+    <string name="notice_partial_help">起動しなかった機能: %1$s。ほかは動作します</string>
+    <string name="notice_part_key">Thor ボタン</string>
+    <string name="notice_part_profiles">ゲームごとのプロファイル</string>
+    <string name="notice_part_startup">起動時の設定</string>
+    <string name="notice_part_hwd">ハードウェアのイベント</string>
+    <string name="notice_part_other">バックグラウンドの処理</string>
+    <string name="rec_full">ストレージがいっぱい</string>
+    <string name="rec_locked">先にロック解除</string>
+    <string name="rec_failed">開始できず</string>
+    <string name="rec_failed_title">画面の録画を開始できませんでした</string>
+    <string name="rec_failed_text">ストレージがいっぱいか、この画面は録画できません</string>
 </resources>

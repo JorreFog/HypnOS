@@ -390,4 +390,23 @@
     <string name="extra_dim_auto">Automatycznie</string>
     <string name="key_enter">Enter</string>
     <string name="key_del">Del</string>
+
+    <string name="notice_safe">Tryb awaryjny</string>
+    <string name="notice_safe_note">Uruchomiono ponownie po błędzie</string>
+    <string name="notice_safe_help">Do ponownego uruchomienia Thora działa tylko to, co niezbędne</string>
+    <string name="off_safe">Wyłączone w trybie awaryjnym do ponownego uruchomienia</string>
+    <string name="short_safe">Wyłączone w trybie awaryjnym</string>
+    <string name="notice_partial">Niektóre funkcje są wyłączone</string>
+    <string name="notice_partial_note">Część menu się nie uruchomiła</string>
+    <string name="notice_partial_help">Nie uruchomiono: %1$s. Reszta działa</string>
+    <string name="notice_part_key">Przycisk Thor</string>
+    <string name="notice_part_profiles">Profile gier</string>
+    <string name="notice_part_startup">Ustawienia startowe</string>
+    <string name="notice_part_hwd">Zdarzenia sprzętu</string>
+    <string name="notice_part_other">Zadania w tle</string>
+    <string name="rec_full">Pamięć pełna</string>
+    <string name="rec_locked">Najpierw odblokuj</string>
+    <string name="rec_failed">Nie uruchomiono</string>
+    <string name="rec_failed_title">Nagrywanie ekranu się nie rozpoczęło</string>
+    <string name="rec_failed_text">Pamięć może być pełna albo tego ekranu nie da się nagrać</string>
 </resources>

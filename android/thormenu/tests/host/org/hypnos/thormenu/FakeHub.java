@@ -83,8 +83,12 @@ final class FakeHub implements HubModel.Port {
 
     @Override public boolean navbar(boolean shown) { navbar = shown; return true; }
 
+    /** the next reads throw (a permission refused, a service gone: FailSoft) */
+    boolean loadThrows;
+
     @Override public HubModel.State load() {
         loads++;
+        if (loadThrows) throw new SecurityException("made up: the launcher's bridge refused");
         HubModel.State s = new HubModel.State();
         s.caps = caps;
         if (!caps.isEmpty()) { s.pad = new HashMap<>(pad); s.remap = new HashMap<>(remap); }

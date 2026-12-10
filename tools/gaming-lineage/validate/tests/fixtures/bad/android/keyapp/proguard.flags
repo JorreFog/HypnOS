@@ -1,0 +1,2 @@
+# fixture: keeps nothing, so R8 would drop the key handler
+-dontwarn org.hypnos.fixture.**

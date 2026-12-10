@@ -836,4 +836,42 @@
     <string name="key_enter">Enter</string>
     <!-- a keyboard key's name as printed on the key: Delete (forward delete); room about 6 -->
     <string name="key_del">Del</string>
+
+    <!-- ==== fail soft: safe mode, a part that didn\'t start, a recording that can\'t start ==== -->
+    <!-- the first row of the menu's Quick tab after the menu restarted twice in a minute (a notice, room about 24): the menu runs in a safe mode with only its essentials -->
+    <string name="notice_safe">Safe mode</string>
+    <!-- second line under notice_safe (room about 28) -->
+    <string name="notice_safe_note">Restarted after a problem</string>
+    <!-- the sentence at the foot while the safe mode notice has the focus (room about 60) -->
+    <string name="notice_safe_help">Only the essentials run until the Thor restarts</string>
+    <!-- why a row is dimmed in safe mode (the foot, room about 60) -->
+    <string name="off_safe">Off in safe mode, until the Thor restarts</string>
+    <!-- short form of off_safe, under the dimmed row's label (room about 28) -->
+    <string name="short_safe">Off in safe mode</string>
+    <!-- the first row of the Quick tab when part of the menu didn't start (a notice, room about 24) -->
+    <string name="notice_partial">Some features are off</string>
+    <!-- second line under notice_partial (room about 28) -->
+    <string name="notice_partial_note">Part of the menu didn\'t start</string>
+    <!-- the foot while that notice has the focus; %1$s: the parts, as a list (In-game display · Extra dim); room about 60 -->
+    <string name="notice_partial_help">Didn\'t start: %1$s. Everything else works</string>
+    <!-- a part that didn't start: the Thor button's handling (in notice_partial_help's list) -->
+    <string name="notice_part_key">Thor button</string>
+    <!-- a part that didn't start: per-game profiles (in notice_partial_help's list) -->
+    <string name="notice_part_profiles">Per-game profiles</string>
+    <!-- a part that didn't start: the settings applied at start-up (in notice_partial_help's list) -->
+    <string name="notice_part_startup">Start-up settings</string>
+    <!-- a part that didn't start: the hardware service's events (in notice_partial_help's list) -->
+    <string name="notice_part_hwd">Hardware events</string>
+    <!-- a part that didn't start, anything else (in notice_partial_help's list) -->
+    <string name="notice_part_other">Background tasks</string>
+    <!-- Screen recording row's value: it can't start, the storage is full (room about 16) -->
+    <string name="rec_full">Storage full</string>
+    <!-- Screen recording row's value: it can't start before the device is unlocked once (room about 16) -->
+    <string name="rec_locked">Unlock first</string>
+    <!-- Screen recording row's value: it didn't start (room about 16) -->
+    <string name="rec_failed">Didn\'t start</string>
+    <!-- a notification's title: the screen recording didn't start -->
+    <string name="rec_failed_title">Screen recording didn\'t start</string>
+    <!-- that notification's text -->
+    <string name="rec_failed_text">The storage may be full, or this screen can\'t be recorded</string>
 </resources>

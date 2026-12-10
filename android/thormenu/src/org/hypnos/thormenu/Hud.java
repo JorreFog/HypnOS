@@ -82,14 +82,12 @@ final class Hud {
         @Override public void onReceive(Context c, Intent i) { received(i); }
     };
     private boolean batteryOn;
-    private final TaskFpsCallback fps = new TaskFpsCallback() {
-        // (a binder thread, through DIRECT: two volatile writes; the next tick shows it, or at once the first one, into
-        // the place kept for it)
-        @Override public void onFpsReported(float f) {
-            model.fps(f, SystemClock.uptimeMillis());
-            if (model.len[HudModel.FPS] == 0) ui.post(refresh);
-        }
-    };
+    /**
+     * the frame-rate callback (a TaskFpsCallback), made when Full first wants it, in fps's try: not with Hud, where a
+     * hidden class that's gone or changed would stop ThorMenu's start, not only the frame rate; null until then
+     */
+    private Object fpsCallback;
+
     private static final Executor DIRECT = Runnable::run;
 
     Hud(Context app, Controls controls, Tasks tasks, Handler ui, Handler worker, SharedPreferences prefs) {
@@ -99,7 +97,7 @@ final class Hud {
         this.ui = ui;
         this.worker = worker;
         this.prefs = prefs;
-        model.mode(HudModel.clamp(prefs.getInt(KEY, HudModel.OFF)));
+        model.mode(HudModel.clamp(Prefs.getInt(prefs, KEY, HudModel.OFF)));
     }
 
     int mode() { return model.mode(); }
@@ -120,14 +118,14 @@ final class Hud {
         if (model.mode() == HudModel.OFF) { stop(); return; }
         if (!armed) {
             armed = true;
-            listener = new TaskStackListener() {
-                @Override public void onTaskStackChanged() { changed(); }
-                @Override public void onTaskMovedToFront(ActivityManager.RunningTaskInfo info) { changed(); }
-                @Override public void onTaskRemoved(int taskId) { changed(); }
-                // (the game moved to the other screen: the strip is the top screen's)
-                @Override public void onTaskDisplayChanged(int taskId, int displayId) { changed(); }
-            };
             try {
+                listener = new TaskStackListener() {
+                    @Override public void onTaskStackChanged() { changed(); }
+                    @Override public void onTaskMovedToFront(ActivityManager.RunningTaskInfo info) { changed(); }
+                    @Override public void onTaskRemoved(int taskId) { changed(); }
+                    // (the game moved to the other screen: the strip is the top screen's)
+                    @Override public void onTaskDisplayChanged(int taskId, int displayId) { changed(); }
+                };
                 ActivityTaskManager.getInstance().registerTaskStackListener(listener);
             } catch (Throwable e) {
                 Log.w(TAG, "hud: no task listener", e);
@@ -390,10 +388,18 @@ final class Hud {
     private boolean fps(WindowManager w, boolean on, int taskId) {
         try {
             if (on) {
+                if (fpsCallback == null) fpsCallback = new TaskFpsCallback() {
+                    // (a binder thread, through DIRECT: two volatile writes; the next tick shows it, or at once the first
+                    // one, into the place kept for it)
+                    @Override public void onFpsReported(float f) {
+                        model.fps(f, SystemClock.uptimeMillis());
+                        if (model.len[HudModel.FPS] == 0) ui.post(refresh);
+                    }
+                };
                 Method m = WindowManager.class.getMethod("registerTaskFpsCallback", int.class, Executor.class, TaskFpsCallback.class);
-                m.invoke(w, taskId, DIRECT, fps);
+                m.invoke(w, taskId, DIRECT, fpsCallback);
             } else {
-                WindowManager.class.getMethod("unregisterTaskFpsCallback", TaskFpsCallback.class).invoke(w, fps);
+                if (fpsCallback != null) WindowManager.class.getMethod("unregisterTaskFpsCallback", TaskFpsCallback.class).invoke(w, fpsCallback);
                 model.noFps();
             }
             return true;

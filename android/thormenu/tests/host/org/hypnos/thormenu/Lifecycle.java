@@ -49,6 +49,8 @@ public final class Lifecycle {
         // (KeyHandler runs inside system_server, loaded once as LineageOS's device key handler: its thread is
         // system_server's for its life, which has no end to stop it at)
         FOREVER.put("KeyHandler.java new HandlerThread\\(", "system_server's device key handler: lives as long as system_server");
+        // (App.worker's spare thread: made only when the menu couldn't start, for HypnOS settings, for the process's life)
+        FOREVER.put("App.java new HandlerThread\\(", "the spare worker when ThorMenu couldn't start: lives as long as the process");
         // (Lang.watch is the helper itself: its callers unregister what it returns)
         FOREVER.put("Lang.java (?<!un)registerContentObserver\\(|Lang\\.watch\\(", "the helper: each caller unregisters the observer it returns");
     }

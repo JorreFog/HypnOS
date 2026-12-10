@@ -375,4 +375,23 @@
     <string name="extra_dim_auto">自动</string>
     <string name="key_enter">Enter</string>
     <string name="key_del">Del</string>
+
+    <string name="notice_safe">安全模式</string>
+    <string name="notice_safe_note">出现问题后已重启</string>
+    <string name="notice_safe_help">在 Thor 重启前仅运行基本功能</string>
+    <string name="off_safe">安全模式下关闭，直到 Thor 重启</string>
+    <string name="short_safe">安全模式下关闭</string>
+    <string name="notice_partial">部分功能已关闭</string>
+    <string name="notice_partial_note">菜单的一部分未能启动</string>
+    <string name="notice_partial_help">未启动：%1$s。其他功能正常</string>
+    <string name="notice_part_key">Thor 按键</string>
+    <string name="notice_part_profiles">游戏配置文件</string>
+    <string name="notice_part_startup">启动时设置</string>
+    <string name="notice_part_hwd">硬件事件</string>
+    <string name="notice_part_other">后台任务</string>
+    <string name="rec_full">存储空间已满</string>
+    <string name="rec_locked">请先解锁</string>
+    <string name="rec_failed">未能开始</string>
+    <string name="rec_failed_title">屏幕录制未能开始</string>
+    <string name="rec_failed_text">存储空间可能已满，或此屏幕无法录制</string>
 </resources>

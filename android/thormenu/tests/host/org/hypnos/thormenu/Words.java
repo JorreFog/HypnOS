@@ -48,7 +48,9 @@ public final class Words {
         // (hypnos-hwd's lines: a command in capitals, then its arguments; Java names in CamelCase)
         + "|^[A-Z][A-Z0-9_]+( [A-Za-z0-9_=.\\-]*)*$|^[A-Z][a-z0-9]+([A-Z][a-z0-9]*)+$");
     /** lines whose literals are for the log, an exception or reflection: no one sees them */
-    static final Pattern NOT_SEEN = Pattern.compile("@SuppressWarnings|Log\\.[dwiev]\\(|Exception\\(|getMethod\\(|getField\\(|getDeclared|forName\\(|TAG\\b|setTitle\\(\"ThorMenu");
+    static final Pattern NOT_SEEN = Pattern.compile("@SuppressWarnings|Log\\.[dwiev]\\(|Exception\\(|getMethod\\(|getField\\(|getDeclared|forName\\(|TAG\\b|setTitle\\(\"ThorMenu"
+        // (ThorMenuCrash's lines: Crash's log calls, and its English words held in names ending in ForLog)
+        + "|Crash\\.(?:note|caught)\\(|out\\.line\\(|\\w+ForLog\\b");
 
     /**
      * Allowlisted literals: file:literal and why. Kept short; each is a name, not a sentence.

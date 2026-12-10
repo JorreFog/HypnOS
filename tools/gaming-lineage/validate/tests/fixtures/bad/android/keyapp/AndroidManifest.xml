@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.hypnos.fixture">
+    <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="37" />
+    <!-- fixture: declared nowhere -->
+    <uses-permission android:name="android.permission.FIXTURE_NOT_DECLARED_ANYWHERE" />
+    <!-- fixture: dangerous, and the app is persistent with no default-permissions entry -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <application android:label="Fixture" android:persistent="true">
+        <!-- fixture: an intent filter without android:exported -->
+        <receiver android:name=".Boot">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

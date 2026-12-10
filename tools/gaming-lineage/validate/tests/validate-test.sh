@@ -93,6 +93,19 @@ expect "on without a trigger"         "fixture.rc:18: 'on' without a trigger"
 expect "init argument count"          "fixture.rc:19: chmod takes 2-2 arguments, has 1"
 expect "init comment ends in \\"       "unknown init command 'chmood2'"
 expect "init continuation joins words" "fixture.rc:31: chmod takes 2-2 arguments, has 1"
+expect "intent filter, no exported"   "<receiver .Boot> has an intent-filter but no android:exported"
+expect "permission declared nowhere"  "uses android.permission.FIXTURE_NOT_DECLARED_ANYWHERE, which neither"
+expect "persistent, runtime perm"     "FixtureKeys is persistent and uses android.permission.CAMERA (dangerous)"
+expect "receiver without its flag"    "keyapp/src/org/hypnos/fixture/Boot.java:12: registerReceiver without"
+expect "key handler path"             "FixtureKeys installs at /system_ext/priv-app/FixtureKeys/FixtureKeys.apk"
+expect "key handler class missing"    "key handler class org.hypnos.fixture.NoSuchHandler is not in FixtureKeys"
+expect "key handler not kept"         "no -keep for it in FixtureKeys's proguard flags"
+expect "key handler arrays pair up"   "config_deviceKeyHandlerLibs has 2 entries but ...Classes 1"
+if grep -q "Boot.java:13: registerReceiver" "$out"; then
+    fail=$((fail + 1)); echo "FAIL registerReceiver with RECEIVER_NOT_EXPORTED was reported"
+else
+    pass=$((pass + 1)); echo "ok   registerReceiver with its flag is fine"
+fi
 if grep -q "write takes" "$out"; then
     fail=$((fail + 1)); echo "FAIL init's comments and quotes were counted as arguments"
 else

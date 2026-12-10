@@ -24,6 +24,7 @@ public final class MenuActivity extends Activity {
         overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0);
         overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
         Menu m = App.menu();
+        if (m == null) { finish(); return; } // (only Menu starts this activity; restored after it failed to start: gone)
         view = new MenuView(this, m, Palette.read(this));
         setContentView(view);
         view.requestFocus();
@@ -38,7 +39,7 @@ public final class MenuActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        out.putIntArray(STATE, view.saveState());
+        if (view != null) out.putIntArray(STATE, view.saveState());
     }
 
     /** the font size, the display size, the language, the direction or the colors changed: in place (the manifest's
@@ -47,13 +48,15 @@ public final class MenuActivity extends Activity {
     public void onConfigurationChanged(android.content.res.Configuration cfg) {
         super.onConfigurationChanged(cfg);
         Lang.apply(this);
-        view.configure(getResources().getDisplayMetrics().density, cfg.fontScale, Palette.read(this));
+        if (view != null) view.configure(getResources().getDisplayMetrics().density, cfg.fontScale, Palette.read(this));
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         // the Thor key itself, where it wasn't taken in system_server (no key handler loaded): as hwd would report it
-        if (App.menu().thorKey(e)) return true;
+        final Menu m = App.menu();
+        if (m == null || view == null) return super.dispatchKeyEvent(e);
+        if (m.thorKey(e)) return true;
         return view.dispatchKeyEvent(e) || super.dispatchKeyEvent(e);
     }
 
@@ -66,7 +69,8 @@ public final class MenuActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        App.menu().detached(this);
+        final Menu m = App.menu();
+        if (m != null) m.detached(this);
     }
 
     /** finish without the system's closing animation: MenuView's exit has played already (MenuView.animateOut) */

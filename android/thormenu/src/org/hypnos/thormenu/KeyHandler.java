@@ -55,8 +55,29 @@ public final class KeyHandler implements DeviceKeyHandler {
         return e.getKeyCode() == KeyEvent.KEYCODE_F24 || e.getScanCode() == SCANCODE_F24;
     }
 
+    /**
+     * Never throws, whatever happens: PhoneWindowManager's dispatchKeyToKeyHandlers catches Exception only, so an Error
+     * (a class of this APK that can't be loaded or linked, a method gone from a hidden API) would end system_server,
+     * every key press again. On any failure the key goes on as if this handler weren't there (hwd's route still
+     * opens the menu), with one line under ThorMenuKey the first time.
+     */
     @Override
     public KeyEvent handleKeyEvent(KeyEvent event) {
+        try {
+            return handle(event);
+        } catch (Throwable t) {
+            if (!failed) {
+                failed = true;
+                try { Log.e(TAG, "key handler failed; keys pass through untouched", t); } catch (Throwable x) { /* (no log) */ }
+            }
+            return event;
+        }
+    }
+
+    /** a failure was logged already (once is enough: a key handler is asked about every key) */
+    private boolean failed;
+
+    private KeyEvent handle(KeyEvent event) {
         if (chordTaken(event)) return null; // (window chords: gestures.md, below)
         if (event.getKeyCode() == KeyEvent.KEYCODE_APP_SWITCH) return appSwitch(event);
         if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE && isGuide(event)) return guide(event);
