@@ -171,6 +171,12 @@ public final class TopFilm {
             v.setData(manyRows(), dock);
             return v;
         }
+        if (!System.getProperty("film.lang", "").isEmpty()) {
+            // (in another language: the tabs, the play facts, the options and the clock in its words, as TopLang has them)
+            TopView v = TopLang.top(tk, Preview.fontScale, !script.equals("empty"), null);
+            if (script.equals("input")) Input.kind = Input.PAD;
+            return v;
+        }
         Preview.added = script.equals("misc");
         TopView v = Preview.top(tk, true, !script.equals("empty"));
         Preview.added = false;
