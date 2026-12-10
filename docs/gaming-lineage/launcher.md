@@ -75,7 +75,8 @@ The focused game's picture is the whole scene. Over it, from the top:
   of 24sp), its play time and when it was played last ("Last played 3 days ago", "Never played"), then a row of
   pills: **Play** (or Resume), **Favourite** / Unfavourite (with a star), **Performance · <value>** (Default,
   Power saving, Balanced, High, Max: the per-game profile in hypnos-hwd, below), **Emulator · <name>** (only when
-  its system has more than one installed way to start), **Hide**. Left and right move between the pills (the
+  its system has more than one installed way to start), **Collections** (not in safe mode; below, "Collections"),
+  **Hide**. Left and right move between the pills (the
   chosen one's primary plate glides), A acts, Y marks the favourite from anywhere on the page, B (or X) goes back
   to the row with the focus where it was. A tap on a pill acts; a tap on the picture above the panel goes back.
   Favourites are kept in the preference `favourites` (`<system>/<file>` each).

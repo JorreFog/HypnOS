@@ -239,8 +239,9 @@ Not built because the write must come after the vendor script (which runs asynch
 
 ## Performance profiles: SM8550 backend for hypnos-hwd
 
-The Thor menu (ThorMenu) maps the stock modes onto hypnos-hwd's `PERF SET` names: **powersave**, **balanced**
-(Standard), **performance** (Medium/High), **superdrastic** (+ `GPUBOOST`; the "Max" profile). hypnos-hwd
+The Thor menu (ThorMenu) maps its Performance row onto hypnos-hwd's `PERF SET` names: Power saving is
+**powersave**, Balanced is **balanced** (stock's Standard), High is **performance** (stock's Medium/High), Max is
+**superdrastic** (+ `GPUBOOST`). hypnos-hwd
 writes the nodes. This section is the specification of what each should write on the Thor's vendor kernel.
 All node names come from the vendor post-boot script quoted above; frequency tables are not known here, so every
 value is "the nearest available step at or under/over", as `hw.c`'s `cluster()` already computes.

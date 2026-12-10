@@ -4,7 +4,8 @@ A player's week of HypnOS (favourites, play times, their own shelves, hidden gam
 lives in the launcher's preferences, the card's `banana/playstats.tsv` and the Thor menu's own preferences. A
 factory reset, a new card or a reflash loses the first and the last. The backup keeps them all in **one JSON file**,
 `HypnOS-backup.json`, in the games folder (`roms/`; `Download/` when there is no games folder), made and restored from
-the top screen's options (START, "Back up HypnOS" / "Restore HypnOS").
+the top screen's options (START, "Backup and restore": Back up now, Restore and add, Restore and replace). HypnOS
+settings' Updates page has the same file's **Back up HypnOS** and **Restore HypnOS** (merge) rows ([settings.md](settings.md)).
 
 **Nothing here has run on a Thor.** The format and its rules are checked on a PC (`tests/java/BackupTest`).
 

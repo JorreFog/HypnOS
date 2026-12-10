@@ -218,13 +218,14 @@ default display, so the same switch applies to it.
 | Button | Linux key | Android keycode | Who handles it |
 |---|---|---|---|
 | Home on the controller | `KEY_HOME` (102) | `HOME` (hardware/ayn keylayout) | PhoneWindowManager: goes home (below). Apps never see it |
-| AYN key under the bottom screen | `KEY_F24` (194) on `gpio-keys` | `F24` (fwb `data/keyboards/Generic.kl:216`; no device-specific `gpio-keys.kl` exists in odin2thor, qcs8550-common or hardware/ayn) | not intercepted by PhoneWindowManager: delivered to the focused app; hypnos-hwd reads the device in parallel and opens the Thor menu (the Thor menu, `android/system/hwd/PROTOCOL.md`) |
+| AYN key under the bottom screen | `KEY_F24` (194) on `gpio-keys` | `F24` (fwb `data/keyboards/Generic.kl:216`; no device-specific `gpio-keys.kl` exists in odin2thor, qcs8550-common or hardware/ayn) | ThorMenu's key handler in system_server (`KeyHandler`, loaded by PhoneWindowManager through `ThorMenuLineageOverlay`'s `config_deviceKeyHandlerClasses`) takes it before any window and consumes it: the focused app never sees it. It sends each edge to ThorMenu, which opens the Thor menu (a tap) or turns the bottom screen off or on (a 2 s hold); with the screen off the key only wakes it. hypnos-hwd also reads the device (it never grabs it) and sends `EVENT home` lines: ThorMenu's fallback where the key handler isn't loaded, ignored once the key handler has spoken (thormenu.md, "How the key reaches ThorMenu"; `android/system/hwd/PROTOCOL.md`) |
 | Mode/guide on the controller | `BTN_MODE` (316) | `BUTTON_MODE` (hardware/ayn keylayout) | delivered to the game; free for an emulator's menu hotkey (RetroArch's menu toggle, the emulator defaults) |
 | Back on the controller | `KEY_BACK` (158) | `BACK` | Android's Back |
-| also mapped | 580 / 583 / 591 / 99 | `APP_SWITCH` / `ASSIST` / `DO_NOT_DISTURB` / `SYSRQ` (screenshot) | **unverified** whether physical buttons send these |
+| also mapped | 580 / 583 / 591 / 99 | `APP_SWITCH` / `ASSIST` / `DO_NOT_DISTURB` / `SYSRQ` (screenshot) | **unverified** whether physical buttons send these. `APP_SWITCH` is taken by ThorMenu's key handler (the menu's Apps tab; held, the last app) |
 
 The system Home key is deliberately never routed into a game: that is what makes "Home always returns to the launcher"
-true in every app. A game or emulator that wants a "menu" button gets `BUTTON_MODE` or `F24`.
+true in every app. A game or emulator that wants a "menu" button gets `BUTTON_MODE`. `F24` is the Thor menu's: the
+key handler consumes it, so no app gets it (only on a ROM without the key handler does it reach the focused app).
 
 ### Short press
 
@@ -566,9 +567,9 @@ The two numbers to compare stock vs ours: `wm_boot_animation_done` (first moment
   their task forward; launch on the top display from the bottom screen; keep `onNewIntent`/`onResume` light (Home
   budget); optionally `directBootAware` to skip FallbackHome; with `HYPNOS_FIRSTRUN=true` (the default), the first run
   through `org.hypnos.firstrun` (interface above; done: `firstrun.md`), otherwise no first run.
-- Thor menu: the AYN key (`F24`) is never intercepted by the system; the menu may offer
+- Thor menu: the AYN key (`F24`) is taken in system_server by ThorMenu's key handler (never the game's); the menu may offer
   `persist.hypnos.navbar` (needs `platform_app` signing) and the display-focus choice.
 - Strip (gaming/strip.mk): owns provisioning (`HypnosProvisionOverlay`, the only mechanism); keep AynParts (display focus);
   LineageSetupWizard stays removed unless the guided first run is wanted.
 - Measurements: the boot markers above (`boot-markers.sh`); the Home-return budget and targets in section 2.
-- RetroArch defaults: bind the menu toggle to `BUTTON_MODE` (or `F24`), never to Home.
+- RetroArch defaults: bind the menu toggle to `BUTTON_MODE`, never to Home or `F24` (the Thor menu's).

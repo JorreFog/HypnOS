@@ -24,11 +24,15 @@ and in the launcher, `HubBridge` (one file): what the hub asks the launcher, and
 
 | From | How |
 |---|---|
-| Home, top screen | START, "HypnOS settings" (the options sheet's third row; `HubBridge.open`) |
+| Home, top screen | START, "HypnOS settings" (the options sheet's second-to-last row, above Android settings; `HubBridge.open`) |
 | The Thor menu | Device tab, System group: "HypnOS settings". Controller group: "More controller settings" opens the Controller page |
 | Anything else | the intent `org.hypnos.settings.OPEN` to `org.hypnos.thormenu`, extra `page` = `library`, `emulators`, `controller`, `screens`, `updates`, `help` or `about` (none: the list) |
 
 `adb shell am start -a org.hypnos.settings.OPEN --es page controller`
+
+The options sheet's rows, in order (`HomeActivity.optionIds`): Rescan games, Sort and filter (on a shelf that has
+it), Collections, Game backdrops, Screen care, Show hidden games (while some are hidden), Backup and restore, HypnOS
+settings, Android settings. In safe mode Restart normally comes first, and Sort and filter and Collections are gone.
 
 The activity puts itself on the screen the Thor menu would open on (the bottom one; the top one when the bottom is
 off; the TV when docked), so a caller needs no display logic. Structure.md also asks for a tile at the head of the

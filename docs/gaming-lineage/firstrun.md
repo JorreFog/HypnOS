@@ -48,8 +48,8 @@ stay under the panel and go on polling when it closes.
 Without an answer from the helper (it is there but a call fails) the pages still work: the card is read with the
 public `StorageManager`, and language, Wi-Fi and time zone become one row each that opens Settings' own screen.
 
-The words are English only, as the rest of the launcher: choosing a language changes the system and every app with
-translations, not these pages.
+The words are in the 12 languages, as the rest of the launcher (`strings_firstrun.xml`; below, "Languages"):
+choosing a language on the first page changes the system, and the pages that follow are in it.
 
 ### Rules (tested: `tests/java/FirstRunTest.java`, 145 checks)
 

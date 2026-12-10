@@ -57,36 +57,38 @@ stock's dual-screen app acted on it. LineageOS has neither; ThorMenu's key handl
 ### The controls
 
 Stock's menu has three tabs, **Mode**, **Task** and **Settings** (S1, S7; S5 also names an "Application" tab).
+ThorMenu's three are **Quick**, **Apps** and **Device** (`MenuRows.TABS`). The Device tab has headings: Controller,
+Display, Power, Connections, System.
 
 | Control | Stock (tab) | Source | ThorMenu | Backend |
 |---|---|---|---|---|
-| Screens: Dual-screen display / Only top screen / Only bottom screen (stock's words) | Mode | S1, S5 | Mode: Screens | device states 0/1/2 (`DeviceStateManager`), each dark panel's touch let go by hwd `TOUCH` |
-| Top screen brightness | Mode | S1, S2 | Mode | `DisplayManager.setBrightness(display, %, BRIGHTNESS_UNIT_PERCENTAGE)` |
-| Bottom screen brightness | Mode | S1, S2 | Mode | same, the bottom display |
-| Volume (stock: per screen, "for multitasking") | Mode | S1, S5 | Mode: one Volume (music stream) | `AudioManager`. **Per-screen volume: not done** (Android has one media stream; no per-display audio routing in LineageOS) |
-| Assign an app to a screen | Mode / Task | S7 | Task: each app shows which screen it is on; the switcher brings it back there | `startActivityFromRecents` |
-| Open apps, on which screen; switch to one | Task | S1, S7 | Task tab (the switcher; Cocoon has none, agent 3) | `getRecentTasks` + `startActivityFromRecents` |
+| Screens: Dual-screen display / Only top screen / Only bottom screen (stock's words) | Mode | S1, S5 | Quick: Screens (Both screens / Top screen only / Bottom screen only) | device states 0/1/2 (`DeviceStateManager`), each dark panel's touch let go by hwd `TOUCH` |
+| Top screen brightness | Mode | S1, S2 | Quick | `DisplayManager.setBrightness(display, %, BRIGHTNESS_UNIT_PERCENTAGE)` |
+| Bottom screen brightness | Mode | S1, S2 | Quick | same, the bottom display |
+| Volume (stock: per screen, "for multitasking") | Mode | S1, S5 | Quick: one Volume (music stream) | `AudioManager`. **Per-screen volume: not done** (Android has one media stream; no per-display audio routing in LineageOS) |
+| Assign an app to a screen | Mode / Task | S7 | Apps: each app shows which screen it is on; the switcher brings it back there | `startActivityFromRecents` |
+| Open apps, on which screen; switch to one | Task | S1, S7 | Apps tab (the switcher; Cocoon has none, agent 3) | `getRecentTasks` + `startActivityFromRecents` |
 | Statistics: FPS, CPU temperature, fan %, CPU clock, GPU, power (W), RAM | Settings | S1, S2 | header line: CPU % and °C, GPU %, RAM, fan %, W, battery %; once a second while open | hwd `STATS` (+ Android's memory and battery). **FPS: not done** (below) |
-| Auto-lock (which screen the controller follows) | Settings | S1, S2 | Settings: Auto-lock (follows touch / top / bottom) | `InputManager.addUniqueIdAssociationByDescriptor`, as AynParts' "gamepad display focus" (S6) |
-| Performance mode: Standard / Medium / High | Settings | S1, S2 | Settings: Power saving (ours) / Standard / Medium / High | hwd `PERF SET` balanced / performance / superdrastic (+ `GPUBOOST on` for High) / powersave; a profiled game's profile instead (below) |
-| Fan: Quiet / Smart / Sports (+ custom curve, max in custom) | Settings | S1, S4, S7 | Settings: Quiet / Smart / Sports / Max | hwd `FAN MODE` quiet / stock / aggressive / max. Custom curve: not in the menu (hwd's trips profiles stand for it) |
-| Clean memory | Settings | S1, S2, S5 | Task and Settings: Clean memory (shows MB freed) | `removeTask` + `killBackgroundProcesses` for every recent app but the game |
-| Handle style: Xbox layout / Standard layout / Ban on use | Settings | S1 | Settings: Handle style | hwd `PAD LAYOUT xbox|nintendo`, `PAD IGNORE fffff|0` (agent 5). "Standard" = the driver's `nintendo` layout: **unverified** against stock's meaning |
-| L2/R2 mode (Thor Settings > Controller) | (Thor Settings) | S1 | Settings: L2/R2 mode | hwd `PAD TRIGGERS` |
-| Direct power supply (charge bypass) | Settings | S1, S2 | Settings: Direct power supply | hwd `BYPASS on|off` (agent 5: `qcom-battery/charging_enabled`, held above a battery floor); else LineageOS charging control (limit mode) |
-| Vibration | Settings | S1, S2 | Settings: Vibration | `haptic_feedback_enabled`. Stock wrote `vibrate_on`, which does nothing on LineageOS (S5) |
-| Ambient LED (stick lights) | Settings | S1, S2 | Settings: Ambient LED (Off / On / Battery / Game system) + LED brightness | hwd `LEDS MODE`, `LEDS LEVEL` |
-| Force landscape | Settings | S1 | Settings: Force landscape | `IWindowManager.setIgnoreOrientationRequest` + `freezeDisplayRotation` on the top display |
-| 120 FPS mode (top screen 60/120 Hz) | Settings | S2, S3, S5 | Settings: Frame rate (every rate the top panel offers: the panel found by its physical address, not the default display, which is the bottom panel in "Only bottom screen"; dimmed, "Top screen is off", while it is off) | `peak_refresh_rate` and `min_refresh_rate` both, so the rate is held |
-| Back to the game | (the button again) | S5 | the button, B, or "Return to game" | the game's task to the front (focus back to its screen) |
+| Auto-lock (which screen the controller follows) | Settings | S1, S2 | Device: Controller plays on (Last touched screen / Top screen / Bottom screen) | `InputManager.addUniqueIdAssociationByDescriptor`, as AynParts' "gamepad display focus" (S6) |
+| Performance mode: Standard / Medium / High | Settings | S1, S2 | Quick: Performance: Power saving (ours) / Balanced / High / Max | hwd `PERF SET` powersave / balanced / performance / superdrastic (+ `GPUBOOST on` for Max); a profiled game's profile instead (below) |
+| Fan: Quiet / Smart / Sports (+ custom curve, max in custom) | Settings | S1, S4, S7 | Quick: Fan: Quiet / Auto / Strong / Max | hwd `FAN MODE` quiet / stock / aggressive / max. Custom curve: not in the menu (hwd's trips profiles stand for it) |
+| Clean memory | Settings | S1, S2, S5 | Apps: Close all other apps; Device, System: Close background apps (shows MB freed) | `removeTask` + `killBackgroundProcesses` for every recent app but the game |
+| Handle style: Xbox layout / Standard layout / Ban on use | Settings | S1 | Device: Face buttons (A at the bottom / A on the right), and a Lock controller switch for "Ban on use" | hwd `PAD LAYOUT xbox|nintendo`; the switch `PAD IGNORE fffff|0` (agent 5). "Standard" = the driver's `nintendo` layout: **unverified** against stock's meaning |
+| L2/R2 mode (Thor Settings > Controller) | (Thor Settings) | S1 | Device: Triggers (L2/R2): Analog / Digital / Both | hwd `PAD TRIGGERS` |
+| Direct power supply (charge bypass) | Settings | S1, S2 | Device, Power: Charge bypass | hwd `BYPASS on|off` (agent 5: `qcom-battery/charging_enabled`, held above a battery floor); else LineageOS charging control (limit mode) |
+| Vibration | Settings | S1, S2 | Device: Vibration | `haptic_feedback_enabled`. Stock wrote `vibrate_on`, which does nothing on LineageOS (S5) |
+| Ambient LED (stick lights) | Settings | S1, S2 | Device: Stick lights (Off / One colour / Battery level / Game system / Follow the screen) + Stick light brightness | hwd `LEDS MODE`, `LEDS LEVEL` |
+| Force landscape | Settings | S1 | Device, Display: Force landscape | `IWindowManager.setIgnoreOrientationRequest` + `freezeDisplayRotation` on the top display |
+| 120 FPS mode (top screen 60/120 Hz) | Settings | S2, S3, S5 | Device, Display: Refresh rate (top screen) (every rate the top panel offers: the panel found by its physical address, not the default display, which is the bottom panel in "Only bottom screen"; dimmed, "Top screen is off", while it is off) | `peak_refresh_rate` and `min_refresh_rate` both, so the rate is held |
+| Back to the game | (the button again) | S5 | the button, B, or "Resume" | the game's task to the front (focus back to its screen) |
 | Home | (Android's Home) | | "Home" | HOME intent on the top display: Cocoon |
 | Close the game | (Clean memory, the task list) | S8 (HypnOS's "Quit game") | "Close game" (asks once: press again within 3 s) | `removeTask` |
 | Screenshot | not in stock's menu (an AynParts button mapping: S6) | S6 | "Screenshot" | the menu closes, then `KEYCODE_SYSRQ` injected (the framework's screenshot key) |
-| Screen recording | not found in stock's menu | | Mode: Screen recording (ours): Start, or the time and Stop; a notification with Stop while recording | an auto-mirroring virtual display (CAPTURE_VIDEO_OUTPUT) into `MediaRecorder`; below |
-| Wi-Fi, Bluetooth | not found in stock's menu (Android's shade) | | Settings: Wi-Fi, Bluetooth (ours) | `WifiManager`, `BluetoothAdapter` |
-| USB: charging only / file transfer | no | | Settings: USB (ours) | `UsbManager.setCurrentFunctions` |
-| Dock mode (the game on the TV, panels dark) | no (stock has DP output when docked: S4) | | Mode: a fourth Screens choice, while the ROM has a device state named `DOCKED` (agent 5) and a TV is connected | device state 3 + dark top panel + SECONDARY_HOME on the TV; below |
-| Deep sleep (forced Doze with the screen off) | no | | Settings: Deep sleep (ours), **off by default, marked risky** | `deviceidle force-idle deep` / `unforce`; below |
+| Screen recording | not found in stock's menu | | Quick: Screen recording (ours): Start, or the time and Stop; a notification with Stop while recording | an auto-mirroring virtual display (CAPTURE_VIDEO_OUTPUT) into `MediaRecorder`; below |
+| Wi-Fi, Bluetooth | not found in stock's menu (Android's shade) | | Device, Connections: Wi-Fi, Bluetooth (ours) | `WifiManager`, `BluetoothAdapter` |
+| USB: charging only / file transfer | no | | Device, Connections: USB (ours): Charging only / File transfer | `UsbManager.setCurrentFunctions` |
+| Dock mode (the game on the TV, panels dark) | no (stock has DP output when docked: S4) | | Quick: a fourth Screens choice (TV only (docked)), while the ROM has a device state named `DOCKED` (agent 5) and a TV is connected | device state 3 + dark top panel + SECONDARY_HOME on the TV; below |
+| Deep sleep (forced Doze with the screen off) | no | | Device, Power: Deep sleep (ours), **off by default, marked risky** | `deviceidle force-idle deep` / `unforce`; below |
 | Flicker at low brightness (DC dimming) | no (confirm) | | Quick: **Extra dim** (Off / On / Auto) and **Extra dim strength** (ours) | Android's Extra dim: `Settings.Secure` `reduce_bright_colors_activated`, `_level`, `_persist_across_reboots`; Auto follows DisplayManager's brightness events. Below, "Extra dim" |
 
 **FPS meter: in the in-game strip, not in the menu's header** (`hud.md`: the Quick tab's "In-game display" row; the
@@ -99,7 +101,7 @@ app's rate (not checked).
 
 ## The pad, touch and frame pacing
 
-- **Pad**: up/down through the rows and on to the bar of four buttons (Return to game, Home, Screenshot, Close
+- **Pad**: up/down through the rows and on to the bar of four buttons (Resume, Home, Screenshot, Close
   game); left/right change a row; A changes a choice/switch or runs an action; B closes (back to the game); L1/R1
   change tab; L2/R2 move a page. The left stick and the hat move as the d-pad does, repeating while held (below,
   "Input"). X is Close
@@ -674,7 +676,7 @@ in-game strip's width never pause when a key comes mid-move.
   sunny, 4-sided cookie, oval, every 650 ms on the morph spring (progress overshooting past 1), a quarter turn per
   morph, and the whole turns once every 4666 ms. Shown wherever the menu waits, once the wait lasts 150 ms (so a quick
   answer shows nothing), fading in and out on effects default: a switch or choice being applied (a game's profile,
-  hwd, a radio) beside its value; Clean memory while it cleans; the statistics chip before the first statistics; the
+  hwd, a radio) beside its value; Close background apps or Close all other apps while it cleans; the statistics chip before the first statistics; the
   switcher's page while its list loads (its rows then come in staggered).
 
 **Shapes** (`Shapes.java`, the same design as the launcher's): Material 3's shapes as outline radius functions
@@ -717,7 +719,7 @@ Not ours to animate: the Quick Settings tile (`PerfTile`: SystemUI draws it), do
    mid-press), that press is forgotten: no tap, no hold for a key that may be up, and the next press is not taken
    for an echo (tested).
 3. **The pad's APP_SWITCH** (moorechip key 580): the key handler takes it too, whichever launcher is HOME (Cocoon or
-   HypnosLauncher): a tap opens the menu on its Task tab (the switcher), a hold (500 ms) goes to the last app.
+   HypnosLauncher): a tap opens the menu on its Apps tab (the switcher), a hold (500 ms) goes to the last app.
    Passed on, it would do nothing during play (PhoneWindowManager treats it as the recents key, and a launcher isn't
    focused while a game runs). A launcher's own switcher is still reachable from inside that launcher; agent 3's
    long-press overlay stays as a harmless fallback. With the screen off the key is passed on.
@@ -850,7 +852,7 @@ device-protected storage (eight kept, 4 KB read at most, a garbled or unwritable
 crashes within a minute since this boot: the next start is **safe mode**. Only the essentials run: the Thor key,
 hypnos-hwd's connection, the screens' power, display and device-state watchers, contrast and configuration. Not
 started: the per-game profiles (the foreground watcher and hwd's profile events), the in-game strip, Extra dim,
-the start-up settings (auto-lock, landscape) and the drawing warm-up. Safe mode lasts until the Thor restarts (the
+the start-up settings (Controller plays on, Force landscape) and the drawing warm-up. Safe mode lasts until the Thor restarts (the
 record is per boot), and is said in the log and on top of the Quick tab:
 
 | | |
@@ -982,7 +984,7 @@ event. So the owner's own setting comes back however the games change:
 
 While a profile holds, a **Game profile** tag sits beside the statistics (a virtual node for a screen reader) and
 the performance, fan, strip and Extra dim rows say "Profile" and change the profile, not the owner's setting; the
-frame rate row's choice becomes the owner's own (`ownRate`). The Controller page's remaps changed while a game's own
+Refresh rate row's choice becomes the owner's own (`ownRate`). The Controller page's remaps changed while a game's own
 hold become that game's (`buttonsEdited`).
 
 **HypnOS settings > Game profiles** lists every saved game by name (hwd's `PROFILE LIST` and ThorMenu's store):
@@ -1006,14 +1008,13 @@ own rule is found again by its condition (`Dnd.ours`), never made twice. **No ne
 `config_defaultDndAccessPackages`; without the access the row is dimmed and says so. Off in safe mode (the rule set
 off).
 
-**With the bottom screen's Quiet while playing** (launcher.md, `ShadeLink`): the launcher asks for priority-only
-Do Not Disturb through its notification listener (`requestInterruptionFilter`) and gives back only its own. The two
-never write each other's: ThorMenu's is a rule, the launcher's the listener's filter. The launcher asks only when
-the filter is "all" (so with ThorMenu's rule already on it asks nothing) and gives back only while it is still
-priority. One case is the platform's to decide: on an Android that treats a listener's "all" as turning Do Not
-Disturb off everywhere (older releases snoozed every active rule then; Android 15 and later give an app targeting
-them a rule of its own instead), the launcher's give-back as a game leaves would also end ThorMenu's rule while the
-row is **On**, until it is next set. Listed below, to check on a Thor.
+**With the bottom screen's Quiet while playing** (launcher.md, `ShadeLink`, `Notices.quietRule`): the launcher has
+an `AutomaticZenRule` of its own, named "Quiet while playing" (priority only). It sets that rule's condition true
+while a game is in front and false after, with `setAutomaticZenRuleState`, as ThorMenu does with its own. Each turns
+only its own rule off; neither writes the owner's Do Not Disturb. The launcher turns its rule on only when the filter
+is "all", so with ThorMenu's rule already on it adds nothing. It does not use its notification listener's
+`requestInterruptionFilter`: where a listener asking for "all" ends every rule in force, that would end ThorMenu's
+rule mid-game. Both rules on together, and off one at a time, are listed below, to check on a Thor.
 
 ## The battery: time left, charge limit
 
@@ -1138,8 +1139,8 @@ Not checked on a Thor (needs the ROM build and the device):
   profile's remaps applied as the game comes to the front with the pad held (hwd's remap layer swaps mid-press).
 - Do not disturb: the zen rule in Android 17's Settings > Modes, its policy letting the game's own sound through,
   Android putting the owner's own back when the rule goes false; and with the bottom screen's Quiet while playing on
-  and the row **On**, that the launcher giving back its filter as a game leaves doesn't end ThorMenu's rule
-  (`adb shell dumpsys notification` after leaving a game: "Playing games" still active).
+  and the row **On**, that the launcher's "Quiet while playing" rule going off as a game leaves doesn't end ThorMenu's
+  rule (`adb shell dumpsys notification` after leaving a game: "Playing games" still active).
 - The battery: `CHARGE_COUNTER` and `CURRENT_NOW`'s units and sign on the Thor's fuel gauge (`adb shell dumpsys
   battery`, /sys/class/power_supply/battery/{charge_counter,current_now,status}), and the status with the charge
   limit or Charge bypass holding ("Not charging" expected).

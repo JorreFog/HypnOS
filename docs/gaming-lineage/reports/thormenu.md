@@ -19,12 +19,14 @@ Thor.
       running, and `moveTaskToFront` gives it the pad back.
     - Game on the same screen: a `TYPE_APPLICATION_OVERLAY` window.
   - The view: `MenuView`, a single canvas-drawn view that allocates nothing in `onDraw`.
-  - Three tabs, in stock order:
-    - **Mode**: screen mode via device states, per-display brightness via DisplayManager, volume.
-    - **Task**: a switcher with recents, where each app runs, and Clean memory.
-    - **Settings**: performance, fan, handle style, L2/R2, auto-lock, direct power supply, vibration, ambient LED and
-      its level, force landscape, frame rate, Wi-Fi, Bluetooth, USB, Clean memory.
-  - Bar: Return to game, Home, Screenshot, Close game (asks for a second press to confirm).
+  - Three tabs (stock's were Mode, Task and Settings):
+    - **Quick**: Performance (Power saving / Balanced / High / Max), both screens' brightness, Fan (Quiet / Auto /
+      Strong / Max), Volume, Screens (device states), Screen recording, and more.
+    - **Apps**: a switcher with recents, where each app runs, and Close all other apps.
+    - **Device**: Face buttons (A at the bottom / A on the right), Triggers (L2/R2), Controller plays on, Stick
+      lights and their brightness, Vibration, Lock controller; Display: Refresh rate (top screen), Force landscape;
+      Power: Charge bypass, Deep sleep; Wi-Fi, Bluetooth, USB; Close background apps.
+  - Bar: Resume, Home, Screenshot, Close game (asks for a second press to confirm).
   - Backends: hypnos-hwd for PERF/GPUBOOST/FAN/LED/PAD/TOUCH/BYPASS/stats/PROFILE; framework APIs for everything else.
     ThorMenu writes no sysfs node.
   - `Foreground.java`: a TaskStackListener that sends `PROFILE FOREGROUND` to hwd. No polling.
@@ -84,7 +86,7 @@ Thor.
 - A Soong build: `platform_apis`, R8 with `proguard.flags` keeping `KeyHandler`.
 - That system_server loads the handler from the APK. If not, the log shows "Could not instantiate device key
   handler", and the hwd fallback still opens the menu.
-- That the bottom-display activity leaves the top game resumed, and that "Return to game" moves pad focus back.
+- That the bottom-display activity leaves the top game resumed, and that "Resume" moves pad focus back.
 - That `requestBaseStateOverride` really turns a panel off on this hardware.
 - Per-panel brightness independence.
 - Force landscape's rotation choice.
