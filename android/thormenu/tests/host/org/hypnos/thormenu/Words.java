@@ -246,6 +246,152 @@ public final class Words {
         HostStr.en();
     }
 
+    // ---- the translations ---------------------------------------------------------------------------------------------
+    /** any placeholder (%1$s, %2$d, %s), and %% */
+    static final Pattern ANY_PH = Pattern.compile("%(\\d+\\$)?[sdf]|%%");
+
+    /** the placeholders of a text, sorted (%% not one) */
+    static List<String> phs(String text) {
+        final List<String> l = new ArrayList<>();
+        final Matcher m = ANY_PH.matcher(text);
+        while (m.find()) if (!m.group().equals("%%")) l.add(m.group());
+        java.util.Collections.sort(l);
+        return l;
+    }
+
+    /** words that stay as they are in every language: product, system and button names, units, file names */
+    static final Set<String> NAMES = new HashSet<>(java.util.Arrays.asList(("HypnOS Thor Android Wi-Fi Bluetooth USB ADB adb "
+        + "sideload CPU GPU RAM GB MB Hz FPS TV SD W px/s Home Start Select A B X Y L1 R1 L2 R2 L3 R3 zip launch.conf "
+        + "settings.conf Movies/ThorMenu hypnos-hwd").split(" ")));
+
+    /**
+     * Translations the same as the English on purpose: words the platform's own translation in that language keeps
+     * (loanwords), by language: name and why.
+     */
+    static final Map<String, String> SAME = new TreeMap<>();
+    static {
+        final String[][] keep = {
+            { "de", "triggers_analog triggers_digital hub_controller hub_updates hub_standard back_screenshot dpad_normal "
+                + "about_edition guide_details menu_screenshot guide_screenshot menu_sec_controller menu_sec_display "
+                + "menu_sec_system menu_haptics pad_sec_sticks hub_updater menu_tab_apps lib_games_in_systems",
+                "German Android keeps these (Controller, Updates, Screenshot, Display, System, Vibration, Details, Normal, Standard, Edition, Analog, Digital, Sticks, Updater, Apps; \"in\" is German too)" },
+            { "fr", "dpad_normal guide_options menu_volume pad_sec_sticks", "French Android: Normal, Options, Volume; Sticks (the players' word)" },
+            { "es", "dpad_normal pad_sec_sticks menu_tab_apps", "Spanish: Normal, Apps; Sticks (the players' word)" },
+            { "it", "hub_controller hub_standard back_screenshot menu_screenshot guide_screenshot menu_sec_controller "
+                + "menu_sec_display menu_volume lib_games_in_systems", "Italian Android keeps Controller, Standard, Screenshot, Display, Volume; \"in\" is Italian too" },
+            { "pt-rBR", "dpad_normal menu_volume menu_tab_apps", "Portuguese (Brazil): Normal, Volume, Apps" },
+            { "pl", "menu_sec_system", "Polish: System" },
+            { "tr", "triggers_analog dpad_normal menu_fan", "Turkish: Analog, Normal, Fan" },
+        };
+        for (String[] k : keep) for (String n : k[1].split(" ")) SAME.put(k[0] + ":" + n, k[2]);
+    }
+
+    /** text says nothing but names, units, numbers and placeholders: the same in every language */
+    static boolean onlyNames(String text) {
+        final String rest = ANY_PH.matcher(text).replaceAll(" ");
+        for (String w : rest.split("[\\s,:;·()+×→←–—]+")) {
+            w = w.replaceAll("\\.$", "");
+            if (w.isEmpty() || NAMES.contains(w) || w.equals("°C") || !w.matches(".*\\p{L}.*")) continue;
+            return false;
+        }
+        return true;
+    }
+
+    static int translated, sameAllowed;
+
+    /** each language in res/values-<lang>: complete, placeholders as the default's, its plurals' categories, no English */
+    static void translations() throws Exception {
+        final File res = HostStr.resDir();
+        final Element def = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new File(res, "values/strings.xml")).getDocumentElement();
+        final Map<String, Element> defs = new java.util.LinkedHashMap<>();
+        for (Node n = def.getFirstChild(); n != null; n = n.getNextSibling()) if (n instanceof Element) defs.put(((Element) n).getAttribute("name"), (Element) n);
+        for (String lang : HostStr.LANGS) {
+            final File f = new File(res, "values-" + lang + "/strings.xml");
+            check(f.isFile(), lang + ": res/values-" + lang + "/strings.xml");
+            if (!f.isFile()) continue;
+            final Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(f).getDocumentElement();
+            final Map<String, Element> tr = new java.util.LinkedHashMap<>();
+            for (Node n = root.getFirstChild(); n != null; n = n.getNextSibling()) if (n instanceof Element) {
+                final Element e = (Element) n;
+                check(tr.put(e.getAttribute("name"), e) == null, lang + ": " + e.getAttribute("name") + " once");
+            }
+            final Set<String> cats = HostStr.categories(lang);
+            int missing = 0, bad = 0, same = 0, n = 0;
+            for (Map.Entry<String, Element> d : defs.entrySet()) {
+                final String name = d.getKey();
+                final Element e = d.getValue(), t = tr.get(name);
+                if ("false".equals(e.getAttribute("translatable"))) {
+                    check(t == null, lang + ": " + name + " is not translatable and not repeated");
+                    continue;
+                }
+                if (t == null) { missing++; System.out.println("  " + lang + ": no translation of " + name); continue; }
+                n++;
+                if (e.getTagName().equals("string")) {
+                    final String en = HostStr.unescape(e.getTextContent()), x = HostStr.unescape(t.getTextContent());
+                    check(!x.trim().isEmpty(), lang + ": " + name + " has words");
+                    if (!phs(en).equals(phs(x))) { bad++; System.out.println("  " + lang + ": " + name + " placeholders " + phs(x) + ", want " + phs(en)); }
+                    check(e.getAttribute("formatted").equals(t.getAttribute("formatted")), lang + ": " + name + " formatted as the default");
+                    if (!"false".equals(e.getAttribute("formatted"))) placeholders(lang + ":" + name, t.getTextContent(), "");
+                    else check(!x.contains("%%"), lang + ": " + name + " (not formatted) writes a percent sign once");
+                    if (x.equals(en) && !onlyNames(en)) {
+                        if (SAME.containsKey(lang + ":" + name)) { sameAllowed++; sameUsed.add(lang + ":" + name); }
+                        else { same++; System.out.println("  " + lang + ": " + name + " is still English: \"" + x + "\""); }
+                    }
+                } else {
+                    final Map<String, String> q = new TreeMap<>();
+                    final NodeList items = t.getElementsByTagName("item");
+                    for (int j = 0; j < items.getLength(); j++) q.put(((Element) items.item(j)).getAttribute("quantity"), HostStr.unescape(items.item(j).getTextContent()));
+                    check(q.keySet().equals(cats), lang + ": plurals " + name + " has " + q.keySet() + ", the language's categories are " + cats);
+                    String other = null;
+                    final NodeList di = e.getElementsByTagName("item");
+                    for (int j = 0; j < di.getLength(); j++) if (((Element) di.item(j)).getAttribute("quantity").equals("other")) other = HostStr.unescape(di.item(j).getTextContent());
+                    for (Map.Entry<String, String> it : q.entrySet()) {
+                        if (!phs(it.getValue()).equals(phs(other))) { bad++; System.out.println("  " + lang + ": " + name + "/" + it.getKey() + " placeholders " + phs(it.getValue())); }
+                        placeholders(lang + ":" + name + "/" + it.getKey(), it.getValue(), "");
+                    }
+                }
+            }
+            for (String name : tr.keySet()) check(defs.containsKey(name), lang + ": " + name + " is a default's name");
+            check(missing == 0, lang + ": every string translated (" + missing + " missing)");
+            check(bad == 0, lang + ": placeholders the same in number and type as the default's (" + bad + " differ)");
+            check(same == 0, lang + ": no translation left in English but names and allowlisted loanwords (" + same + ")");
+            translated += n;
+            System.out.println("values-" + lang + ": " + n + " translated (" + cats + ")");
+        }
+        // the allowlist isn't stale: each entry is the same as the English
+        for (String k : SAME.keySet()) check(sameUsed.contains(k), "allowlisted " + k + " is the same as the English (else not needed)");
+    }
+    static final Set<String> sameUsed = new HashSet<>();
+
+    /** the translations in use: each language's plural forms by count, numbers in its digits, right to left in Arabic */
+    static void translationsInUse() {
+        HostStr.use("ru");
+        check(Str.q(R.plurals.games, 1).equals("1 игра") && Str.q(R.plurals.games, 3).equals("3 игры")
+            && Str.q(R.plurals.games, 5).equals("5 игр") && Str.q(R.plurals.games, 21).equals("21 игра")
+            && Str.q(R.plurals.games, 12).equals("12 игр"), "Russian plurals 1, 3, 5, 21, 12: " + Str.q(R.plurals.games, 1) + ", "
+            + Str.q(R.plurals.games, 3) + ", " + Str.q(R.plurals.games, 5) + ", " + Str.q(R.plurals.games, 21) + ", " + Str.q(R.plurals.games, 12));
+        HostStr.use("pl");
+        check(Str.q(R.plurals.games, 22).equals("22 gry") && Str.q(R.plurals.games, 25).equals("25 gier"), "Polish 22, 25: "
+            + Str.q(R.plurals.games, 22) + ", " + Str.q(R.plurals.games, 25));
+        HostStr.use("ar");
+        check(Str.rtl() && Str.q(R.plurals.games, 3, Str.num(3)).equals("٣ ألعاب") && Str.q(R.plurals.games, 11, Str.num(11)).equals("١١ لعبة"),
+            "Arabic: right to left, few and many, its digits: " + Str.q(R.plurals.games, 3, Str.num(3)) + ", " + Str.q(R.plurals.games, 11, Str.num(11)));
+        HostStr.use("ja");
+        check(Str.q(R.plurals.games, 1).equals(Str.q(R.plurals.games, 2).replace("2", "1")), "Japanese: one form (other)");
+        HostStr.use("fr");
+        check(Str.q(R.plurals.games, 0).equals("0 jeu") && Str.q(R.plurals.games, 1_000_000, "1 000 000").equals("1 000 000 de jeux"),
+            "French: 0 is one, a million is many: " + Str.q(R.plurals.games, 0));
+        HostStr.use("de");
+        check(MenuRows.freed(1234).equals("1.234 MB frei"), "German words and grouping: " + MenuRows.freed(1234));
+        HostStr.en();
+        // (the checks aren't blind: a lost placeholder, an English label and a name told apart)
+        check(!phs("%1$s of %2$s").equals(phs("%1$s von")) && phs("%2$s, %1$s").equals(phs("%1$s, %2$s")), "control: placeholders compared");
+        check(!onlyNames("Close game") && onlyNames("%1$s Hz") && onlyNames("Wi-Fi") && onlyNames("%1$s°C"), "control: English told from names");
+        // (the rules: the categories each language has)
+        check(HostStr.categories("ar").size() == 6 && HostStr.categories("ru").size() == 4 && HostStr.categories("ja").size() == 1
+            && HostStr.categories("de").size() == 2 && HostStr.categories("fr").size() == 3, "CLDR: ar 6, ru 4, fr 3, de 2, ja 1 categories");
+    }
+
     public static void main(String[] a) throws Exception {
         if (a.length > 1 && a[0].equals("scan")) {
             final List<String> found = scan(new File(a[1]));
@@ -257,6 +403,10 @@ public final class Words {
         resources();
         inUse();
         pseudo();
+        translations();
+        translationsInUse();
+        System.out.println("translations: " + HostStr.LANGS.length + " languages, " + translated + " strings and plurals ("
+            + sameAllowed + " the same as the English on purpose, allowlisted)");
         System.out.println("Words: " + (checks - failed) + "/" + checks + " checks passed");
         if (failed > 0) System.exit(1);
     }

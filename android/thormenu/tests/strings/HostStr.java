@@ -18,24 +18,43 @@ import org.w3c.dom.NodeList;
  *   ar-XB   right to left: each word reversed by RLO ... PDF, as aapt2's bidi pseudolocalizer does, and the layout
  *           mirrored (rtl)
  *   rtl     the English words with the layout mirrored: the mirror checks compare it item by item with en
+ *   de, es, fr, it, pt-rBR, ru, pl, tr, ja, ko, zh-rCN, ar (LANGS)  the translations: res/values-<lang>/*.xml over the
+ *           defaults, as Resources resolves them; plurals by the language's CLDR rules (category); ar right to left
  * The pseudo-locales are made here from the default strings, in the test; nothing of them is committed.
  * The res folder: the system property res.dir, else android/thormenu/res from the working directory or above it.
  */
 public final class HostStr implements Str.Source {
     private final Map<Integer, String> text = new HashMap<>();
-    private final Map<Integer, String[]> plurals = new HashMap<>(); // { one, other }
+    /** each plurals' items by quantity (zero, one, two, few, many, other) */
+    private final Map<Integer, Map<String, String>> plurals = new HashMap<>();
     private final String mode;
     private final boolean rtl;
 
+    /** the translations in res/values-<lang> (Android's qualifiers) */
+    public static final String[] LANGS = { "de", "es", "fr", "it", "pt-rBR", "ru", "pl", "tr", "ja", "ko", "zh-rCN", "ar" };
+
+    /** mode is a translation's language */
+    static boolean real(String mode) { for (String l : LANGS) if (l.equals(mode)) return true; return false; }
+
+    /** a resource qualifier's locale (pt-rBR: pt-BR) */
+    static Locale localeOf(String lang) { return Locale.forLanguageTag(lang.replace("-r", "-")); }
+
     private HostStr(String mode) {
         this.mode = mode;
-        this.rtl = mode.equals("ar-XB") || mode.equals("rtl");
+        this.rtl = mode.equals("ar-XB") || mode.equals("rtl") || mode.equals("ar");
         try { load(); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     /** Str's words in this mode (en, en-XA, ar-XB, rtl) from now on */
-    public static void use(String mode) { Str.use(new HostStr(mode)); used = true; }
+    public static void use(String mode) {
+        Str.use(new HostStr(mode));
+        used = true;
+        current = mode;
+        if (onUse != null) onUse.accept(mode);
+    }
     private static boolean used;
+    /** told each mode put in use (the drawing tests pick a host font with the language's script: Fonts) */
+    public static java.util.function.Consumer<String> onUse;
 
     /** a test class's start: English unless words were chosen already (a class loaded after a test picked en-XA keeps it) */
     public static void init() { if (!used) en(); }
@@ -59,8 +78,14 @@ public final class HostStr implements Str.Source {
     }
 
     private void load() throws Exception {
+        load(new File(resDir(), "values"));
+        if (real(mode)) load(new File(resDir(), "values-" + mode));
+    }
+
+    private void load(File dir) throws Exception {
         Map<String, Integer> sid = ids(R.string.class), pid = ids(R.plurals.class);
-        File[] xs = new File(resDir(), "values").listFiles((d, n) -> n.endsWith(".xml"));
+        File[] xs = dir.listFiles((d, n) -> n.endsWith(".xml"));
+        if (xs == null) throw new IllegalStateException("no " + dir);
         for (File x : xs) {
             Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(x).getDocumentElement();
             NodeList l = root.getElementsByTagName("string");
@@ -75,14 +100,14 @@ public final class HostStr implements Str.Source {
                 Element e = (Element) l.item(i);
                 Integer id = pid.get(e.getAttribute("name"));
                 if (id == null) continue;
-                String one = null, other = null;
+                // (a translation's plurals replace the default's whole: Resources picks one bag per locale)
+                Map<String, String> q = new HashMap<>();
                 NodeList items = e.getElementsByTagName("item");
                 for (int j = 0; j < items.getLength(); j++) {
                     Element it = (Element) items.item(j);
-                    String s = pseudo(unescape(it.getTextContent()), true);
-                    if (it.getAttribute("quantity").equals("one")) one = s; else if (it.getAttribute("quantity").equals("other")) other = s;
+                    q.put(it.getAttribute("quantity"), pseudo(unescape(it.getTextContent()), true));
                 }
-                plurals.put(id, new String[] { one != null ? one : other, other });
+                plurals.put(id, q);
             }
         }
     }
@@ -176,14 +201,65 @@ public final class HostStr implements Str.Source {
     }
 
     @Override public String plural(int id, int n) {
-        String[] p = plurals.get(id);
+        Map<String, String> p = plurals.get(id);
         if (p == null) throw new IllegalArgumentException("no plurals 0x" + Integer.toHexString(id));
-        return n == 1 ? p[0] : p[1];
+        // (as Android: the language's category, else other)
+        final String s = p.get(category(real(mode) ? mode : "en", n));
+        return s != null ? s : p.get("other");
+    }
+
+    /**
+     * CLDR's plural category of the whole number n in lang (the rules ICU gives Android's getQuantityString, for whole
+     * numbers: i = n, v = 0): en, de, tr one for 1; it, es one for 1, many for a nonzero multiple of a million; fr, pt
+     * one for 0 and 1 (and many for millions); ru and pl one, few, many; ar zero, one, two, few, many; ja, ko, zh
+     * other only.
+     */
+    public static String category(String lang, long n) {
+        final long a = Math.abs(n), m10 = a % 10, m100 = a % 100;
+        final boolean million = a != 0 && a % 1_000_000 == 0;
+        switch (lang) {
+            case "ja": case "ko": case "zh-rCN": return "other";
+            case "fr": case "pt-rBR": return a <= 1 ? "one" : million ? "many" : "other";
+            case "es": case "it": return a == 1 ? "one" : million ? "many" : "other";
+            case "ru":
+                if (m10 == 1 && m100 != 11) return "one";
+                if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return "few";
+                return "many";
+            case "pl":
+                if (a == 1) return "one";
+                if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return "few";
+                return "many";
+            case "ar":
+                if (a == 0) return "zero";
+                if (a == 1) return "one";
+                if (a == 2) return "two";
+                if (m100 >= 3 && m100 <= 10) return "few";
+                if (m100 >= 11) return "many";
+                return "other";
+            default: return a == 1 ? "one" : "other";
+        }
+    }
+
+    /** the plural categories lang uses: those its rules give a whole number, and other (fractions; Android's fallback) */
+    public static java.util.Set<String> categories(String lang) {
+        final java.util.Set<String> s = new java.util.TreeSet<>();
+        for (long n = 0; n <= 300; n++) s.add(category(lang, n));
+        s.add(category(lang, 1_000_000));
+        s.add("other");
+        return s;
     }
 
     @Override public Locale locale() {
+        if (real(mode)) return localeOf(mode);
         return mode.equals("en-XA") ? Locale.forLanguageTag("en-XA") : mode.equals("ar-XB") ? Locale.forLanguageTag("ar-XB") : Locale.US;
     }
+
+    /** the mode: en, en-XA, ar-XB, rtl or a translation's language */
+    public String mode() { return mode; }
+
+    /** the mode in use (the last use()) */
+    public static String current() { return current; }
+    private static String current = "en";
 
     @Override public boolean rtl() { return rtl; }
 

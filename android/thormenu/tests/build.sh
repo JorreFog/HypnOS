@@ -61,7 +61,7 @@ javac -nowarn --release 17 -d "$OUT/preview" $(find "$here/tests/preview" -name 
     "$here/src/org/hypnos/thormenu/Remap.java" "$here/src/org/hypnos/thormenu/HubModel.java" \
     "$here/src/org/hypnos/thormenu/Fit.java" "$here/src/org/hypnos/thormenu/Str.java" \
     "$here/src/org/hypnos/thormenu/MenuRows.java" "$here/src/org/hypnos/thormenu/HudModel.java" \
-    "$here/tests/strings/HostStr.java" "$R_JAVA" 2>&1 | grep -v '^Note:' || true
+    "$here/tests/strings/HostStr.java" "$here/tests/strings/Fonts.java" "$R_JAVA" 2>&1 | grep -v '^Note:' || true
 [ -f "$OUT/preview/org/hypnos/thormenu/Preview.class" ] || { echo "tests/preview: did not compile" >&2; exit 1; }
 java -Xint -Djava.awt.headless=true -cp "$OUT/preview" org.hypnos.thormenu.Preview alloc
 # (and right to left in ar-XB with "High contrast text" on: the mirror and the outlines allocate nothing either)
