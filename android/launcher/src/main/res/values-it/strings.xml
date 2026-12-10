@@ -35,4 +35,7 @@
     <string name="key_menu">Menu</string>
     <string name="key_page_up">PagSu</string>
     <string name="key_page_down">PagGiù</string>
+    <string name="safe_mode">Modalità provvisoria</string>
+    <string name="safe_mode_body">Riavviato dopo un problema: alcuni extra sono disattivati</string>
+    <string name="safe_mode_restart">Riavvia normalmente</string>
 </resources>

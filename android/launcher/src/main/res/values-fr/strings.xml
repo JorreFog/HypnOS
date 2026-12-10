@@ -35,4 +35,7 @@
     <string name="key_menu">Menu</string>
     <string name="key_page_up">Pg préc</string>
     <string name="key_page_down">Pg suiv</string>
+    <string name="safe_mode">Mode sans échec</string>
+    <string name="safe_mode_body">Redémarré après un problème : certains extras sont désactivés</string>
+    <string name="safe_mode_restart">Redémarrer normalement</string>
 </resources>

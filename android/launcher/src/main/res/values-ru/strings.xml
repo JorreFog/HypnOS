@@ -37,4 +37,7 @@
     <string name="key_menu">Меню</string>
     <string name="key_page_up">PgUp</string>
     <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">Безопасный режим</string>
+    <string name="safe_mode_body">Перезапуск после сбоя: некоторые дополнения отключены</string>
+    <string name="safe_mode_restart">Перезапустить в обычном режиме</string>
 </resources>

@@ -982,6 +982,30 @@ reported as closed as it started, since the emulator may have said nothing. Unve
 No SELinux change is needed: it runs as `platform_app` and talks to hypnos-hwd through the socket that
 ThorMenu already uses (agent 5's policy).
 
+## Fail soft: the crash guard and safe mode (round 9)
+
+The launcher is persistent and HOME. When it crashes, Android starts it again at once, so a crash at every start
+would be a crash loop with nothing on either screen. `Safe` (plain Java, checked by `tests/java/SafeTest`) stops that:
+
+- **Caught at the top.** `App.onCreate` installs `Safe.guard` as every thread's default handler before anything else
+  runs. A crash's report is logged line by line under the tag `hypnos-crash` (`adb logcat -s hypnos-crash`). The
+  report has the thread, the exception with its causes and stacks, and `Core.state()`: safe mode, which screens are
+  up, the library's size, the storage and whether a game runs. The report is also kept in
+  `/data/data/org.hypnos.launcher/files/last-crash.txt` (the bring-up kit pulls it), and its time goes into
+  `files/crashes`. Then Android's own handler ends the process as before.
+- **Safe mode.** Two crashes within 60 s of the same boot (`Settings.Global.BOOT_COUNT` and the elapsed time, so a
+  clock set by the network moves nothing) start the next process in safe mode, `Safe.on`. Core leaves out the window
+  gestures. The screens leave out Open at startup, the first run, the backdrops and the stick lights. Each screen
+  shows a calm notice, "Safe mode: restarted after a problem: some extras are off" (`safe_mode`, `safe_mode_body`, in
+  the 12 languages). The options' "Restart normally" (`safe_mode_restart`) forgets the crashes and starts the launcher
+  again. A start more than 60 s after the crashes is a normal one.
+- **Nothing in it throws.** A crashes file of random bytes, 2 MB of lines, a folder in its place, a files folder that
+  can't be made and a full disk (a real ENOSPC from `/dev/full`) each give a normal start, with no exception. Files are
+  written whole or not at all (a temporary file renamed over).
+- **Each part of the start on its own.** `Core.start` starts the storage callback, the apps' list, hwd's Thor button
+  and the window gestures each through `Core.part`. A part that throws (a service missing or refused) is logged and
+  the others start.
+
 ## Permissions
 
 The manifest asks for `MANAGE_EXTERNAL_STORAGE` (the card's roms; asked for at the first start),

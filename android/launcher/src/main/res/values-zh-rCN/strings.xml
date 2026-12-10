@@ -31,4 +31,7 @@
     <string name="key_menu">菜单</string>
     <string name="key_page_up">PgUp</string>
     <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">安全模式</string>
+    <string name="safe_mode_body">出现问题后已重新启动：部分附加功能已关闭</string>
+    <string name="safe_mode_restart">正常重新启动</string>
 </resources>

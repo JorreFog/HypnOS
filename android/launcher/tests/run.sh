@@ -35,7 +35,8 @@ java -cp "$out/res" org.hypnos.launcher.Translations "$here/../src/main/res" "$h
 # (the top screen: TopView, Home, the game page, what they draw and say with, the starts' errors)
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/TopView.java" "$src/HomeActivity.java" \
 	"$src/GamePage.java" "$src/Covers.java" "$src/Art.java" "$src/Draw.java" "$src/Tile.java" "$src/Status.java" \
-	"$src/Library.java" "$src/Games.java" "$src/Core.java" "$src/Entrance.java" "$src/Played.java" "$src/Care.java" "$src/Keys.java"
+	"$src/Library.java" "$src/Games.java" "$src/Core.java" "$src/Entrance.java" "$src/Played.java" "$src/Care.java" "$src/Keys.java" \
+	"$src/Safe.java" "$src/App.java"
 # (the bottom screen, the window gestures and their tray, and their activity's helpers: strings_bottom.xml)
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/BottomView.java" "$src/BottomActivity.java" "$src/Apps.java" \
 	"$src/Tray.java" "$src/Switcher.java" "$src/TaskWatch.java" "$src/Decode.java" "$src/GestureView.java" "$src/Gestures.java" "$src/EdgeGesture.java" "$src/Screens.java" \

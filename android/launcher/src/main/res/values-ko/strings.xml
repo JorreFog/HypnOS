@@ -31,4 +31,7 @@
     <string name="key_menu">메뉴</string>
     <string name="key_page_up">PgUp</string>
     <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">안전 모드</string>
+    <string name="safe_mode_body">문제가 발생해 다시 시작했습니다: 일부 부가 기능이 꺼져 있습니다</string>
+    <string name="safe_mode_restart">정상적으로 다시 시작</string>
 </resources>
