@@ -193,6 +193,7 @@ public class BottomView extends View {
         Tile was = tab == APPS ? focusedItem() : null;
         apps.clear();
         apps.addAll(list);
+        keys(apps, appKeys);
         appsCame |= !list.isEmpty();
         filter(was, false);
     }
@@ -205,6 +206,7 @@ public class BottomView extends View {
         Tile w = tab == APPS ? focusedItem() : null;
         games.clear();
         for (Tile t : list) { t.game = true; games.add(t); }
+        keys(games, gameKeys);
         if (!query.trim().isEmpty()) filter(w, false);
     }
 
@@ -419,8 +421,8 @@ public class BottomView extends View {
         }
         // games first (a query only, GAMES_MAX at most), then the apps
         shown.clear();
-        if (!q.isEmpty()) for (Tile t : games) { if (shown.size() >= GAMES_MAX) break; if (matches(t, q)) shown.add(t); }
-        for (Tile t : apps) if (matches(t, q)) shown.add(t);
+        for (int i = 0; !q.isEmpty() && i < games.size() && shown.size() < GAMES_MAX; i++) if (gameKeys.get(i).contains(q)) shown.add(games.get(i));
+        for (int i = 0; i < apps.size(); i++) if (q.isEmpty() || appKeys.get(i).contains(q)) shown.add(apps.get(i));
         if (animate) {
             for (int i = 0; i < goneCount; i++) gone[i] = null;
             goneCount = 0;
@@ -478,9 +480,18 @@ public class BottomView extends View {
         hints();
     }
 
-    private static boolean matches(Tile t, String q) {
-        return q.isEmpty() || (t.title != null && t.title.toLowerCase(Locale.ROOT).contains(q));
+    /**
+     * The titles as the search compares them (lower case, Locale.ROOT: the same in every language), made once as a list
+     * comes (setApps, setGames), not for every title at every letter typed: keys.get(i) is l.get(i)'s
+     */
+    private final List<String> appKeys = new ArrayList<>(), gameKeys = new ArrayList<>();
+    private void keys(List<Tile> l, List<String> keys) {
+        keys.clear();
+        for (int i = 0; i < l.size(); i++) keys.add(l.get(i).title == null ? "" : l.get(i).title.toLowerCase(Locale.ROOT));
+        keysMade += l.size();
     }
+    /** how many titles were lowered for the search since the view was made (the checks ask: per list, not per letter) */
+    int keysMade;
 
     /** the focused app or card, or null (the focus elsewhere) */
     Tile focusedItem() {
@@ -1452,6 +1463,8 @@ public class BottomView extends View {
         metrics();
         float h = tab == APPS ? FOOT : FOOT_RUN;
         if (snap || footH.value == 0) footH.snap(h); else footH.to(h);
+        // (an open sheet fitted again over the foot as it is now: sheetRows)
+        if (sheet) sheetRows();
         return FOOT != was;
     }
     /** the lines the foot has, and the font scale its words are drawn at (the checks ask) */
@@ -1658,7 +1671,13 @@ public class BottomView extends View {
         d.text.setTypeface(d.regular);
         d.text.setTextSize(d.px(Tokens.BODY_MEDIUM));
         d.split(wAutoMore, room - (52 + 24 + 16) * dp, autoMore);
+        // (a large font, a long language: the rows' room around their words given back, a tenth at a time, until the
+        // sheet fits between the screen's top and the foot; the words themselves never smaller)
+        float fits = getHeight() - footH.target * dp - 16 * dp;
+        for (sheetSq = 0f; sheetSq < 1f && sheetH() > fits; ) sheetSq = Math.min(1f, sheetSq + 0.1f);
     }
+    /** how much of the rows' room around their words the sheet gives back to fit the screen (0: none, 1: all it can) */
+    private float sheetSq;
 
     private void sheetRow(int kind, String word) { sheetKind[sheetCount] = kind; sheetWord[sheetCount++] = word; }
 
@@ -1713,11 +1732,11 @@ public class BottomView extends View {
 
     // the sheet's size (px), growing with the font: its heading, its rows (Open at startup: two lines more), its foot
     private float sheetW() { return Math.min(getWidth() - 2 * SIDE * d.dp, 560 * d.dp); }
-    private float sheetHead() { return (24 + 20) * d.dp + 1.25f * d.px(Tokens.TITLE_LARGE); }
+    private float sheetHead() { return (24 + 20 - 16 * sheetSq) * d.dp + 1.25f * d.px(Tokens.TITLE_LARGE); }
     private float sheetRowH(int i) {
-        float one = Math.max(56 * d.dp, 2.4f * d.px(Tokens.TITLE_MEDIUM));
+        float one = Math.max((56 - 8 * sheetSq) * d.dp, (2.4f - 0.8f * sheetSq) * d.px(Tokens.TITLE_MEDIUM));
         if (sheetKind[i] != O_AUTO) return one;
-        return Math.max(one, 24 * d.dp + 1.3f * d.px(Tokens.TITLE_MEDIUM) + (autoMore[1] != null ? 2 : 1) * 1.45f * d.px(Tokens.BODY_MEDIUM));
+        return Math.max(one, (24 - 12 * sheetSq) * d.dp + 1.3f * d.px(Tokens.TITLE_MEDIUM) + (autoMore[1] != null ? 2 : 1) * 1.45f * d.px(Tokens.BODY_MEDIUM));
     }
     private float sheetH() {
         float h = sheetHead() + 16 * d.dp;
@@ -1760,7 +1779,7 @@ public class BottomView extends View {
         d.fade = a;
         d.lift(c, l, top, l + sw, top + h, Tokens.CONTAINER * dp, 1f);
         d.round(c, l, top, l + sw, top + h, Tokens.CONTAINER * dp, t.surfaceContainer);
-        d.label(c, sheetTitle, l + 24 * dp, top + 24 * dp + d.px(Tokens.TITLE_LARGE), Tokens.TITLE_LARGE, d.medium, t.onSurface);
+        d.label(c, sheetTitle, l + 24 * dp, top + (24 - 8 * sheetSq) * dp + d.px(Tokens.TITLE_LARGE), Tokens.TITLE_LARGE, d.medium, t.onSurface);
         // the chosen row's plate, gliding between rows (and the pad's ring on it, not after a touch)
         float sel = Math.max(0f, Math.min(sheetCount - 1, sheetSelY.value)), pt = sheetRowTop(top, sel);
         int k = Math.min((int) sel, sheetCount - 1);
@@ -1784,7 +1803,7 @@ public class BottomView extends View {
                 d.label(c, sheetWord[i], l + 32 * dp, rt + rh / 2 + 0.34f * d.px(Tokens.TITLE_MEDIUM), Tokens.TITLE_MEDIUM, d.medium, ink);
                 continue;
             }
-            float base = rt + 12 * dp + d.px(Tokens.TITLE_MEDIUM);
+            float base = rt + (12 - 6 * sheetSq) * dp + d.px(Tokens.TITLE_MEDIUM);
             d.label(c, sheetWord[i], l + 32 * dp, base, Tokens.TITLE_MEDIUM, d.medium, ink);
             int ink2 = Draw.mix(t.onSurfaceVariant, t.onSecondaryContainer, on);
             for (int j = 0; j < 2 && autoMore[j] != null; j++)
