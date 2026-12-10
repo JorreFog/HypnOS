@@ -45,7 +45,8 @@ PERMS="android.permission.MANAGE_EXTERNAL_STORAGE android.permission.REAL_GET_TA
 android.permission.REORDER_TASKS android.permission.REMOVE_TASKS android.permission.READ_FRAME_BUFFER
 android.permission.START_ACTIVITIES_FROM_BACKGROUND android.permission.SYSTEM_ALERT_WINDOW android.permission.INTERNAL_SYSTEM_WINDOW
 android.permission.MONITOR_INPUT android.permission.MANAGE_ACTIVITY_TASKS android.permission.QUERY_ALL_PACKAGES
-android.permission.ACCESS_NETWORK_STATE android.permission.ACCESS_WIFI_STATE org.hypnos.permission.FIRSTRUN"
+android.permission.ACCESS_NETWORK_STATE android.permission.ACCESS_WIFI_STATE org.hypnos.permission.FIRSTRUN
+org.hypnos.permission.BACKUP"
 missing=""
 n=0
 for p in $PERMS; do

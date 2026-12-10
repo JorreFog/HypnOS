@@ -38,6 +38,12 @@
          with the same key (the platform's) -->
     <permission android:name="org.hypnos.launcher.permission.HUB" android:protectionLevel="signature" />
 
+    <!-- HypnOS's backup (docs/gaming-lineage/backup.md): another HypnOS app's settings (the Thor menu's) asked for and
+         given back through its provider, content://<package>.backup, which only holders of this may call (signature:
+         the platform key). The launcher declares it and holds it. -->
+    <permission android:name="org.hypnos.permission.BACKUP" android:protectionLevel="signature" />
+    <uses-permission android:name="org.hypnos.permission.BACKUP" />
+
     <!-- the first run's settings writes, done by HypnosFirstRun (android/homeboot/firstrun; signature: the platform key) -->
     <uses-permission android:name="org.hypnos.permission.FIRSTRUN" />
 
