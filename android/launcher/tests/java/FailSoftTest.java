@@ -49,6 +49,7 @@ public final class FailSoftTest {
         @Override public Set<String> getStringSet(String k, Set<String> d) { Object v = map.get(k); return v == null ? d : (Set<String>) v; }
         @Override public long getLong(String k, long d) { Object v = map.get(k); return v == null ? d : (Long) v; }
         @Override public boolean getBoolean(String k, boolean d) { Object v = map.get(k); return v == null ? d : (Boolean) v; }
+        @Override public int getInt(String k, int d) { Object v = map.get(k); return v == null ? d : (Integer) v; }
         @Override public Editor edit() {
             if (refuseEdits) throw new IllegalStateException("refused");
             return new Editor() {
@@ -90,6 +91,18 @@ public final class FailSoftTest {
         // missing: the defaults
         check(Prefs.set(p, "hidden").isEmpty() && Prefs.bool(p, "askedFiles", true) && Prefs.string(p, "emu.x", "d").equals("d")
                 && Prefs.number(p, "addedAt", 5) == 5, "missing keys: the defaults");
+        check(Prefs.integer(p, "offers", 3) == 3, "integer: a missing key, the default");
+        {
+            // (an int: Open at startup's boot, the first run's offers, the bottom screen's quick settings)
+            Fake ip = new Fake();
+            List<String> before = new ArrayList<>(logged);
+            ip.map.put("offers", 2);
+            ip.map.put("autostart.boot", "7");
+            boolean ok = Prefs.integer(ip, "offers", 0) == 2 && Prefs.integer(ip, "autostart.boot", -1) == -1;
+            check(ok && ip.removes == 1 && !ip.map.containsKey("autostart.boot"), "integer: read; of another type, the default, removed");
+            logged.clear();
+            logged.addAll(before);
+        }
         // the wrong types (a file restored from another build, or edited): the defaults, logged, removed
         p.map.put("favourites", "snes/a.sfc");
         p.map.put("backdrop", "yes");

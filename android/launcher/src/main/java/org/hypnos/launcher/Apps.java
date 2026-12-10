@@ -151,7 +151,8 @@ final class Apps {
                 synchronized (icons) { iconGen++; icons.clear(); }
                 if (Intent.ACTION_LOCALE_CHANGED.equals(i.getAction())) changed((String) null);
             }
-        }, f, null, main);
+        // (the system's own broadcasts only: not exported, which Android 14 and up require said, or registerReceiver throws)
+        }, f, null, main, Context.RECEIVER_NOT_EXPORTED);
     }
 
     /**

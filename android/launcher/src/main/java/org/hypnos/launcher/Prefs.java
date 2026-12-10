@@ -44,6 +44,11 @@ final class Prefs {
         catch (ClassCastException e) { heal(p, key, e); return def; }
     }
 
+    static int integer(SharedPreferences p, String key, int def) {
+        try { return p.getInt(key, def); }
+        catch (ClassCastException e) { heal(p, key, e); return def; }
+    }
+
     private static void heal(SharedPreferences p, String key, ClassCastException e) {
         say("the preference " + key + " was of another type: read as its default and removed", e);	// (not shown: a log)
         try { p.edit().remove(key).apply(); } catch (RuntimeException x) { say("and it couldn't be removed", x); }	// (not shown: a log)

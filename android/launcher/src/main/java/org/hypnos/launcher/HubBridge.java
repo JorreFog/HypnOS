@@ -59,7 +59,7 @@ public class HubBridge extends ContentProvider {
                 return new Bundle();
             }
             case "backdrop":
-                c.getSharedPreferences("hypnos", Context.MODE_PRIVATE).edit().putBoolean("backdrop", !"off".equals(arg)).apply();
+                c.getSharedPreferences("hypnos", Context.MODE_PRIVATE).edit().putBoolean("backdrop", !"off".equals(arg)).apply();	// (a write: no read to fail)
                 Core.ui.post(HomeActivity::refresh);
                 return new Bundle();
             default:
@@ -99,7 +99,7 @@ public class HubBridge extends ContentProvider {
         b.putInt("games", games);
         b.putInt("systems", with);
         b.putInt("noCover", noCover);
-        b.putBoolean("backdrop", c.getSharedPreferences("hypnos", Context.MODE_PRIVATE).getBoolean("backdrop", true));
+        b.putBoolean("backdrop", Prefs.bool(c.getSharedPreferences("hypnos", Context.MODE_PRIVATE), "backdrop", true));
         b.putStringArray("emuSystem", names.toArray(new String[0]));
         b.putStringArray("emuApp", apps.toArray(new String[0]));
         final int[] st = new int[states.size()];

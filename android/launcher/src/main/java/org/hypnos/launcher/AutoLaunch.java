@@ -36,12 +36,17 @@ final class AutoLaunch {
      * the choice now (AutoRules' string), or null: none; whatever the file holds under the key (AutoRules.choiceOf: an
      * int there was a ClassCastException on the main thread)
      */
-    static String choice(Context c) { return AutoRules.choiceOf(kept(c, KEY)); }
-
-    // (the preferences' value under key, any type, or null: never a ClassCastException)
-    private static Object kept(Context c, String key) {
-        try { return prefs(c).getAll().get(key); }
+    static String choice(Context c) {
+        // (through Prefs, as every read of the launcher's preferences: another type there is logged, removed and read as
+        // none; AutoRules.choiceOf then drops a string that names nothing)
+        try { return AutoRules.choiceOf(Prefs.string(prefs(c), KEY, null)); }
         catch (RuntimeException e) { Log.e(TAG, "the preferences can't be read: " + e); return null; }
+    }
+
+    /** the boot last handled (-1: never), through Prefs: another type there is as good as none */
+    private static int lastBoot(Context c) {
+        try { return Prefs.integer(prefs(c), KEY_BOOT, -1); }
+        catch (RuntimeException e) { Log.e(TAG, "the preferences can't be read: " + e); return -1; }
     }
 
     /** whether this app's or game's option is on */
@@ -109,7 +114,7 @@ final class AutoLaunch {
                 int boot = Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
                 // (the launcher's own safe mode, Safe.on, as Android's: a launcher that just crashed twice opens nothing by itself)
                 boolean safe = Safe.on || c.getPackageManager().isSafeMode(), pending = FirstRunActivity.pending(c);
-                int last = AutoRules.bootOf(kept(c, KEY_BOOT));
+                int last = lastBoot(c);
                 Core.ui.post(() -> decide(a, c, choice, safe, pending, boot, last));
             } catch (RuntimeException e) {
                 Log.w(TAG, "open at startup: not offered", e);

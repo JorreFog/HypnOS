@@ -12,5 +12,7 @@ public class Context {
         return p.endsWith("REAL_GET_TASKS") && !hypnos.fake.Fake.realGetTasks ? android.content.pm.PackageManager.PERMISSION_DENIED : 0;
     }
     public void startActivity(Intent i, android.os.Bundle o) { if (hypnos.fake.Fake.startThrows != null) throw hypnos.fake.Fake.startThrows; hypnos.fake.Fake.started++; }
+    public static final int RECEIVER_EXPORTED = 2, RECEIVER_NOT_EXPORTED = 4;
     public Intent registerReceiver(BroadcastReceiver r, IntentFilter f, String p, android.os.Handler h) { return null; }
+    public Intent registerReceiver(BroadcastReceiver r, IntentFilter f, String p, android.os.Handler h, int flags) { return null; }
 }
