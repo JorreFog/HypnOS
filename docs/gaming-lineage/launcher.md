@@ -740,6 +740,54 @@ tell it from the view.
   frame. **Device only:** a real keyboard's and trackpad's events (Android's scroll factor on the device, a
   trackpad's two-finger right click), a Bluetooth controller's trigger axes and Guide key.
 
+#### Fail soft and the platform's rules (round 9)
+
+When the system says no, the bottom screen says so calmly. It does not crash, and it does not wait forever.
+
+- **Apps.** `Apps.list` never throws. If `LauncherApps` is missing or refuses (a `SecurityException`, a profile
+  that is going away), it logs, keeps the last list it had, and waits `Apps.RETRY_MS` (2 s) before asking again.
+  `Apps.failed()` tells the activity. The grid then shows "Apps can't be listed" with its line under,
+  and tries again after 3 s, 6 s, 12 s and so on up to 60 s (`TaskRules.appsRetry`). A list that comes back empty
+  shows "No apps yet" instead of "Loading" forever. These are `BottomView.APPS_LOADING`, `APPS_READY` and
+  `APPS_FAILED`.
+- **Running.** `getRecentTasks` without `REAL_GET_TASKS` does not throw: it quietly lists only the launcher's own
+  tasks. `Switcher.list` therefore checks the permission first. When the permission is missing, or the system throws
+  or returns nothing, Running says "Can't see what's open" (`RUN_UNAVAILABLE`) and does not show "Nothing
+  running", which would be wrong.
+- **Hidden calls.** `Class.forName` on a hidden class can fail with `ExceptionInInitializerError` or
+  `NoClassDefFoundError`. Both are `LinkageError`s, so `catch (Exception)` does not catch them. `Switcher`, `Moves`,
+  `TaskWatch` and `Gestures` now catch `Exception | LinkageError` and fall back as gestures.md lists.
+- **Open at startup.** Its preferences are read with `getAll()`, and a value of the wrong type (a corrupt file, an
+  old version) counts as no choice (`AutoRules.choiceOf`, `bootOf`). It does not throw `ClassCastException`. A
+  choice is saved with `commit()` off the main thread. When the write fails (for example, a full disk), the screen
+  says "Couldn't save: the device storage is full", where `apply()` would have said nothing.
+- **Safe mode** (the crash guard above). A tertiary chip, "Safe mode", sits in the status row with its one line,
+  and TalkBack reads them first. Open at startup and the first run wait. The chip is drawn from cached cuts, so it
+  allocates nothing per frame.
+- **Back on Android 16 and later.** With `targetSdk` 36 or higher, predictive back is on: the system calls neither
+  `onBackPressed` nor `dispatchKeyEvent(KEYCODE_BACK)`, and back would just close the activity. `BackKey` registers
+  an `OnBackInvokedCallback` (API 33+), which replays the key through `dispatchKeyEvent`. The bottom screen and the
+  first run keep their own back handling (close the options, the search, step back).
+- **The words** (`bottom_apps_none`, `bottom_apps_failed`, `bottom_running_unavailable`, each with `_more`,
+  `bottom_gestures_off` and `bottom_not_saved`) are in the 12 languages, and the pseudo-locale, right-to-left and
+  high-contrast checks cover them.
+- **Tests.**
+  - `tests/hidden` (run by `tests/run.sh`) compiles the real `Switcher`, `Moves`, `TaskWatch`, `Apps`, `TaskRules`
+    and `BackKey` against stand-in Android classes in three variants of the platform: hidden classes absent,
+    present but refusing (`SecurityException`), and broken (`ExceptionInInitializerError`). Every call has to come
+    back with its fallback and nothing thrown. On the round 8 code it reported 10 failures.
+  - `Robust` adds the states apps-failed, apps-none, running-off and safe, and checks the words drawn in each.
+    `BottomA11y`, `Locales` and `HighText` render them too.
+  - `Preview alloc` adds "BottomView (safe mode, the lists refused)", at 0 bytes per frame.
+  - `SwitcherRulesTest` checks the retry steps, and `AutoTest` checks the corrupt preferences.
+- **Bring-up.** `tools/gaming-lineage/bringup/bottom.sh` runs over adb only. It checks the install, the privileged
+  flags, the 11 permissions, the bottom display, the window gestures, the task listener, the recent tasks, the
+  apps, the hidden calls, safe mode and crashes, one PASS, FAIL or WARN each, and writes one report file
+  (`-o file`). Its test (`tests/test-bottom.sh`) runs it over recorded output from a good device and a broken one.
+- **Device only.** The predictive-back callback on a real Android 17 build, the spy windows and
+  `moveRootTaskToDisplay` (gestures.md), and `files/last-crash.txt`, which only `adb root` can read (the kit
+  says so).
+
 ## Visual design
 
 The rules the two views follow. The values are in `Tokens.java`; the drawing is in `Draw.java`.

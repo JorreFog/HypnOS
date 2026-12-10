@@ -1,5 +1,5 @@
 #!/bin/sh
-# HypnOS bring-up kit, the bottom screen (docs/gaming-lineage/bringup.md): checks over adb that the launcher's bottom
+# HypnOS bring-up kit, the bottom screen (docs/gaming-lineage/launcher.md, "Fail soft and the platform's rules"): checks over adb that the launcher's bottom
 # screen, its switcher and its window gestures are in place on a device, prints PASS / WARN / FAIL per item, and
 # writes one file to paste into an issue. adb only, POSIX sh; nothing is changed on the device.
 #
