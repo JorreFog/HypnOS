@@ -37,4 +37,7 @@
     <string name="key_menu">Menu</string>
     <string name="key_page_up">PgUp</string>
     <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">Tryb awaryjny</string>
+    <string name="safe_mode_body">Uruchomiono ponownie po problemie: niektóre dodatki są wyłączone</string>
+    <string name="safe_mode_restart">Uruchom ponownie normalnie</string>
 </resources>

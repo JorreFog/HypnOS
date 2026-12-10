@@ -35,4 +35,7 @@
     <string name="key_menu">Menu</string>
     <string name="key_page_up">PgUp</string>
     <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">Modo de segurança</string>
+    <string name="safe_mode_body">Reiniciado após um problema: alguns extras estão desativados</string>
+    <string name="safe_mode_restart">Reiniciar normalmente</string>
 </resources>

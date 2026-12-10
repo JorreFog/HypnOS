@@ -41,4 +41,7 @@
     <string name="key_menu">القائمة</string>
     <string name="key_page_up">PgUp</string>
     <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">الوضع الآمن</string>
+    <string name="safe_mode_body">أُعيد التشغيل بعد حدوث مشكلة: بعض الميزات الإضافية متوقفة</string>
+    <string name="safe_mode_restart">إعادة التشغيل بشكل عادي</string>
 </resources>

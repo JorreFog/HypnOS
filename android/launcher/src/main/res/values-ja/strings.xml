@@ -31,4 +31,7 @@
     <string name="key_menu">メニュー</string>
     <string name="key_page_up">PgUp</string>
     <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">セーフモード</string>
+    <string name="safe_mode_body">問題が起きたため再起動しました：一部の追加機能はオフです</string>
+    <string name="safe_mode_restart">通常どおり再起動</string>
 </resources>

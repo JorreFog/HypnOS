@@ -47,12 +47,17 @@ public final class Core {
     private static final ExecutorService loader = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(() -> {
             try { r.run(); }
-            catch (RuntimeException | OutOfMemoryError e) { Log.e(TAG, "reading the library failed: the last one stays", e); }
+            catch (RuntimeException | OutOfMemoryError | LinkageError e) {
+                Log.e(TAG, "reading the library failed: the last one stays", e);
+                ui.post(() -> { readFailed = true; for (Runnable l : new ArrayList<>(listeners)) l.run(); });
+            }
         }, "hypnos-library");
         t.setDaemon(true);
         return t;
     });
     private static boolean started;
+    /** the last read of the games threw (main thread): the top screen's empty panel says it couldn't read them */
+    static volatile boolean readFailed;
 
     static synchronized void start(Context ctx) {
         if (started) return;
@@ -62,14 +67,34 @@ public final class Core {
         // (the storage picked on the loader, before the first read: its volumes are a binder call and the card's
         // folders are looked at through FUSE, while vold may still be busy with it at boot; never the main thread's)
         loader.execute(Core::pickStorage);
-        watchStorage();
-        Apps.init(app);
-        Apps.warm();	// (the apps listed off the main thread: the dock has them by the time Home is drawn)
+        // (each part on its own: one that throws, a service missing or refused, is logged and the others start; a
+        // throw here would end the process at every start, the HOME app in a crash loop. In safe mode (Safe) the
+        // extras stay off: the window gestures; the screens leave out Open at startup, the first run, the backdrops)
+        // (Apps.warm: the apps listed off the main thread, the dock has them by the time Home is drawn)
+        part("the storage's callback", Core::watchStorage);	// (not shown: a log's words)
+        part("the apps' list", () -> { Apps.init(app); Apps.warm(); });	// (not shown: a log's words)
         try { app.getPackageManager().getPackageInfo(TaskRules.THORMENU, 0); thorMenu = true; }
-        catch (android.content.pm.PackageManager.NameNotFoundException e) { thorMenu = false; }
-        if (!thorMenu) Hwd.listen();
+        catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) { thorMenu = false; }
+        if (!thorMenu) part("hwd's Thor button", Hwd::listen);	// (not shown: a log's words)
         reload();
-        Gestures.start(app); // (window gestures: docs/gaming-lineage/gestures.md)
+        if (!Safe.on) part("the window gestures", () -> Gestures.start(app));	// (not shown: a log's words; docs/gaming-lineage/gestures.md)
+    }
+
+    /** one part of the start: what it throws logged (the part named), never the process's end */
+    static boolean part(String what, Runnable r) {
+        try { r.run(); return true; }
+        catch (RuntimeException | LinkageError e) { Log.e(TAG, "start: " + what + " failed; the launcher goes on without it", e); return false; }
+    }
+
+    /** what the launcher was doing, one line for a crash report (Safe): never throws on a half-made process */
+    static String state() {
+        Library lib = library;
+        int games = 0;
+        for (Library.Sys s : lib.systems) games += s.games.size();
+        return "safe=" + Safe.on + " recent=" + Safe.recent + " home=" + (HomeActivity.current != null)	// (not shown: a crash report's line)
+                + " bottom=" + (BottomActivity.current != null) + " library=" + lib.systems.size() + "/" + games	// (not shown: a crash report's line)
+                + (readFailed ? " (its read failed)" : "") + " roms=" + roms + " data=" + data	// (not shown: a crash report's line)
+                + " thorMenu=" + thorMenu + " game=" + Games.running();	// (not shown: a crash report's line)
     }
 
     /**
@@ -112,6 +137,7 @@ public final class Core {
                 table = t;
                 library = lib;
                 settings = set;
+                readFailed = false;
                 for (Runnable r : new ArrayList<>(listeners)) r.run();
             });
         });
