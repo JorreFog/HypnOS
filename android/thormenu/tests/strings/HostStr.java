@@ -28,6 +28,9 @@ public final class HostStr implements Str.Source {
     /** each plurals' items by quantity (zero, one, two, few, many, other) */
     private final Map<Integer, Map<String, String>> plurals = new HashMap<>();
     private final String mode;
+    /** the translation whose words it loads: its mode, or ar for ar-ltr (the Arabic words laid out left to right: the
+     *  mirror checks compare ar with it item by item) */
+    private final String lang;
     private final boolean rtl;
 
     /** the translations in res/values-<lang> (Android's qualifiers) */
@@ -41,6 +44,7 @@ public final class HostStr implements Str.Source {
 
     private HostStr(String mode) {
         this.mode = mode;
+        this.lang = mode.equals("ar-ltr") ? "ar" : mode;
         this.rtl = mode.equals("ar-XB") || mode.equals("rtl") || mode.equals("ar");
         try { load(); } catch (Exception e) { throw new RuntimeException(e); }
     }
@@ -79,7 +83,7 @@ public final class HostStr implements Str.Source {
 
     private void load() throws Exception {
         load(new File(resDir(), "values"));
-        if (real(mode)) load(new File(resDir(), "values-" + mode));
+        if (real(lang)) load(new File(resDir(), "values-" + lang));
     }
 
     private void load(File dir) throws Exception {
@@ -204,7 +208,7 @@ public final class HostStr implements Str.Source {
         Map<String, String> p = plurals.get(id);
         if (p == null) throw new IllegalArgumentException("no plurals 0x" + Integer.toHexString(id));
         // (as Android: the language's category, else other)
-        final String s = p.get(category(real(mode) ? mode : "en", n));
+        final String s = p.get(category(real(lang) ? lang : "en", n));
         return s != null ? s : p.get("other");
     }
 
@@ -250,7 +254,7 @@ public final class HostStr implements Str.Source {
     }
 
     @Override public Locale locale() {
-        if (real(mode)) return localeOf(mode);
+        if (real(lang)) return localeOf(lang);
         return mode.equals("en-XA") ? Locale.forLanguageTag("en-XA") : mode.equals("ar-XB") ? Locale.forLanguageTag("ar-XB") : Locale.US;
     }
 

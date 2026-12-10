@@ -51,7 +51,7 @@ public final class Fonts {
         switch (mode) {
             case "ja": return JA;
             case "ko": case "zh-rCN": return CJK;
-            case "ar": return AR;
+            case "ar": case "ar-ltr": return AR;
             case "de": case "es": case "fr": case "it": case "pt-rBR": case "ru": case "pl": case "tr":
                 return new String[] { ROBOTO + "Roboto-Regular.ttf", ROBOTO + "Roboto-Medium.ttf" };
             default: return null;

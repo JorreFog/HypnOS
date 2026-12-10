@@ -28,6 +28,16 @@ public class Paint {
     public float measureText(String s) {
         measures++;
         if (!realMetrics) return s.length() * size * 0.5f;
-        return (float) font().getStringBounds(s, FRC).getWidth();
+        return (float) font().getStringBounds(shown(s), FRC).getWidth();
+    }
+
+    /** the text as Android lays it out: the bidi isolates (FSI, LRI, RLI, PDI: Str's around a name) take no room and
+     *  draw nothing there; Java2D draws a font's missing-glyph box for them where the font hasn't them (IPAGothic) */
+    static String shown(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            final char c = s.charAt(i);
+            if (c >= '\u2066' && c <= '\u2069') return s.replaceAll("[\u2066-\u2069]", "");
+        }
+        return s;
     }
 }
