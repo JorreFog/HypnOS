@@ -64,6 +64,10 @@ jobs:
           for p in m4:m4 flex:flex bison:bison make:make gcc:gcc g++:g++ unzip:unzip xmllint:libxml2-utils; do
             command -v "${p%%:*}" >/dev/null 2>&1 || need="$need ${p#*:}"
           done
+          # the launcher's fit checks measure words with Android's Roboto, and Arabic with DejaVu as on the
+          # machines they were written on: without them the JVM falls back to wider fonts and words look cut short
+          [ -f /usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Regular.ttf ] || need="$need fonts-roboto-unhinted"
+          [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ] || need="$need fonts-dejavu-core"
           if [ -n "$need" ]; then
             echo "installing:$need"
             sudo apt-get update && sudo apt-get install -y $need
