@@ -14,6 +14,7 @@ page wins, because the product has gained fragments, editions and signing since 
 
 ## The short way: one script
 
+Building on your own Linux PC with a Claude Code agent doing the work (32 GB RAM, ~300 GB free): [BUILD-LOCAL.md](BUILD-LOCAL.md).
 No Linux PC with 300 GB to spare? [RUNNER.md](RUNNER.md) runs the same script on a rented machine registered as a
 self-hosted GitHub Actions runner, started from the Actions tab.
 
@@ -55,6 +56,8 @@ tools/gaming-lineage/build-rom.sh [--edition lite|full] [--launcher hypnos|cocoo
   `setsid`), so it can never wait for an answer; if it fails, or exits without every key the template makes (the
   platform's keys, every override in `keys.mk`, `avb`), the half-made set is moved aside, nothing is backed up and
   the script stops saying which keys are missing. Existing or restored keys with a gap only get a warning.
+- **A smaller tree.** `--shallow` syncs only the newest commit of each project (about 220 GB instead of 300);
+  `--ccache GB` keeps a compiler cache of that size for faster rebuilds (default off). Both count in the disk check.
 - **Tests.** Its host tests are `tools/gaming-lineage/tests/test-build-rom.sh`.
 - **Unverified.** Like everything here, the script has not run a real sync, build or flash.
 
