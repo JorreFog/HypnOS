@@ -81,9 +81,16 @@ final class Foreground {
         return b.toString();
     }
 
+    /** told the resumed packages after each look (worker): Do not disturb's Auto (Menu) */
+    private volatile java.util.function.Consumer<List<String>> front;
+    void onFront(java.util.function.Consumer<List<String>> c) { front = c; }
+
     private void look() {
         game.refresh();
-        String l = line(tasks.resumed());
+        final List<String> pkgs = tasks.resumed();
+        final java.util.function.Consumer<List<String>> f = front;
+        if (f != null) f.accept(pkgs);
+        String l = line(pkgs);
         if (l.equals(sent)) return;
         // (kept only when the daemon took it: a daemon that starts later gets it at resend())
         if (Hwd.ok(l)) sent = l;

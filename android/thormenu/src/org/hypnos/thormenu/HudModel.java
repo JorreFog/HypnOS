@@ -4,7 +4,8 @@ package org.hypnos.thormenu;
  * The in-game strip's contents (docs/gaming-lineage/hud.md): which fields show and their text. Pure Java, tested on
  * the host (tests/hud).
  *
- * Modes: Off; Battery and time; Full (frame rate, temperature, battery, time). A field with nothing to say is left
+ * Modes: Off; Battery and time; Full (frame rate, temperature, battery, the time it lasts at the current draw
+ * (round 10: BatteryLeft), time). A field with nothing to say is left
  * out rather than shown empty: the frame rate when the system gives none (no source, or no report for STALE_MS: the
  * game is paused or draws nothing), the temperature when hypnos-hwd gives none.
  *
@@ -20,7 +21,7 @@ public final class HudModel {
     /** the Quick tab's row */
     public static final int[] LABELS = { R.string.hud_off, R.string.hud_basic, R.string.hud_full };
     /** the fields, in the order drawn */
-    public static final int FPS = 0, TEMP = 1, BATTERY = 2, TIME = 3, FIELDS = 4;
+    public static final int FPS = 0, TEMP = 1, BATTERY = 2, LEFT = 3, TIME = 4, FIELDS = 5;
     /** a frame rate older than this is not shown (the system reports about twice a second while frames arrive) */
     public static final long STALE_MS = 2500;
     /** the strip is rewritten at most this often */
@@ -47,7 +48,7 @@ public final class HudModel {
     // (the frame rate arrives on a binder thread: two volatile words, no lock)
     private volatile float fps = -1;
     private volatile long fpsAt = Long.MIN_VALUE;
-    private int temp = UNKNOWN, battery = UNKNOWN, hour = UNKNOWN, minute;
+    private int temp = UNKNOWN, battery = UNKNOWN, left = UNKNOWN, hour = UNKNOWN, minute;
     private boolean h24 = true;
     // what was shown last: the fields' text and flags, to tell a change
     private final char[] shown = new char[CAPACITY];
@@ -75,6 +76,8 @@ public final class HudModel {
     /** no frame-rate source (the callback could not be registered), or the game changed: the field goes */
     public void noFps() { fps = -1; fpsAt = Long.MIN_VALUE; }
     public void temp(int celsius) { temp = celsius; }
+    /** the minutes the battery lasts at the current draw (BatteryLeft), or UNKNOWN (charging, not known): Full only */
+    public void left(int minutes) { left = minutes < 0 ? UNKNOWN : minutes; }
     public void battery(int percent, boolean charging) { battery = percent; this.charging = charging; }
     public void time(int hour, int minute, boolean h24) { this.hour = hour; this.minute = minute; this.h24 = h24; }
 
@@ -137,6 +140,16 @@ public final class HudModel {
                 n = put(n, words.batSuf);
                 len[BATTERY] = n - start[BATTERY];
             }
+            if (mode == FULL && left != UNKNOWN && !charging) {
+                // (as the clock writes a duration, "3:05 left", in the locale's digits)
+                start[LEFT] = n;
+                n = put(n, words.leftPre);
+                n = number(n, Math.min(99, left / 60), 1);
+                if (n < CAPACITY) text[n++] = ':';
+                n = number(n, left % 60, 2);
+                n = put(n, words.leftSuf);
+                len[LEFT] = n - start[LEFT];
+            }
             if (hour != UNKNOWN) {
                 start[TIME] = n;
                 // (the locale's own shape: "09:05" or "9:05", "9.05", "9h05"; the AM/PM marker is left out, as the
@@ -157,7 +170,7 @@ public final class HudModel {
         low = battery != UNKNOWN && battery <= 15 && !charging;
         int flags = (low ? 1 : 0) | (charging ? 2 : 0);
         for (int i = 0; i < FIELDS; i++) {
-            reserved[i] = mode == FULL && (i == FPS || i == TEMP) && len[i] == 0 && now < expectUntil[i];
+            reserved[i] = mode == FULL && (i == FPS || i == TEMP || i == LEFT) && len[i] == 0 && now < expectUntil[i];
             if (reserved[i]) flags |= 4 << i;
         }
         boolean changed = n != shownLen || flags != shownFlags;
@@ -208,11 +221,12 @@ public final class HudModel {
     public static final class Words {
         // (the clock's fields in a time template: hour 0-23, 1-12, 0-11, 1-24 and the minute, each one digit or two)
         static final char H1 = '\uE000', M2 = '\uE009';
-        final char[] fpsPre, fpsSuf, tempPre, tempSuf, batPre, batSuf, time24, time12;
+        final char[] fpsPre, fpsSuf, tempPre, tempSuf, batPre, batSuf, leftPre, leftSuf, time24, time12;
         final char zero, minus;
 
-        private Words(String[] fps, String[] temp, String[] bat, char[] t24, char[] t12, char zero, char minus) {
+        private Words(String[] fps, String[] temp, String[] bat, String[] left, char[] t24, char[] t12, char zero, char minus) {
             fpsPre = fps[0].toCharArray(); fpsSuf = fps[1].toCharArray();
+            leftPre = left[0].toCharArray(); leftSuf = left[1].toCharArray();
             tempPre = temp[0].toCharArray(); tempSuf = temp[1].toCharArray();
             batPre = bat[0].toCharArray(); batSuf = bat[1].toCharArray();
             time24 = t24; time12 = t12;
@@ -221,7 +235,12 @@ public final class HudModel {
 
         /** zero, minus: the locale's digit zero and minus sign (DecimalFormatSymbols) */
         public static Words of(String fps, String temp, String battery, String pattern24, String pattern12, char zero, char minus) {
-            return new Words(split(fps), split(temp), split(battery), time(pattern24), time(pattern12), zero, minus);
+            return of(fps, temp, battery, Str.t(R.string.hud_left), pattern24, pattern12, zero, minus);
+        }
+
+        /** left: the time the battery lasts ("%1$s left") */
+        public static Words of(String fps, String temp, String battery, String left, String pattern24, String pattern12, char zero, char minus) {
+            return new Words(split(fps), split(temp), split(battery), split(left), time(pattern24), time(pattern12), zero, minus);
         }
 
         /** a template's text before and after its number ("%1$s" or "%s"; "%%" is a percent sign) */

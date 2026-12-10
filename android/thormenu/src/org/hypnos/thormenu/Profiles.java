@@ -1,32 +1,38 @@
 package org.hypnos.thormenu;
 
-import android.app.NotificationManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.provider.Settings;
 import android.util.Log;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Agent 9's per-game profiles (android/gaming/profiles), ThorMenu's side. hypnos-hwd keeps the profiles and applies
- * perf, gpuboost, fan and system itself; it passes fps and dnd on to ThorMenu, which applies them through the
- * framework:
+ * Per-game profiles, ThorMenu's side (android/gaming/profiles is hypnos-hwd's; GameProfile says which half is whose).
+ * hypnos-hwd keeps hwd's half and applies perf, gpuboost, fan and system itself; it passes the profile in front on to
+ * ThorMenu, which applies the rest through the framework:
  *
  *   EVENT profile <pkg> key=value...   a profiled game came to the front: fps=N (the top screen's refresh held at N
- *                                      Hz), dnd=on|off (Do Not Disturb, priority only)
- *   EVENT profile none                 no profiled game in front: the owner's own refresh rate and DND come back
+ *                                      Hz), dnd=on|off (Do Not Disturb: Dnd), and ThorMenu's own half for <pkg>
+ *                                      (Extra dim, the strip's mode, the button remaps: round 10)
+ *   EVENT profile none                 no profiled game in front: the owner's own values come back
  *
- * The owner's own values are recorded before the first change a profile makes and put back after; a change the
- * owner makes while a profile holds (the menu's Frame rate row) becomes the new own value.
+ * The owner's own values are recorded before the first change a profile makes and put back after (kept in the
+ * preferences, so a ThorMenu that restarts in between still puts them back: resync). A change the owner makes in the
+ * menu while a profile holds that key edits the profile instead (Menu: the performance, fan, Extra dim and strip rows);
+ * the frame rate row's change becomes the owner's own (ownRate).
  *
- * DND through NotificationManager.setInterruptionFilter needs notification policy access: the ROM grants it at first
- * boot through config_defaultDndAccessPackages (overlay/framework, ThorMenuFrameworkOverlay).
+ * ThorMenu's half is kept here, one preference per package ("profile.<pkg>": GameProfile.format's words).
  */
 final class Profiles {
     private static final String TAG = "ThorMenu";
+    static final String STORE = "profile.";
+    static final String OWN_DIM = "own_dim", OWN_BUTTONS = "own_buttons";
 
     /** an "EVENT profile" line: the package (null for none) and its keys */
     static final class Event {
@@ -47,34 +53,205 @@ final class Profiles {
         return new Event(pkg, Options.kv(sp < 0 ? "" : rest.substring(sp + 1)));
     }
 
-    /** fps=N as a refresh rate in Hz within the protocol's 30-144, or -1 */
-    static int fps(Map<String, String> keys) {
-        try {
-            int n = Integer.parseInt(keys.get("fps"));
-            return n >= 30 && n <= 144 ? n : -1;
-        } catch (RuntimeException e) {
-            return -1;
-        }
+    /** a "PROFILE ACTIVE" answer as the event it stands for (null: no answer) */
+    static Event active(String payload) {
+        if (payload == null) return null;
+        final Map<String, String> kv = Options.kv(payload);
+        final String a = kv.get("active");
+        if (a == null || a.equals("none")) return new Event(null, Collections.emptyMap());
+        kv.remove("active");
+        return new Event(a, kv);
     }
 
+    /** fps=N as a refresh rate in Hz within the protocol's 30-144, or -1 */
+    static int fps(Map<String, String> keys) { return GameProfile.fps(keys); }
+
+    /** what one of ThorMenu's keys does at an event: the game's value held, the owner's given back, or nothing */
+    static final int KEEP = 0, HOLD = 1, GIVE_BACK = 2;
+    static int step(boolean gameSets, boolean ownRecorded) { return gameSets ? HOLD : ownRecorded ? GIVE_BACK : KEEP; }
+
     private final ContentResolver cr;
-    private final NotificationManager nm;
     private final SharedPreferences prefs;
+    private Controls controls;
+    private Hud hud;
+    private Dnd dnd;
     private volatile String active;
+    private volatile Map<String, String> activeKeys = Collections.emptyMap(), activeMenu = Collections.emptyMap();
 
     Profiles(Context c) {
         cr = c.getContentResolver();
-        nm = c.getSystemService(NotificationManager.class);
         prefs = c.createDeviceProtectedStorageContext().getSharedPreferences("thormenu", Context.MODE_PRIVATE);
     }
 
-    /** the package whose profile holds now, or null (the menu's performance row edits that profile) */
+    /** what it applies through (Menu, once they're made) */
+    void wire(Controls controls, Hud hud, Dnd dnd) { this.controls = controls; this.hud = hud; this.dnd = dnd; }
+
+    /** the package whose profile holds now, or null (the menu's rows edit that profile) */
     String active() { return active; }
+
+    /** the profile in front sets this key of ThorMenu's half (GameProfile.DIM, HUD) */
+    boolean holds(String key) { return active != null && activeMenu.containsKey(key); }
+
+    // ---- the store (ThorMenu's half) -----------------------------------------------------------------------------------
+    /** a package's keys of ThorMenu's half (empty: none) */
+    Map<String, String> menuKeys(String pkg) {
+        return pkg == null ? new HashMap<>() : GameProfile.parse(Prefs.getString(prefs, STORE + pkg, ""));
+    }
+
+    /** a package's keys kept (none: the entry goes); true when written */
+    boolean putMenuKeys(String pkg, Map<String, String> keys) {
+        final String text = GameProfile.format(keys);
+        return text.isEmpty() ? prefs.edit().remove(STORE + pkg).commit() : prefs.edit().putString(STORE + pkg, text).commit();
+    }
+
+    /** one key changed (value null: taken out), then applied at once if that game is in front */
+    boolean putMenuKey(String pkg, String key, String value) {
+        final Map<String, String> m = menuKeys(pkg);
+        if (value == null) m.remove(key); else m.put(key, value);
+        final boolean ok = putMenuKeys(pkg, m);
+        if (ok) reapply(pkg);
+        return ok;
+    }
+
+    /** the packages with a half kept here */
+    List<String> menuPackages() {
+        final List<String> l = new ArrayList<>();
+        for (String k : Prefs.keys(prefs, STORE)) l.add(k.substring(STORE.length()));
+        Collections.sort(l);
+        return l;
+    }
+
+    /**
+     * (worker) "Save for this game": ThorMenu's half kept first (so the event hwd sends for the new profile finds it),
+     * then hwd's. False when hwd didn't take it (the half kept here stays: hwd's next PROFILE SET finds it).
+     */
+    boolean save(String pkg, String hwdLine, Map<String, String> menu) {
+        if (pkg == null || hwdLine == null) return false;
+        if (!putMenuKeys(pkg, menu)) return false;
+        final boolean ok = Hwd.ok(hwdLine);
+        if (ok) reapply(pkg);
+        return ok;
+    }
+
+    /** (worker) a profile deleted: hwd's half (CLEAR: hwd gives the owner's settings back if it is in front) and ours */
+    boolean delete(String pkg) {
+        final String r = Hwd.request("PROFILE GET " + pkg);
+        final boolean hwdHas = r != null && !r.trim().endsWith(" none");
+        final boolean ok = !hwdHas || Hwd.ok("PROFILE CLEAR " + pkg);
+        if (ok) prefs.edit().remove(STORE + pkg).commit();
+        if (ok && pkg.equals(active)) apply(new Event(null, Collections.emptyMap()));
+        return ok;
+    }
+
+    // ---- applying ------------------------------------------------------------------------------------------------------
+    /** (worker) the game in front's profile applied again (its half here changed) */
+    void reapply(String pkg) {
+        if (pkg != null && pkg.equals(active)) apply(new Event(pkg, activeKeys));
+    }
+
+    /** (worker) hwd's event connection opened (again): what it holds now, applied (a ThorMenu that restarted while a
+     *  game played, or one that missed the event) */
+    void resync() {
+        final Event e = active(Hwd.request("PROFILE ACTIVE"));
+        if (e != null) apply(e);
+    }
 
     /** apply one event (worker thread) */
     void apply(Event e) {
         active = e.pkg;
-        int hz = e.pkg == null ? -1 : fps(e.keys);
+        activeKeys = e.keys;
+        final Map<String, String> menu = menuKeys(e.pkg);
+        activeMenu = menu;
+        rate(e.pkg == null ? -1 : fps(e.keys));
+        if (dnd != null) dnd.profile(e.pkg != null && "on".equals(e.keys.get("dnd")));
+        // ThorMenu's own half (each on its own: one that fails leaves the others applied)
+        try { dim(GameProfile.dim(menu)); } catch (RuntimeException x) { Log.w(TAG, "profile: Extra dim", x); }
+        if (hud != null) hud.hold(GameProfile.hud(menu));
+        try { buttons(GameProfile.hasButtons(menu) ? menu : null); } catch (RuntimeException x) { Log.w(TAG, "profile: buttons", x); }
+    }
+
+    /** Extra dim (ExtraDim's mode, or -1: the owner's) */
+    private void dim(int mode) {
+        if (controls == null) return;
+        switch (step(mode >= 0, prefs.contains(OWN_DIM))) {
+            case HOLD: {
+                final int now = controls.extraDimMode();
+                if (now < 0) return; // (no Extra dim on this Android)
+                if (!prefs.contains(OWN_DIM)) prefs.edit().putInt(OWN_DIM, now).commit();
+                if (now != mode) controls.setExtraDim(mode);
+                break;
+            }
+            case GIVE_BACK: {
+                final int own = Prefs.getInt(prefs, OWN_DIM, ExtraDim.OFF);
+                if (controls.setExtraDim(own)) prefs.edit().remove(OWN_DIM).commit();
+                break;
+            }
+            default: break;
+        }
+    }
+
+    /** the button remaps (a profile's keys, or null: the owner's) */
+    private void buttons(Map<String, String> game) {
+        switch (step(game != null, prefs.contains(OWN_BUTTONS))) {
+            case HOLD: {
+                if (!prefs.contains(OWN_BUTTONS)) {
+                    final String now = Hwd.request("PAD REMAP");
+                    if (now == null) return; // (no daemon: nothing changed, nothing to put back)
+                    prefs.edit().putString(OWN_BUTTONS, GameProfile.format(GameProfile.buttons(Options.kv(now)))).commit();
+                }
+                Hwd.ok(GameProfile.buttonsLine(game));
+                break;
+            }
+            case GIVE_BACK: {
+                final Map<String, String> own = GameProfile.parse(Prefs.getString(prefs, OWN_BUTTONS, ""));
+                // (kept until hwd took it: a daemon that is down gets it at the next event or resync)
+                if (Hwd.ok(GameProfile.buttonsLine(own))) prefs.edit().remove(OWN_BUTTONS).commit();
+                break;
+            }
+            default: break;
+        }
+    }
+
+    /**
+     * (worker) the remap layer changed by hand (HypnOS settings' Controller page) while a game's own remaps hold: the
+     * change is that game's, kept in its profile (as the performance row edits the game's profile), so the owner's
+     * own remaps come back unchanged when it leaves
+     */
+    void buttonsEdited() {
+        final String pkg = active;
+        if (pkg == null || !GameProfile.hasButtons(activeMenu)) return;
+        final String now = Hwd.request("PAD REMAP");
+        if (now == null) return;
+        final Map<String, String> m = menuKeys(pkg);
+        m.putAll(GameProfile.buttons(Options.kv(now)));
+        if (putMenuKeys(pkg, m)) activeMenu = m;
+    }
+
+    /** the strip's mode for the game in front changed in the menu: kept in its profile, applied */
+    boolean holdHud(int mode) {
+        final String pkg = active;
+        if (pkg == null || hud == null) return false;
+        final Map<String, String> m = menuKeys(pkg);
+        m.put(GameProfile.HUD, GameProfile.HUD_WORDS[HudModel.clamp(mode)]);
+        if (!putMenuKeys(pkg, m)) return false;
+        activeMenu = m;
+        hud.hold(HudModel.clamp(mode));
+        return true;
+    }
+
+    /** Extra dim for the game in front changed in the menu: kept in its profile, applied */
+    boolean holdDim(int mode) {
+        final String pkg = active;
+        if (pkg == null || controls == null) return false;
+        final Map<String, String> m = menuKeys(pkg);
+        m.put(GameProfile.DIM, GameProfile.DIM_WORDS[Math.max(0, Math.min(2, mode))]);
+        if (!putMenuKeys(pkg, m)) return false;
+        activeMenu = m;
+        return controls.setExtraDim(mode);
+    }
+
+    // ---- the refresh rate (fps) ----------------------------------------------------------------------------------------
+    private void rate(int hz) {
         if (hz > 0) {
             if (!prefs.contains(OWN_PEAK) && !prefs.contains(LEGACY_PEAK)) {
                 prefs.edit().putString(OWN_PEAK, recorded(Settings.System.getString(cr, PEAK)))
@@ -89,28 +266,6 @@ final class Profiles {
             putBack(PEAK, restored(peak));
             putBack(MIN, restored(min));
             prefs.edit().remove(OWN_PEAK).remove(OWN_MIN).remove(LEGACY_PEAK).remove(LEGACY_MIN).apply();
-        }
-
-        boolean dnd = e.pkg != null && "on".equals(e.keys.get("dnd"));
-        try {
-            if (dnd) {
-                if (!prefs.contains("own_filter")) {
-                    // (UNKNOWN, when the service couldn't say, is no filter to put back: setInterruptionFilter refuses
-                    // it, which would leave DND on and the same refusal at every event after)
-                    int own = nm.getCurrentInterruptionFilter();
-                    prefs.edit().putInt("own_filter", own == NotificationManager.INTERRUPTION_FILTER_UNKNOWN
-                            ? NotificationManager.INTERRUPTION_FILTER_ALL : own).apply();
-                }
-                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY);
-            } else if (prefs.contains("own_filter")) {
-                int own = Prefs.getInt(prefs, "own_filter", NotificationManager.INTERRUPTION_FILTER_ALL);
-                prefs.edit().remove("own_filter").apply();
-                nm.setInterruptionFilter(own);
-            }
-        } catch (SecurityException x) {
-            Log.w(TAG, "DND: no notification policy access (config_defaultDndAccessPackages)", x);
-        } catch (IllegalArgumentException x) {
-            Log.w(TAG, "DND: filter refused", x);
         }
     }
 

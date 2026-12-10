@@ -20,17 +20,18 @@ import java.util.Map;
  */
 final class HubModel {
     static final int TITLE = R.string.hub_title;
-    static final int HUB = -1, LIBRARY = 0, EMULATORS = 1, CONTROLLER = 2, SCREENS = 3, UPDATES = 4, HELP = 5, ABOUT = 6;
-    static final int[] PAGES = { R.string.hub_library, R.string.hub_emulators, R.string.hub_controller, R.string.hub_screens,
-        R.string.hub_updates, R.string.hub_help, R.string.hub_about };
+    static final int HUB = -1, LIBRARY = 0, EMULATORS = 1, CONTROLLER = 2, PROFILES = 3, SCREENS = 4, UPDATES = 5, HELP = 6, ABOUT = 7;
+    static final int[] PAGES = { R.string.hub_library, R.string.hub_emulators, R.string.hub_controller, R.string.hub_profiles,
+        R.string.hub_screens, R.string.hub_updates, R.string.hub_help, R.string.hub_about };
     /** the pages' keys: a hub row's key, and what the intent's "page" extra names */
-    static final String[] KEYS = { "library", "emulators", "controller", "screens", "updates", "help", "about" };
+    static final String[] KEYS = { "library", "emulators", "controller", "profiles", "screens", "updates", "help", "about" };
     private static final int[] PAGE_HELP = {
-        R.string.hub_library_help, R.string.hub_emulators_help, R.string.hub_controller_help, R.string.hub_screens_help,
-        R.string.hub_updates_help, R.string.hub_help_help, R.string.hub_about_help,
+        R.string.hub_library_help, R.string.hub_emulators_help, R.string.hub_controller_help, R.string.hub_profiles_help,
+        R.string.hub_screens_help, R.string.hub_updates_help, R.string.hub_help_help, R.string.hub_about_help,
     };
     private static final int[] PAGE_CHIP = {
-        R.string.hub_library_chip, R.string.hub_emulators_chip, R.string.hub_controller_chip, R.string.hub_screens_chip, 0, 0, 0,
+        R.string.hub_library_chip, R.string.hub_emulators_chip, R.string.hub_controller_chip, R.string.hub_profiles_chip,
+        R.string.hub_screens_chip, 0, 0, 0,
     };
 
     // the bar
@@ -41,6 +42,7 @@ final class HubModel {
 
     static final int OFF_LAUNCHER = R.string.hub_off_launcher, SHORT_LAUNCHER = R.string.hub_short_launcher;
     static final int ASK_RESET = R.string.hub_ask_reset, ASK_RESET_HELP = R.string.hub_ask_reset_help;
+    static final int ASK_DELETE = R.string.prof_ask_delete;
 
     /** the bar's words, keys and sentences in the configuration's language (MenuView.setHub) */
     static String[] footer() { return Str.all(FOOTER); }
@@ -100,6 +102,19 @@ final class HubModel {
         /** LineageOS's Updater is in the image (the build set HYPNOS_OTA_URI) */
         boolean updater;
         String storage = "", card = "", memory = "";
+        /** the per-game profiles (round 10: the Game profiles page), by the games' names; null: hwd didn't answer */
+        List<Prof> profiles;
+        /** the top screen's refresh rates (Hz), for a profile's Frame rate row */
+        int[] rates = new int[0];
+    }
+
+    /** one game's profile: its package, its name, hwd's half (PROFILE GET's keys) and ThorMenu's (GameProfile) */
+    static final class Prof {
+        final String pkg, label;
+        final Map<String, String> hwd, menu;
+        Prof(String pkg, String label, Map<String, String> hwd, Map<String, String> menu) {
+            this.pkg = pkg; this.label = label; this.hwd = hwd; this.menu = menu;
+        }
     }
     static final int EMU_NONE = 0, EMU_MISSING = 1, EMU_INSTALLED = 2;
 
@@ -124,6 +139,10 @@ final class HubModel {
         void open(String what);
         /** close HypnOS settings */
         void leave();
+        /** (worker) a profile's keys of ThorMenu's half changed (a null value: taken out), applied if it is in front */
+        default boolean profileKeys(String pkg, Map<String, String> changes) { return false; }
+        /** (worker) a profile deleted, both halves */
+        default boolean deleteProfile(String pkg) { return false; }
     }
 
     /** the view (MenuView) */
@@ -166,7 +185,7 @@ final class HubModel {
     }
 
     /** the page went away (the activity stopped): a remap half done is put back */
-    void stop() { cancelRemap(); port.cancel(resetTimeout); }
+    void stop() { cancelRemap(); port.cancel(resetTimeout); clearDelete(); }
 
     /** everything read again on the worker, then the page shown made again in place */
     void reload() {
@@ -207,6 +226,7 @@ final class HubModel {
         if (remap.state() != Remap.IDLE) { cancelRemap(); return; }
         if (page == HUB) { port.leave(); return; }
         clearReset();
+        clearDelete();
         page = HUB;
         show(-1, hubSel);
     }
@@ -215,7 +235,7 @@ final class HubModel {
     private void show(int dir, int sel) {
         if (screen == null) return;
         rows = page == HUB ? hub() : page == LIBRARY ? library() : page == EMULATORS ? emulators() : page == CONTROLLER ? controller()
-            : page == SCREENS ? screens() : page == UPDATES ? updates() : page == ABOUT ? about() : new ArrayList<>();
+            : page == PROFILES ? profiles() : page == SCREENS ? screens() : page == UPDATES ? updates() : page == ABOUT ? about() : new ArrayList<>();
         if (page == HELP) {
             // the drawing with its labels round it; where they can't have their room (a large font), the labels as rows
             // beside the drawing, the focused one's button lit: the words at the full font scale either way
@@ -332,6 +352,7 @@ final class HubModel {
             st.emuState.length == 0 ? "" : Str.q(R.plurals.hub_installed, st.emuState.length, Str.num(installed), Str.num(st.emuState.length)),
             st.caps.isEmpty() ? "" : remaps > 0 ? Str.q(R.plurals.hub_remapped, remaps, Str.num(remaps))
                 : Str.t("on".equals(first(st.remap)) ? R.string.hub_changed : R.string.hub_standard),
+            st.profiles == null ? "" : Str.q(R.plurals.games, st.profiles.size(), Str.num(st.profiles.size())),
             st.navbar == null ? "" : Str.t(st.navbar ? R.string.hub_navbar_shown : R.string.hub_navbar_hidden),
             st.updater ? Str.t(R.string.hub_updater) : st.version,
             Str.t(R.string.hub_button_guide),
@@ -478,6 +499,118 @@ final class HubModel {
         return l;
     }
 
+    // ---- the Game profiles page (round 10) ------------------------------------------------------------------------------
+    /** the rows' "not set" choice first, then the choices: a profile that leaves a key out leaves the owner's in force */
+    private static String[] notSet(String[] choices) {
+        final String[] l = new String[choices.length + 1];
+        l[0] = Str.t(R.string.value_not_set);
+        System.arraycopy(choices, 0, l, 1, choices.length);
+        return l;
+    }
+
+    /**
+     * Each saved game under its name: Performance, Fan, Frame rate, Extra dim, In-game display and Button remaps,
+     * each "Not set" or the game's own (a change is kept at once, and felt at once if the game is in front), then
+     * Delete profile (asked once). Two levels, as every page: the games are headings, not pages of their own.
+     */
+    private List<Row> profiles() {
+        final List<Row> l = new ArrayList<>();
+        if (st.profiles == null) {
+            if (loaded) l.add(off(info("noprofiles", R.string.hub_profiles, "", 0), Options.OFF_HWD, Options.SHORT_HWD));
+            return l;
+        }
+        if (st.profiles.isEmpty()) {
+            l.add(info("noprofiles", R.string.prof_none, "", R.string.prof_none_help));
+            return l;
+        }
+        for (Prof p : st.profiles) {
+            final String forGame = Str.f(R.string.prof_row_help, Str.iso(p.label));
+            final Row perf = Row.choice("p_perf", Str.t(R.string.menu_perf), notSet(Options.labels(Options.PERF)), GameProfile.perf(p.hwd) + 1);
+            perf.section = p.label;
+            perf.help = forGame;
+            perf.tag = p;
+            perf.apply = r -> send("PROFILE SET " + p.pkg + " " + GameProfile.perfWords(r.index - 1));
+            l.add(perf);
+            final Row fan = Row.choice("p_fan", Str.t(R.string.menu_fan), notSet(Options.labels(Options.FAN)), GameProfile.fan(p.hwd) + 1);
+            fan.help = forGame;
+            fan.tag = p;
+            fan.apply = r -> send("PROFILE SET " + p.pkg + " fan=" + (r.index == 0 ? "default" : Options.FAN[r.index - 1].value));
+            l.add(fan);
+            final int[] hz = rates(GameProfile.fps(p.hwd));
+            final Row rate = Row.choice("p_rate", Str.t(R.string.prof_rate), notSet(MenuRows.rates(hz)), indexOf(hz, GameProfile.fps(p.hwd)) + 1);
+            rate.help = forGame;
+            rate.tag = p;
+            rate.apply = r -> send("PROFILE SET " + p.pkg + " fps=" + (r.index == 0 ? "default" : Integer.toString(hz[r.index - 1])));
+            l.add(rate);
+            final Row dim = Row.choice("p_dim", Str.t(R.string.menu_extra_dim), notSet(Str.all(ExtraDim.LABELS)), GameProfile.dim(p.menu) + 1);
+            dim.help = forGame;
+            dim.tag = p;
+            dim.apply = r -> menu(p.pkg, GameProfile.DIM, r.index == 0 ? null : GameProfile.DIM_WORDS[r.index - 1]);
+            l.add(dim);
+            final Row hud = Row.choice("p_hud", Str.t(R.string.menu_hud), notSet(Str.all(HudModel.LABELS)), GameProfile.hud(p.menu) + 1);
+            hud.help = forGame;
+            hud.tag = p;
+            hud.apply = r -> menu(p.pkg, GameProfile.HUD, r.index == 0 ? null : GameProfile.HUD_WORDS[r.index - 1]);
+            l.add(hud);
+            final boolean has = GameProfile.hasButtons(p.menu);
+            final int n = has ? GameProfile.buttonChanges(p.menu) : 0;
+            final String own = !has ? Str.t(R.string.prof_buttons_take) : n > 0 ? Str.q(R.plurals.hub_remapped, n, Str.num(n)) : Str.t(R.string.hub_standard);
+            final Row buttons = Row.choice("p_buttons", Str.t(R.string.prof_buttons), new String[] { Str.t(R.string.value_not_set), own }, has ? 1 : 0);
+            buttons.help = Str.f(R.string.prof_buttons_help, Str.iso(p.label));
+            buttons.tag = p;
+            buttons.lit = PadArt.FACE | PadArt.DPAD;
+            buttons.apply = r -> {
+                if (r.index == 0) {
+                    final Map<String, String> m = new java.util.HashMap<>();
+                    m.put(GameProfile.REMAP, null); m.put(GameProfile.ABXY, null); m.put(GameProfile.DPAD, null);
+                    return port.profileKeys(p.pkg, m);
+                }
+                final String now = port.hwd("PAD REMAP");
+                return now != null && port.profileKeys(p.pkg, GameProfile.buttons(Options.kv(now)));
+            };
+            final boolean layer = Options.hasCap(st.caps, "remap");
+            l.add(layer || has ? buttons : off(buttons, st.caps.isEmpty() ? Options.OFF_HWD : Options.OFF_DEVICE,
+                st.caps.isEmpty() ? Options.SHORT_HWD : Options.SHORT_DEVICE));
+            final Row del = Row.action("p_delete", Str.t(R.string.prof_delete), "");
+            del.help = Str.f(R.string.prof_delete_help, Str.iso(p.label));
+            del.tag = p;
+            l.add(del);
+        }
+        return l;
+    }
+
+    /** the rates a profile's Frame rate row offers: the top screen's, and the profile's own if the screen hasn't it */
+    private int[] rates(int own) {
+        final int[] r = st.rates.length > 0 ? st.rates : new int[] { 60, 120 };
+        if (own < 0 || indexOf(r, own) >= 0) return r;
+        final int[] w = java.util.Arrays.copyOf(r, r.length + 1);
+        w[r.length] = own;
+        java.util.Arrays.sort(w);
+        return w;
+    }
+
+    private static int indexOf(int[] a, int v) {
+        for (int i = 0; i < a.length; i++) if (a[i] == v) return i;
+        return -1;
+    }
+
+    /** (worker) one key of ThorMenu's half */
+    private boolean menu(String pkg, String key, String value) {
+        final Map<String, String> m = new java.util.HashMap<>();
+        m.put(key, value);
+        return port.profileKeys(pkg, m);
+    }
+
+    /** the delete row's question is withdrawn (3 s, another row) */
+    private final Runnable deleteTimeout = this::deleteTick;
+    private Row deleteRow;
+    private void deleteTick() { clearDelete(); if (screen != null) screen.redraw(); }
+    private void clearDelete() {
+        port.cancel(deleteTimeout);
+        if (deleteRow != null) { deleteRow.asking = ""; deleteRow.askingHelp = ""; }
+        deleteRow = null;
+    }
+
     /** an update step's line: its number as the locale writes it, then the words */
     private static String step(int n, int words) { return Str.f(R.string.upd_step, Str.num(n), Str.t(words)); }
 
@@ -590,6 +723,7 @@ final class HubModel {
     private void note(Row r) {
         if (r.key.equals("backdrop")) st.backdrop = r.on;
         else if (r.key.equals("navbar")) st.navbar = r.on;
+        else if (r.key.equals("p_buttons")) reload(); // (its words say what was taken)
     }
 
     void action(Row r) {
@@ -611,6 +745,30 @@ final class HubModel {
             case "updater":
                 port.open("updater");
                 break;
+            case "p_delete": {
+                if (!(r.tag instanceof Prof)) break;
+                final Prof p = (Prof) r.tag;
+                if (deleteRow == r && confirm.press(r, port.now())) {
+                    clearDelete();
+                    r.busyAt = port.now();
+                    port.worker(null, () -> {
+                        boolean ok;
+                        try { ok = port.deleteProfile(p.pkg); } catch (RuntimeException e) { ok = false; }
+                        final boolean took = ok;
+                        port.ui(() -> { r.idleAt = port.now(); if (!took) r.valueText = Str.t(R.string.menu_profile_didnt_save); reload(); });
+                    }, 0);
+                } else {
+                    clearDelete();
+                    confirm.clear();
+                    confirm.press(r, port.now());
+                    deleteRow = r;
+                    r.asking = Str.t(ASK_DELETE);
+                    r.askingHelp = Str.f(R.string.prof_ask_delete_help, Str.iso(p.label));
+                    port.later(deleteTimeout, Confirm.WINDOW_MS);
+                }
+                screen.redraw();
+                break;
+            }
             case "remap":
                 startRemap();
                 break;

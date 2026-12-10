@@ -874,4 +874,74 @@
     <string name="rec_failed_title">Screen recording didn\'t start</string>
     <!-- that notification's text -->
     <string name="rec_failed_text">The storage may be full, or this screen can\'t be recorded</string>
+
+    <!-- ==== round 10: per-game profiles, Do not disturb while playing, the battery's time left, the charge limit ==== -->
+    <!-- Quick tab: Do not disturb while playing, a choice (Off / On / Auto); room about 20 -->
+    <string name="menu_dnd">Do not disturb</string>
+    <!-- help of Do not disturb -->
+    <string name="menu_dnd_help">Notifications stay silent and don\'t pop up while you play. Auto: whenever a game is in front</string>
+    <!-- the name of ThorMenu\'s Do Not Disturb mode in Android\'s Settings > Modes (room about 24) -->
+    <string name="dnd_rule_name">Playing games</string>
+    <!-- what turns that mode on, shown under its name in Android\'s Settings > Modes -->
+    <string name="dnd_rule_trigger">While a game is in front, as the Thor menu says</string>
+    <!-- why Do not disturb is dimmed: Android hasn\'t given the Thor menu Do Not Disturb access -->
+    <string name="off_dnd">Android hasn\'t allowed the Thor menu to change Do Not Disturb</string>
+    <!-- short form of off_dnd, under the dimmed row\'s label (room about 28) -->
+    <string name="short_dnd">Not allowed by Android</string>
+    <!-- Quick tab: an action that keeps the rows\' values for the game in front (room about 24) -->
+    <string name="menu_save_profile">Save for this game</string>
+    <!-- help of Save for this game, before a game is known -->
+    <string name="menu_save_profile_help">Keeps performance, fan, frame rate, Extra dim, the in-game display and button remaps for the game</string>
+    <!-- help of Save for this game; %1$s: the game\'s name -->
+    <string name="menu_save_profile_help_game">Keeps performance, fan, frame rate, Extra dim, the in-game display and button remaps for %1$s, put back each time it is in front</string>
+    <!-- Save for this game\'s value once the game has a profile (room about 12) -->
+    <string name="menu_profile_saved">Saved</string>
+    <!-- Save for this game\'s value when saving failed (room about 16) -->
+    <string name="menu_profile_didnt_save">Didn\'t save</string>
+    <!-- a small tag beside the statistics while the game in front has its own profile (room about 14) -->
+    <string name="menu_profile_tag">Game profile</string>
+    <!-- why Save for this game is dimmed: no game behind the menu -->
+    <string name="off_save_no_game">Needs a game running: open a game first, then the Thor menu</string>
+    <!-- short form of off_save_no_game (room about 28) -->
+    <string name="short_no_game">No game running</string>
+    <!-- Device tab, Power: the battery\'s charge limit, a choice (Off / 80% / 85% / 90%); room about 20 -->
+    <string name="menu_charge_limit">Charge limit</string>
+    <!-- help of Charge limit -->
+    <string name="menu_charge_limit_help">Stops charging at this level, kinder to the battery when the Thor stays plugged in</string>
+    <!-- the statistics: how long the battery lasts at the current draw; %1$s hours, %2$s minutes -->
+    <string name="stats_left">%1$s h %2$s min left</string>
+    <!-- the same under an hour; %1$s minutes -->
+    <string name="stats_left_min">%1$s min left</string>
+    <!-- the in-game strip, Full mode: the battery\'s time left; %1$s: hours and minutes as 3:05 (room about 9) -->
+    <string name="hud_left">%1$s left</string>
+    <!-- HypnOS settings: the Game profiles page (room about 20) -->
+    <string name="hub_profiles">Game profiles</string>
+    <!-- help of the Game profiles page -->
+    <string name="hub_profiles_help">Each game\'s own performance, fan, frame rate, Extra dim, display and buttons</string>
+    <!-- the Game profiles page\'s chip under its title (room about 40) -->
+    <string name="hub_profiles_chip">Saved with the Thor menu\'s Save for this game</string>
+    <!-- Game profiles with none saved yet (room about 30) -->
+    <string name="prof_none">No game has a profile yet</string>
+    <!-- help under prof_none -->
+    <string name="prof_none_help">Open a game, press the Thor button and choose Save for this game</string>
+    <!-- help of a profile\'s row; %1$s: the game\'s name -->
+    <string name="prof_row_help">For %1$s. Not set: your own setting is used</string>
+    <!-- a profile\'s row: the top screen\'s refresh rate (room about 20) -->
+    <string name="prof_rate">Frame rate</string>
+    <!-- a profile\'s choice: the game doesn\'t set this, the owner\'s own setting is used (room about 12) -->
+    <string name="value_not_set">Not set</string>
+    <!-- a profile\'s row: the button remaps (room about 20) -->
+    <string name="prof_buttons">Button remaps</string>
+    <!-- Button remaps\' choice: take the remaps as they are now for this game (room about 16) -->
+    <string name="prof_buttons_take">Use current</string>
+    <!-- help of Button remaps; %1$s: the game\'s name -->
+    <string name="prof_buttons_help">The remaps, A/B X/Y swap and d-pad for %1$s: change them on the Controller page while it plays</string>
+    <!-- a profile\'s last row: delete it (room about 20) -->
+    <string name="prof_delete">Delete profile</string>
+    <!-- help of Delete profile; %1$s: the game\'s name -->
+    <string name="prof_delete_help">%1$s goes back to your own settings</string>
+    <!-- Delete profile asks once: the row\'s value (room about 16) -->
+    <string name="prof_ask_delete">Press A again</string>
+    <!-- the foot while it asks; %1$s: the game\'s name -->
+    <string name="prof_ask_delete_help">Press A again within 3 seconds to delete the profile of %1$s</string>
 </resources>

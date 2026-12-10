@@ -40,7 +40,7 @@ build() {
 		"$here/host/org/hypnos/thormenu/FakeHub.java" \
 		"$s/MenuView.java" "$s/MenuNodes.java" "$s/Row.java" "$s/Options.java" "$s/Theme17.java" "$s/Shapes.java" \
 		"$s/Confirm.java" "$s/PadArt.java" "$s/Guide.java" "$s/Remap.java" "$s/HubModel.java" "$s/Crash.java" "$s/Fit.java" "$s/Str.java" \
-		"$s/MenuRows.java" "$s/HudModel.java" "$s/Inputs.java" "$s/ExtraDim.java" \
+		"$s/MenuRows.java" "$s/HudModel.java" "$s/Inputs.java" "$s/ExtraDim.java" $(ls "$s/GameProfile.java" "$s/BatteryLeft.java" 2>/dev/null) \
 		"$here/strings/HostStr.java" "$here/strings/Fonts.java" "$2/gen/org/hypnos/thormenu/R.java" 2>&1 | grep -v '^Note:' || true
 	[ -f "$2/preview/org/hypnos/thormenu/Perf.class" ] || { echo "perf: $1 did not compile" >&2; exit 1; }
 	javac -nowarn --release 17 -d "$2/hud" $(find "$here/hud/shim" -name '*.java') "$here/hud/org/hypnos/thormenu/HudPerf.java" \

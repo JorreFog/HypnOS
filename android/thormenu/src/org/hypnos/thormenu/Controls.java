@@ -55,6 +55,14 @@ final class Controls {
         int[] rates = new int[0];  // the top panel's (none while it is off: topOff)
         boolean topOff;
         int rate = -1;
+        /** the charge limit (Options.CHARGE_LIMITS' index), -1: unknown; chargeLimitCap: hwd has one (the row shows) */
+        int chargeLimit = -1;
+        boolean chargeLimitCap;
+        /** Do not disturb's row (Dnd.OFF/ON/AUTO; Menu.load fills it), and whether Android lets ThorMenu change it */
+        int dnd = -1;
+        Boolean dndAccess;
+        /** the button remaps now (PAD REMAP's words), null: hwd's remap layer didn't answer */
+        Map<String, String> remap;
     }
 
     private final Context c;
@@ -351,7 +359,37 @@ final class Controls {
         // Read here too, they were asked twice as the menu opened, and STATS' cpu is "busy since the last STATS":
         // the second one, a few milliseconds later, showed the load of those milliseconds)
         readExtraDim(s);
+        s.chargeLimitCap = Options.hasCap(s.caps, "charge_limit");
+        if (s.chargeLimitCap) s.chargeLimit = Options.chargeLimitIndex(Options.kv(Hwd.request("CHARGE")));
+        if (Options.hasCap(s.caps, "remap")) {
+            final String rm = Hwd.request("PAD REMAP");
+            s.remap = rm == null ? null : Options.kv(rm);
+        }
         return s;
+    }
+
+    /** the charge limit row (Options.CHARGE_LIMITS' index): hwd's CHARGE LIMIT */
+    boolean setChargeLimit(int i) {
+        if (i < 0 || i >= Options.CHARGE_LIMITS.length) return false;
+        return Hwd.ok("CHARGE LIMIT " + (Options.CHARGE_LIMITS[i] <= 0 ? "off" : Integer.toString(Options.CHARGE_LIMITS[i])));
+    }
+
+    /** Extra dim's mode now (ExtraDim.OFF/ON/AUTO), -1: Android has none here (a profile's Extra dim records it) */
+    int extraDimMode() {
+        final int[] cfg = extraDimConfig();
+        if (cfg[0] == 0) return -1;
+        return ExtraDim.mode(Prefs.getBoolean(prefs, ExtraDim.PREF_AUTO, false), Settings.Secure.getInt(cr, ExtraDim.ACTIVATED, 0) != 0);
+    }
+
+    /** the battery for the time left (BatteryLeft): the charge counter, the current, charging; UNKNOWN where missing */
+    long[] battery() {
+        final BatteryManager bm = c.getSystemService(BatteryManager.class);
+        if (bm == null) return new long[] { BatteryLeft.UNKNOWN, BatteryLeft.UNKNOWN, 0 };
+        final long charge = BatteryLeft.property(bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER));
+        final long current = BatteryLeft.property(bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW));
+        final int status = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS);
+        final boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL || bm.isCharging();
+        return new long[] { charge, current, charging ? 1 : 0 };
     }
 
     // ---- Extra dim (ExtraDim: Android's "reduce bright colors", and HypnOS's Auto) ---------------------------------

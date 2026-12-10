@@ -66,6 +66,7 @@ final class Tasks {
     void packagesChanged() {
         forgetHomes();
         synchronized (labels) { labels.clear(); }
+        games.clear();
         homePackages();
     }
 
@@ -125,6 +126,28 @@ final class Tasks {
         }
         top.addAll(rest);
         return top;
+    }
+
+    /** (worker) which packages are games, as looked up (forgotten at a package change: packagesChanged) */
+    private final java.util.Map<String, Boolean> games = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * A package is a game: its manifest says so (android:appCategory="game", or the older android:isGame, which
+     * Android reads as the same category). Emulators that declare neither are known by their per-game profile (Dnd's
+     * Auto counts a profiled package as a game too: Menu). Launchers never are.
+     */
+    boolean isGame(String pkg) {
+        if (pkg == null || homePackages().contains(pkg)) return false;
+        Boolean g = games.get(pkg);
+        if (g == null) {
+            try {
+                g = context.getPackageManager().getApplicationInfo(pkg, 0).category == android.content.pm.ApplicationInfo.CATEGORY_GAME;
+            } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+                g = false;
+            }
+            games.put(pkg, g);
+        }
+        return g;
     }
 
     /** the switcher's list: recent tasks, newest first, without launchers, SystemUI and ThorMenu */

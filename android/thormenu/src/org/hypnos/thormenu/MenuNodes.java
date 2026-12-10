@@ -44,7 +44,7 @@ final class MenuNodes extends AccessibilityNodeProvider {
     static final int HOST = HOST_VIEW_ID;
     /** ids: rows are 0..; the rest above any list's length */
     static final int ROW = 0, BAR = 10_000, TAB = 20_000, SECTION = 30_000, TAB_STRIP = 40_000, TITLE = 40_001, CHIP = 40_002,
-        LIST = 40_003, ART = 40_004;
+        LIST = 40_003, ART = 40_004, TAG = 40_005;
     static final int NONE = Integer.MIN_VALUE;
     /** at most one "the content changed" event this often (ms) */
     static final long THROTTLE_MS = 100;
@@ -105,6 +105,7 @@ final class MenuNodes extends AccessibilityNodeProvider {
             case TAB_STRIP: return v.tabs().length > 0;
             case TITLE: return !v.title().isEmpty();
             case CHIP: return !v.stats().isEmpty();
+            case TAG: return !v.tag().isEmpty();
             case ART: return v.artMode() != MenuView.ART_NONE;
             case LIST: return !(v.artMode() == MenuView.ART_FULL && n == 0);
             default: return false;
@@ -129,6 +130,7 @@ final class MenuNodes extends AccessibilityNodeProvider {
             }
             case TITLE: return v.titleBounds(out);
             case CHIP: return v.chipBounds(out);
+            case TAG: return v.tagBounds(out);
             case ART: return v.artBounds(out);
             case LIST: v.listBounds(out); return true;
             default: return false;
@@ -178,6 +180,10 @@ final class MenuNodes extends AccessibilityNodeProvider {
                 n.setClassName(TEXT);
                 n.setText(v.stats());
                 break;
+            case TAG:
+                n.setClassName(TEXT);
+                n.setText(v.tag());
+                break;
             case ART:
                 n.setClassName(IMAGE);
                 n.setContentDescription(artText());
@@ -197,12 +203,13 @@ final class MenuNodes extends AccessibilityNodeProvider {
      *  group's heading */
     int[] kids(int id) {
         final int rows = v.rowCount();
-        final int[] k = new int[2 * rows + v.footerCount() + v.tabs().length + 5];
+        final int[] k = new int[2 * rows + v.footerCount() + v.tabs().length + 6];
         int n = 0;
         if (id == HOST) {
             if (v.tabs().length > 0) k[n++] = TAB_STRIP;
             if (exists(TITLE)) k[n++] = TITLE;
             if (exists(CHIP)) k[n++] = CHIP;
+            if (exists(TAG)) k[n++] = TAG;
             if (exists(ART)) k[n++] = ART;
             if (exists(LIST)) k[n++] = LIST;
             for (int i = 0; i < v.footerCount(); i++) k[n++] = BAR + i;
@@ -479,6 +486,7 @@ final class MenuNodes extends AccessibilityNodeProvider {
         }
         if (exists(TITLE) && bounds(TITLE, rf) && rf.contains(x, y)) return TITLE;
         if (exists(CHIP) && bounds(CHIP, rf) && rf.contains(x, y)) return CHIP;
+        if (exists(TAG) && bounds(TAG, rf) && rf.contains(x, y)) return TAG;
         if (exists(ART) && bounds(ART, rf) && rf.contains(x, y)) return ART;
         if (exists(LIST) && bounds(LIST, rf) && rf.contains(x, y)) return LIST;
         return NONE;
