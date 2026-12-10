@@ -93,14 +93,16 @@ final class Backup {
         @Override public void restore(Map<String, Object> d, boolean replace) {
             if (BackupFormat.number(d.get(K_VERSION), 1) > 1) { Log.w(Core.TAG, "backup: Home's area is of a newer version: skipped"); return; }
             SharedPreferences p = prefs(c);
-            Map<String, Object> pr = BackupFormat.object(d.get(K_PREFS));
-            if (pr != null) BackupPrefs.restore(p, pr, replace, HOME_KEYS);
+            // (the collections first: a merge may give one of the backup's another id here, and its sort follows it)
+            Map<String, String> ids = new LinkedHashMap<>();
             Object coll = d.get(K_COLLECTIONS);
             if (coll instanceof List) {
                 Shelves s = replace ? new Shelves() : Shelves.parse(Prefs.string(p, Shelves.PREF, null));
-                s.read(coll, true);
+                ids = s.read(coll, true);
                 p.edit().putString(Shelves.PREF, s.write()).commit();
             }
+            Map<String, Object> pr = BackupFormat.object(d.get(K_PREFS));
+            if (pr != null) BackupPrefs.restore(p, Shelves.prefs(pr, ids), replace, HOME_KEYS);
             Map<String, long[]> stats = new LinkedHashMap<>();
             if (d.get(K_STATS) instanceof List) for (Object o : (List<?>) d.get(K_STATS)) {
                 if (!(o instanceof List) || ((List<?>) o).size() < 4 || !(((List<?>) o).get(0) instanceof String)) continue;

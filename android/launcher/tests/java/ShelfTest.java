@@ -126,8 +126,18 @@ public class ShelfTest {
         check("an isolate or control character never in a name", Shelves.clean("A⁨B\u0007C").equals("ABC"));
         // a backup's collections: merge joins one of the same name, replace is the backup's (HomeMenus, Backup)
         Shelves now = Shelves.parse("[{\"id\": \"c1\", \"name\": \"RPGs\", \"games\": [\"a/1\"]}, {\"id\": \"c2\", \"name\": \"Mine\"}]");
-        now.read(Json.parse("[{\"id\": \"c1\", \"name\": \"rpgs\", \"games\": [\"a/2\"]}, {\"id\": \"c2\", \"name\": \"Theirs\"}]"), true);
-        same("merge: the same name joined, another added with a new id", now.list.size() + ":" + now.list.get(0).games + ":" + now.list.get(2).id, "3:[a/1, a/2]:c3");
+        Map<String, String> ids = now.read(Json.parse("[{\"id\": \"c1\", \"name\": \"rpgs\", \"games\": [\"a/2\"]}, {\"id\": \"c2\", \"name\": \"Theirs\"}, {\"id\": \"c9\", \"name\": \"Gone\"}]"), true);
+        same("merge: the same name joined, another added with a new id", now.list.size() + ":" + now.list.get(0).games + ":" + now.list.get(2).id, "4:[a/1, a/2]:c3");
+        // (round 11) each collection's sort follows it to the id it has here: the backup's "Theirs" (c2) is c3 here,
+        // and its sort must not become the sort of this device's c2 ("Mine")
+        Map<String, Object> saved0 = new java.util.LinkedHashMap<>();
+        saved0.put("shelf.collection:c1", "most");
+        saved0.put("shelf.collection:c2", "added");
+        saved0.put("shelf.collection:c7", "name");
+        saved0.put("shelf.snes", "recent");
+        same("a backup's collection sorts under the ids here (one whose collection didn't come in, left out)",
+                Shelves.prefs(saved0, ids), "{shelf.collection:c1=most, shelf.collection:c3=added, shelf.snes=recent}");
+        same("... its ids", ids, "{c1=c1, c2=c3, c9=c9}");
 
         // ---- a backup's play times (Library.restoreStats) ---------------------------------------------------------
         File dir = Files.createTempDirectory("hypnos-shelf").toFile();
