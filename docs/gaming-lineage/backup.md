@@ -59,14 +59,14 @@ Anything else is skipped on restore (counted, logged).
 | a string set (favourites, hidden games) | joined: both kept | the file's |
 | a preference the file doesn't name | kept | back to its default (removed) |
 | play times (`playstats`) | per game, the larger of each count (a backup is an older copy: never added twice) | the file's, for every game it names; others kept as they are (the card's file is the Linux image's menu's too) |
-| collections | by name: the games joined; a collection only in the file added | the file's |
+| collections | by name: the games joined; a collection only in the file added (a new id if its id is taken here; its sort and filter, `shelf.collection:<id>`, moves with it) | the file's |
 
 Keys that are only this boot's (the top screen's kept state, `topState.*`) and the device's own (`askedFiles`) are never
 in the file.
 
 ## On the device
 
-Home's options, Backup and restore (launcher.md, round 10): Back up now writes the file to the games folder, else
+Home's options, Backup and restore (launcher.md, "sort and filter, collections, backup, resume"): Back up now writes the file to the games folder, else
 Download, and says where; Restore and add (merge) or Restore and replace find the newest file of the two folders and ask
 first, with its date. A file of a newer version, or one that isn't a HypnOS backup, is refused and nothing changes. In
 safe mode only Home's own area is backed up, and restoring is off.
@@ -119,7 +119,16 @@ made. The area's name in the file is the provider's package's last part (`thorme
 The Thor menu's area is `android/thormenu` `ThorBackup` (thormenu.md, "Backup"). HypnOS settings (in the Thor menu,
 on the bottom screen) also offers Back up and Restore; it asks the launcher's `HubBridge` with `call("backup")` and
 `call("restore", "merge")` (or `"replace"`): the bridge runs the same backup or restore as Home's options and answers
-once it is done, with a Bundle when it worked and null when it didn't (another one on its way, no file, safe mode).
+once it is done, with a Bundle when it worked and null when it didn't (no file, safe mode, an area that didn't take
+its part). One already on its way (Home's own) is waited for first: the call waits its turn on the main thread for up
+to 20 s (and for the storage to be picked, in a process just started for it), then has 10 s of its 30 for its own
+work, the Thor menu's provider 4 s of them (`Backup.BRIDGE_MS`). The Thor menu asks from its worker, never its main
+thread. After a restore, from either side, `HomeActivity.restored` shows what changed: the library, the tabs, the
+open sheet, screen care, the bottom screen.
+
+Home's area (`Backup.HOME_KEYS`) and the bottom screen's (`Shade.backedUp`: `bottom.quiet`, `autostart`) never
+keep one preference both: a restore would write it twice, and a replace of one area remove the other's
+(`BackupTest` reads both rules from the sources).
 
 ## Code
 

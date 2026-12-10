@@ -62,8 +62,9 @@ The focused game's picture is the whole scene. Over it, from the top:
   game's name on up to two lines. A favourite has a small star on its tile.
 - The foot: what the buttons do where the focus is: A Resume / Play / Open, X Details, Y Favourite (or
   Unfavourite), START Options; at the right, SELECT Apps and L1 R1 System, and on a row longer than the screen
-  L2 R2 Page, then (a system's row of more than two screens) a D-pad disc with "Letter", each only when the foot
-  has room for it between the two sides (`TopView.hints` measures).
+  L2 R2 Page, then (a system's row of more than two screens) a D-pad disc with "Letter", then L3 Sort (a shelf of
+  games) and R3 Last game (any tab but Jump back in), each only when the foot has room for it between the two sides
+  with every hint before it keeping its words (`TopView.hints` measures).
 - The scene behind: the focused game's screenshot (`media/snap/<name>.png|jpg` beside its file, where `media/box`
   has its cover, else its title screen in `media/title`) over the whole screen, once the focus has rested on it;
   a game without one gets its cover stretched over the scene instead, softer. Scrims at the left, top and foot
@@ -91,9 +92,13 @@ The focused game's picture is the whole scene. Over it, from the top:
     each); the page closes with the cover fading where it was, and the focus is on the next game. The options
     sheet then has "Show hidden games (n)", which shows them all again.
 - START opens the options as a sheet at the right: the long date, then "Rescan games" (reads the library again),
-  "Game backdrops: On / Off" (the preference `backdrop`), "Show hidden games (n)" while some are hidden, and
-  "Android settings". A row is acted on by its words, not its place (`HomeActivity.options`), so a row added to
-  the sheet changes no other. B or a tap beside the sheet closes it.
+  "Sort and filter" (the shelf it opened over, if it is one), "Collections", "Game backdrops: On / Off" (the
+  preference `backdrop`), "Screen care: On / Off", "Show hidden games (n)" while some are hidden, "Backup and
+  restore", "HypnOS settings" (the Thor menu's hub, on the bottom screen) and "Android settings"; in safe mode
+  "Restart normally" first and no Sort and filter or Collections. A row is acted on by what it is, not its place
+  (`HomeActivity.optionIds`), so a row added to the sheet changes no other. B goes up a level from a menu below the
+  options, and from the options (or X, START, a tap beside the sheet) closes it. Whatever changes the rows while the
+  sheet is open (a restore, HypnOS settings' backdrop switch, a library read) shows in it at once (`HomeActivity.fill`).
 - A start that fails: the hero's chips give way for 5 s to one chip in the error color saying why in a few words
   ("No emulator for Dreamcast", "The game's file is gone", "The emulator can't open it", "Closed as it
   started"), with an alert glyph; where there is a way to set it up (the emulator's page in an installed app
@@ -122,8 +127,8 @@ The focused game's picture is the whole scene. Over it, from the top:
   a system's row of more than two screens (A to Z, as `Library` sorts it), jump to the first game of the next
   letter, or of this letter and then the one before ("#" groups the names that start with a digit or a sign);
   elsewhere they do nothing (there is one row). L1 and R1 change the tab, A opens, X details, Y favourite, START
-  (or Menu) options, SELECT goes to the bottom screen. B closes a sheet; at the root it is not taken, so the
-  activity decides. Touch: tap a tile, a tab or the action pill; swipe along the row to move, and above the row to
+  (or Menu) options, L3 the shelf's sort and filter, R3 the game played last (or back to the one running), SELECT
+  goes to the bottom screen. B closes a sheet; at the root it goes back to the game running, if one is (`Keys.back`). Touch: tap a tile, a tab or the action pill; swipe along the row to move, and above the row to
   change the tab. L2 and R2 come as keys only while the triggers send key events (the pad's trigger mode digital
   or both, `parity.md`); in analog-only mode they send axes alone and do nothing here.
 
@@ -156,16 +161,15 @@ rebuilt whenever what is shown changes, never while drawing.
   names) is broken with a hyphen. The hero's name steps down the type scale before it wraps or cuts (display large,
   medium, small on one line; headline large, medium, small on two; at font scale 2, where those sizes come within
   10% of each other, three lines of headline small, the system line lifted 56 dp): a 64-character title is whole at
-  every scale (round 3 cut it at 1, 1.3 and 2).
+  every scale.
 - Checked on a PC: `TopA11y` (43 checks: every node labelled and in bounds, roles, actions, the two focuses, events,
   48 dp targets, no allocation per frame with TalkBack on) and `TopStress` (38 checks at font scales 0.85, 1, 1.3
   and 2 with 64-character titles, long systems and German words, 0, 1 and 2000 games, missing and 4000 px covers,
   12 and 24 hour clocks, the battery at 0, 5 and 100 and charging). `PREVIEW_STRESS=<dir>` renders each case.
-  **Not checked with TalkBack on a device.**
 
 ### Top screen: languages, right to left and high contrast text
 
-The launcher's words are string resources (round 4), not Java literals:
+The launcher's words are string resources, not Java literals:
 
 - `res/values/strings.xml` holds only the words both screens use (Home, Games, Apps, Play, Back, On and Off, the
   `count_games` and `count_apps` plurals) and the names never translated (`translatable="false"`: HypnOS, the Thor,
@@ -199,14 +203,12 @@ The launcher's words are string resources (round 4), not Java literals:
   nothing over, off the screen or cut mid-character, no English left on screen or in TalkBack; Force RTL equal to the
   left to right layout reflected item by item within 1 px (the nodes too, L1/R1 allowlisted); the pad's sides in
   ar-XB; high contrast: every word logged pure black or white, the pairs at 7:1 or more (word over outline 21:1).
-  `tests/java/Literals` fails the build on a drawn or spoken literal left in the top screen's twelve classes (109 in
-  round 3's `TopView`; allowlist `tests/strings-allowed.txt`, lines marked "(not shown").
+  `tests/java/Literals` fails the build on a drawn or spoken literal left in the top screen's classes (allowlist
+  `tests/strings-allowed.txt`, lines marked "(not shown").
   `StringsTest` (15) checks the host's XML reading, aapt2's escapes, en-XA, ar-XB, the plurals and the direction.
   `PREVIEW_LANG=<dir>` renders the contact sheets (`lang-en-XA.png`, `lang-ar-XB.png`, `lang-hc.png`).
-  **Not on a device:** the reflection for high contrast text, and the locale change while running (`configChanges`
-  includes `locale`).
 
-#### Real languages (round 5)
+#### Real languages
 
 **The translations are machine-made and need a native speaker's review before a release.** Each file says so at
 its top. The shared words (`strings.xml`) and the top screen's (`strings_top.xml`) are in 12 languages, 84 strings
@@ -246,21 +248,20 @@ and plurals each (1008 in all):
   Arabic and Cyrillic in fallback fonts from `/usr/share/fonts` (Noto, DejaVu Sans, WenQuanYi Zen Hei, IPAGothic;
   `-Dfont.fallback=` names others), shaped and in bidi order as Android's font fallback does (the shim's `Typeface`;
   tests only). `PREVIEW_LANG=<dir>` also writes `lang-<tag>.png` (every state at 1 and 1.3) and `lang-all.png`.
-- **Not on a device:** the fonts (the host's are stand-ins for Noto CJK and Noto Naskh: widths differ slightly), and
-  whether each wording reads naturally: that is the native speakers' review.
 
-### Top screen: surviving the lifecycle (round 5)
+### Top screen: surviving the lifecycle
 
 - **Process death.** Home saves a small Bundle (`TopView.save`: the tab by its id, the focused game by its name and
   system, each tab's focus, the game page and its pill, the options sheet and its row; names and numbers only, never
   a picture) and `onCreate` gives it back (`TopView.restore`) before the library is read: it waits for the tab it
   names and is applied at rest, so the screen is as it was rather than moving to it. Home is `stateNotNeeded`, so the
   same state is also kept in the preferences with the boot it was made in (the system's boot count,
-  `Settings.Global.BOOT_COUNT`; round 8: before, the wall clock less the uptime, which the network's setting of the
-  clock after a boot moved, losing the state): the process ended in the background comes back to it, a new boot starts
-  as a boot does.
-- **Configuration changes while running.** The language and the direction in place (as round 4; the open game page's
-  facts are now asked for again in the new language: they stayed English before). The font size, the display size
+  `Settings.Global.BOOT_COUNT`, which the network's setting of the clock never moves): the process ended in the
+  background comes back to it, a new boot starts as a boot does. A sheet comes back as the one it opened for (L3's
+  sort as itself, on its row); a menu further down the options (Collections, Backup), which `HomeMenus` doesn't keep,
+  comes back as the options on their first row.
+- **Configuration changes while running.** The language and the direction in place (the open game page's facts
+  asked for again in the new language). The font size, the display size
   and the dark theme (`fontScale`, `density`, `uiMode` in `configChanges`) make the view again in place in the same
   activity, carrying its state; the old view's listener lets go of what it posted (`Listener.gone`: the backdrop's
   and the stick lights' runnables) and the view takes back its error chip's end when it leaves its window. High
@@ -278,11 +279,8 @@ and plurals each (1008 in all):
   display lists, and every receiver, display listener, network callback, library and status listener and posted
   runnable of Home and its helpers given back, in onStop or onDestroy as registered. `PREVIEW_LIFE=<dir>`:
   `life-<state>.png`, before and after a process death side by side.
-- **Not on a device:** a real process death (`adb shell am kill` with Home in the background), whether the system
-  gives a `stateNotNeeded` Home its Bundle (the preferences cover it either way), and the Thor's bottom panel switch
-  as `Display.STATE_OFF`.
 
-### Top screen: every kind of input (round 6)
+### Top screen: every kind of input
 
 The pad is not the only way in. `Input.java` (plain Java, shared by both screens: `tests/java/InputTest`) holds the
 table; Home applies it before anything else takes a key (`HomeActivity.dispatchKeyEvent` -> `TopView.keyboard`).
@@ -299,8 +297,8 @@ table; Home applies it before anything else takes a key (`HomeActivity.dispatchK
 | favourite | Y | Ctrl+D (the bookmark convention) | the page's pill | the page's pill |
 | options | Start | the Menu key | right click elsewhere | long press elsewhere |
 | the other screen | Select | F6 (the next-pane convention) | - | - |
-| the shelf's sort and filter (round 10) | L3 | Ctrl+S | the options' row | the options' row |
-| the game played last, or back to the one running (round 10) | R3 | Ctrl+R | - | - |
+| the shelf's sort and filter | L3 | Ctrl+S | the options' row | the options' row |
+| the game played last, or back to the one running | R3 | Ctrl+R | - | - |
 | jump to a game | - | type its first letter or digit | - | - |
 
 - **Other pads.** Xbox, PlayStation and Switch-layout controllers reach Home through Android's standard
@@ -332,11 +330,8 @@ table; Home applies it before anything else takes a key (`HomeActivity.dispatchK
   the focus; the foot's fade with no frame showing both sets, nothing for a mouse, the pad's again; 0 bytes per frame
   through all of it (`-Xint`, with a control that must see allocations). `tests/java/InputTest` (81 checks): the
   table both ways.
-- **Not on a device:** a real keyboard's and mouse's events through `ViewRootImpl` (the synthetic D-pad keys from a
-  stick, `onResolvePointerIcon`, a trackpad's scroll as `SOURCE_MOUSE`), the key layouts of real Xbox, PlayStation
-  and Switch pads (which key the Guide/PS button is), Ctrl+Tab and Alt+Tab against the system's own shortcuts.
 
-### Top screen: screen care for the AMOLED panels (round 6)
+### Top screen: screen care for the AMOLED panels
 
 Parity row `display.oled_care`. What lineage-24.0 has: frameworks/base's `config_enableBurnInProtection` (false;
 it only shifts the ambient display, which the Thor does not use), LiveDisplay (`vendor.lineage.livedisplay-service.sdm`
@@ -356,7 +351,7 @@ handheld sleep; BasicDreams is stripped). So the launcher does it, where the sta
   is kept across reboots. Off, the bar and the foot glide back and the dim goes. With "Show hidden games" too the
   sheet has six rows; at a large font size they no longer fit under its heading and scroll with the chosen row (each
   one whole in view; `TopInput` checks font scales 1, 1.3 and 2).
-- Each step is taken at the clock's next whole minute after it is due (`Care.onMinute`, round 7), in the same wake as the
+- Each step is taken at the clock's next whole minute after it is due (`Care.onMinute`), in the same wake as the
   clock's change on the bar.
 - Every input counts as activity (`dispatchKeyEvent`, `dispatchTouchEvent`, `dispatchGenericMotionEvent`, the keys
   `Keys` takes first too); the clock runs only while Home is started (`careTick`, posted and removed in pairs).
@@ -364,10 +359,8 @@ handheld sleep; BasicDreams is stripped). So the launcher does it, where the sta
   times), `TopInput` (the clock and the foot's hint moved by exactly the orbit's step and the hero not; a step glides;
   off puts them back; dimmed, a key, a touch, the wheel only wake; the mouse wakes), `LifecycleTest` (the care clock
   removed when posted).
-- **Not on a device:** whether 4 px a minute is enough for these panels (AYN publishes no burn-in data), the dim's
-  look on the real panel, and that a held stick's synthetic keys count as activity for the system's own timeout.
 
-### Top screen: the frame budget, cold start and memory (round 7)
+### Top screen: the frame budget, cold start and memory
 
 **The harness** (`tests/java/Budget.java`, shared with the bottom screen). Each `onDraw`, and each key as
 `HomeActivity.dispatchKeyEvent` hands it on (`keyboard`, `wakeBy`, `onKeyDown`), is timed on two clocks: the thread's
@@ -453,10 +446,79 @@ exceptions: the empty library's rescan every 5 s (only in front with no games), 
 - Wakes with the screen off or a game in front: a `perfetto -t 600s sched` trace, the launcher's threads' wakeups
   counted; `adb shell dumpsys alarm | grep -A3 hypnos` (none expected).
 
-### Top screen: a fresh audit (round 8)
+### Top screen: sort and filter, collections, backup, resume
 
-What seven rounds of features did to each other, read again from the top. Each fix has a host check that fails on the
-code before it.
+Four things players asked for, each a menu of the one sheet (`TopView.setSheet`: a heading, the line under it, a
+note, rows with radio buttons, check boxes or switches), given by `HomeMenus` (Android) from plain models a PC
+checks (`Shelf`, `Shelves`, `BackupFormat`: `tests/java/ShelfTest`, `BackupTest`). A on a row does what it says and
+the sheet shows what changed; B goes up a level (the options, then closed); a change of menu crossfades the words
+(the old fade out, then the new in, on the effects spring; never both, never a single-frame cut) while the panel's
+height glides to the new rows. TalkBack reads the heading, the line and the note with the sheet, the orders as radio
+buttons, Favourites only as a switch, a game's collections as check boxes (`TopShelves`).
+
+- **Sort and filter** (L3 on a shelf, Ctrl+S, or the options' "Sort and filter"): by name, recently played, most
+  played, recently added, and by system on a shelf of several systems (Jump back in, Favourites, Recently added, a
+  collection); Favourites only (a shelf with no favourite shows them all and the sheet says why: never an empty shelf
+  the sheet can't be reached from); on a mixed shelf "Show:" steps through its systems and back to all. Each shelf keeps
+  its own choice across reboots (`shelf.<tab id>` in the preferences, removed when it is the shelf's default: Jump back
+  in by time, Recently added by date, Favourites by system, a system A to Z). Up and down jump a letter only where the
+  shelf is by name. The foot says "L3 Sort" where it has room after every other hint (never taking a word from one).
+- **Collections**: the player's own shelves, tabs after Jump back in, Favourites and Recently added (an empty one is in
+  the options only). On a game's page the Collections pill (its shelf glyph, the pill an icon chip first when the
+  pills are short of room) opens the collections over the page as check boxes, A ticks or unticks, "New collection"
+  makes one with the game in it. The options' Collections: each one's Rename (the system's text window: the screen
+  keyboard, a pad's or a real one; 40 characters), Move earlier, Move later, Delete (asked first: "Its games stay in
+  your library"). Stored as JSON in one preference (`collections`, at most 64 of 5000 games; damaged JSON reads as
+  none, never a crash). A collection's tab has its own glyph (`Systems.COLLECTION`).
+- **Backup and restore** (the options, or HypnOS settings' rows through `HubBridge`): Back up now writes `HypnOS-backup.json` (backup.md: Home's favourites, play
+  times, collections, hidden games, sort choices, settings; the Thor menu's area through its provider) to the games
+  folder, else Download, and says where; Restore and add (merge) or Restore and replace, each asked first with the
+  backup's date. A newer HypnOS's file is refused calmly ("Update HypnOS, then restore this backup. Nothing was
+  changed."), a damaged one too. After a restore the library is read again, the tabs, the open sheet, screen care and
+  the bottom screen follow (`HomeActivity.restored`). A press while one is on its way does nothing; HypnOS settings'
+  call waits its turn behind it (20 s at most, then 10 s for its own, the Thor menu's area 4 s of them). In
+  safe mode Back up now stays (it is what safe mode is for); restore and other apps' areas are off.
+- **Resume** (R3 anywhere on Home, Ctrl+R): with a game running, back to it; else the game played last starts from
+  wherever the player is: the sheet and the page close, Jump back in comes in with that game focused (wherever the
+  shelf's order put it: `Row.resume`), and it starts there with its loading indicator. "R3 Last game" in the foot on
+  any other tab, where there is room.
+
+Safe mode turns off the extras that could be what crashed: no sorting or filtering (each shelf in its own order), no
+collections' tabs, no Collections pill, no L3 sheet (`FailSoftTest`'s source checks).
+
+**Presses per everyday task** (pad; before: without these menus, after: with them):
+
+| Task | Before | After |
+|---|---|---|
+| Start the game played last from a system's shelf 4 tabs on | L1 x4, A: 5 (more from a game's page: B first) | R3: 1 |
+| Back to the game running, from anywhere on Home | Home: 1 | R3 or Home: 1 |
+| Sort a system's shelf by most played | not possible | L3, Down x2, A: 4 |
+| Only the favourites of a system's shelf | not possible (Favourites mixes every system) | L3, Down x4, A: 6 |
+| Only one system's games on Favourites | not possible | L3, Down x5, A (A again for the next system): 7 |
+| Put a game into a new collection | not possible | X, Right to Collections (x4 with Performance and Emulator, else x2), A, A: 7 or 5 |
+| Open a collection | not possible | R1 x2 or x3 from Jump back in |
+| Back up everything HypnOS keeps | not possible on the device (adb) | Start, Down x5, A, A: 8 |
+| Restore a backup (add to what is there) | not possible on the device | Start, Down x5, A, Down, A, A: 10 |
+
+Keyboard: Ctrl+S is L3, Ctrl+R is R3 (the foot names the keys after a keyboard's key); the sheet's rows take Enter,
+Esc, the arrows, Home and End as every sheet does. Mouse and touch: the options' rows and the page's pills by click or
+tap; a sheet row's tap is A on it.
+
+Checks: `ShelfTest` ( the choice's preference read back whatever it holds, each
+order and filter, favourites only on a shelf with none, collections made, renamed, moved, deleted, merged from a
+backup and their sorts moved with them, read from damaged JSON, play times put back by merge and replace),
+`TopShelves` (the keys, B up a level, the sheet after a process death,
+R3 from the dock, over the page and over the sheet, R3 with a game running, Ctrl+S and Ctrl+R, the Collections pill
+and its absence in safe mode, the foot's L3 and R3 only with room, TalkBack's roles, the crossfade; 11 states in 15
+locales at font scales 1, 1.3 and 2 in both palettes: no word over another, off the screen or cut outside the
+sheet's rows; the marks' contrast; 0 bytes a frame while menus change, under `-Xint`, with a control),
+`FailSoftTest` (the safe-mode gates), `Preview` (the foot's R3, the page's pills).
+Renders: `PREVIEW_SHELVES=<dir> sh tests/preview.sh` (`shelves-<state>-<lang>-<palette>.png`, `before-after-sheet.png`).
+
+### Top screen: what the checks guard against
+
+The features' interactions found by reading the top screen again as a reviewer, each fixed with a host check that
+fails on the code before the fix:
 
 - **Screen care with TalkBack and the mouse.** The bar and the foot move a few px on screen care's orbit, but their
   nodes (the tabs, the status, the hints) stayed where they were laid out: TalkBack's ring, the mouse's hover layer and
@@ -481,84 +543,46 @@ code before it.
   host's Java2D stand-ins. With the JIT, a compiled method deoptimizing mid-frame makes its scalar-replaced objects
   again on the heap. The check runs on its own under `-Xint` now, as `Preview alloc` does, with a control that must
   count (`TopA11y alloc`).
-- Cleanups: `Core.bottomDisplay` goes through `Screens.bottom` (the checked rule, not a second copy), HomeActivity's
-  `emulatorOf` and `played(Context)` forwarders and Art's `decode` wrapper went, the stick lights' colour is formatted
-  in `Locale.ROOT`, a touch condition that could never be true went, the made-up options sheet of the previews has
-  Screen care.
+- **The sheet after a process death** came back as the options whatever it was (L3's sort sheet too), on the row
+  number the other menu had: another option chosen. It comes back as what it opened for, its row only where the menu
+  is the same (`TopShelves` death).
+- **A merged restore's collection sorts.** A merge gives a backup's collection another id where its id is taken (its
+  c2 is c3 here); its sort and filter was restored under the old id, onto this device's own c2. The sorts follow their
+  collections now (`Shelves.prefs`, `ShelfTest`).
+- **HypnOS settings' Back up and Restore** (`HubBridge`) were answered "didn't work" while one of Home's own was on its
+  way, and in a process started for the call ran before the storage was picked (the file to Download). They wait
+  their turn now (`BackupTest` with the sources).
+- **What a restore changed** shows the same from either side (`HomeActivity.restored`): the open options' rows (Show
+  hidden games, the switches) and screen care stayed as before a restore from HypnOS settings (`BackupTest`).
+- Cleanups: `Core.bottomDisplay` goes through `Screens.bottom` (the checked rule, not a second copy); forwarders and
+  wrappers nothing needed went (HomeActivity's `emulatorOf`, `played(Context)`, `mainOptions`, Art's `decode`,
+  `Shelves.byTab` and `holding`); the stick lights' colour is formatted in `Locale.ROOT`.
 - **Product.** HypnosLauncher and ThorMenu are compiled ahead of time with `speed` from one list (perf.mk's
   `HYPNOS_PERF_SPEED_APPS`; launcher.mk's second entry went), and `check-product.sh` fails a product that installs
   either without it.
-- Films: `TopFilm` has `care` (the orbit's steps, the dim, a key that only wakes; the idle minutes are a time skip),
+- Films (`TopFilm`): `care` (the orbit's steps, the dim, a key that only wakes; the idle minutes are a time skip),
   `input` (the same moves by pad, keyboard and mouse, the pointer drawn, the foot's hints switching) and `tour`, which
   `-Dfilm.lang=ar -Dfilm.scale=1.3` and `-Dfilm.hc=1` record right to left at a larger font and with high contrast.
 
-### Top screen: sort and filter, collections, backup, resume (round 10)
+### Top screen: not checked on a Thor
 
-Four things players asked for, each a menu of the one sheet (`TopView.setSheet`: a heading, the line under it, a
-note, rows with radio buttons, check boxes or switches), given by `HomeMenus` (Android) from plain models a PC
-checks (`Shelf`, `Shelves`, `BackupFormat`: `tests/java/ShelfTest`, `BackupTest`). A on a row does what it says and
-the sheet shows what changed; B goes up a level (the options, then closed); a change of menu crossfades the words
-(the old fade out, then the new in, on the effects spring; never both, never a single-frame cut) while the panel's
-height glides to the new rows. TalkBack reads the heading, the line and the note with the sheet, the orders as radio
-buttons, Favourites only as a switch, a game's collections as check boxes (`TopShelves`).
+What the host can't show, in one list (each section's checks are on a PC):
 
-- **Sort and filter** (L3 on a shelf, Ctrl+S, or the options' "Sort and filter"): by name, recently played, most
-  played, recently added, and by system on a shelf of several systems (Jump back in, Favourites, Recently added, a
-  collection); Favourites only (a shelf with no favourite shows them all and the sheet says why: never an empty shelf
-  the sheet can't be reached from); on a mixed shelf "Show:" steps through its systems and back to all. Each shelf keeps
-  its own choice across reboots (`shelf.<tab id>` in the preferences, removed when it is the shelf's default: Jump back
-  in by time, Recently added by date, Favourites by system, a system A to Z). Up and down jump a letter only where the
-  shelf is by name. The foot says "L3 Sort" where it has room after every other hint (never taking a word from one).
-- **Collections**: the player's own shelves, tabs after Jump back in, Favourites and Recently added (an empty one is in
-  the options only). On a game's page the Collections pill (its shelf glyph, the pill an icon chip first when the
-  pills are short of room) opens the collections over the page as check boxes, A ticks or unticks, "New collection"
-  makes one with the game in it. The options' Collections: each one's Rename (the system's text window: the screen
-  keyboard, a pad's or a real one; 40 characters), Move earlier, Move later, Delete (asked first: "Its games stay in
-  your library"). Stored as JSON in one preference (`collections`, at most 64 of 5000 games; damaged JSON reads as
-  none, never a crash). A collection's tab has its own glyph (`Systems.COLLECTION`).
-- **Backup and restore** (the options): Back up now writes `HypnOS-backup.json` (backup.md: Home's favourites, play
-  times, collections, hidden games, sort choices, settings; the Thor menu's area through its provider) to the games
-  folder, else Download, and says where; Restore and add (merge) or Restore and replace, each asked first with the
-  backup's date. A newer HypnOS's file is refused calmly ("Update HypnOS, then restore this backup. Nothing was
-  changed."), a damaged one too. After a restore the library is read again, the tabs and the bottom screen follow. In
-  safe mode Back up now stays (it is what safe mode is for); restore and other apps' areas are off.
-- **Resume** (R3 anywhere on Home, Ctrl+R): with a game running, back to it; else the game played last starts from
-  wherever the player is: the sheet and the page close, Jump back in comes in with that game focused (wherever the
-  shelf's order put it: `Row.resume`), and it starts there with its loading indicator. "R3 Last game" in the foot on
-  any other tab, where there is room.
-
-Safe mode turns off the extras that could be what crashed: no sorting or filtering (each shelf in its own order), no
-collections' tabs, no Collections pill, no L3 sheet (`FailSoftTest`'s source checks).
-
-**Presses per everyday task** (pad; before: round 9, after: round 10):
-
-| Task | Before | After |
-|---|---|---|
-| Start the game played last from a system's shelf 4 tabs on | L1 x4, A: 5 (more from a game's page: B first) | R3: 1 |
-| Back to the game running, from anywhere on Home | Home: 1 | R3 or Home: 1 |
-| Sort a system's shelf by most played | not possible | L3, Down x2, A: 4 |
-| Only the favourites of a system's shelf | not possible (Favourites mixes every system) | L3, Down x4, A: 6 |
-| Only one system's games on Favourites | not possible | L3, Down x5, A (A again for the next system): 7 |
-| Put a game into a new collection | not possible | X, Right to Collections (x4 with Performance and Emulator, else x2), A, A: 7 or 5 |
-| Open a collection | not possible | R1 x2 or x3 from Jump back in |
-| Back up everything HypnOS keeps | not possible on the device (adb) | Start, Down x5, A, A: 8 |
-| Restore a backup (add to what is there) | not possible on the device | Start, Down x5, A, Down, A, A: 10 |
-
-Keyboard: Ctrl+S is L3, Ctrl+R is R3 (the foot names the keys after a keyboard's key); the sheet's rows take Enter,
-Esc, the arrows, Home and End as every sheet does. Mouse and touch: the options' rows and the page's pills by click or
-tap; a sheet row's tap is A on it.
-
-Checks that fail on the round 9 code: `ShelfTest` (54: the choice's preference read back whatever it holds, each
-order and filter, favourites only on a shelf with none, collections made, renamed, moved, deleted, merged from a
-backup, read from damaged JSON, play times put back by merge and replace), `TopShelves` (3926: the keys, B up a level,
-R3 from the dock, over the page and over the sheet, R3 with a game running, Ctrl+S and Ctrl+R, the Collections pill
-and its absence in safe mode, the foot's L3 and R3 only with room, TalkBack's roles, the crossfade; 11 states in 15
-locales at font scales 1, 1.3 and 2 in both palettes: no word over another, off the screen or cut outside the
-sheet's rows; the marks' contrast; 0 bytes a frame while menus change, under `-Xint`, with a control),
-`FailSoftTest` (the safe-mode gates), `Preview` (the foot's R3, the page's pills).
-Renders: `PREVIEW_SHELVES=<dir> sh tests/preview.sh` (`shelves-<state>-<lang>-<palette>.png`, `before-after-sheet.png`).
-Device only: the rename window and its keyboard, the provider call to the Thor menu, writing to the card and to
-Download under scoped storage, the restore's effect on a running Thor menu.
+- TalkBack and Switch Access on the device; the reflection for high contrast text; a locale change while running.
+- The fonts (the host's are stand-ins for Noto CJK and Noto Naskh: widths differ slightly), and whether each
+  translation reads naturally (the native speakers' review).
+- A real process death (`adb shell am kill` with Home in the background), whether the system gives a `stateNotNeeded`
+  Home its Bundle (the preferences cover it either way), and the Thor's bottom panel switch as `Display.STATE_OFF`.
+- A real keyboard's and mouse's events through `ViewRootImpl` (the synthetic D-pad keys from a stick,
+  `onResolvePointerIcon`, a trackpad's scroll as `SOURCE_MOUSE`), the key layouts of real Xbox, PlayStation and Switch
+  pads (which key the Guide/PS button is), Ctrl+Tab and Alt+Tab against the system's own shortcuts; L3 and R3 on the
+  Thor's sticks.
+- Whether screen care's 4 px a minute is enough for these panels (AYN publishes no burn-in data), the dim on the real
+  panel, and that a held stick's synthetic keys count as activity for the system's own timeout.
+- The frames, cold start, memory and wakes on the device (the commands under the frame budget above).
+- The rename window and its keyboard; writing the backup to the card and to Download under scoped storage; the
+  provider calls between the launcher and the Thor menu (HypnOS settings' Back up and Restore, the Thor menu's area),
+  their timings with a slow `hypnos-hwd`, and a restore's effect on a running Thor menu.
 
 ### Bottom screen (BottomActivity, `BottomView`)
 
@@ -1291,8 +1315,7 @@ gestures.md, "APIs and permissions".
   "Owner", so most players see the HypnOS glyph until they name the user or set `player` in `settings.conf`;
   there is no place in the launcher to type it. `UserManager.getUserName` for the calling user needs no permission
   on recent Android; not checked on a device. A system's row is still one long row: L2/R2 page it and up and down
-  jump a letter, but there is no game search on the top screen. The options sheet has three rows; HypnOS's other
-  options are still elsewhere. (Round 6: analog triggers are L2 and R2 on the top screen, `Input.Trigger`.)
+  jump a letter, but there is no game search on the top screen (the bottom screen's search finds games).
 - The motion has been seen only in the host film. On a device: whether the boot animation's system properties are
   readable from `platform_app` (if not, the entrance waits for `sys.boot_completed`, or 8 s), that the entrance
   follows the boot animation's fade without a gap or overlap, the cost of a 180-point Path per morphing shape, and

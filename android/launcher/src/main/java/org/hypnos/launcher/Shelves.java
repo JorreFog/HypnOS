@@ -63,9 +63,11 @@ final class Shelves {
     /**
      * JSON's collections added (a parsed preference, or a backup's). merge: one of the same name as one here gives it
      * the games it lacks; else a new collection (a new id if its id is taken). Items that aren't collections skipped.
+     * Each id the JSON gave and the id its collection has here (another, after a merge): what prefs() moves by.
      */
-    void read(Object json, boolean merge) {
-        if (!(json instanceof List)) return;
+    Map<String, String> read(Object json, boolean merge) {
+        Map<String, String> ids = new LinkedHashMap<>();
+        if (!(json instanceof List)) return ids;
         for (Object o : (List<?>) json) {
             Map<String, Object> m = BackupFormat.object(o);
             if (m == null || !(m.get("name") instanceof String)) continue;	// (not shown: a JSON key)
@@ -79,11 +81,30 @@ final class Shelves {
                 c = new Coll(want != null && byId(want) == null ? want : nextId(), name);
                 list.add(c);
             }
+            if (m.get("id") instanceof String) ids.put((String) m.get("id"), c.id);	// (not shown: a JSON key)
             Set<String> have = new LinkedHashSet<>(c.games);
             for (String g : BackupFormat.strings(m.get("games"))) if (have.size() < MAX_GAMES && !g.isEmpty()) have.add(g);	// (not shown: a JSON key)
             c.games.clear();
             c.games.addAll(have);
         }
+        return ids;
+    }
+
+    /**
+     * a backup's preferences with each collection's sort and filter ("shelf.collection:<id>") under the id its
+     * collection got here (read's ids): after a merge, a backup's c2 may be c3 here, and its sort must not land on
+     * the c2 that is here. One whose collection didn't come in is left out. A new map; prefs isn't changed.
+     */
+    static Map<String, Object> prefs(Map<String, Object> prefs, Map<String, String> ids) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        String at = Shelf.pref(TAB);
+        for (Map.Entry<String, Object> e : prefs.entrySet()) {
+            String k = e.getKey();
+            if (!k.startsWith(at)) { out.put(k, e.getValue()); continue; }
+            String id = ids.get(k.substring(at.length()));
+            if (id != null) out.put(Shelf.pref(TAB + id), e.getValue());
+        }
+        return out;
     }
 
     /** a name as kept: one line, no isolates or control characters, 40 characters at most */
@@ -98,11 +119,6 @@ final class Shelves {
     Coll byId(String id) {
         for (Coll c : list) if (c.id.equals(id)) return c;
         return null;
-    }
-
-    /** the collection whose tab is this (TopView.Row.id), or null */
-    Coll byTab(String tab) {
-        return tab != null && tab.startsWith(TAB) ? byId(tab.substring(TAB.length())) : null;
     }
 
     Coll named(String name) {
@@ -155,11 +171,4 @@ final class Shelves {
     }
 
     void delete(Coll c) { list.remove(c); }
-
-    /** the collections that hold game */
-    List<Coll> holding(String game) {
-        List<Coll> out = new ArrayList<>();
-        for (Coll c : list) if (c.games.contains(game)) out.add(c);
-        return out;
-    }
 }

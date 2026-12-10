@@ -130,7 +130,8 @@ final class HomeMenus {
 
     // ---- what each menu shows --------------------------------------------------------------------------------------
 
-    private static final int ROW_NAME = 0, ROW_RECENT = 1, ROW_MOST = 2, ROW_ADDED = 3, ROW_SYSTEM = 4, ROW_FAVOURITES = 10, ROW_SHOW = 11,
+    // (the sort sheet's orders are Shelf.NAME to Shelf.SYSTEM, 0 to 4)
+    private static final int ROW_FAVOURITES = 10, ROW_SHOW = 11,
             ROW_NEW = 20, ROW_RENAME = 21, ROW_EARLIER = 22, ROW_LATER = 23, ROW_DELETE = 24, ROW_CANCEL = 25, ROW_BACK_UP = 30,
             ROW_MERGE = 31, ROW_REPLACE = 32, ROW_RESTORE = 33, ROW_OK = 34;
     private static final int[] SORT_WORDS = { R.string.top_sort_name, R.string.top_sort_recent, R.string.top_sort_most, R.string.top_sort_added,
@@ -143,13 +144,13 @@ final class HomeMenus {
 
     /** the menu shown now, given to the view again (a value changed, the language, the library read again) */
     void show() {
-        if (menu == MAIN) { HomeActivity.mainOptions(a, v); return; }
+        if (menu == MAIN) { HomeActivity.setOptions(a, v); return; }
         labels.clear(); names.clear(); marks.clear(); ids.clear();
         String title = null, sub = "", note = null;
         Shelves coll = collections();
         switch (menu) {
             case SORT: {
-                TopView.Row r = shownRow(arg);
+                TopView.Row r = v.tabById(arg);
                 List<Library.Game> games = shelves.get(arg);
                 if (games == null) games = new ArrayList<>();
                 Shelf.Choice c = choice(arg);
@@ -241,7 +242,7 @@ final class HomeMenus {
                 row(ROW_OK, a.getString(R.string.top_ok), TopView.MARK_NONE, null);
                 break;
             }
-            default: menu = MAIN; HomeActivity.mainOptions(a, v); return;
+            default: menu = MAIN; HomeActivity.setOptions(a, v); return;
         }
         rowIds = new int[ids.size()];
         int[] mk = new int[ids.size()];
@@ -251,15 +252,12 @@ final class HomeMenus {
         v.setSheet(number, title, sub, note, labels.toArray(new String[0]), mk, names.toArray(new String[0]));
     }
 
-    private static TopView.Row shownRowOf(TopView v, String id) { return v.tabById(id); }
-    private TopView.Row shownRow(String id) { return shownRowOf(v, id); }
-
     // ---- what A does --------------------------------------------------------------------------------------------------
 
     /** A on row index of the menu shown (not MAIN's: HomeActivity's); true: the sheet stays open */
     boolean option(int index) {
         if (index < 0 || index >= rowIds.length) return true;
-        // (a backup or a restore on its way: a second press waits for it)
+        // (a backup or a restore on its way, this sheet's or HypnOS settings': a press meanwhile does nothing)
         if (Backup.busy) return true;
         int id = rowIds[index];
         switch (menu) {
@@ -334,10 +332,9 @@ final class HomeMenus {
             case RESTORE: {
                 if (id == ROW_RESTORE && found != null) {
                     Backup.restore(a, found, replace, ok -> {
-                        // (what was restored, shown: the library's play times read again, the tabs, the options, the bottom screen)
-                        Core.reload();
-                        refill();
-                        if (BottomActivity.current != null) BottomActivity.current.games();
+                        // (what was restored, shown: HomeActivity.restored; and on this view, if it isn't Home's)
+                        HomeActivity.restored();
+                        if (a != HomeActivity.current) HomeActivity.fill(a, v);
                         // (an area that couldn't take its part, another app's not there or refusing: said, calmly)
                         result(R.string.top_restore_done, a.getString(ok ? R.string.top_restore_done_note : R.string.top_restore_part_note));
                     });
