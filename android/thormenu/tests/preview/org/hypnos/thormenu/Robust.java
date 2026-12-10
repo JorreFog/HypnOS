@@ -307,6 +307,9 @@ public final class Robust {
             // (as rows, those below the fold are a scroll away: each label is a row)
             if (rows) check(s.hub.model.rows().size() == Guide.pages()[0].length, "Help@" + scale + ": each label a row");
             else check(big.size() == titles.size(), "Help@" + scale + ": every label round the drawing");
+            // round 5: at 1.3 the labels stay round the drawing (a long second line wraps into two: PadArt.wrap);
+            // round 4 listed them as rows from 1.15 up
+            if (scale == 1.3f) check(!rows, "Help@1.3: the labels round the drawing, not rows");
             System.out.println("Help@" + scale + ": " + (rows ? "the labels as rows beside the drawing" : "the labels round the drawing"));
         }
         set(1f, false);
