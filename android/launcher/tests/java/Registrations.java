@@ -60,6 +60,12 @@ public final class Registrations {
         return out;
     }
 
+    /** a source that makes its view again (remake) and binds a method of the view of the moment (view::) */
+    static boolean stale(String src) {
+        String code = src.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
+        return code.contains(".remake(view") && code.contains("view::");
+    }
+
     public static void main(String[] a) throws Exception {
         int failed = 0;
         for (String f : a) {
@@ -77,6 +83,17 @@ public final class Registrations {
         boolean seen = cm.size() == 1 && cm.get(0).contains("registerDisplayListener");
         System.out.println("Registrations: control (a display listener never let go) seen: " + seen);
         if (!seen) failed++;
+        // a view made again (BottomActivity.makeView on a new density): what comes later (a picture decoded on a worker)
+        // redraws the view shown then, never one bound when it was asked for (view::invalidate kept the old one)
+        for (String f : a) {
+            String src = new String(Files.readAllBytes(Paths.get(f)), "UTF-8");
+            if (!stale(src)) continue;
+            System.out.println("FAIL " + Paths.get(f).getFileName() + ": makes its view again but binds a later callback to the view of the moment (view::)");
+            failed++;
+        }
+        boolean staleSeen = stale("class Y { void a() { BottomView.remake(view, 2, 1); Art.icon(t, e, 64, view::invalidate); } }");
+        System.out.println("Registrations: control (a picture's callback bound to a view made again) seen: " + staleSeen);
+        if (!staleSeen) failed++;
         if (failed > 0) System.exit(1);
     }
 }
