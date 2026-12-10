@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_firstrun.xml (pt-rBR): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="firstrun_title_language">Idioma</string>
+    <string name="firstrun_title_wifi">Wi-Fi</string>
+    <string name="firstrun_title_timezone">Fuso horário</string>
+    <string name="firstrun_title_storage">Seus jogos</string>
+    <string name="firstrun_title_done">Tudo pronto</string>
+    <string name="firstrun_body_language">Escolha o idioma dos menus e apps.</string>
+    <string name="firstrun_body_wifi">Conecte-se para baixar emuladores e manter o relógio certo. Você pode fazer isso depois pelo menu Thor.</string>
+    <string name="firstrun_body_timezone">Escolha onde você está para que o relógio e seus tempos de jogo fiquem certos.</string>
+    <string name="firstrun_body_done">O %1$s está pronto. Pressione o botão Thor abaixo da tela de baixo a qualquer momento para abrir o menu.</string>
+    <string name="firstrun_body_card_ready">Os jogos são lidos de %1$s. Copie os jogos de cada sistema para a pasta dele.</string>
+    <string name="firstrun_body_card_plain">Há um cartão inserido. Crie a pasta de jogos nele ou mantenha os jogos no armazenamento interno.</string>
+    <string name="firstrun_body_card_unreadable">Não é possível ler o cartão. Apagá-lo o torna utilizável aqui e em um PC.</string>
+    <string name="firstrun_body_card_formatting">Formatando o cartão. Isso leva até um minuto.</string>
+    <string name="firstrun_body_card_checking">Verificando o cartão.</string>
+    <string name="firstrun_body_card_none">Nenhum cartão encontrado. Os jogos ficam na pasta roms do armazenamento interno; um cartão inserido depois é encontrado sozinho.</string>
+    <string name="firstrun_skip">Pular</string>
+    <string name="firstrun_next">Próximo</string>
+    <string name="firstrun_finish">Concluir</string>
+    <string name="firstrun_step">Etapa %1$s de %2$s</string>
+    <string name="firstrun_step_done">Pronto</string>
+    <string name="firstrun_choose">Escolher</string>
+    <string name="firstrun_working">Processando</string>
+    <string name="firstrun_signal">sinal %1$s de %2$s</string>
+    <string name="firstrun_state_and_signal">%1$s, %2$s</string>
+    <string name="firstrun_language_settings">Configurações de idioma</string>
+    <string name="firstrun_wifi">Wi-Fi</string>
+    <string name="firstrun_connected">Conectado</string>
+    <string name="firstrun_connecting">Conectando</string>
+    <string name="firstrun_couldnt_connect">Falha na conexão</string>
+    <string name="firstrun_open_network">Aberta</string>
+    <string name="firstrun_password">Senha</string>
+    <string name="firstrun_other_network">Outra rede</string>
+    <string name="firstrun_some_network">Rede Wi-Fi</string>
+    <string name="firstrun_date_settings">Data e hora</string>
+    <string name="firstrun_auto_time">Usar a hora da rede</string>
+    <string name="firstrun_gmt">GMT%1$s</string>
+    <string name="firstrun_size_gb">%1$s GB</string>
+    <string name="firstrun_size_mb">%1$s MB</string>
+    <string name="firstrun_the_card">o cartão</string>
+    <string name="firstrun_use_card">Usar %1$s para jogos</string>
+    <string name="firstrun_keep_internal">Jogos na memória interna</string>
+    <string name="firstrun_erase">Apagar e formatar %1$s</string>
+    <string name="firstrun_erase_again">Pressione A de novo para apagar</string>
+    <string name="firstrun_erase_warning">Tudo nele será perdido</string>
+    <string name="firstrun_erase_elsewhere">Configurações > Armazenamento</string>
+    <string name="firstrun_formatting">Formatando %1$s</string>
+    <string name="firstrun_checking">Verificando o cartão</string>
+    <string name="firstrun_continue_waiting">Continuar sem esperar</string>
+    <string name="firstrun_continue_no_card">Continuar sem cartão</string>
+    <string name="firstrun_continue">Continuar</string>
+    <string name="firstrun_guide">Mostrar o guia de botões</string>
+    <string name="firstrun_start">Começar a jogar</string>
+</resources>

@@ -23,6 +23,8 @@ java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$s
 # plural categories, nothing left in English unless tests/translations-allowed.txt allows it). The top screen's files:
 javac --release 17 -Xlint:all -Werror -d "$out/res" -cp "$out/res" "$here/java/Translations.java"
 java -cp "$out/res" org.hypnos.launcher.Translations "$here/../src/main/res" "$here/translations-allowed.txt" - strings.xml strings_top.xml
+# (the bottom screen's and the first run's files, their own allowlist: tests/translations-allowed-bottom.txt)
+java -cp "$out/res" org.hypnos.launcher.Translations "$here/../src/main/res" "$here/translations-allowed-bottom.txt" - strings_bottom.xml strings_firstrun.xml
 # (the top screen: TopView, Home, the game page, what they draw and say with, the starts' errors)
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/TopView.java" "$src/HomeActivity.java" \
 	"$src/GamePage.java" "$src/Covers.java" "$src/Art.java" "$src/Draw.java" "$src/Tile.java" "$src/Status.java" \

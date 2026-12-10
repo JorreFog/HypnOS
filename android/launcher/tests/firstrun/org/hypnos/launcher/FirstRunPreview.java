@@ -734,6 +734,105 @@ public final class FirstRunPreview {
         if (failed > before) System.exit(1);
     }
 
+    /** the 12 languages with translations (docs/gaming-lineage/firstrun.md, Languages), as locale tags */
+    static final String[] LANGS = { "de", "es", "fr", "it", "pt-BR", "ru", "pl", "tr", "ja", "ko", "zh-CN", "ar" };
+
+    /** the first run's words and the shared ones it draws (R.string's firstrun_*, action_*) in the host's language, without placeholders */
+    static java.util.Map<String, String> strings() throws Exception {
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (java.lang.reflect.Field f : R.string.class.getFields()) {
+            String n = f.getName();
+            if (!n.startsWith("firstrun_") && !n.startsWith("action_")) continue;
+            String s = android.content.res.Resources.HOST.getString(f.getInt(null));
+            if (!s.contains("%")) m.put(n, s);
+        }
+        return m;
+    }
+
+    /**
+     * Every page (the games storage page in each of its card states) in the 12 languages at font scale 1 and 1.3:
+     * words() (none over another, off the screen, cut mid-character or into the rows; Arabic with the page mirrored, the
+     * step and title on the right), none of the page's words cut short with an ellipsis, none left in English. dir: a
+     * contact sheet per language (firstrun-lang-<tag>.png: the pages at font scale 1 above 1.3).
+     */
+    static void languages(String dir) throws Exception {
+        if (dir != null) new File(dir).mkdirs();
+        int before = failed, frames = 0;
+        android.content.res.Resources.hostLocale("en");
+        java.util.Map<String, String> en = strings();
+        int[] cards = { -1, FirstRun.CARD_PLAIN, FirstRun.CARD_UNREADABLE, FirstRun.CARD_FORMATTING, FirstRun.CARD_CHECKING, FirstRun.CARD_NONE };
+        int per = FirstRun.DONE + cards.length;
+        for (String lang : LANGS) {
+            android.content.res.Resources.hostLocale(lang);
+            java.util.Map<String, String> tr = strings();
+            String theCard = android.content.res.Resources.HOST.getString(R.string.firstrun_the_card);
+            BufferedImage sheet = dir == null ? null : new BufferedImage(per * W / 6, 2 * H / 6, BufferedImage.TYPE_INT_RGB);
+            for (int si = 0; si < 2; si++) {
+                float fs = si == 0 ? 1f : 1.3f;
+                for (int i = 0; i < per; i++) {
+                    int p = i < FirstRun.DONE ? i : i == FirstRun.DONE ? FirstRun.DONE : FirstRun.STORAGE, card = i <= FirstRun.DONE ? -1 : cards[i - FirstRun.DONE];
+                    BufferedImage[] img = new BufferedImage[1];
+                    List<Canvas.Logged> log;
+                    {
+                        // (names as a person's would be: robust() has the long ones, which the rows' values give way to)
+                        Scene s = new Scene(tokens(null), p, fs);
+                        if (p == FirstRun.WIFI) {
+                            s.host.wifiOn = true;
+                            s.m.wifi(true, "Canopy");
+                            s.m.networks(new String[] { "Canopy", "Home 5G", "Café", "Library" }, new String[] { "psk", "psk", "open", "sae" }, new int[] { 4, 3, 2, 1 });
+                        }
+                        if (p == FirstRun.STORAGE && card < 0) s.m.card(FirstRun.CARD_READY, "SanDisk SD card", "128 GB", "SanDisk SD card > roms", true);
+                        else if (card == FirstRun.CARD_NONE) s.m.card(card, theCard, "", "", false);
+                        else if (card >= 0) s.m.card(card, "SanDisk SD card", card == FirstRun.CARD_CHECKING ? "" : "128 GB", "", true);
+                        s.v.changed();
+                        for (int k = 0; k < 600 && !s.v.settled(); k++) s.frame(NONE);	// (formatting, checking: a spinner that turns on)
+                        img[0] = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+                        Graphics2D g = img[0].createGraphics();
+                        Canvas c = new Canvas(g, W, H);
+                        c.log = new ArrayList<>();
+                        s.frame(c);
+                        g.dispose();
+                        log = c.log;
+                    }
+                    frames++;
+                    String what = lang + " first run page " + p + (card < 0 ? "" : " card " + card) + " at font scale " + fs;
+                    boolean rtl = lang.equals("ar");
+                    words(what, log, fs, rtl);
+                    String left = null, cut = null, step = null;
+                    double stepX = -1, stepY = 0;
+                    String stepWord = android.content.res.Resources.HOST.getString(p == FirstRun.DONE ? R.string.firstrun_step_done : R.string.firstrun_step,
+                            java.text.NumberFormat.getIntegerInstance().format(p + 1), java.text.NumberFormat.getIntegerInstance().format(FirstRun.DONE));
+                    for (Canvas.Logged l : log) {
+                        if (l.text == null) continue;
+                        String t = l.text.trim();
+                        if (t.equals(stepWord) && (stepX < 0 || l.box.getMinY() < stepY)) { stepX = l.box.getCenterX(); stepY = l.box.getMinY(); }	// (the topmost: "Done" may be the foot's word too)
+                        for (java.util.Map.Entry<String, String> e : en.entrySet())
+                            if (e.getValue().equals(t) && !t.equals(tr.get(e.getKey())) && left == null) left = t + " (" + e.getKey() + ")";
+                        if (t.endsWith("…") && t.length() > 1 && !tr.containsValue(t)) {
+                            String q = t.substring(0, t.length() - 1).trim();
+                            for (java.util.Map.Entry<String, String> e : tr.entrySet())
+                                if (e.getValue().startsWith(q) && e.getValue().length() > q.length() && cut == null) cut = t + " (" + e.getKey() + ")";
+                        }
+                    }
+                    check(left == null, what + ": no word left in English" + (left == null ? "" : ": " + left));
+                    check(cut == null, what + ": none of the page's words cut short" + (cut == null ? "" : ": " + cut));
+                    check(stepX >= 0 && (rtl ? stepX > W / 2f : stepX < W / 2f), what + ": the step (\"" + stepWord + "\") drawn on the " + (rtl ? "right" : "left") + " (" + Math.round(stepX) + ")");
+                    if (sheet != null) {
+                        Graphics2D g = sheet.createGraphics();
+                        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                        g.drawImage(img[0], i * W / 6, si * H / 6, W / 6, H / 6, null);
+                        g.dispose();
+                    }
+                }
+            }
+            android.content.res.Resources.hostLocale("en");
+            if (sheet != null) javax.imageio.ImageIO.write(sheet, "png", new File(dir, "firstrun-lang-" + lang + ".png"));
+        }
+        System.out.println("first run languages: " + LANGS.length + " languages, " + frames + " pages (font scale 1 and 1.3, every card state): "
+                + (frames * 4) + " checks, " + (failed - before) + " failed");
+        if (failed > before) System.exit(1);
+    }
+
     /**
      * Every page at 0.85, 1, 1.3 and 2.0 with long network and card names: no words over words, all on the screen and
      * of whole characters, the page's words left of the rows' container; dir: each as a PNG there too
@@ -913,6 +1012,7 @@ public final class FirstRunPreview {
         else if (mode.equals("robust")) robust(a.length > 1 ? a[1] : null);
         else if (mode.equals("hightext")) hightext(a.length > 1 ? a[1] : null);
         else if (mode.equals("locales")) locales(a.length > 1 ? a[1] : null);
+        else if (mode.equals("languages")) languages(a.length > 1 ? a[1] : null);
         else if (mode.equals("a11y")) { a11y(a.length > 1 ? a[1] : null); if (failed > 0) System.exit(1); }
         else alloc(mode.equals("control"));
     }

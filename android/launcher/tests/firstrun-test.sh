@@ -52,6 +52,10 @@ java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/
 # the pseudo-locales en-XA and ar-XB (their words checked), right to left mirrored item by item (PREVIEW_LOCALES=<dir>: PNGs)
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview locales ${PREVIEW_LOCALES:-}
+# the 12 languages: every page and card state at font scale 1 and 1.3, the words checked, none left in English or cut
+# short, Arabic mirrored (PREVIEW_LANGUAGES=<dir>: a contact sheet per language; the host's fonts, tests only)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview languages ${PREVIEW_LANGUAGES:-}
 # the lifecycle: each page saved and made again from the saved state alone (the process killed in the background), a
 # new language told in place, a new density or font scale made again: the same page, row and frame
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \

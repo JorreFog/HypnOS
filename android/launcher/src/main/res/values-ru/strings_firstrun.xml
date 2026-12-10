@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_firstrun.xml (ru): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="firstrun_title_language">Язык</string>
+    <string name="firstrun_title_wifi">Wi-Fi</string>
+    <string name="firstrun_title_timezone">Часовой пояс</string>
+    <string name="firstrun_title_storage">Хранилище игр</string>
+    <string name="firstrun_title_done">Всё готово</string>
+    <string name="firstrun_body_language">Выберите язык меню и приложений.</string>
+    <string name="firstrun_body_wifi">Подключитесь, чтобы скачать эмуляторы и сверить часы. Это можно сделать позже в меню Thor.</string>
+    <string name="firstrun_body_timezone">Укажите, где вы находитесь, чтобы часы и время в играх были верными.</string>
+    <string name="firstrun_body_done">%1$s: всё готово. Нажмите кнопку Thor под нижним экраном в любой момент, чтобы открыть меню.</string>
+    <string name="firstrun_body_card_ready">Папка с играми: %1$s. Скопируйте игры каждой системы в её папку.</string>
+    <string name="firstrun_body_card_plain">Вставлена карта. Создайте на ней папку для игр или храните игры во внутренней памяти.</string>
+    <string name="firstrun_body_card_unreadable">Не удаётся прочитать карту. После очистки её можно будет использовать здесь и на ПК.</string>
+    <string name="firstrun_body_card_formatting">Форматирование карты. Это займёт до минуты.</string>
+    <string name="firstrun_body_card_checking">Проверка карты.</string>
+    <string name="firstrun_body_card_none">Карта не найдена. Игры хранятся в папке roms во внутренней памяти; карта, вставленная позже, найдётся сама.</string>
+    <string name="firstrun_skip">Пропустить</string>
+    <string name="firstrun_next">Далее</string>
+    <string name="firstrun_finish">Готово</string>
+    <string name="firstrun_step">Шаг %1$s из %2$s</string>
+    <string name="firstrun_step_done">Готово</string>
+    <string name="firstrun_choose">Выбор</string>
+    <string name="firstrun_working">Выполняется</string>
+    <string name="firstrun_signal">сигнал %1$s из %2$s</string>
+    <string name="firstrun_state_and_signal">%1$s, %2$s</string>
+    <string name="firstrun_language_settings">Настройки языка</string>
+    <string name="firstrun_wifi">Wi-Fi</string>
+    <string name="firstrun_connected">Подключено</string>
+    <string name="firstrun_connecting">Подключение…</string>
+    <string name="firstrun_couldnt_connect">Не удалось подключиться</string>
+    <string name="firstrun_open_network">Открытая</string>
+    <string name="firstrun_password">Пароль</string>
+    <string name="firstrun_other_network">Другая сеть</string>
+    <string name="firstrun_some_network">Сеть Wi-Fi</string>
+    <string name="firstrun_date_settings">Дата и время</string>
+    <string name="firstrun_auto_time">Время из сети</string>
+    <string name="firstrun_gmt">GMT%1$s</string>
+    <string name="firstrun_size_gb">%1$s ГБ</string>
+    <string name="firstrun_size_mb">%1$s МБ</string>
+    <string name="firstrun_the_card">карта</string>
+    <string name="firstrun_use_card">Для игр: %1$s</string>
+    <string name="firstrun_keep_internal">Игры во внутренней памяти</string>
+    <string name="firstrun_erase">Очистить и форматировать: %1$s</string>
+    <string name="firstrun_erase_again">Нажмите A ещё раз для очистки</string>
+    <string name="firstrun_erase_warning">Все данные будут удалены</string>
+    <string name="firstrun_erase_elsewhere">Настройки > Хранилище</string>
+    <string name="firstrun_formatting">Форматирование: %1$s</string>
+    <string name="firstrun_checking">Проверка карты</string>
+    <string name="firstrun_continue_waiting">Продолжить, не дожидаясь</string>
+    <string name="firstrun_continue_no_card">Продолжить без карты</string>
+    <string name="firstrun_continue">Продолжить</string>
+    <string name="firstrun_guide">Подсказки по кнопкам</string>
+    <string name="firstrun_start">Начать игру</string>
+</resources>

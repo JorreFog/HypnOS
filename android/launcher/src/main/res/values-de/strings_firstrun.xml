@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_firstrun.xml (de): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="firstrun_title_language">Sprache</string>
+    <string name="firstrun_title_wifi">WLAN</string>
+    <string name="firstrun_title_timezone">Zeitzone</string>
+    <string name="firstrun_title_storage">Spielespeicher</string>
+    <string name="firstrun_title_done">Alles bereit</string>
+    <string name="firstrun_body_language">Wähle die Sprache für Menüs und Apps.</string>
+    <string name="firstrun_body_wifi">Verbinde dich, um Emulatoren herunterzuladen und die Uhr richtig zu stellen. Das geht auch später im Thor-Menü.</string>
+    <string name="firstrun_body_timezone">Wähle deinen Standort, damit die Uhr und deine Spielzeiten stimmen.</string>
+    <string name="firstrun_body_done">%1$s ist bereit. Drücke jederzeit die Thor-Taste unter dem unteren Display, um das Menü zu öffnen.</string>
+    <string name="firstrun_body_card_ready">Spiele werden aus %1$s gelesen. Kopiere die Spiele jedes Systems dort in seinen Ordner.</string>
+    <string name="firstrun_body_card_plain">Eine Karte steckt. Lege darauf den Spieleordner an oder behalte die Spiele im internen Speicher.</string>
+    <string name="firstrun_body_card_unreadable">Die Karte kann nicht gelesen werden. Durch Löschen wird sie hier und am PC nutzbar.</string>
+    <string name="firstrun_body_card_formatting">Die Karte wird formatiert. Das dauert bis zu einer Minute.</string>
+    <string name="firstrun_body_card_checking">Karte wird geprüft.</string>
+    <string name="firstrun_body_card_none">Keine Karte gefunden. Spiele gehören in den Ordner roms im internen Speicher; eine später eingesteckte Karte wird von selbst erkannt.</string>
+    <string name="firstrun_skip">Überspringen</string>
+    <string name="firstrun_next">Weiter</string>
+    <string name="firstrun_finish">Fertig</string>
+    <string name="firstrun_step">Schritt %1$s von %2$s</string>
+    <string name="firstrun_step_done">Fertig</string>
+    <string name="firstrun_choose">Auswählen</string>
+    <string name="firstrun_working">Wird bearbeitet</string>
+    <string name="firstrun_signal">Signal %1$s von %2$s</string>
+    <string name="firstrun_state_and_signal">%1$s, %2$s</string>
+    <string name="firstrun_language_settings">Spracheinstellungen</string>
+    <string name="firstrun_wifi">WLAN</string>
+    <string name="firstrun_connected">Verbunden</string>
+    <string name="firstrun_connecting">Verbindung wird hergestellt</string>
+    <string name="firstrun_couldnt_connect">Verbindung fehlgeschlagen</string>
+    <string name="firstrun_open_network">Offen</string>
+    <string name="firstrun_password">Passwort</string>
+    <string name="firstrun_other_network">Anderes Netzwerk</string>
+    <string name="firstrun_some_network">WLAN-Netzwerk</string>
+    <string name="firstrun_date_settings">Datum und Uhrzeit</string>
+    <string name="firstrun_auto_time">Uhrzeit aus dem Netzwerk beziehen</string>
+    <string name="firstrun_gmt">GMT%1$s</string>
+    <string name="firstrun_size_gb">%1$s GB</string>
+    <string name="firstrun_size_mb">%1$s MB</string>
+    <string name="firstrun_the_card">die Karte</string>
+    <string name="firstrun_use_card">%1$s für Spiele nutzen</string>
+    <string name="firstrun_keep_internal">Spiele im internen Speicher lassen</string>
+    <string name="firstrun_erase">%1$s löschen und formatieren</string>
+    <string name="firstrun_erase_again">Zum Löschen noch einmal A drücken</string>
+    <string name="firstrun_erase_warning">Alles darauf geht verloren</string>
+    <string name="firstrun_erase_elsewhere">Einstellungen > Speicher</string>
+    <string name="firstrun_formatting">%1$s wird formatiert</string>
+    <string name="firstrun_checking">Karte wird geprüft</string>
+    <string name="firstrun_continue_waiting">Weiter, ohne zu warten</string>
+    <string name="firstrun_continue_no_card">Weiter ohne Karte</string>
+    <string name="firstrun_continue">Weiter</string>
+    <string name="firstrun_guide">Tastenübersicht zeigen</string>
+    <string name="firstrun_start">Los geht\'s</string>
+</resources>

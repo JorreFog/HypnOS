@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_bottom.xml (fr): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="bottom_tab_running">En cours</string>
+    <string name="bottom_tabs">Onglets</string>
+    <string name="bottom_running_count">%1$s en cours</string>
+    <string name="bottom_search_placeholder">Rechercher jeux et applis</string>
+    <string name="bottom_search">Rechercher</string>
+    <string name="bottom_found">Résultats</string>
+    <string name="bottom_apps_loading">Chargement des applis…</string>
+    <string name="bottom_apps_loading_more">Un instant</string>
+    <string name="bottom_search_none">Aucun résultat</string>
+    <string name="bottom_search_none_more">Essayez un autre nom ou effacez la recherche</string>
+    <string name="bottom_running_none">Rien en cours</string>
+    <string name="bottom_running_none_more">Les jeux et applis ouverts s\'affichent ici, prêts à reprendre</string>
+    <string name="bottom_title_and_more">%1$s. %2$s</string>
+    <string name="bottom_now_playing">En jeu</string>
+    <string name="bottom_last_opened">Ouvert récemment</string>
+    <string name="bottom_now_playing_said">En jeu : %1$s</string>
+    <string name="bottom_last_opened_said">Ouvert récemment : %1$s</string>
+    <string name="bottom_two">%1$s, %2$s</string>
+    <string name="bottom_three">%1$s, %2$s, %3$s</string>
+    <string name="bottom_also_running">Aussi en cours</string>
+    <string name="bottom_close_all">Tout fermer</string>
+    <string name="bottom_play_on_top">Jouer sur l\'écran du haut</string>
+    <string name="bottom_pin_said">Épingler au dock ou retirer</string>
+    <string name="bottom_pin">Épingler</string>
+    <string name="bottom_dock_full">Le dock est plein (%1$s applis) : retirez-en une d\'abord</string>
+    <string name="bottom_pinned">%1$s épinglée au dock</string>
+    <string name="bottom_unpinned">%1$s retirée du dock</string>
+    <string name="bottom_status_battery">batterie %1$s</string>
+    <string name="bottom_status_charging">en charge</string>
+    <string name="bottom_status_no_wifi">pas de Wi-Fi</string>
+    <string name="bottom_status_wifi">Signal Wi-Fi %1$s sur %2$s</string>
+    <string name="bottom_tray_title">Réduites</string>
+    <string name="bottom_tray_open_here">Ouvrir ici</string>
+    <string name="bottom_tray_open_other">Ouvrir sur l\'autre écran</string>
+    <string name="bottom_tray_next">Suivant</string>
+    <string name="bottom_tray_keep">Garder</string>
+    <string name="bottom_to_tv">Vers la TV</string>
+    <string name="bottom_cant_move_other">Impossible de déplacer %1$s vers l\'autre écran</string>
+    <string name="bottom_cant_move_tv">Impossible de déplacer %1$s vers la TV</string>
+    <string name="bottom_cant_restore">Impossible de rouvrir %1$s</string>
+    <string name="bottom_cant_move">Impossible de déplacer %1$s</string>
+    <string name="bottom_no_tv">Aucune TV connectée</string>
+    <string name="bottom_screen_top">Écran du haut</string>
+    <string name="bottom_screen_bottom">Écran du bas</string>
+    <string name="bottom_screen_tv">TV</string>
+</resources>

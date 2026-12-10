@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_bottom.xml (tr): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="bottom_tab_running">Çalışan</string>
+    <string name="bottom_tabs">Sekmeler</string>
+    <string name="bottom_running_count">%1$s çalışıyor</string>
+    <string name="bottom_search_placeholder">Oyun ve uygulama ara</string>
+    <string name="bottom_search">Ara</string>
+    <string name="bottom_found">Bulunanlar</string>
+    <string name="bottom_apps_loading">Uygulamalar yükleniyor…</string>
+    <string name="bottom_apps_loading_more">Bir dakika</string>
+    <string name="bottom_search_none">Eşleşme yok</string>
+    <string name="bottom_search_none_more">Başka bir ad deneyin veya aramayı temizleyin</string>
+    <string name="bottom_running_none">Çalışan bir şey yok</string>
+    <string name="bottom_running_none_more">Açtığınız oyunlar ve uygulamalar, geri dönebilmeniz için burada görünür</string>
+    <string name="bottom_title_and_more">%1$s. %2$s</string>
+    <string name="bottom_now_playing">Şu an oynanıyor</string>
+    <string name="bottom_last_opened">Son açılan</string>
+    <string name="bottom_now_playing_said">Şu an oynanıyor: %1$s</string>
+    <string name="bottom_last_opened_said">Son açılan: %1$s</string>
+    <string name="bottom_two">%1$s, %2$s</string>
+    <string name="bottom_three">%1$s, %2$s, %3$s</string>
+    <string name="bottom_also_running">Ayrıca çalışanlar</string>
+    <string name="bottom_close_all">Tümünü kapat</string>
+    <string name="bottom_play_on_top">Üst ekranda oyna</string>
+    <string name="bottom_pin_said">Dock\'a sabitle veya kaldır</string>
+    <string name="bottom_pin">Dock\'a sabitle</string>
+    <string name="bottom_dock_full">Dock dolu (%1$s uygulama): önce birini kaldırın</string>
+    <string name="bottom_pinned">%1$s Dock\'a sabitlendi</string>
+    <string name="bottom_unpinned">%1$s Dock\'tan kaldırıldı</string>
+    <string name="bottom_status_battery">pil %1$s</string>
+    <string name="bottom_status_charging">şarj oluyor</string>
+    <string name="bottom_status_no_wifi">Wi-Fi yok</string>
+    <string name="bottom_status_wifi">Wi-Fi sinyali %1$s / %2$s</string>
+    <string name="bottom_tray_title">Simge durumunda</string>
+    <string name="bottom_tray_open_here">Burada aç</string>
+    <string name="bottom_tray_open_other">Diğer ekranda aç</string>
+    <string name="bottom_tray_next">Sonraki</string>
+    <string name="bottom_tray_keep">Tut</string>
+    <string name="bottom_to_tv">TV\'ye</string>
+    <string name="bottom_cant_move_other">%1$s diğer ekrana taşınamıyor</string>
+    <string name="bottom_cant_move_tv">%1$s TV\'ye taşınamıyor</string>
+    <string name="bottom_cant_restore">%1$s geri getirilemiyor</string>
+    <string name="bottom_cant_move">%1$s taşınamıyor</string>
+    <string name="bottom_no_tv">Bağlı TV yok</string>
+    <string name="bottom_screen_top">Üst ekran</string>
+    <string name="bottom_screen_bottom">Alt ekran</string>
+    <string name="bottom_screen_tv">TV</string>
+</resources>
