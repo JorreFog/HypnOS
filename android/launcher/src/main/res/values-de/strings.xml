@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (de): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">Startbildschirm</string>
+    <string name="action_resume">Fortsetzen</string>
+    <string name="action_play">Spielen</string>
+    <string name="action_open">Öffnen</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_select">Auswählen</string>
+    <string name="action_close">Schließen</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_page">Seite</string>
+    <string name="state_on">An</string>
+    <string name="state_off">Aus</string>
+    <string name="games">Spiele</string>
+    <string name="apps">Apps</string>
+    <plurals name="count_games">
+        <item quantity="one">%1$s Spiel</item>
+        <item quantity="other">%1$s Spiele</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="one">%1$s App</item>
+        <item quantity="other">%1$s Apps</item>
+    </plurals>
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (pt-rBR): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">Tela inicial</string>
+    <string name="action_resume">Retomar</string>
+    <string name="action_play">Jogar</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_back">Voltar</string>
+    <string name="action_select">Selecionar</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_page">Página</string>
+    <string name="state_on">Sim</string>
+    <string name="state_off">Não</string>
+    <string name="games">Jogos</string>
+    <string name="apps">Apps</string>
+    <plurals name="count_games">
+        <item quantity="one">%1$s jogo</item>
+        <item quantity="many">%1$s de jogos</item>
+        <item quantity="other">%1$s jogos</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="one">%1$s app</item>
+        <item quantity="many">%1$s de apps</item>
+        <item quantity="other">%1$s apps</item>
+    </plurals>
+</resources>

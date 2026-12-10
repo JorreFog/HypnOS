@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_top.xml (zh-rCN): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="top_row_recents">继续游戏</string>
+    <string name="top_row_favourites">收藏</string>
+    <string name="top_row_added">最近添加</string>
+    <string name="top_row_games">游戏</string>
+    <string name="top_row_dock">程序坞</string>
+    <string name="top_tabs">标签页</string>
+    <string name="top_action_setup">设置</string>
+    <string name="top_favourite">已收藏</string>
+    <string name="top_unfavourite">取消收藏</string>
+    <string name="top_state_favourite">已收藏</string>
+    <string name="top_pinned">已固定到程序坞</string>
+    <string name="top_badge_app">应用</string>
+    <string name="top_place">%1$s / %2$s</string>
+    <string name="top_place_letter">%1$s  ·  %2$s</string>
+    <string name="top_spoken_name">%1$s，%2$s</string>
+    <string name="top_spoken_place">第 %1$s 个，共 %2$s 个</string>
+    <string name="top_status_no_wifi">无 WLAN</string>
+    <string name="top_status_wifi">WLAN 信号 %1$s/%2$s 格</string>
+    <string name="top_status_battery">电量 %1$s</string>
+    <string name="top_status_charging">正在充电</string>
+    <plurals name="top_played_hours">
+        <item quantity="other">已玩 %1$s 小时</item>
+    </plurals>
+    <plurals name="top_played_minutes">
+        <item quantity="other">已玩 %1$s 分钟</item>
+    </plurals>
+    <plurals name="top_played_times">
+        <item quantity="other">已玩 %1$s 次</item>
+    </plurals>
+    <string name="top_not_played">尚未玩过</string>
+    <string name="top_hint_details">详情</string>
+    <string name="top_hint_options">选项</string>
+    <string name="top_hint_system">系统</string>
+    <string name="top_hint_letter">首字母</string>
+    <string name="top_hint_pair">%1$s %2$s</string>
+    <string name="top_hint_pair2">%1$s %2$s %3$s</string>
+    <string name="top_hint_updown">上 下</string>
+    <string name="top_list_separator">"，"</string>
+    <string name="top_empty_title">还没有游戏</string>
+    <string name="top_empty_body">请将游戏复制到 SD 卡或内部存储空间的 roms 文件夹中：每个系统一个文件夹。</string>
+    <string name="top_empty_spoken">%1$s。%2$s</string>
+    <string name="top_rescan">重新扫描</string>
+    <string name="top_games_folder">游戏文件夹：%1$s</string>
+    <string name="top_storage_card">SD 卡</string>
+    <string name="top_storage_internal">内部存储空间</string>
+    <string name="top_error_start">未能启动</string>
+    <string name="top_error_closed">启动后立即关闭</string>
+    <string name="top_error_no_emulator">没有适用于 %1$s 的模拟器</string>
+    <string name="top_error_file_gone">游戏文件已不存在</string>
+    <string name="top_error_no_browser">没有网络浏览器</string>
+    <string name="top_error_cant_open">模拟器无法打开此游戏</string>
+    <string name="top_error_not_on_android">%1$s 暂不支持 Android</string>
+    <string name="top_error_app_start">%1$s 未能启动</string>
+    <string name="top_error_cant_resume">无法返回 %1$s</string>
+    <string name="top_details">详情</string>
+    <string name="top_performance">性能</string>
+    <string name="top_performance_value">性能 · %1$s</string>
+    <string name="top_emulator">模拟器</string>
+    <string name="top_emulator_value">模拟器 · %1$s</string>
+    <string name="top_hide">隐藏</string>
+    <string name="top_last_played">上次游玩：%1$s</string>
+    <string name="top_never_played">从未玩过</string>
+    <string name="top_facts">%1$s  ·  %2$s</string>
+    <string name="top_perf_default">默认</string>
+    <string name="top_perf_powersave">省电</string>
+    <string name="top_perf_balanced">均衡</string>
+    <string name="top_perf_high">高</string>
+    <string name="top_perf_max">最高</string>
+    <string name="top_options">选项</string>
+    <string name="top_option_rescan">重新扫描游戏</string>
+    <string name="top_option_backdrops">游戏背景</string>
+    <string name="top_option_state">%1$s：%2$s</string>
+    <plurals name="top_option_show_hidden">
+        <item quantity="other">显示隐藏的游戏（%1$s）</item>
+    </plurals>
+    <string name="top_option_hub">%1$s 设置</string>
+    <string name="top_option_android">Android 设置</string>
+</resources>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_top.xml (ja): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="top_row_recents">続きから遊ぶ</string>
+    <string name="top_row_favourites">お気に入り</string>
+    <string name="top_row_added">最近追加</string>
+    <string name="top_row_games">ゲーム</string>
+    <string name="top_row_dock">ドック</string>
+    <string name="top_tabs">タブ</string>
+    <string name="top_action_setup">設定する</string>
+    <string name="top_favourite">お気に入り</string>
+    <string name="top_unfavourite">お気に入り解除</string>
+    <string name="top_state_favourite">お気に入り</string>
+    <string name="top_pinned">ドックに固定</string>
+    <string name="top_badge_app">アプリ</string>
+    <string name="top_place">%1$s / %2$s</string>
+    <string name="top_place_letter">%1$s  ·  %2$s</string>
+    <string name="top_spoken_name">%1$s、%2$s</string>
+    <string name="top_spoken_place">%2$s 件中 %1$s 件目</string>
+    <string name="top_status_no_wifi">Wi-Fi なし</string>
+    <string name="top_status_wifi">Wi-Fi 電波 %1$s/%2$s</string>
+    <string name="top_status_battery">電池 %1$s</string>
+    <string name="top_status_charging">充電中</string>
+    <plurals name="top_played_hours">
+        <item quantity="other">%1$s 時間プレイ</item>
+    </plurals>
+    <plurals name="top_played_minutes">
+        <item quantity="other">%1$s 分プレイ</item>
+    </plurals>
+    <plurals name="top_played_times">
+        <item quantity="other">%1$s 回プレイ</item>
+    </plurals>
+    <string name="top_not_played">未プレイ</string>
+    <string name="top_hint_details">詳細</string>
+    <string name="top_hint_options">オプション</string>
+    <string name="top_hint_system">システム</string>
+    <string name="top_hint_letter">頭文字</string>
+    <string name="top_hint_pair">%1$s %2$s</string>
+    <string name="top_hint_pair2">%1$s %2$s %3$s</string>
+    <string name="top_hint_updown">上 下</string>
+    <string name="top_list_separator">"、"</string>
+    <string name="top_empty_title">ゲームがありません</string>
+    <string name="top_empty_body">SD カードまたは内部ストレージの roms フォルダにゲームをコピーしてください（システムごとに 1 フォルダ）。</string>
+    <string name="top_empty_spoken">%1$s。%2$s</string>
+    <string name="top_rescan">再スキャン</string>
+    <string name="top_games_folder">ゲームフォルダ: %1$s</string>
+    <string name="top_storage_card">SD カード</string>
+    <string name="top_storage_internal">内部ストレージ</string>
+    <string name="top_error_start">起動できませんでした</string>
+    <string name="top_error_closed">起動直後に終了しました</string>
+    <string name="top_error_no_emulator">%1$s のエミュレータがありません</string>
+    <string name="top_error_file_gone">ゲームのファイルが見つかりません</string>
+    <string name="top_error_no_browser">ウェブブラウザがありません</string>
+    <string name="top_error_cant_open">エミュレータで開けません</string>
+    <string name="top_error_not_on_android">%1$s はまだ Android にありません</string>
+    <string name="top_error_app_start">%1$s を起動できませんでした</string>
+    <string name="top_error_cant_resume">%1$s に戻れません</string>
+    <string name="top_details">詳細</string>
+    <string name="top_performance">パフォーマンス</string>
+    <string name="top_performance_value">パフォーマンス · %1$s</string>
+    <string name="top_emulator">エミュレータ</string>
+    <string name="top_emulator_value">エミュレータ · %1$s</string>
+    <string name="top_hide">非表示</string>
+    <string name="top_last_played">最終プレイ: %1$s</string>
+    <string name="top_never_played">未プレイ</string>
+    <string name="top_facts">%1$s  ·  %2$s</string>
+    <string name="top_perf_default">デフォルト</string>
+    <string name="top_perf_powersave">省電力</string>
+    <string name="top_perf_balanced">バランス</string>
+    <string name="top_perf_high">高</string>
+    <string name="top_perf_max">最大</string>
+    <string name="top_options">オプション</string>
+    <string name="top_option_rescan">ゲームを再スキャン</string>
+    <string name="top_option_backdrops">ゲームの背景</string>
+    <string name="top_option_state">%1$s: %2$s</string>
+    <plurals name="top_option_show_hidden">
+        <item quantity="other">非表示のゲームを表示（%1$s）</item>
+    </plurals>
+    <string name="top_option_hub">%1$s の設定</string>
+    <string name="top_option_android">Android の設定</string>
+</resources>
