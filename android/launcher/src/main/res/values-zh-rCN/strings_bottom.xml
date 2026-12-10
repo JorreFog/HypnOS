@@ -47,4 +47,11 @@
     <string name="bottom_screen_top">上屏</string>
     <string name="bottom_screen_bottom">下屏</string>
     <string name="bottom_screen_tv">电视</string>
+    <string name="bottom_options">选项</string>
+    <string name="bottom_autostart">开机时打开</string>
+    <string name="bottom_autostart_more">每次重启后自动打开。按住 B 可留在主屏幕。</string>
+    <string name="bottom_unpin">从程序坞移除</string>
+    <string name="bottom_app_info">应用信息</string>
+    <string name="bottom_autostart_notice">正在打开%1$s… 按住 B 可留在主屏幕</string>
+    <string name="bottom_autostart_kept">留在主屏幕</string>
 </resources>

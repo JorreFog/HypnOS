@@ -77,6 +77,7 @@ public final class BottomA11y {
         @Override public void pin(Tile t) { asked = "pin " + t.title; }
         @Override public void tabChanged(int tab) { }
         @Override public void openGame(Tile t) { asked = "play " + t.title; }
+        @Override public void startAtBoot(Tile t) { asked = "autostart " + t.title; }
     };
 
     static void checks() {
@@ -126,7 +127,17 @@ public final class BottomA11y {
         asked = "";
         AccessibilityNodeInfo app = items.get(1);
         check(act(v, app, AccessibilityNodeInfo.ACTION_CLICK) && asked.equals("open " + NodeCheck.label(app)), "a click on an app opens it (" + asked + ")");
-        check(act(v, items.get(1), AccessibilityNodeInfo.ACTION_LONG_CLICK) && asked.startsWith("pin "), "a long click pins it (" + asked + ")");
+        check(act(v, items.get(1), Nodes.CUSTOM) && asked.startsWith("pin "), "its custom action pins it (" + asked + ")");
+        check(act(v, items.get(1), AccessibilityNodeInfo.ACTION_LONG_CLICK) && v.sheetOpen(), "a long click opens its options");
+        // the options as TalkBack sees them: a list named for the app, its rows, Open at startup a switch, dismissed
+        AccessibilityNodeInfo sw = find(v, "Switch", "Open at startup");
+        check(sw != null && sw.isCheckable() && !sw.isChecked(), "Open at startup: a switch, off");
+        check(find(v, "Button", "App info") != null && find(v, "Button", "Open") != null, "the options' rows are buttons");
+        for (String b : NodeCheck.problems("bottom options", v)) check(false, b);
+        for (String b : NodeCheck.small("bottom options", v, (int) (48 * dp))) check(false, b);
+        check(act(v, sw, AccessibilityNodeInfo.ACTION_CLICK) && asked.startsWith("autostart "), "a click on the switch flips it (" + asked + ")");
+        AccessibilityNodeInfo list = all(v, "ListView").isEmpty() ? null : all(v, "ListView").get(0);
+        check(list != null && act(v, list, AccessibilityNodeInfo.ACTION_DISMISS) && !v.sheetOpen(), "the options dismissed");
         check(act(v, find(v, "EditText", ""), AccessibilityNodeInfo.ACTION_CLICK) && asked.equals("search"), "a click on the field opens the search");
 
         // the grid scrolled forward: the items after the ones in view, their bounds where they are drawn

@@ -82,6 +82,18 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         }, OFFER_DELAY_MS);
     }
 
+    /**
+     * The first run isn't finished (and this image has it): nothing opens by itself at startup meanwhile (AutoLaunch),
+     * the first run's pages come first.
+     */
+    static boolean pending(Context c) {
+        try {
+            return !prefs(c).getBoolean(KEY_DONE, false) && c.getPackageManager().resolveContentProvider(HELPER.getAuthority(), 0) != null;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     private static SharedPreferences prefs(Context c) {
         // (device-protected: the answer is the same before and after the first unlock)
         return c.getApplicationContext().createDeviceProtectedStorageContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -224,6 +236,12 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN && view != null) {
+            // the kind of input in use (a pad's, a full keyboard's): the foot names its keys (Input)
+            android.view.InputDevice dev = e.getDevice();
+            Input.seen(Input.kindOfKey(e.getKeyCode(), e.getSource(), dev != null && dev.getKeyboardType() == android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC));
+            view.kindCheck();
+        }
         if (Keys.repeat(e)) return true;
         if (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_START) {
             if (e.getAction() == KeyEvent.ACTION_DOWN) view.skip();

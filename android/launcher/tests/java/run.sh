@@ -15,6 +15,9 @@ java -cp "$out" org.hypnos.launcher.SwitcherRulesTest
 # the window gestures' recogniser and the tray (docs/gaming-lineage/gestures.md)
 javac --release 17 -Xlint:all -Werror -d "$out" "$src/EdgeGesture.java" "$src/Tray.java" "$src/Screens.java" "$here/GestureTest.java"
 java -cp "$out" org.hypnos.launcher.GestureTest
+# Open at startup (AutoRules, AutoLaunch: parity row apps.auto_launch; docs/gaming-lineage/launcher.md)
+javac --release 17 -Xlint:all -Werror -d "$out" "$src/AutoRules.java" "$here/AutoTest.java"
+java -cp "$out" org.hypnos.launcher.AutoTest "$src"
 # the shared input table (Input: the keyboard as the pad, the kinds of input for the hint bars, triggers, the wheel)
 javac --release 17 -Xlint:all -Werror -d "$out" "$src/Input.java" "$here/InputTest.java"
 java -cp "$out" org.hypnos.launcher.InputTest

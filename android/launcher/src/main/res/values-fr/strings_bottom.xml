@@ -47,4 +47,11 @@
     <string name="bottom_screen_top">Écran du haut</string>
     <string name="bottom_screen_bottom">Écran du bas</string>
     <string name="bottom_screen_tv">TV</string>
+    <string name="bottom_options">Options</string>
+    <string name="bottom_autostart">Ouvrir au démarrage</string>
+    <string name="bottom_autostart_more">S\'ouvre seule après chaque redémarrage. Maintenez B pour rester sur l\'accueil.</string>
+    <string name="bottom_unpin">Retirer du dock</string>
+    <string name="bottom_app_info">Infos sur l\'appli</string>
+    <string name="bottom_autostart_notice">Ouverture de %1$s… Maintenez B pour rester sur l\'accueil</string>
+    <string name="bottom_autostart_kept">Vous restez sur l\'accueil</string>
 </resources>

@@ -47,4 +47,11 @@
     <string name="bottom_screen_top">Üst ekran</string>
     <string name="bottom_screen_bottom">Alt ekran</string>
     <string name="bottom_screen_tv">TV</string>
+    <string name="bottom_options">Seçenekler</string>
+    <string name="bottom_autostart">Açılışta aç</string>
+    <string name="bottom_autostart_more">Her yeniden başlatmadan sonra kendiliğinden açılır. Ana ekranda kalmak için B\'yi basılı tutun.</string>
+    <string name="bottom_unpin">Dock\'tan kaldır</string>
+    <string name="bottom_app_info">Uygulama bilgisi</string>
+    <string name="bottom_autostart_notice">%1$s açılıyor… Ana ekranda kalmak için B\'yi basılı tutun</string>
+    <string name="bottom_autostart_kept">Ana ekranda kalınıyor</string>
 </resources>

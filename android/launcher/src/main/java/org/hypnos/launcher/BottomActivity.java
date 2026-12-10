@@ -257,6 +257,28 @@ public class BottomActivity extends Activity {
             HomeActivity h = HomeActivity.current;
             Games.launch(BottomActivity.this, (Library.Game) t.payload, Display.DEFAULT_DISPLAY, h == null ? null : h.startedFromBelow());
         }
+        @Override public boolean pinned(Tile t) {
+            return t.payload instanceof Apps.Entry && HomeActivity.pins(BottomActivity.this).contains(((Apps.Entry) t.payload).pkg);
+        }
+        @Override public boolean startsAtBoot(Tile t) { return AutoLaunch.chosen(BottomActivity.this, AutoLaunch.of(t)); }
+        @Override public void startAtBoot(Tile t) { AutoLaunch.toggle(BottomActivity.this, AutoLaunch.of(t)); }
+        @Override public void info(Tile t) {
+            // (Android's page about the app, on the top screen as the app itself would open; its profile's)
+            if (!(t.payload instanceof Apps.Entry)) return;
+            Apps.Entry e = (Apps.Entry) t.payload;
+            try {
+                getSystemService(android.content.pm.LauncherApps.class).startAppDetailsActivity(e.component(), e.user, null,
+                        Games.on(Display.DEFAULT_DISPLAY).toBundle());
+            } catch (RuntimeException x) {
+                android.util.Log.w(Core.TAG, "app info " + e.pkg, x);
+            }
+        }
+        @Override public void typed(char c) {
+            // a keyboard's letter with no field open: the search opens with it, the field has the keys from here
+            search();
+            search.append(String.valueOf(c));
+            search.setSelection(search.length());
+        }
         @Override public void tabChanged(int tab) { if (tab == BottomView.RUNNING) { quiet = 0; tasksChanged(); pollTasks(); } }
         @Override public void appsShown(int first, int count) { Core.ui.post(() -> icons(first, count)); }
     };
@@ -469,6 +491,8 @@ public class BottomActivity extends Activity {
         if (view != null) covers();
         tasksChanged();
         pollTasks();
+        // (the app or game chosen to open at startup: from whichever screen is up first; not from a TV)
+        if (tv == null) AutoLaunch.offer(this);
         // docked, the TV is where games start and where the player comes back to (the top panel is dark, its Home
         // never resumes): the game's end and its play time are seen here, as HomeActivity.onResume does on the Thor
         if (tv != null) { Games.earlyExitCheck(this); Games.launcherBack(); Games.endCheck(); }
@@ -515,11 +539,25 @@ public class BottomActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         // (Keys answers most keys before Activity.dispatchKeyEvent, which would call onUserInteraction)
-        if (e.getAction() == KeyEvent.ACTION_DOWN) input();
-        if (Keys.repeat(e)) return true;
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            input();
+            // the kind of input in use (a pad's, a full keyboard's), for the hints (Input; the view reads it as it takes the key)
+            android.view.InputDevice dev = e.getDevice();
+            Input.seen(Input.kindOfKey(e.getKeyCode(), e.getSource(), dev != null && dev.getKeyboardType() == android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC));
+            if (view != null) view.kindCheck();
+        }
+        // (B while the app or game chosen to open at startup is about to: Home stays, AutoLaunch)
+        if (AutoLaunch.key(e) || Keys.repeat(e)) return true;
         if (search != null && search.getVisibility() == View.VISIBLE && e.getAction() == KeyEvent.ACTION_DOWN
-                && (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_B || e.getKeyCode() == KeyEvent.KEYCODE_BACK)) {
+                && (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_B || e.getKeyCode() == KeyEvent.KEYCODE_BACK || e.getKeyCode() == KeyEvent.KEYCODE_ESCAPE)) {
             closeSearch(true);
+            return true;
+        }
+        // (down from the field, a keyboard's or the pad's: to what it found, the words kept; the field's other keys are its own)
+        if (search != null && search.getVisibility() == View.VISIBLE && e.getAction() == KeyEvent.ACTION_DOWN
+                && e.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN && view != null && view.shownCount() > 0) {
+            closeSearch(false);
+            view.toResults();
             return true;
         }
         // (Select: over to the top screen's games; not on a TV, which is the only screen then)

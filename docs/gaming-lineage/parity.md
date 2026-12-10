@@ -153,7 +153,7 @@ threshold put back, a wizard calibration kept, a malformed one ignored, and the 
 | menu.screenshot | Screenshot (button, M1/M2) | yes | upstream .kl `99 SYSRQ` = screenshot; `PAD M1 screenshot` | | upstream |
 | (new) apps.screen_record | Screen recording | yes | upstream SystemUI's recorder tile | | upstream |
 | apps.play_store | Google services registration | yes | per edition (bench row) | | as bench |
-| (new) apps.auto_launch | App auto-launch at boot | yes | gap: not ported (the launcher is HOME) | | gap |
+| (new) apps.auto_launch | App auto-launch at boot | yes | the launcher: an app's or a game's options on the bottom screen (a long press, START) have **Open at startup** (one at a time, none by default, kept in the launcher's preferences); at a boot it opens once, after the launcher's first frame and the boot animation, after a 3 s notice during which B keeps Home; never in safe mode, before the first run is finished, or twice in one boot (`AutoLaunch`, `AutoRules`; launcher.md, "An item's options and Open at startup"). Host-tested (`AutoTest`, 49 checks; the sheet in `Preview checks`) | switch it on for an app, reboot: the notice, then the app on the top screen; reboot holding B: Home stays; `adb reboot` into safe mode: nothing opens | launcher |
 
 ## Screens
 

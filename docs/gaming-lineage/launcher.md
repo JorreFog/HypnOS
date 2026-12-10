@@ -390,7 +390,8 @@ handheld sleep; BasicDreams is stripped). So the launcher does it, where the sta
   in `SwitcherRulesTest`); where registering fails, the poll above stays. With nothing running, a glyph and two lines say so. A card closed (X, its close button, or gone
   by the next poll) shrinks and fades where it was while the cards after it slide into its place; a task new to
   the list fades and grows in.
-- The foot names the buttons: A Open, X Pin to dock, Y Search on Apps (A Play on a game the search found), L2 R2
+- The foot names the buttons: A Open, X Pin to dock, START Options on an app (A Play, START Options on a game the
+  search found; Y Search where the focus is on no item: the pill's own Y disc says it over the grid), L2 R2
   Page where the grid is longer than the screen; A Resume, X Close, START Close all on Running; SELECT Games at
   the right; a button is never named twice (on the search pill only A Search, on Close all only A Close all).
   L1/R1 switch the tabs (the focus goes into the tab); left and right on the tabs switch them and stay there.
@@ -402,7 +403,7 @@ handheld sleep; BasicDreams is stripped). So the launcher does it, where the sta
 - Accessibility: `BottomView` is an `AccessibilityNodeProvider` (`Nodes`, shared with the top screen): the tabs (a
   tab strip; Running says how many run), the status in words, the search field, the grid (a collection of all its
   rows and columns; scroll forward and back a page) and its items in view (a click opens an app or plays a found
-  game; a long click or the action pins an app), the large card and the "Also running" row of small cards (click
+  game; a long click opens its options, the Pin action pins an app), the large card and the "Also running" row of small cards (click
   resumes, dismiss or the Close action closes), Close all, and the foot's words. Bounds follow the scroll as drawn
   and are at least 48 dp (the tabs' touch area is 48 dp too); items cut under 48 dp by the grid's edges are not
   shown. The pad's focus and TalkBack's move together; where TalkBack's focus is on something the pad cannot reach
@@ -488,6 +489,86 @@ handheld sleep; BasicDreams is stripped). So the launcher does it, where the sta
   BottomActivity listens to the displays while started. `GestureTest` walks 7 display lists (the top screen off, gone,
   back, a TV, ...). `Registrations` (run.sh) counts every receiver, callback, listener and timer registered against
   those let go in the same file (BottomActivity 6/6, FirstRunActivity 5/5, TaskWatch 1/1), with a control.
+
+#### An item's options and Open at startup (round 6)
+
+- **Options.** A long press on an app or a game the search found (the options open while the finger is still down,
+  at Android's 400 ms; the lift picks nothing), START or the keyboard's menu key on it, or TalkBack's long click,
+  opens its options: a sheet that rises from the foot over a scrim (`BottomView.openSheet`; opacity on the effects
+  spring, position on the spatial default, the chosen row's plate gliding on the spatial fast one). An app's rows:
+  Open, Pin to dock (Take off dock when it is there), Open at startup, App info (Android's page about the app,
+  `LauncherApps.startAppDetailsActivity`, on the top screen). A game's: Play, Open at startup. Up and down move along
+  the rows, A (Enter, Space, a tap) picks one, B (Back, Esc, START, the menu key, a tap outside) closes it; the keys
+  under it do nothing while it is open; the foot says A Select, B Back. TalkBack sees a list named for the item, its
+  rows as buttons and Open at startup as a switch, and can dismiss it. A long press used to pin an app at once: X
+  still does, and Pin to dock is the sheet's second row.
+- **Open at startup** (parity row `apps.auto_launch`). A switch: on, this app or game opens by itself after each
+  restart; only one at a time (switching it on for another replaces the first), none by default. Kept in the
+  launcher's preferences (`hypnos`, `autostart`: `app:<package>/<activity>` or `game:<system>/<path>`), so it
+  survives reboots and updates. At a boot `AutoLaunch.offer` (from Home's and the bottom screen's `onResume`,
+  whichever comes first) asks `AutoRules.decide`: nothing is chosen, safe mode (`PackageManager.isSafeMode`), the
+  first run not finished (`FirstRunActivity.pending`), already handled in this boot (`Settings.Global.BOOT_COUNT`,
+  kept before the wait, so a launcher restarted in the same boot never opens it again; without a boot count, only
+  in the first 3 minutes after the boot) or something started meanwhile: nothing. Otherwise it waits for that
+  window's first frame (a frame-commit callback) and for the boot animation's end (`HomeActivity.afterBootAnimation`),
+  shows a notice on the top screen ("Opening Mango Kart… Hold B to stay on Home") and opens it 3 s later
+  (`AutoRules.GRACE_MS`) on the top screen, as the drawer would (`Games.app`, `Games.launch`; a game waits up to 30 s
+  for the library when the card is read late). B, Back or Esc at any moment before (from the boot animation on: the
+  launcher's window has the keys under it) keeps Home and says so. A chosen app uninstalled or a game no longer in the
+  library: nothing opens, the choice stays (the card may be back). `AutoTest` (run.sh, 49 checks): the choice's form,
+  the switch, every reason not to open, the steps (frame and boot animation in either order, the notice's time, B,
+  Back and Esc counting or waiting, each step once) and the Android side read from the sources; `Preview checks`
+  (29 checks: START, the menu key, the rows, the switch, B, Esc, a long press held and lifted, a tap outside, a
+  game's rows), `BottomA11y` (the sheet's nodes, 48 dp), `Preview alloc` (the sheet: 0 bytes per frame), `Preview
+  contrast` (its lines, mid-glide). **Device only:** the boot count, the toast on the top screen, the frame-commit
+  callback at a real boot, B held through the boot animation, safe mode.
+
+#### Every kind of input on the bottom screen (round 6)
+
+Built on the shared table `Input.java` (the kind of input in use, a keyboard's keys as the pad's, the triggers, the
+wheel). The activity passes each key's kind to `Input.seen` before the view has it; touches, the pointer and the wheel
+tell it from the view.
+
+- **A keyboard.** The arrows move the focus as the D-pad does; Tab and Shift+Tab go through the reading order (the
+  grid row by row, then the search pill and the tabs before it; on Running the cards, then Close all); Home and End
+  the first and the last item; PgUp and PgDn page as L2 and R2; Enter and Space open (A); Esc is B (it closes the
+  options and the search field); the menu key opens an item's options (START); Shift+F10 pins as X does and Ctrl+D or
+  Ctrl+F open the search (Y), as the shared table has them; Ctrl+Tab and Ctrl+Shift+Tab switch tabs (R1, L1). A
+  letter or a digit typed with no field open opens the search with it in the field (Apps first if Running was
+  shown); from then on the field has every key it needs (the letters, the arrows inside it, Backspace) and only Esc
+  (or B) closes it and Down goes to what it found, the words kept. Nothing is taken with Ctrl, Alt or Meta held
+  except Ctrl+Tab, Ctrl+D and Ctrl+F; a controller's button that carries a character is its button, never typing.
+- **A mouse or a trackpad.** The thing under the pointer (a tab, the search pill, an app, a running card, Close all,
+  a row of the options) gets M3's hover state layer, `onSurface` at 8 %, fading in on the effects fast spring as the
+  one it left fades out; it is not the pad's focus, which a click moves no more than a tap does. The pointer is a
+  hand (`PointerIcon.TYPE_HAND`) over each of them, Android's own elsewhere. The wheel and two fingers scroll the grid
+  or the Running cards on their spatial spring, 64 dp a notch (`BottomView.WHEEL_DP`, Android's scaled scroll
+  factor; a trackpad's fractions as much less), and step along the options' rows. The right button opens an item's
+  options (Android's secondary click, as a long press), and outside the open options closes them; a left click is a
+  tap.
+- **Other controllers.** Xbox, PlayStation and Switch-layout controllers arrive as Android's `KEYCODE_BUTTON_*`; the
+  left stick and the hat are left to Android, which turns them into D-pad keys with repeat. Analog triggers are L2
+  and R2 once past half way (released under 30 %: no flicker), never twice from a controller that sends the
+  buttons as keys too (`Input.Trigger`). A controller's Guide or Home button: `KEYCODE_BUTTON_MODE` is the Thor
+  button's (`Keys.key` hands it to `ThorButton`); one that sends `KEYCODE_HOME` is Android's Home, which the system
+  keeps and which brings Home anyway. HypnOS's A/B swap is the built-in pad's, made in `hypnos-hwd` before Android
+  sees the keys (`padmap.c`, `swap_ab`), so the launcher follows it with nothing to do; other controllers keep
+  Android's own layout for them.
+- **The hints.** They name the keys of what is in use: the pad's glyphs (the pad, touch), a keyboard's keys (Enter
+  Open, Shift+F10 Pin to dock, Menu Options, PgUp PgDn Page, F6 Games; a key the keyboard has nothing for is left
+  out), or nothing while a mouse is used (its clicks need none: the Android and Steam convention). The next pad press
+  brings the glyphs back. A change crossfades the foot on the effects spring (the line before fades out where it was
+  while the new one fades in; nothing moves) and fades the pad's glyphs elsewhere (L1 and R1 by the tabs, Y on the
+  search pill, A on Resume).
+- **Tests.** `BottomInput` (preview.sh, 69 checks) drives real `KeyEvent`s and `MotionEvent`s with their sources:
+  an app's options reached by the pad (Right, START), a keyboard (Tab, Menu), a mouse (its right button) and touch
+  (a long press) land in the same state, and the same app opened by A, Enter, Space, a click; Tab's reading order,
+  Home, End, PgUp, PgDn, Ctrl+F, Ctrl+D, typing (and not with Ctrl or Alt, not from a controller, not under the
+  options), Esc; the hints for each kind and the crossfade on and never back with nothing moving; hover, the hand,
+  the wheel (one notch 64 dp on its spring, a trackpad's quarter, clamped at the top), the right button; the
+  triggers' threshold and the keyed controller. `Preview alloc` gains "BottomView (keyboard, mouse)": 0 bytes per
+  frame. **Device only:** a real keyboard's and trackpad's events (Android's scroll factor on the device, a
+  trackpad's two-finger right click), a Bluetooth controller's trigger axes and Guide key.
 
 ## Visual design
 

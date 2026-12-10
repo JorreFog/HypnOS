@@ -111,6 +111,14 @@ if [ -n "${PREVIEW_A11Y:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.BottomA11y evidence "$PREVIEW_A11Y"
 fi
+# the bottom screen with a keyboard, a mouse or a trackpad, another controller's triggers and touch: the same thing
+# done each way lands in the same state; the hints follow the kind in use (BottomInput; PREVIEW_INPUT=<dir>: pictures)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.BottomInput
+if [ -n "${PREVIEW_INPUT:-}" ]; then
+	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.BottomInput evidence "$PREVIEW_INPUT"
+fi
 # High contrast text (the system's setting) on the bottom screen and the tray: every word pure white or black with an
 # outline, 7:1 from what is around it, both palettes, font scale 1 and 1.3 (HighText; PREVIEW_HIGHTEXT=<dir>: the PNGs)
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \

@@ -47,4 +47,11 @@
     <string name="bottom_screen_top">الشاشة العلوية</string>
     <string name="bottom_screen_bottom">الشاشة السفلية</string>
     <string name="bottom_screen_tv">التلفزيون</string>
+    <string name="bottom_options">الخيارات</string>
+    <string name="bottom_autostart">الفتح عند التشغيل</string>
+    <string name="bottom_autostart_more">يُفتح تلقائيًا بعد كل إعادة تشغيل. اضغط مطولًا على B للبقاء في الشاشة الرئيسية.</string>
+    <string name="bottom_unpin">إزالة من شريط الإرساء</string>
+    <string name="bottom_app_info">معلومات التطبيق</string>
+    <string name="bottom_autostart_notice">جارٍ فتح %1$s… اضغط مطولًا على B للبقاء في الشاشة الرئيسية</string>
+    <string name="bottom_autostart_kept">البقاء في الشاشة الرئيسية</string>
 </resources>

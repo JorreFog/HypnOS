@@ -47,4 +47,11 @@
     <string name="bottom_screen_top">Schermo in alto</string>
     <string name="bottom_screen_bottom">Schermo in basso</string>
     <string name="bottom_screen_tv">TV</string>
+    <string name="bottom_options">Opzioni</string>
+    <string name="bottom_autostart">Apri all\'avvio</string>
+    <string name="bottom_autostart_more">Si apre da sola dopo ogni riavvio. Tieni premuto B per restare nella Home.</string>
+    <string name="bottom_unpin">Togli dal dock</string>
+    <string name="bottom_app_info">Info app</string>
+    <string name="bottom_autostart_notice">Apertura di %1$s… Tieni premuto B per restare nella Home</string>
+    <string name="bottom_autostart_kept">Resti nella Home</string>
 </resources>

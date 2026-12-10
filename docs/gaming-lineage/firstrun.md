@@ -64,6 +64,16 @@ translations, not these pages.
 - The end is reached once, whatever the path, and nothing acts after it.
 - Up and down move a row, L1 and R1 (L2, R2) a screenful. A held button acts once; only the d-pad repeats.
 - Touch: a tap on a row, on Skip, on the "B Back" hint; a drag scrolls the rows and picks nothing.
+- Every kind of input (round 6, `Input.java`): a keyboard's Tab and Shift+Tab move down and up the rows, Home and
+  End to the first and the last, PgUp and PgDn a screenful, Enter and Space are A, Esc is B, Ctrl+D (the launcher's
+  Y) and the menu key (the pad's Start) skip; Alt and Meta chords are the system's. A mouse or a trackpad: the row,
+  Back or Skip under the pointer gets M3's hover layer (`onSurface` at 8 %, not the pad's focus) and a hand pointer,
+  the wheel and two fingers scroll the rows on their spring (64 dp a notch), a click is a tap. Another controller's
+  analog triggers are L2 and R2 past half way, never twice with their keys; its stick is Android's D-pad keys. The
+  foot names the keys in use: the pad's glyphs (pad, touch), a keyboard's (Enter Select, Esc Back, Ctrl+D Skip), or
+  none with a mouse (Back and Skip stay, as buttons); a change crossfades the foot with nothing above it moving.
+  `FirstRunInput` (firstrun-test.sh, 42 checks): the next page reached by pad, keyboard (Enter, Space), mouse and
+  touch in the same state, the keys, the foot, the pointer, the triggers, 0 bytes per frame while the foot crossfades.
 
 ### Motion and cost
 
@@ -146,6 +156,8 @@ Everything here was compiled against the public SDK and run on a PC; none of it 
 - The 1.5 s after Home's first resume against the boot animation's end: if the pages start under the last frames of
   the animation, only their fade-in is missed.
 - A card's `description` and `size` as vold reports them for the Thor's slot.
+- Round 6: a real keyboard's, mouse's and Bluetooth controller's events on the first run (hover only reaches the
+  view while no TalkBack touch exploration takes it first).
 - Round 5: the Wi-Fi broadcasts, the `NetworkCallback` and `StorageManager.registerStorageVolumeCallback` arriving as
   the stand-ins say (a card put in or taken out while the storage page is up; Wi-Fi joined from the panel).
 - Round 5: the page and row coming back after the launcher's process is killed in the background (`adb shell am

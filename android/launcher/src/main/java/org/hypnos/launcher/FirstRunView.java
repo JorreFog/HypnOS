@@ -172,7 +172,7 @@ public final class FirstRunView extends View {
 
     // ---- the words (strings_firstrun.xml, strings.xml): when the view is made and on a configuration change (never in
     // onDraw); the buttons' names are the hardware's
-    private String wProduct, wChoose, wSelect, wBack, wCancel, wDone, bA, bB, bY;
+    private String wProduct, wChoose, wSelect, wBack, wCancel, wDone, bA, bB, bY, kA, kB, kY;
 
     /**
      * The system's High contrast text (Draw.say): read with the words and whenever the window has the focus again (the
@@ -203,6 +203,8 @@ public final class FirstRunView extends View {
         wCancel = r.getString(R.string.action_cancel);
         wDone = r.getString(R.string.firstrun_step_done);
         bA = r.getString(R.string.button_a); bB = r.getString(R.string.button_b); bY = r.getString(R.string.button_y);
+        kA = r.getString(R.string.key_enter); kB = r.getString(R.string.key_esc); kY = r.getString(R.string.key_ctrl_d);
+        modeNames();
     }
 
     /** "Step 2 of 4", the locale's numbers */
@@ -599,6 +601,61 @@ public final class FirstRunView extends View {
         if (jump) { focusY.snap(y); scroll.snap(s); } else { focusY.to(y); scroll.to(s); }
     }
 
+    /**
+     * The foot with a kind of input's names (a: Select's, b: Back's, y: Skip's; null: none, a mouse's foot), at
+     * d.fade; boxes: this is the one drawn for now (Back's and Skip's hit boxes are its)
+     */
+    private void drawFoot(Canvas c, float r, String a, String b, String y, boolean boxes) {
+        if (d.fade <= 0.004f && !boxes) return;
+        float dp = d.dp, sp = d.sp, h = getHeight(), e = d.fade;
+        Tokens t = d.t;
+        float fy = h - foot * dp / 2 - 4 * dp, hx = MARGIN * dp;
+        if (a != null) hx += d.updown(c, wChoose, hx, fy) + 24 * dp;
+        // (A on a row that is working or dimmed does nothing: its disc goes grey; B takes an erase question back)
+        // (A's disc goes grey on a row it can't act on, and B's word between Back and Cancel, each on an effects
+        // spring: never a colour or a word cut in a frame)
+        if (a != null) {
+            float aw = d.button(c, a, hx, fy, 24 * sp, Draw.mix(t.surfaceContainerHighest, t.primary, aTone.value),
+                Draw.mix(t.onSurface, t.onPrimary, aTone.value));
+            d.label(c, wSelect, hx + aw + 8 * dp, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface);
+            hx += aw + 8 * dp + d.width(wSelect, Tokens.LABEL_LARGE, d.medium) + 24 * dp;
+        }
+        if (m.page() > 0 || m.asking()) {
+            float bl = hx - 12 * dp;
+            // (a mouse: Back's word alone, a button with the pointer's state layer)
+            if (hov == HOVER_BACK && hoverIn.value > 0.004f && boxes) {
+                float bwAll = (b != null ? glyphW(b) + 8 * dp : 0) + d.width(cancelT.value > 0.5f ? wCancel : wBack, Tokens.LABEL_LARGE, d.medium);
+                d.fade = e * hoverIn.value;
+                d.round(c, bl, fy - pillH * dp / 2, hx + bwAll + 12 * dp, fy + pillH * dp / 2, Tokens.PILL, Draw.withAlpha(t.onSurface, HOVER));
+                d.fade = e;
+            }
+            float bw = b != null ? d.button(c, b, hx, fy, 24 * sp, t.surfaceContainerHighest, t.onSurface) + 8 * dp : 0, k = cancelT.value;
+            float wx = hx + bw;
+            if (k < 0.999f) { d.fade = e * Math.max(0f, 1f - k / SWAP_OUT); d.label(c, wBack, wx, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
+            if (k > 0.001f) { d.fade = e * Math.max(0f, Math.min(1f, (k - SWAP_IN) / (1f - SWAP_IN))); d.label(c, wCancel, wx, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
+            d.fade = e;
+            hx += bw + d.width(k > 0.5f ? wCancel : wBack, Tokens.LABEL_LARGE, d.medium) + 24 * dp;
+            if (boxes) { backL = bl; backR = hx - 12 * dp; }
+        } else if (boxes) backL = backR = -1;
+        float yw = y == null ? 0 : glyphW(y) + 8 * dp;
+        float bw = skipW + yw + 2 * 20 * dp, sl = r - bw;
+        if (boxes) { skipR = r; skipL = sl; }
+        float tone = skipTone.value;
+        d.round(c, sl, fy - pillH * dp / 2, r, fy + pillH * dp / 2, Tokens.PILL, Draw.mix(t.secondaryContainer, t.primary, tone));
+        int on = Draw.mix(t.onSecondaryContainer, t.onPrimary, tone);
+        if (hov == HOVER_SKIP && hoverIn.value > 0.004f && boxes) {
+            d.fade = e * hoverIn.value;
+            d.round(c, sl, fy - pillH * dp / 2, r, fy + pillH * dp / 2, Tokens.PILL, Draw.withAlpha(on, HOVER));
+            d.fade = e;
+        }
+        // (with High contrast text the key's disc stays nearer the pill's tone: its letter keeps 7:1)
+        if (y != null) d.button(c, y, sl + 20 * dp, fy, 24 * sp, Draw.withAlpha(on, d.highContrast ? Tokens.HIGH_TEXT_DISC : 0.16f), on);
+        d.label(c, skip, sl + 20 * dp + yw, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, on);
+    }
+
+    /** a key's disc or pill as d.button draws it at 24 sp (px wide) */
+    private float glyphW(String name) { return name.length() > 1 ? d.width(name, Tokens.LABEL_MEDIUM, d.medium) + 14 * d.dp : 24 * d.sp; }
+
     private void wrap(String s, float width) {
         d.text.setTypeface(d.regular);
         d.text.setTextSize(Tokens.BODY_LARGE * d.sp);
@@ -624,8 +681,24 @@ public final class FirstRunView extends View {
     }
 
     // ---- input -------------------------------------------------------------------------------------------------------
+    private static final int KEY_MENU = 82, KEY_L2 = 104, KEY_R2 = 105;
+
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
+        kindCheck();
+        // a keyboard (Input): Tab and Shift+Tab down and up the rows, Home and End the first and the last, Space and
+        // Enter as A, Esc as B, Ctrl+D (the launcher's Y) and the menu key (the pad's START) skip; the rest as the pad's
+        int meta = e == null ? 0 : e.getMetaState(), mods = meta & (Input.META_CTRL_ON | Input.META_ALT_ON | Input.META_META_ON);
+        if (code == Input.KEYCODE_TAB && mods == 0) { m.move((meta & Input.META_SHIFT_ON) != 0 ? -1 : 1); changed(); return true; }
+        if ((code == Input.KEYCODE_MOVE_HOME || code == Input.KEYCODE_MOVE_END) && (mods & ~Input.META_CTRL_ON) == 0) {
+            m.move(code == Input.KEYCODE_MOVE_END ? m.rows() : -m.rows());
+            changed();
+            return true;
+        }
+        if (code == KEY_MENU && mods == 0) { if (e == null || e.getRepeatCount() == 0) skip(); return true; }
+        if (e != null) code = Input.pad(code, meta, rtl);
+        // (a controller that sends its analog triggers as keys too: its axis left alone from now on)
+        if (e != null && (code == KEY_L2 || code == KEY_R2)) (code == KEY_L2 ? trigL : trigR).keyed(e.getDeviceId());
         boolean took = true;
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP: m.move(-1); break;
@@ -633,18 +706,136 @@ public final class FirstRunView extends View {
             case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_BUTTON_L2: case KeyEvent.KEYCODE_PAGE_UP: m.move(-screenful()); break;
             case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_BUTTON_R2: case KeyEvent.KEYCODE_PAGE_DOWN: m.move(screenful()); break;
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
-                if (e.getRepeatCount() == 0 && m.press()) squeeze();
+                if ((e == null || e.getRepeatCount() == 0) && m.press()) squeeze();
                 break;
             case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE:
-                if (e.getRepeatCount() == 0) m.back();
+                if (e == null || e.getRepeatCount() == 0) m.back();
                 break;
             case KeyEvent.KEYCODE_BUTTON_Y:
-                if (e.getRepeatCount() == 0) m.skip();
+                if (e == null || e.getRepeatCount() == 0) m.skip();
                 break;
             default: took = false;
         }
         if (took) changed();
         return took;
+    }
+
+    // ---- every kind of input (Input; docs/gaming-lineage/firstrun.md, Input) ------------------------------------------
+    // The foot names the keys of what is in use: the pad's buttons (the pad, touch), a keyboard's (Enter, Esc, Ctrl+D),
+    // or none while a mouse is used (its clicks need none: Back and Skip stay, their glyphs go). A change of kind
+    // crossfades the foot: the one before fades out where it was as the new one fades in.
+    static final int MODE_PAD = 0, MODE_KEYS = 1, MODE_NONE = 2;
+    private int hintMode = MODE_PAD, kindSeen = -1, prevMode = MODE_PAD;
+    private String nA, nB, nY;
+    private final Spring footIn = new Spring(1, Tokens.EFFECTS_DEFAULT);
+    private final Input.Trigger trigL = new Input.Trigger(KEY_L2), trigR = new Input.Trigger(KEY_R2);
+    // the pointer: the row under it (or Back, Skip) gets a state layer (onSurface at 8%), not the pad's focus
+    static final int HOVER_NONE = -1, HOVER_BACK = -2, HOVER_SKIP = -3;
+    static final float HOVER = 0.08f, WHEEL_DP = 64;
+    private int hov = HOVER_NONE;
+    private final Spring hoverIn = new Spring(0, Tokens.EFFECTS_FAST);
+
+    int hintMode() { return hintMode; }
+    float footShown() { return footIn.value; }
+    /** what the pointer is over (the checks ask): a row's index, HOVER_BACK, HOVER_SKIP or HOVER_NONE */
+    int hovered() { return hov; }
+    float scrolled() { return scroll.value; }
+    /** a row's middle on the screen as drawn now (px, unmirrored), the list's x for the pointer, Skip's and Back's middle */
+    float rowMid(int i) { return listT() + PAD * d.dp + i * rowPitch() - scroll.value + rowH * d.dp / 2; }
+    float listX() { return listL() + 40 * d.dp; }
+    float skipMid() { return (skipL + skipR) / 2; }
+    float backMid() { return backL < 0 ? Float.NaN : (backL + backR) / 2; }
+    float footMid() { return getHeight() - foot * d.dp / 2 - 4 * d.dp; }
+
+    private void modeNames() {
+        nA = hintMode == MODE_PAD ? bA : hintMode == MODE_KEYS ? kA : null;
+        nB = hintMode == MODE_PAD ? bB : hintMode == MODE_KEYS ? kB : null;
+        nY = hintMode == MODE_PAD ? bY : hintMode == MODE_KEYS ? kY : null;
+    }
+    private String nameA(int mode) { return mode == MODE_PAD ? bA : mode == MODE_KEYS ? kA : null; }
+    private String nameB(int mode) { return mode == MODE_PAD ? bB : mode == MODE_KEYS ? kB : null; }
+    private String nameY(int mode) { return mode == MODE_PAD ? bY : mode == MODE_KEYS ? kY : null; }
+
+    /** Input.kind may have changed: the foot follows it, crossfading (from the input handlers, never while drawing) */
+    void kindCheck() {
+        if (kindSeen == Input.changes) return;
+        kindSeen = Input.changes;
+        int k = Input.kind, mode = k == Input.KEYS ? MODE_KEYS : k == Input.MOUSE ? MODE_NONE : MODE_PAD;
+        if (mode == hintMode) return;
+        prevMode = hintMode;
+        hintMode = mode;
+        modeNames();
+        footIn.snap(0);
+        footIn.to(1);
+        if (mode != MODE_NONE) hoverTo(HOVER_NONE);
+        invalidate();
+    }
+
+    /** what is at x, y (layout px, unmirrored): a row, Back, Skip, or HOVER_NONE */
+    private int hit(float x, float y) {
+        if (x >= listL() && x <= listR() && y >= listT() && y <= listB()) {
+            float in = y - listT() + scroll.value - PAD * d.dp;
+            int i = (int) Math.floor(in / rowPitch());
+            return in >= 0 && i < m.rows() && in - i * rowPitch() <= rowH * d.dp ? i : HOVER_NONE;
+        }
+        if (y < getHeight() - foot * d.dp) return HOVER_NONE;
+        if (x >= skipL && x <= skipR) return HOVER_SKIP;
+        if (backL >= 0 && x >= backL && x <= backR) return HOVER_BACK;
+        return HOVER_NONE;
+    }
+
+    private void hoverTo(int h) {
+        if (h == hov) return;
+        hov = h;
+        hoverIn.snap(0);
+        if (h != HOVER_NONE) hoverIn.to(1);
+        invalidate();
+    }
+
+    @Override
+    public boolean onHoverEvent(MotionEvent e) {
+        if (!Input.pointer(e.getSource())) return super.onHoverEvent(e);
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_HOVER_EXIT) { hoverTo(HOVER_NONE); return true; }
+        if (a == MotionEvent.ACTION_HOVER_ENTER || a == MotionEvent.ACTION_HOVER_MOVE) {
+            if (Input.seen(Input.kindOfMotion(e.getSource(), e.getToolType(0), 0f))) kindCheck();
+            hoverTo(hit(rtl ? getWidth() - e.getX() : e.getX(), e.getY()));
+            return true;
+        }
+        return super.onHoverEvent(e);
+    }
+
+    /** a hand over what a click acts on */
+    @Override
+    public android.view.PointerIcon onResolvePointerIcon(MotionEvent e, int pointer) {
+        if (hit(rtl ? getWidth() - e.getX() : e.getX(), e.getY()) != HOVER_NONE)
+            return android.view.PointerIcon.getSystemIcon(getContext(), android.view.PointerIcon.TYPE_HAND);
+        return super.onResolvePointerIcon(e, pointer);
+    }
+
+    /**
+     * The wheel and a trackpad's two fingers scroll the rows on their spring (WHEEL_DP a notch); a controller's analog
+     * triggers past half way are L2 and R2 (a screenful), never twice with their keys; its sticks are Android's (D-pad
+     * keys with repeat).
+     */
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent e) {
+        int src = e.getSource();
+        if (Input.joystick(src)) {
+            float l = Input.trigger(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)),
+                    r = Input.trigger(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+            int dl = trigL.update(e.getDeviceId(), l), dr = trigR.update(e.getDeviceId(), r);
+            if (dl != 0 || dr != 0) { Input.seen(Input.PAD); kindCheck(); }
+            if (dl == 1) onKeyDown(KEY_L2, null);
+            if (dr == 1) onKeyDown(KEY_R2, null);
+            return false;
+        }
+        if (!Input.pointer(src) || e.getActionMasked() != Input.ACTION_SCROLL) return super.onGenericMotionEvent(e);
+        if (Input.seen(Input.kindOfMotion(src, e.getToolType(0), 0f))) kindCheck();
+        float v = e.getAxisValue(MotionEvent.AXIS_VSCROLL);
+        scroll.to(Math.max(0, Math.min(maxScroll(), scroll.target - v * WHEEL_DP * d.dp)));
+        invalidate();
+        return true;
     }
 
     /** Skip from a key the view does not know by its code (Start: the activity's) */
@@ -663,6 +854,7 @@ public final class FirstRunView extends View {
         float x = rtl ? getWidth() - e.getX() : e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                if (Input.seen(Input.kindOfMotion(e.getSource(), e.getToolType(0), 0f))) kindCheck();
                 downX = x; downY = y; downScroll = scroll.target; dragging = false;
                 downInList = x >= listL() && x <= listR() && y >= listT() && y <= listB();
                 return true;
@@ -712,7 +904,7 @@ public final class FirstRunView extends View {
         lastFrame = now;
         boolean moving = focusY.step(dt) | scroll.step(dt) | slide.step(dt) | in.step(dt) | press.step(dt) | enter.step(dt)
             | shapeT.step(dt) | skipTone.step(dt) | out.step(dt) | reorder.step(dt) | boxB.step(dt) | thumbIn.step(dt)
-            | swap.step(dt) | danger.step(dt) | aTone.step(dt) | cancelT.step(dt);
+            | swap.step(dt) | danger.step(dt) | aTone.step(dt) | cancelT.step(dt) | footIn.step(dt) | hoverIn.step(dt);
         if (press.target == 1 && press.value >= 0.8f) { press.to(0); moving = true; }	// (the squeeze's bottom: it springs back out)
         if (newCount > 0 && rowsT < newCount * ROW_STAGGER + 0.5f) {
             rowsT += dt / Math.max(0.01f, Spring.durationScale <= 0 ? 1f : Spring.durationScale);
@@ -807,6 +999,13 @@ public final class FirstRunView extends View {
             if (pillRides && f < from.length && from[f] >= 0) py += (fromPos[f] - f) * rowPitch() * (1f - reorder.value);
             pillDrawnY = py;
         }
+        // the pointer's row: its state layer, under the pill
+        if (hov >= 0 && hov < n && hoverIn.value > 0.004f) {
+            float hy = base + PAD * dp + hov * rowPitch();
+            d.fade = e * come * hoverIn.value;
+            d.round(c, l + PAD * dp, hy, r - PAD * dp, hy + rowH * dp, Tokens.CORNER_LARGE_INCREASED * dp, Draw.withAlpha(t.onSurface, HOVER));
+            d.fade = e * come;
+        }
         // the other rows first, then the pill and its row over them: a row moving past others (the network joined going
         // first) passes over them, its pill hiding what it passes, never text through text
         for (int k = 0; k <= n; k++) {
@@ -893,35 +1092,12 @@ public final class FirstRunView extends View {
             d.fade = e;
         }
 
-        // the foot: what the pad does, and the Skip button every page has
-        float fy = h - foot * dp / 2 - 4 * dp, hx = MARGIN * dp;
-        hx += d.updown(c, wChoose, hx, fy) + 24 * dp;
-        // (A on a row that is working or dimmed does nothing: its disc goes grey; B takes an erase question back)
-        // (A's disc goes grey on a row it can't act on, and B's word between Back and Cancel, each on an effects
-        // spring: never a colour or a word cut in a frame)
-        float aw = d.button(c, bA, hx, fy, 24 * sp, Draw.mix(t.surfaceContainerHighest, t.primary, aTone.value),
-            Draw.mix(t.onSurface, t.onPrimary, aTone.value));
-        d.label(c, wSelect, hx + aw + 8 * dp, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface);
-        hx += aw + 8 * dp + d.width(wSelect, Tokens.LABEL_LARGE, d.medium) + 24 * dp;
-        if (m.page() > 0 || m.asking()) {
-            backL = hx - 12 * dp;
-            float bw = d.button(c, bB, hx, fy, 24 * sp, t.surfaceContainerHighest, t.onSurface), k = cancelT.value;
-            float wx = hx + bw + 8 * dp;
-            if (k < 0.999f) { d.fade = e * Math.max(0f, 1f - k / SWAP_OUT); d.label(c, wBack, wx, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
-            if (k > 0.001f) { d.fade = e * Math.max(0f, Math.min(1f, (k - SWAP_IN) / (1f - SWAP_IN))); d.label(c, wCancel, wx, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, t.onSurface); }
-            d.fade = e;
-            hx += bw + 8 * dp + d.width(k > 0.5f ? wCancel : wBack, Tokens.LABEL_LARGE, d.medium) + 24 * dp;
-            backR = hx - 12 * dp;
-        } else backL = backR = -1;
-        float bw = skipW + 24 * sp + 8 * dp + 2 * 20 * dp;
-        skipR = r;
-        skipL = r - bw;
-        float tone = skipTone.value;
-        d.round(c, skipL, fy - pillH * dp / 2, skipR, fy + pillH * dp / 2, Tokens.PILL, Draw.mix(t.secondaryContainer, t.primary, tone));
-        int on = Draw.mix(t.onSecondaryContainer, t.onPrimary, tone);
-        // (with High contrast text the key's disc stays nearer the pill's tone: its letter keeps 7:1)
-        d.button(c, bY, skipL + 20 * dp, fy, 24 * sp, Draw.withAlpha(on, d.highContrast ? Tokens.HIGH_TEXT_DISC : 0.16f), on);
-        d.label(c, skip, skipL + 20 * dp + 24 * sp + 8 * dp, fy + 5 * sp, Tokens.LABEL_LARGE, d.medium, on);
+        // the foot: what the pad (or the keyboard) does, and the Skip button every page has; the kind of input changed:
+        // the one before fades out where it was as the new one fades in (the buttons' boxes are the new one's)
+        float k = Math.max(0f, Math.min(1f, footIn.value));
+        if (k < 1f) { d.fade = e * (1f - k); drawFoot(c, r, nameA(prevMode), nameB(prevMode), nameY(prevMode), false); }
+        d.fade = e * k;
+        drawFoot(c, r, nA, nB, nY, true);
         d.fade = 1f;
 
         if (busy) time += dt / Math.max(0.01f, Spring.durationScale <= 0 ? 1f : Spring.durationScale);

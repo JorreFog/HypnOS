@@ -732,6 +732,7 @@ public class HomeActivity extends Activity {
         emptyCheck();
         if (BottomActivity.current != null) BottomActivity.current.tasksChanged();
         FirstRunActivity.offer(this); // (the first run, once Home is up: docs/gaming-lineage/firstrun.md)
+        AutoLaunch.offer(this); // (the app or game chosen to open at startup, once per boot: AutoLaunch)
     }
 
     @Override
@@ -778,7 +779,7 @@ public class HomeActivity extends Activity {
         careInput();
         // (a keyboard's keys as the pad's, and the kind of input for the foot: TopView.keyboard, Input)
         e = view.keyboard(e, alphabetic(e));
-        if (Keys.repeat(e) || Keys.key(e)) return true;
+        if (AutoLaunch.key(e) || Keys.repeat(e) || Keys.key(e)) return true;
         // (dimmed by screen care: a key only wakes Home; the Thor button above still opens its menu)
         if (view.wakeBy(e)) return true;
         // (B after the views: they have no use for it today, but one that does, a sheet or a page, comes first)
