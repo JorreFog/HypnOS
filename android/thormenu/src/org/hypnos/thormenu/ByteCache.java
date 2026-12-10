@@ -7,12 +7,15 @@ import java.util.function.ToIntFunction;
 
 /**
  * A least-recently-used cache bounded by bytes, not by entries: the switcher's app icons, each a bitmap at the size it
- * is drawn. Emptied when the system asks for memory with ThorMenu's windows hidden (trim). Not thread-safe: Menu keeps
- * it on the worker. Pure Java: tested on the host.
+ * is drawn. Emptied when the menu closes (Menu.dismiss: nothing of the Apps tab is kept between opens), and when the
+ * system asks for memory (trim). Not thread-safe: Menu keeps it on the worker. Pure Java: tested on the host.
  */
 final class ByteCache<K, V> {
-    /** ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN and TRIM_MEMORY_BACKGROUND: from these up, the cache is emptied */
-    static final int TRIM_UI_HIDDEN = 20, TRIM_BACKGROUND = 40;
+    /** ComponentCallbacks2's levels: TRIM_MEMORY_RUNNING_MODERATE, _LOW and _CRITICAL (the only ones a persistent
+     *  process like ThorMenu's is sent: its process state never falls to where UI_HIDDEN and up are), UI_HIDDEN,
+     *  BACKGROUND */
+    static final int TRIM_RUNNING_MODERATE = 5, TRIM_RUNNING_LOW = 10, TRIM_RUNNING_CRITICAL = 15, TRIM_UI_HIDDEN = 20,
+        TRIM_BACKGROUND = 40;
 
     private final long max;
     private final ToIntFunction<V> sizer;
@@ -42,9 +45,14 @@ final class ByteCache<K, V> {
         }
     }
 
-    /** the system's memory call (onTrimMemory's level): emptied from UI_HIDDEN up; true if anything went */
-    boolean trim(int level) {
-        if (level < TRIM_UI_HIDDEN || map.isEmpty()) return false;
+    /**
+     * The system's memory call (onTrimMemory's level), shown: the menu is up. Closed, any call empties it (a running
+     * process is only ever sent RUNNING_MODERATE, LOW or CRITICAL, so waiting for UI_HIDDEN, as before, kept it for
+     * good); shown, from UI_HIDDEN up (the icons are on screen, the view holds them either way). Nothing is made
+     * again until the Apps tab is opened. True if anything went.
+     */
+    boolean trim(int level, boolean shown) {
+        if (map.isEmpty() || level < (shown ? TRIM_UI_HIDDEN : TRIM_RUNNING_MODERATE)) return false;
         clear();
         return true;
     }

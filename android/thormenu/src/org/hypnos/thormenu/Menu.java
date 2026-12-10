@@ -228,7 +228,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         worker.post(() -> controls.extraDimWatch(worker::post));
         subs.add("extra-dim", () -> controls.extraDimWatch(null));
         // a theme or wallpaper color change arrives as a configuration change: the open menu takes the new colors
-        // and the system short of memory with the menu hidden: the icons go (read again at the next open)
+        // and the system short of memory: the icons go (closed, at any level; drawn again when the Apps tab opens)
         final android.content.ComponentCallbacks2 config = new android.content.ComponentCallbacks2() {
             @Override public void onConfigurationChanged(android.content.res.Configuration cfg) {
                 // (a language picked: the words again, and the rows made again in it with the values they had; the
@@ -241,7 +241,10 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
                     view.configure(r.getDisplayMetrics().density, r.getConfiguration().fontScale, Palette.read(app));
                 }
             }
-            @Override public void onTrimMemory(int level) { worker.post(() -> iconCache.trim(level)); }
+            @Override public void onTrimMemory(int level) {
+                final boolean up = shown;
+                worker.post(() -> iconCache.trim(level, up));
+            }
             @Override public void onLowMemory() { worker.post(iconCache::clear); }
         };
         app.registerComponentCallbacks(config);
@@ -437,6 +440,9 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         shownOn = -1;
         ui.removeCallbacks(tick);
         disarm.run();
+        // nothing of the Apps tab is kept closed: its icons (up to ICON_BYTES; a list's worth is 10 x 20 KB) are drawn
+        // again when it opens next (on the worker, with its rows); the closing view keeps the ones it draws
+        worker.post(iconCache::clear);
         final MenuView v = view;
         final WindowManager wm = overlayWm;
         final MenuActivity a = activity;

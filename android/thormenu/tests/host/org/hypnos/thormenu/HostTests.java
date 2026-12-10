@@ -159,9 +159,27 @@ public final class HostTests {
         check(c.bytes() == sum && sum <= Menu.ICON_BYTES, "icons: put again, counted once at its new size");
         c.put("huge", new int[] { (int) Menu.ICON_BYTES + 1 });
         check(c.get("huge") == null && c.get("app40") != null, "icons: one bigger than the budget isn't kept, nor empties it");
-        check(!c.trim(15) && c.size() > 0, "icons: a memory call while the menu shows (running low) keeps them");
-        check(c.trim(ByteCache.TRIM_UI_HIDDEN) && c.size() == 0 && c.bytes() == 0, "icons: the menu hidden and memory asked for: all gone");
-        check(!c.trim(ByteCache.TRIM_BACKGROUND), "icons: nothing more to give");
+        // onTrimMemory at every level (round 7): what goes, the menu up or closed
+        final int[] levels = { ByteCache.TRIM_RUNNING_MODERATE, ByteCache.TRIM_RUNNING_LOW, ByteCache.TRIM_RUNNING_CRITICAL,
+            ByteCache.TRIM_UI_HIDDEN, ByteCache.TRIM_BACKGROUND, 60, 80 };
+        for (int level : levels) {
+            for (int up = 0; up < 2; up++) {
+                final ByteCache<String, int[]> t = new ByteCache<>(Menu.ICON_BYTES, a -> a[0]);
+                for (int i = 0; i < 10; i++) t.put("app" + i, new int[] { icon });
+                final long before = t.bytes();
+                final boolean went = t.trim(level, up == 1);
+                // closed: everything at any level (a persistent process is only sent the RUNNING ones: before, those
+                // kept 10 icons, 207 KB, for good); up: from UI_HIDDEN (they are on screen, the view holds them anyway)
+                final boolean want = up == 0 || level >= ByteCache.TRIM_UI_HIDDEN;
+                check(went == want && t.bytes() == (want ? 0 : before) && t.size() == (want ? 0 : 10),
+                    "icons: trim at level " + level + (up == 1 ? " with the menu up" : " with the menu closed") + ": "
+                    + before + " -> " + t.bytes() + " bytes");
+                check(!t.trim(level, up == 1) || !want, "icons: trimmed twice at " + level + ": nothing more to give");
+            }
+        }
+        // nothing is made again until it is needed: an emptied cache stays empty until the Apps tab puts icons in
+        c.clear();
+        check(c.size() == 0 && c.bytes() == 0 && c.get("app40") == null, "icons: emptied, nothing kept nor made again");
     }
 
     static void options() {
