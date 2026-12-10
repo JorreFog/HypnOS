@@ -122,8 +122,10 @@ DisplayManager), driven by ThorMenu. docs/gaming-lineage/parity.md, "Screens" an
 | `EVENT home hold` | still down at 3 s: **the quick menu**, sent while the button is held (not at release) |
 | `EVENT home release` | it came up after a hold (the quick menu is already up; nothing more to do) |
 
-The daemon only reports; what a tap or a hold does is the launcher's. It never grabs the device, so the focused app
-(the game) also receives the key (`KEYCODE_F24`, which no emulator binds by default). If the kernel drops events
+The daemon only reports, and never grabs the device. On HypnOS the Thor menu's key handler (loaded into
+system_server) takes `KEYCODE_F24` before any window sees it and decides tap or hold itself; these events are then
+only a fallback, used where that handler isn't loaded (and only then does the focused app also receive the key,
+which no emulator binds by default). If the kernel drops events
 (`SYN_DROPPED`), the daemon skips to the next report and reads the button's state there: a release lost in the gap
 ends the press (as a tap) instead of turning into a hold. A press belongs to the device it went down on: another
 watched device going away, or its own Home being let go, doesn't end it.
