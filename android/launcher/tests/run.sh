@@ -39,6 +39,8 @@ java -cp "$out/res" org.hypnos.launcher.Translations "$here/../src/main/res" "$h
 javac --release 17 -Xlint:all -Werror -d "$out/life" "$src/Screens.java" "$here/java/LifecycleTest.java"
 java -cp "$out/life" org.hypnos.launcher.LifecycleTest "$src/HomeActivity.java" "$src/Status.java" "$src/Core.java" "$src/TopView.java" \
 	"$src/GamePage.java" "$src/Games.java" "$src/Covers.java" "$src/Art.java"
+# (and the bottom screen's: the notifications' listener, the player's sessions, the sheet's posted reads)
+java -cp "$out/life" org.hypnos.launcher.LifecycleTest "$src/BottomActivity.java" "$src/ShadeLink.java" "$src/Notices.java" "$src/Media.java"
 # (the bottom screen's and the first run's files, their own allowlist: tests/translations-allowed-bottom.txt)
 java -cp "$out/res" org.hypnos.launcher.Translations "$here/../src/main/res" "$here/translations-allowed-bottom.txt" - strings_bottom.xml strings_firstrun.xml
 # (the top screen: TopView, Home, the game page, what they draw and say with, the starts' errors)
@@ -49,7 +51,8 @@ java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$s
 # (the bottom screen, the window gestures and their tray, and their activity's helpers: strings_bottom.xml)
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/BottomView.java" "$src/BottomActivity.java" "$src/Apps.java" \
 	"$src/Tray.java" "$src/Switcher.java" "$src/TaskWatch.java" "$src/Decode.java" "$src/GestureView.java" "$src/Gestures.java" "$src/EdgeGesture.java" "$src/Screens.java" \
-	"$src/AutoLaunch.java" "$src/AutoRules.java" "$src/Shade.java" "$src/ShadeView.java"
+	"$src/AutoLaunch.java" "$src/AutoRules.java" "$src/Shade.java" "$src/ShadeView.java" \
+	"$src/ShadeLink.java" "$src/Notices.java" "$src/Media.java" "$src/Quick.java"
 # (the first run: strings_firstrun.xml)
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/FirstRun.java" "$src/FirstRunView.java" "$src/FirstRunActivity.java" "$src/FirstRunWatch.java"
 if [ -n "$ANDROID_JAR" ]; then
