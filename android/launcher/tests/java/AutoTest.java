@@ -42,6 +42,11 @@ public final class AutoTest {
         check(game.equals(AutoRules.toggle(app, game)), "an app chosen, the switch on a game: the game replaces it");
         check(AutoRules.toggle(game, game) == null, "the switch on the chosen one again: none");
         check(app.equals(AutoRules.toggle(app, null)), "no item: nothing changes");
+        // what the preferences hold, whatever it is (a file from another version, edited, half written)
+        check(app.equals(AutoRules.choiceOf(app)) && game.equals(AutoRules.choiceOf(game)), "a choice kept as a string: read as it is");
+        check(AutoRules.choiceOf(42) == null && AutoRules.choiceOf(java.util.Set.of(app)) == null && AutoRules.choiceOf(null) == null
+                && AutoRules.choiceOf("rubbish") == null && AutoRules.choiceOf(Boolean.TRUE) == null, "an int, a set, junk or nothing under the key: none chosen (no ClassCastException)");
+        check(AutoRules.bootOf(7) == 7 && AutoRules.bootOf("7") == -1 && AutoRules.bootOf(7L) == -1 && AutoRules.bootOf(null) == -1, "the boot handled: an int, anything else as never");
     }
 
     static void decide() {

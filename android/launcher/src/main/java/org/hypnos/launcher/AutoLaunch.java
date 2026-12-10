@@ -32,8 +32,17 @@ final class AutoLaunch {
 
     private static SharedPreferences prefs(Context c) { return c.getApplicationContext().getSharedPreferences("hypnos", Context.MODE_PRIVATE); }
 
-    /** the choice now (AutoRules' string), or null: none */
-    static String choice(Context c) { return prefs(c).getString(KEY, null); }
+    /**
+     * the choice now (AutoRules' string), or null: none; whatever the file holds under the key (AutoRules.choiceOf: an
+     * int there was a ClassCastException on the main thread)
+     */
+    static String choice(Context c) { return AutoRules.choiceOf(kept(c, KEY)); }
+
+    // (the preferences' value under key, any type, or null: never a ClassCastException)
+    private static Object kept(Context c, String key) {
+        try { return prefs(c).getAll().get(key); }
+        catch (RuntimeException e) { Log.e(TAG, "the preferences can't be read: " + e); return null; }
+    }
 
     /** whether this app's or game's option is on */
     static boolean chosen(Context c, String item) { return item != null && item.equals(choice(c)); }
@@ -43,7 +52,7 @@ final class AutoLaunch {
         String now = AutoRules.toggle(choice(c), item);
         SharedPreferences.Editor e = prefs(c).edit();
         if (now == null) e.remove(KEY); else e.putString(KEY, now);
-        e.apply();
+        save(c, e);
         return now != null;
     }
 
@@ -51,7 +60,23 @@ final class AutoLaunch {
     static void set(Context c, String choice) {
         SharedPreferences.Editor e = prefs(c).edit();
         if (AutoRules.target(choice) == null) e.remove(KEY); else e.putString(KEY, choice);
-        e.apply();
+        save(c, e);
+    }
+
+    /**
+     * The change written, on a thread (commit, not apply: apply never says whether the disk took it). A full disk (or a
+     * read-only data partition) keeps it in memory only, until the launcher restarts: the person is told it wasn't
+     * saved (bottom_not_saved), where before the switch showed on and the next boot had forgotten it.
+     */
+    private static void save(Context c, SharedPreferences.Editor e) {
+        final Context app = c.getApplicationContext();
+        new Thread(() -> {
+            boolean ok;
+            try { ok = e.commit(); } catch (RuntimeException x) { ok = false; }
+            if (ok) return;
+            Log.e(TAG, "the choice could not be written (the storage full?)");
+            Core.ui.post(() -> Toast.makeText(app, R.string.bottom_not_saved, Toast.LENGTH_LONG).show());
+        }, "hypnos-autostart-save").start();
     }
 
     /** an app's or a game's choice string, from the tile the bottom screen shows (null: neither) */
@@ -83,7 +108,7 @@ final class AutoLaunch {
                 if (choice == null) { Log.i(TAG, "not opened at this start: nothing chosen"); return; }
                 int boot = Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
                 boolean safe = c.getPackageManager().isSafeMode(), pending = FirstRunActivity.pending(c);
-                int last = prefs(c).getInt(KEY_BOOT, -1);
+                int last = AutoRules.bootOf(kept(c, KEY_BOOT));
                 Core.ui.post(() -> decide(a, c, choice, safe, pending, boot, last));
             } catch (RuntimeException e) {
                 Log.w(TAG, "open at startup: not offered", e);
