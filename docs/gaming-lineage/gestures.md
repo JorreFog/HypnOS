@@ -186,7 +186,11 @@ All springs from `Tokens`; the drawing allocates nothing per frame (checked on t
 | Close (tray) | `Switcher.close`: `removeTask` | |
 | The TV | a display with `FLAG_PRESENTATION` that is not private (an HDMI/DP display) | none: the chord says so |
 
-All of it runs on one worker thread; the overlay is told the result and finishes its animation.
+All of it runs on one worker thread; the overlay is told the result and finishes its animation. The worker never
+reads the screens themselves (`Gestures.top`, `bottom`: let go on the main thread when a display goes away): the
+display ids a job needs are read on the main thread when it is queued (round 8: a pad move or a touch swap queued
+as the TV or the bottom screen went away crashed the launcher). `GestureTest` reads `Gestures.java` and fails on a
+worker job that names them, with a control.
 
 ## APIs and permissions
 

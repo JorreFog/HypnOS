@@ -39,7 +39,7 @@ the Skip button.
 | Wi-Fi | a switch; the networks in reach, strongest first, with "Open" or "Password"; "Other network" | the switch turns Wi-Fi on or off; an open network is joined directly; a network with a password, and "Other network", open the system's Wi-Fi panel (`Settings.Panel.ACTION_WIFI`, else `ACTION_WIFI_SETTINGS`); the joined network goes on | helper `wifiState`, `setWifiEnabled`, `wifiScan`, `wifiConnect` (`WifiManager`, `NETWORK_SETTINGS`); polled every 1.5 s while the page is in front, a scan every third poll |
 | Time zone | "Set the time from the network" (a switch); the places of the world west to east, as "Berlin · GMT+1", the current one ticked and focused | sets the zone and goes on | ICU's canonical location zones; helper `setTimeZone` (`AlarmManager.setTimeZone`), `setAutoTime` |
 | Games storage | by what the card is: none; a card with a `roms` folder (ready); a card without one ("Use SD card for games"); a card that can't be read ("Erase and format"); checking or formatting | makes `roms/` on the card (the launcher then reads its games there: `Core.storageChanged`); erases a card only after a second A on the row, which then reads "Press A again to erase it"; "Keep games on the internal storage" always goes on | helper `card`, `formatCard` (`StorageManager.getDisks`, `partitionPublic`); polled every 1.5 s |
-| You're set | "Show the button guide" (only if something answers its intent), "Start playing" | ends the first run; the first also opens the guide | below |
+| You're set | "Open at startup" (only when there is an app to list; "Off" until one is chosen), "Show the button guide" (only if something answers its intent), "Start playing" | Open at startup opens a list in place (the title "Open at startup", the body says it opens after each restart and B held keeps Home; "Nothing: stay on Home", then the apps as the drawer lists them, the choice ticked and focused): A picks one, sets parity row `apps.auto_launch` (`AutoLaunch.set`, the same preference as the bottom screen's options) and returns to the row, which then names it; B takes the list back with nothing changed. The other rows end the first run; the guide's also opens the guide | below; launcher.md, "An item's options and Open at startup" |
 
 A password is not typed in these pages: a Wi-Fi password needs a keyboard and the system's own panel has one, the
 network list and the error states for it. That is the one place the pages hand over to a system screen. The pages
@@ -51,11 +51,14 @@ public `StorageManager`, and language, Wi-Fi and time zone become one row each t
 The words are English only, as the rest of the launcher: choosing a language changes the system and every app with
 translations, not these pages.
 
-### Rules (tested: `tests/java/FirstRunTest.java`, 112 checks)
+### Rules (tested: `tests/java/FirstRunTest.java`, 145 checks)
 
 - Every page has **Skip** (Y, Start, or the button at the foot): the next page, nothing changed. It reads "Next" once
   the page's own thing is done (connected; the games folder exists) and "Finish" on the last page.
-- **B** goes back a page. On the first page it does nothing. On the last page it goes back; it does not end.
+- **B** goes back a page. On the first page it does nothing. On the last page it goes back; it does not end. With
+  Open at startup's list (or the erase question) open, B only closes it, and the foot says "Cancel".
+- **Open at startup is optional.** Off by default; the focus on the last page stays on "Start playing"; Skip,
+  "Finish" and "Start playing" never choose anything, also with the list open (`FirstRunTest.autostart`).
 - **A** does what the focused row says. A dimmed row does nothing, a row that is working (joining a network) does
   nothing more. A join that fails (the helper refuses it, or it is not joined within 20 s) stops working on its row,
   which reads "Couldn't connect" with an error mark; A on it tries again.
@@ -106,7 +109,7 @@ The last page links to the button guide (R5): the Thor menu's HypnOS settings an
 
 ## Tests and pictures
 
-`sh android/launcher/tests/firstrun-test.sh` (found by the validator's host tests): the state machine (112 checks);
+`sh android/launcher/tests/firstrun-test.sh` (found by the validator's host tests): the state machine (145 checks);
 the view driven with the pad and by touch (33 checks); `onDraw` 0 bytes per frame over 566 frames of every page and
 motion, with a control run; 14 text and surface pairs at 4.5:1 or more in two palettes; with `ANDROID_JAR`, the whole
 app compiled against the SDK. `PREVIEW_OUT=<dir>` renders each page and state (`firstrun-r3-*.png`), `PREVIEW_FILM=<dir>`
