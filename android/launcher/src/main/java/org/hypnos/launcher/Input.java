@@ -11,7 +11,7 @@ package org.hypnos.launcher;
  *  - pad(code, meta, rtl): a keyboard's key as the pad key that does the same (Space and Enter are A, Esc is B, Tab and
  *    Shift+Tab the next and the one before, Ctrl+Tab and Ctrl+Shift+Tab the next and previous tab as R1 and L1, Page Up
  *    and Page Down a screen back and on as L2 and R2, Shift+F10 the focused item's options as X, Ctrl+D a favourite as Y,
- *    F6 the other screen as Select). Call it only where no text field has the focus: a field needs its keys.
+ *    F6 the other screen as Select, Ctrl+S a shelf's sort and filter as L3, Ctrl+R the game played last as R3). Call it only where no text field has the focus: a field needs its keys.
  *  - kind: the last kind of input (PAD, KEYS, MOUSE, TOUCH), for the hint bars (keyboard keys or nothing instead of the
  *    pad's glyphs while a keyboard or a mouse is in use, the pad's again on its next press).
  *  - Trigger: an analog trigger (AXIS_LTRIGGER, AXIS_BRAKE...) as L2 or R2 with a threshold and hysteresis, unless the
@@ -42,10 +42,10 @@ final class Input {
     // ---- Android's values (android.view.KeyEvent, MotionEvent, InputDevice) ----
     static final int KEYCODE_HOME = 3, KEYCODE_BACK = 4, KEYCODE_DPAD_UP = 19, KEYCODE_DPAD_DOWN = 20, KEYCODE_DPAD_LEFT = 21,
             KEYCODE_DPAD_RIGHT = 22, KEYCODE_DPAD_CENTER = 23, KEYCODE_VOLUME_UP = 24, KEYCODE_VOLUME_DOWN = 25,
-            KEYCODE_POWER = 26, KEYCODE_D = 32, KEYCODE_TAB = 61, KEYCODE_SPACE = 62, KEYCODE_ENTER = 66, KEYCODE_MENU = 82,
+            KEYCODE_POWER = 26, KEYCODE_D = 32, KEYCODE_R = 46, KEYCODE_S = 47, KEYCODE_TAB = 61, KEYCODE_SPACE = 62, KEYCODE_ENTER = 66, KEYCODE_MENU = 82,
             KEYCODE_PAGE_UP = 92, KEYCODE_PAGE_DOWN = 93, KEYCODE_BUTTON_A = 96, KEYCODE_BUTTON_B = 97,
             KEYCODE_BUTTON_X = 99, KEYCODE_BUTTON_Y = 100, KEYCODE_BUTTON_L1 = 102, KEYCODE_BUTTON_R1 = 103,
-            KEYCODE_BUTTON_L2 = 104, KEYCODE_BUTTON_R2 = 105, KEYCODE_BUTTON_START = 108, KEYCODE_BUTTON_SELECT = 109,
+            KEYCODE_BUTTON_L2 = 104, KEYCODE_BUTTON_R2 = 105, KEYCODE_BUTTON_THUMBL = 106, KEYCODE_BUTTON_THUMBR = 107, KEYCODE_BUTTON_START = 108, KEYCODE_BUTTON_SELECT = 109,
             KEYCODE_BUTTON_MODE = 110, KEYCODE_ESCAPE = 111, KEYCODE_MOVE_HOME = 122, KEYCODE_MOVE_END = 123,
             KEYCODE_F6 = 136, KEYCODE_F10 = 140, KEYCODE_NUMPAD_ENTER = 160, KEYCODE_BUTTON_1 = 188, KEYCODE_BUTTON_16 = 203;
     static final int META_SHIFT_ON = 0x1, META_ALT_ON = 0x2, META_CTRL_ON = 0x1000, META_META_ON = 0x10000;
@@ -127,6 +127,9 @@ final class Input {
             case KEYCODE_PAGE_DOWN: return mods == 0 ? (rtl ? KEYCODE_BUTTON_L2 : KEYCODE_BUTTON_R2) : code;
             case KEYCODE_F10: return mods == META_SHIFT_ON ? KEYCODE_BUTTON_X : code;
             case KEYCODE_D: return mods == META_CTRL_ON ? KEYCODE_BUTTON_Y : code;
+            // (Ctrl+S: a shelf's sort and filter as L3; Ctrl+R: the game played last as R3)
+            case KEYCODE_S: return mods == META_CTRL_ON ? KEYCODE_BUTTON_THUMBL : code;
+            case KEYCODE_R: return mods == META_CTRL_ON ? KEYCODE_BUTTON_THUMBR : code;
             case KEYCODE_F6: return mods == 0 ? KEYCODE_BUTTON_SELECT : code;
             default: return code;
         }
@@ -137,7 +140,8 @@ final class Input {
      * strings.xml's key_*), or K_NONE where the keyboard has nothing for it.
      */
     static final int K_NONE = 0, K_ENTER = 1, K_ESC = 2, K_SHIFT_F10 = 3, K_CTRL_D = 4, K_MENU = 5, K_CTRL_TAB = 6,
-            K_CTRL_SHIFT_TAB = 7, K_PAGE_UP = 8, K_PAGE_DOWN = 9, K_F6 = 10, K_TAB = 11;
+            K_CTRL_SHIFT_TAB = 7, K_PAGE_UP = 8, K_PAGE_DOWN = 9, K_F6 = 10, K_TAB = 11,
+            K_CTRL_S = 12, K_CTRL_R = 13;
     static int keyFor(int padCode) {
         switch (padCode) {
             case KEYCODE_BUTTON_A: return K_ENTER;
@@ -150,6 +154,8 @@ final class Input {
             case KEYCODE_BUTTON_L2: return K_PAGE_UP;
             case KEYCODE_BUTTON_R2: return K_PAGE_DOWN;
             case KEYCODE_BUTTON_SELECT: return K_F6;
+            case KEYCODE_BUTTON_THUMBL: return K_CTRL_S;
+            case KEYCODE_BUTTON_THUMBR: return K_CTRL_R;
             default: return K_NONE;
         }
     }

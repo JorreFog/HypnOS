@@ -30,6 +30,8 @@
     <string name="key_esc">Esc</string>
     <string name="key_shift_f10">Mayús+F10</string>
     <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_s">Ctrl+S</string>
+    <string name="key_ctrl_r">Ctrl+R</string>
     <string name="key_ctrl_tab">Ctrl+Tab</string>
     <string name="key_ctrl_shift_tab">Ctrl+Mayús+Tab</string>
     <string name="key_menu">Menú</string>

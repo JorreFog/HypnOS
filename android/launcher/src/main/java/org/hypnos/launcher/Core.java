@@ -95,6 +95,7 @@ public final class Core {
         // (Apps.warm: the apps listed off the main thread, the dock has them by the time Home is drawn)
         part("the storage's callback", Core::watchStorage);	// (not shown: a log's words)
         part("the apps' list", () -> { Apps.init(app); Apps.warm(); });	// (not shown: a log's words)
+        part("the backup", () -> Backup.init(app));	// (not shown: a log's words; docs/gaming-lineage/backup.md)
         try { app.getPackageManager().getPackageInfo(TaskRules.THORMENU, 0); thorMenu = true; }
         catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) { thorMenu = false; }
         if (!thorMenu) part("hwd's Thor button", Hwd::listen);	// (not shown: a log's words)

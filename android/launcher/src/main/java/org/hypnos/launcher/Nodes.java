@@ -35,7 +35,7 @@ final class Nodes extends AccessibilityNodeProvider {
     static final int HOST = View.NO_ID, NONE = Integer.MIN_VALUE;
     // roles, as class names TalkBack knows
     static final String BUTTON = "android.widget.Button", TEXT = "android.widget.TextView", IMAGE = "android.widget.ImageView",
-            CHECKBOX = "android.widget.CheckBox", SWITCH = "android.widget.Switch", SEEKBAR = "android.widget.SeekBar",
+            CHECKBOX = "android.widget.CheckBox", RADIO = "android.widget.RadioButton", SWITCH = "android.widget.Switch", SEEKBAR = "android.widget.SeekBar",
             PROGRESS = "android.widget.ProgressBar", TAB = "android.app.ActionBar$Tab", TABS = "android.widget.TabWidget",
             LIST = "android.widget.ListView", ROW = "android.widget.HorizontalScrollView", GRID = "android.widget.GridView",
             FIELD = "android.widget.EditText", GROUP = "android.view.ViewGroup";

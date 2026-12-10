@@ -179,4 +179,106 @@
     <string name="top_notice_full">Storage full</string>
     <!-- Under the notice: what that means. Up to 2 lines of ~45 characters. -->
     <string name="top_notice_full_body">Play times and favourites can\'t be saved until there\'s room</string>
+
+    <!-- ==== round 10: a shelf's sort and filter (L3), the player's collections, the backup, the last game (R3) ==== -->
+    <!-- Hint bar: what L3 does on a shelf of games (opens how it is sorted and filtered). One word, ~10 characters. -->
+    <string name="top_hint_sort">Sort</string>
+    <!-- Hint bar: what R3 does from any tab (starts the game played last). ~12 characters. -->
+    <string name="top_hint_last">Last game</string>
+    <!-- The sort and filter sheet's heading (L3, or the options' row). ~24 characters. -->
+    <string name="top_sort_title">Sort and filter</string>
+    <!-- A sort: by the games' names, A to Z. ~20 characters. -->
+    <string name="top_sort_name">Name</string>
+    <!-- A sort: the games played last first. ~20 characters. -->
+    <string name="top_sort_recent">Recently played</string>
+    <!-- A sort: the games played longest first. ~20 characters. -->
+    <string name="top_sort_most">Most played</string>
+    <!-- A sort: the newest games on the card first. ~20 characters. -->
+    <string name="top_sort_added">Recently added</string>
+    <!-- A sort: by system, then by name (on a shelf of several systems). ~20 characters. -->
+    <string name="top_sort_system">System</string>
+    <!-- A switch: only the favourite games on this shelf. ~20 characters. -->
+    <string name="top_filter_favourites">Favourites only</string>
+    <string name="top_filter_empty">None of this shelf’s games is a favourite yet, so all are shown.</string>
+    <!-- A row: which system's games the shelf shows ("Show: All systems"). One word, ~10 characters. -->
+    <string name="top_filter_system">Show</string>
+    <!-- That row's value when no system is picked. ~16 characters. -->
+    <string name="top_filter_all">All systems</string>
+    <!-- The player's own shelves of games: the game page's pill, the options' row, the sheet's heading. ~16 characters. -->
+    <string name="top_collections">Collections</string>
+    <!-- Makes a new collection (with the game the page is open on). ~20 characters. -->
+    <string name="top_collection_new">New collection</string>
+    <!-- A new collection's name until the player renames it (%1$s: its number). ~20 characters. -->
+    <string name="top_collection_named">Collection %1$s</string>
+    <!-- The sheet's heading on a game's page: the collections it is in, to tick. ~24 characters. -->
+    <string name="top_collection_add">Add to a collection</string>
+    <!-- Under that heading when there are none yet. Up to 3 lines of ~40 characters. -->
+    <string name="top_collection_none">No collections yet. A new one starts with this game.</string>
+    <!-- The Collections sheet with none yet: how to make one. Up to 3 lines of ~40 characters. -->
+    <string name="top_collections_none">No collections yet. Make one from a game’s page.</string>
+    <!-- Renames the collection. ~20 characters. -->
+    <string name="top_collection_rename">Rename</string>
+    <!-- Moves the collection's tab one place to the left (earlier). ~20 characters. -->
+    <string name="top_collection_earlier">Move earlier</string>
+    <!-- Moves the collection's tab one place to the right (later). ~20 characters. -->
+    <string name="top_collection_later">Move later</string>
+    <!-- Deletes the collection (not its games). ~20 characters. -->
+    <string name="top_collection_delete">Delete</string>
+    <!-- The question before a collection is deleted (%1$s: its name). ~24 characters. -->
+    <string name="top_collection_delete_title">Delete %1$s?</string>
+    <!-- Under it: what deleting does not do. Up to 2 lines. -->
+    <string name="top_collection_delete_note">Its games stay in your library.</string>
+    <!-- The rename window's heading. ~24 characters. -->
+    <string name="top_collection_rename_title">Rename collection</string>
+    <!-- A window's button: keeps what was typed. One word. -->
+    <string name="top_save">Save</string>
+    <!-- A button: changes nothing and goes back. One word. -->
+    <string name="top_cancel">Cancel</string>
+    <!-- A button: closes a result. One word. -->
+    <string name="top_ok">OK</string>
+    <!-- The options' row: HypnOS's own data to a file and back. ~24 characters. -->
+    <string name="top_option_backup">Backup and restore</string>
+    <!-- Writes the backup file now. ~24 characters. -->
+    <string name="top_backup_now">Back up now</string>
+    <!-- Restores the backup into what is here (favourites and collections joined). ~24 characters. -->
+    <string name="top_restore_merge">Restore and add</string>
+    <!-- Restores the backup in place of what is here. ~24 characters. -->
+    <string name="top_restore_replace">Restore and replace</string>
+    <!-- When the last backup was made (%1$s: a date and time). Up to 2 lines. -->
+    <string name="top_backup_last">Last backup: %1$s</string>
+    <!-- The heading once the backup is written. ~24 characters. -->
+    <string name="top_backup_done">Backed up</string>
+    <!-- Under it (%1$s: the file's name, %2$s: its folder, "SD card/roms"). Up to 3 lines. -->
+    <string name="top_backup_done_note">Saved as %1$s in %2$s.</string>
+    <!-- The heading when the backup couldn't be written. ~24 characters. -->
+    <string name="top_backup_failed">Couldn’t back up</string>
+    <!-- Under it: why, calmly. Up to 3 lines. -->
+    <string name="top_backup_failed_note">The games folder and Download couldn’t be written. Nothing was changed.</string>
+    <!-- The question before a restore. ~24 characters. -->
+    <string name="top_restore_title">Restore this backup?</string>
+    <!-- Under it: when the backup was made (%1$s: a date and time). ~32 characters. -->
+    <string name="top_restore_made">Made %1$s</string>
+    <!-- What a restore that adds does. Up to 3 lines. -->
+    <string name="top_restore_merge_note">Favourites, play times and collections are added to yours.</string>
+    <!-- What a restore that replaces does. Up to 3 lines. -->
+    <string name="top_restore_replace_note">What HypnOS keeps now is replaced by the backup.</string>
+    <!-- The button that restores. One word. -->
+    <string name="top_restore_do">Restore</string>
+    <!-- The heading once restored. ~24 characters. -->
+    <string name="top_restore_done">Restored</string>
+    <!-- Under it. Up to 3 lines. -->
+    <string name="top_restore_done_note">Favourites, play times, collections and settings are back.</string>
+    <string name="top_restore_part_note">Home’s part is back. Another app’s settings couldn’t be put back.</string>
+    <!-- No backup file found. ~24 characters. -->
+    <string name="top_restore_none">No backup found</string>
+    <!-- Under it: where it is looked for (%1$s: the file's name). Up to 3 lines. -->
+    <string name="top_restore_none_note">Put %1$s in the games folder or in Download, then try again.</string>
+    <!-- The backup was made by a newer version: calm, not an error. ~28 characters. -->
+    <string name="top_restore_newer">Made by a newer HypnOS</string>
+    <!-- Under it: what to do. Up to 3 lines. -->
+    <string name="top_restore_newer_note">Update HypnOS, then restore this backup. Nothing was changed.</string>
+    <!-- The file couldn't be read as a backup. ~28 characters. -->
+    <string name="top_restore_bad">Can’t read this backup</string>
+    <!-- Under it. Up to 3 lines. -->
+    <string name="top_restore_bad_note">The file is damaged or isn’t a HypnOS backup. Nothing was changed.</string>
 </resources>

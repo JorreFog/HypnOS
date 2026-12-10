@@ -624,6 +624,16 @@ final class Draw {
         c.drawLine(cx - h, cy + h, cx + h, cy - h, line);
     }
 
+    /** a tick (a check box's mark), two strokes in a square of size: never mirrored */
+    void check(Canvas c, float cx, float cy, float size, int color) {
+        int k = straight(c, cx);
+        line.setColor(f(color));
+        line.setStrokeWidth(2 * dp);
+        c.drawLine(cx - size * 0.6f, cy, cx - size * 0.15f, cy + size * 0.45f, line);
+        c.drawLine(cx - size * 0.15f, cy + size * 0.45f, cx + size * 0.65f, cy - size * 0.5f, line);
+        unstraight(c, k);
+    }
+
     /** two stacked cards (the empty states' glyph): outlines in color */
     void stack(Canvas c, float cx, float cy, float size, int color) {
         float w = size * 0.62f, h = size * 0.44f, o = size * 0.12f, rad = size * 0.09f, sw = 2 * dp;
@@ -939,6 +949,16 @@ final class Draw {
                 c.drawLine(cx + s * 0.1f, cy - s * 0.24f, cx - s * 0.3f, cy + s * 0.16f, line);
                 c.drawCircle(cx + s * 0.34f, cy + s * 0.3f, s * 0.09f, fill);
                 break;
+            case Systems.COLLECTION: {
+                // the player's own shelf: two spines standing on a board, a third leaning on them
+                c.drawLine(cx - s * 0.44f, cy + s * 0.38f, cx + s * 0.44f, cy + s * 0.38f, line);
+                r.set(cx - s * 0.36f, cy - s * 0.26f, cx - s * 0.14f, cy + s * 0.38f);
+                c.drawRoundRect(r, s * 0.05f, s * 0.05f, line);
+                r.set(cx - s * 0.1f, cy - s * 0.4f, cx + s * 0.12f, cy + s * 0.38f);
+                c.drawRoundRect(r, s * 0.05f, s * 0.05f, line);
+                c.drawLine(cx + s * 0.2f, cy + s * 0.38f, cx + s * 0.42f, cy - s * 0.24f, line);
+                break;
+            }
             case Systems.ARCADE: {
                 // a stick: its ball, its stem, its base
                 c.drawCircle(cx, cy - s * 0.26f, s * 0.15f, fill);

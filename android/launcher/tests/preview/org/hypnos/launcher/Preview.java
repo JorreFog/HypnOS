@@ -1422,20 +1422,20 @@ public final class Preview {
         same("hints, a favourite", v.hintLine(), "A Resume, X Details, Y Unfavourite, START Options, SELECT Apps, L1 R1 System");
         key(v, Y);
         key(v, R1);
-        same("hints, Favourites", v.hintLine(), "A Play, X Details, Y Unfavourite, START Options, SELECT Apps, L1 R1 System");
+        same("hints, Favourites (R3: the game played last, from a tab that isn't Jump back in)", v.hintLine(), "A Play, X Details, Y Unfavourite, START Options, R3 Last game, SELECT Apps, L1 R1 System");
         key(v, R1);
         same("hints, a system (a row longer than the screen: L2 R2 page through it)", v.hintLine(), "A Play, X Details, Y Favourite, START Options, L2 R2 Page, SELECT Apps, L1 R1 System");
         key(v, L1); key(v, L1); key(v, L1);
-        same("hints, the dock", v.hintLine(), "A Open, START Options, SELECT Apps, L1 R1 System");
+        same("hints, the dock", v.hintLine(), "A Open, START Options, R3 Last game, SELECT Apps, L1 R1 System");
         key(v, X);
         check("X does nothing on an app", !v.sheetOpen());
         favoured = null;
         key(v, Y);
         check("Y does nothing on an app", favoured == null);
         v.setOther(false);
-        same("hints without a bottom screen", v.hintLine(), "A Open, START Options, L1 R1 System");
+        same("hints without a bottom screen", v.hintLine(), "A Open, START Options, R3 Last game, L1 R1 System");
         v.setOptions(null);
-        same("hints without options", v.hintLine(), "A Open, L1 R1 System");
+        same("hints without options", v.hintLine(), "A Open, R3 Last game, L1 R1 System");
         key(v, START);
         check("Start does nothing without options", !v.sheetOpen());
 
@@ -1450,7 +1450,7 @@ public final class Preview {
         key(v, X);
         check("X opens the game page", v.pageOpen());
         same("hints, the game page", v.hintLine(), "A Resume, Y Favourite, B Back");
-        same("the page's pills", v.pillLine(), "Resume, Favourite, Performance · Balanced, Emulator · Arcade Core, Hide");
+        same("the page's pills", v.pillLine(), "Resume, Favourite, Performance · Balanced, Emulator · Arcade Core, [shelf], Hide");
         key(v, R1); key(v, L1); key(v, U); key(v, D); key(v, START);
         same("the row does not move under the page", v.tab() + "/" + v.column(), "0/1");
         check("... nor does Start open the options over it", v.pageOpen() && !v.sheetOpen());
@@ -1459,17 +1459,17 @@ public final class Preview {
         same("hints, on Favourite", v.hintLine(), "A Favourite, Y Favourite, B Back");
         key(v, A);
         check("A on Favourite marks it, the page stays", v.focusedTile().favourite && v.pageOpen());
-        same("... and the pill says so", v.pillLine(), "Resume, Unfavourite, Performance · Balanced, Emulator · Arcade Core, Hide");
+        same("... and the pill says so", v.pillLine(), "Resume, Unfavourite, Performance · Balanced, Emulator · Arcade Core, [shelf], Hide");
         key(v, Y);
         check("Y on the page: the favourite again", !v.focusedTile().favourite && v.pageOpen());
         key(v, R);
         key(v, A);
-        same("A on Performance: the next value (PROFILE SET on the device)", v.pillLine(), "Resume, Favourite, Performance · High, Emulator · Arcade Core, Hide");
+        same("A on Performance: the next value (PROFILE SET on the device)", v.pillLine(), "Resume, Favourite, Performance · High, Emulator · Arcade Core, [shelf], Hide");
         key(v, R);
         key(v, A);
-        same("A on Emulator: the next installed one", v.pillLine(), "Resume, Favourite, Performance · High, Emulator · Disc Runner, Hide");
+        same("A on Emulator: the next installed one", v.pillLine(), "Resume, Favourite, Performance · High, Emulator · Disc Runner, [shelf], Hide");
         for (int i = 0; i < 9; i++) key(v, R);
-        same("right stops at the last pill", v.pill(), 4);
+        same("right stops at the last pill", v.pill(), 5);
         for (int i = 0; i < 9; i++) key(v, L);
         same("left stops at the first", v.pill(), 0);
         opened = null;
@@ -1496,7 +1496,7 @@ public final class Preview {
         same("... and settles on it (px)", Math.round(v.drawnPageCover), Math.round(260 * DENSITY));
         // Hide: the page closes, the game is gone from its rows, the focus on the next one
         String hiddenTitle = v.focusedTile().title;
-        for (int i = 0; i < 4; i++) key(v, R);
+        for (int i = 0; i < 5; i++) key(v, R);
         key(v, A);
         check("A on Hide: the page closes", !v.pageOpen() && pageActed == TopView.PILL_HIDE);
         check("... the game is gone from the row, the focus on the next (" + v.focusedTile().title + ")", !hiddenTitle.equals(v.focusedTile().title) && v.column() == 1);
