@@ -47,6 +47,7 @@ public final class FailSoft {
         crashHandler();
         prefs();
         keyHandler();
+        hubIntent();
         hiddenApis(new File(System.getProperty("src.dir")), new File(System.getProperty("stubs.dir")));
         notices();
         recording();
@@ -426,6 +427,33 @@ public final class FailSoft {
                 check(MenuRows.recordBlocked(id).length() <= 28, lang + ": a recording's reason fits its row's value: " + MenuRows.recordBlocked(id));
         }
         HostStr.use("en");
+    }
+
+    // ---- another app's intent -----------------------------------------------------------------------------------------
+    static void hubIntent() throws Exception {
+        // HubActivity is exported: any app can start it, with any extras. An intent whose every getter throws
+        // (android.jar's stubs, as a malformed bundle throws on unparcelling): the hub opens on its first page
+        final java.lang.reflect.Field uf = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+        uf.setAccessible(true);
+        final Object unsafe = uf.get(null);
+        final android.content.Intent i = (android.content.Intent) unsafe.getClass().getMethod("allocateInstance", Class.class)
+            .invoke(unsafe, android.content.Intent.class);
+        Object page, moved;
+        try { page = Extras.string(i, HubActivity.EXTRA_PAGE); } catch (Throwable t) { page = t; }
+        try { moved = Extras.flag(i, "moved"); } catch (Throwable t) { moved = t; }
+        check(page == null && Boolean.FALSE.equals(moved), "a malformed intent from another app opens the hub's first page, never crashes ThorMenu (got " + page + ", " + moved + ")");
+        // and the source: every read of an extra in an exported component sits in a try
+        final java.util.regex.Pattern extra = java.util.regex.Pattern.compile("\\.get\\w*Extras?\\(");
+        int reads = 0;
+        for (String name : new String[] { "HubActivity.java", "PerfTile.java", "Extras.java" }) {
+            final String[] lines = read(new File(System.getProperty("src.dir"), name)).split("\n");
+            for (int n = 0; n < lines.length; n++) {
+                if (!extra.matcher(lines[n]).find()) continue;
+                reads++;
+                check(lines[n].contains("try {"), name + ":" + (n + 1) + " reads another app's extras outside a try: " + lines[n].trim());
+            }
+        }
+        check(reads > 0, "control: the scan finds the hub's reads");
     }
 
     static void hub() {

@@ -67,11 +67,11 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         final Menu menu = App.menu(); // (null: ThorMenu idle after failing to start; the hub opens where it was asked)
         final Display want = menu == null ? null : menu.screen.now();
         final Display here = getDisplay();
-        if (here != null && want != null && here.getDisplayId() != want.getDisplayId() && !getIntent().getBooleanExtra(EXTRA_MOVED, false)) {
+        if (here != null && want != null && here.getDisplayId() != want.getDisplayId() && !Extras.flag(getIntent(), EXTRA_MOVED)) {
             ActivityOptions o = ActivityOptions.makeBasic();
             o.setLaunchDisplayId(want.getDisplayId());
             try {
-                startActivity(intent(this, getIntent().getStringExtra(EXTRA_PAGE)).putExtra(EXTRA_MOVED, true), o.toBundle());
+                startActivity(intent(this, Extras.string(getIntent(), EXTRA_PAGE)).putExtra(EXTRA_MOVED, true), o.toBundle());
                 gone = true;
                 finish();
                 overridePendingTransition(0, 0);
@@ -135,7 +135,7 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
     public static final String ACTION_GUIDE = "org.hypnos.action.BUTTON_GUIDE";
 
     private static int pageOf(Intent i) {
-        final String p = i == null ? null : ACTION_GUIDE.equals(i.getAction()) ? "help" : i.getStringExtra(EXTRA_PAGE);
+        final String p = i == null ? null : ACTION_GUIDE.equals(i.getAction()) ? "help" : Extras.string(i, EXTRA_PAGE);
         for (int k = 0; p != null && k < HubModel.KEYS.length; k++) if (HubModel.KEYS[k].equals(p)) return k;
         return HubModel.HUB;
     }
