@@ -866,6 +866,146 @@ Films (`tests/build.sh` with `PREVIEW_FILMS=<dir>`, `PREVIEW_FILM_SCRIPT`, `PREV
 scale 1.3) and `menu-hud-modes` (the In-game display row; `hud-test.sh` with `HUD_FILM_MODES=<dir>` draws the strip at
 the same moments, to put over it). Host renders, not device recordings.
 
+## Fail soft and tell (round 9)
+
+ThorMenu is persistent: if it crashes at start, Android starts it again at once, and a crash that comes back every
+time is a loop that takes the Thor key with it. So every way in fails soft, and says so.
+
+**One tag.** Everything that went wrong and was survived is logged under `ThorMenuCrash` (`Crash.java`):
+`adb logcat -s ThorMenuCrash`. An uncaught exception is one line ("ThorMenu crashed on thread main (normal start,
+crash 1 this minute, 17.0-...): java.lang.IllegalStateException: ... at org.hypnos.thormenu.Menu.start(Menu.java:212)")
+before Android's own handler runs (the process still dies, as it must); a part that failed and was skipped is
+"caught in <part>, kept going: ...".
+
+**Crash record and safe mode.** The handler writes the time since boot of each crash to `thormenu-crashes` in
+device-protected storage (eight kept, 4 KB read at most, a garbled or unwritable file is read as no crashes). Two
+crashes within a minute since this boot: the next start is **safe mode**. Only the essentials run: the Thor key,
+hypnos-hwd's connection, the screens' power, display and device-state watchers, contrast and configuration. Not
+started: the per-game profiles (the foreground watcher and hwd's profile events), the in-game strip, Extra dim,
+the start-up settings (auto-lock, landscape) and the drawing warm-up. Safe mode lasts until the Thor restarts (the
+record is per boot), and is said in the log and on top of the Quick tab:
+
+| | |
+|---|---|
+| Safe mode's row | "Safe mode" / "Restarted after a problem"; at the foot "Only the essentials run until the Thor restarts". Focused when the menu opens; A does nothing on it (a fact, not a control) |
+| The strip's row | dimmed: "Off in safe mode" (the foot: "Off in safe mode, until the Thor restarts") |
+| A part that failed in a normal start | "Some features are off" / "Part of the menu didn't start"; at the foot "Didn't start: In-game display · Thor button · Extra dim. Everything else works" (the parts by the names their rows use) |
+
+All in the 12 languages (`notice_*`, `off_safe`, `short_safe` in each `values-*/strings.xml`), checked by
+`FailSoft` (each translation present and different from English where English differs) and drawn by `Nodes`,
+`Robust` and `Locales` at every font scale, right to left and with high contrast text (`menu-safe-mode`,
+`menu-safe-mode-hud`, `menu-partial`).
+
+**Start-up in parts.** `Menu.start` runs each part (`key`, `hwd-events`, `screen-power`, `record-stop`,
+`packages`, `displays`, `device-states`, `contrast`, `config`, then outside safe mode `foreground`, `hud`,
+`extra-dim`, `start-settings`, `warm-up`) in `part(name, ...)`: a RuntimeException or LinkageError (a hidden method
+gone) is logged, the part's name kept, the notice shown. Work posted later is guarded the same way: the main-thread
+Handler's `dispatchMessage` and the worker catch and log instead of crashing the process. If `new Menu` itself
+fails in a normal start, the process crashes (the record counts it) so the second start is safe mode; in safe mode
+it stays up idle: the menu does not open, the hub and the tile still work.
+
+**Other ways in.**
+
+- **The key handler** (in system_server, `KeyHandler.handleKeyEvent`): everything inside one `catch (Throwable)`;
+  on failure the key goes on untouched and one line is logged. PhoneWindowManager catches `Exception` only: an
+  `Error` (a `NoSuchMethodError`) escaping would end system_server.
+- **Preferences**: `Prefs.getInt/getBoolean/getString/getFloat` read every key; a key of another type (a corrupt
+  or hand-edited file) resets to its default and is logged instead of a `ClassCastException`.
+- **HypnOS settings** (`HubModel.safeLoad`): a read that throws (the launcher's bridge refusing, a service gone)
+  opens the pages anyway, each missing thing dimmed saying why; read again when asked.
+- **Another app's intent** (`Extras`): HubActivity is exported; its extras are read in a try, so a malformed bundle
+  opens the first page instead of crashing the persistent process (which any app could otherwise use to push
+  ThorMenu into safe mode).
+- **Recording**: before it starts, `Recorder.blocked` checks the user is unlocked (the Movies folder is
+  credential-encrypted) and the shared storage has room for two minutes at the top bitrate plus 64 MB; if not, the
+  row says "Storage full" / "Unlock first" for 4 s and nothing starts. A start that fails after that posts a
+  notification ("Screen recording didn't start").
+
+**Hidden APIs.** ThorMenu is platform-signed, so the hidden-API list does not block it; the risk is a method that
+is not there on this build (`NoSuchMethodError`, `NoSuchFieldError`) or refuses (`SecurityException`). Each use is
+inside a `catch (Throwable)` at the place it runs (not a field initializer, not a callback created in a try but run
+later), and each has a visible fallback:
+
+| Hidden API | Used for | If missing or refused |
+|---|---|---|
+| `ActivityTaskManager`, `TaskStackListener` | the foreground for per-game profiles; the strip following the game | no PROFILE FOREGROUND lines (the start-up notice names profiles); the strip stays where it was shown |
+| `IActivityTaskManager.startActivityFromRecents` | the switcher bringing an app back | `moveTaskToFront`, else the app launched again |
+| `TaskFpsCallback`, `WindowManager.register/unregisterTaskFpsCallback` | the strip's FPS | the strip shows no FPS |
+| `DeviceStateManager`, `DeviceState`, `DeviceStateRequest` | screens on/off, dock mode | turning a screen off does nothing, logged; dock not offered |
+| `SystemProperties` (`Sys.prop`, `Sys.setProp`) | the hub's About page, the navigation bar switch | the default value shown; the switch not saved |
+| `TaskInfo.displayId`, `topActivityType` | which display a task is on, Home | the default display; not treated as Home |
+| `InputManager.add/removeUniqueIdAssociationByDescriptor`, `Display.getUniqueId` | a controller to a screen | the Controller row's choice does nothing, logged |
+| `IWindowManager` (`setIgnoreOrientationRequest`, `freeze/thawDisplayRotation`) | Force landscape | nothing changes, logged |
+| `UsbManager.getCurrentFunctions/setCurrentFunctions` | the USB row | the row dimmed (no current value) |
+| `Display.getType` | the TV (dock) | dock not offered |
+| `VirtualDisplayConfig.Builder.setDisplayIdToMirror` | recording the game's screen | the default display is recorded |
+| `LayoutParams.setTrustedOverlay`, `inputFeatures` | the strip passing touches through | the strip is shown without them |
+| `PowerManager.wakeUp(long, int, String)` | the key waking the screen (system_server) | the key passes on |
+| `AccessibilityManager.isHighTextContrastEnabled` | high contrast text | off |
+| `ServiceManager.getService("deviceidle")` | Deep sleep | the switch does nothing, logged |
+
+`FailSoft`'s scanner reads every source for a stand-in class (`tests/stubs`) or reflection and fails on one outside
+such a try (with a control snippet that must give four findings).
+
+## Platform integration (round 9 review)
+
+Read against lineage-24.0's frameworks/base and the API 37 SDK, and checked by the validator where a rule can:
+
+- **Manifest**: `targetSdkVersion` 37, `minSdk` 36. Every component with an intent filter says `android:exported`
+  (HubActivity and the QS tile exported, the tile behind `BIND_QUICK_SETTINGS_TILE`; MenuActivity and DockActivity
+  not). No foreground service (the process is persistent, so no FGS type is needed); no `<queries>` (it holds
+  `QUERY_ALL_PACKAGES`, privileged). `directBootAware` with device-protected storage by default: up before the first
+  unlock.
+- **Receivers**: every `registerReceiver` passes `RECEIVER_NOT_EXPORTED` or a flag (the 5-argument form); none in
+  the manifest.
+- **Permissions**: each `uses-permission`'s protection level read in `core/res/AndroidManifest.xml`; the
+  privileged ones in `privapp-permissions-org.hypnos.thormenu.xml` (the validator fails a missing one). The two
+  runtime ones, `POST_NOTIFICATIONS` and (round 9) `BLUETOOTH_CONNECT`, in `default-permissions-...xml`: a
+  persistent app has no screen to ask on, and without the second the Bluetooth switch did nothing.
+- **Android.bp**: `certificate: "platform"`, `privileged: true`, `system_ext_specific: true`, so it installs at
+  `/system_ext/priv-app/ThorMenu/ThorMenu.apk`, the path `overlay/lineage` gives system_server; `proguard.flags`
+  keeps `KeyHandler`. The validator now checks all three against the overlay.
+- **SELinux**: `platform_app` may connect to `/dev/socket/hypnos-hwd`; system_server may read the APK (agent 10's
+  compiled-policy check). No change this round.
+
+New validator rules (`tools/gaming-lineage/validate/lint.py`, fixtures in `tests/fixtures/bad/android/keyapp`): an
+intent filter without `android:exported`; a permission nobody declares; a persistent app's runtime permission not in
+default-permissions; `registerReceiver` without its flag where a filter names more than `Intent.ACTION_*`; the key
+handler arrays pairing up, each path where the app really installs, the class in its sources and kept from R8.
+
+## Bring-up on a Thor
+
+`tools/gaming-lineage/bringup/thormenu.sh` (POSIX sh, adb only; `-s serial`, `-o report`, `--press` to send the
+Thor key and look for the menu) prints PASS / FAIL / WARN per item and writes one report file to paste into an
+issue: the device and build, the APK at the overlay's path, privileged and persistent, every manifest permission
+granted, the process up as `platform_app`, both overlays enabled and the key handler array resolved, no "Could not
+instantiate device key handler", hwd's socket labelled and ThorMenu subscribed, no `ThorMenuCrash` crash line or
+FATAL EXCEPTION, not in safe mode, no start-up part failed, no SELinux denial for ThorMenu; then the package dump,
+a logcat excerpt and the overlay list. Exit 0 all passed, 1 something failed, 2 no device or bad options.
+`tests/thormenu-test.sh` plays recorded adb output of a good and a broken Thor through `tests/thormenu/fake-adb`.
+
+## Round 9: findings
+
+Each fix has a host check that fails on the code before it (run against 37de40a's sources: `FailSoft` 3 failures
+plus the classes it needs missing; the validator's rules on the fixtures).
+
+| Found | Fix | Check |
+|---|---|---|
+| A crash at start looped (persistent: restarted at once), taking the Thor key with it | crash record, safe mode after two in a minute, said in the menu | `FailSoft` crash record and handler |
+| One failing start-up step (a service, a hidden method) ended the whole menu, silently | `Menu.part` per step; the notice names what didn't start | `FailSoft` notices, `Nodes`/`Robust`/`Locales` screens |
+| A job posted to the main thread or the worker that threw killed the process | both catch, log and go on | `FailSoft` |
+| The key handler could let an `Error` out into system_server | `catch (Throwable)` around all of it | `FailSoft` key handler |
+| `TaskFpsCallback`, `TaskStackListener`, `DeviceStateCallback` made in field initializers or outside the try; `SystemProperties` called bare in the hub; reflection in `Lang` caught `Exception` only | each inside a `catch (Throwable)` where it runs | `FailSoft` hidden-API scan |
+| A preference of the wrong type threw `ClassCastException` at start | `Prefs` resets it | `FailSoft` prefs |
+| HypnOS settings' read throwing closed the hub | `HubModel.safeLoad`: pages open, each missing thing says why | `FailSoft` hub |
+| A malformed intent to the exported hub crashed the persistent process | `Extras` | `FailSoft` intent |
+| Recording started with the disk full or before the first unlock, and failed silently | checked first, the row says why; a failed start notifies | `FailSoft` recording |
+| The Bluetooth switch did nothing: `BLUETOOTH_CONNECT` is a runtime permission nobody granted | `default-permissions` | validator (persistent app's runtime permissions) |
+| The key handler's path, class and R8 keep were checked by nobody | validator rules | `validate-test.sh` |
+
+Before and after: `before-after-sheet.png` (host renders, violet and blue, Arabic, German, Japanese) with the round's
+outputs, not in the repository.
+
 ## Checked here, and not
 
 Checked without a Thor:
@@ -876,20 +1016,25 @@ Checked without a Thor:
   echoes and hwd's restart mid-press, the backend name tables, hwd replies, rows, a dimmed row's reason and its short
   form, the asked-once question, profile events and the owner's rates recorded "unset", the PROFILE FOREGROUND
   line, the stats line, the open path (`Front`), touch per screen state, the menu's display per state, the panels by address, dock
-  offering, recording sizes) and 93 `ChordsTest` checks; runs the no-allocation and motion checks of `onDraw`
+  offering, recording sizes), 160 `FailSoft` checks ("Fail soft and tell") and 93 `ChordsTest` checks; runs the no-allocation and motion checks of `onDraw`
   (above, and "Motion"; 950 frames, including a row asking and dimmed rows with their reasons, and text measured at
   most once a frame; 43 motion checks, with X asking then closing on an app's row, its 3 s window, and a held
-  button's repeats); 559 `HubTests` checks; 27717 `Words` checks (the 12 translations' among them); 75 `Lifecycle` and
-  85 `Survive` checks; every kind of input (`InputChecks`, 82 checks and 0 bytes a frame: "Input"); the accessibility tree (4672 checks, and 0 bytes per frame with a screen reader on), the font
-  scales, pseudo-locales and translations (307095 checks) and `Locales` (4873 checks), above; packages a real APK with aapt2, d8, zipalign and apksigner
+  button's repeats); 559 `HubTests` checks; 29067 `Words` checks (the 12 translations' among them); 75 `Lifecycle` and
+  85 `Survive` checks; every kind of input (`InputChecks`, 82 checks and 0 bytes a frame: "Input"); the accessibility tree (5434 checks, and 0 bytes per frame with a screen reader on), the font
+  scales, pseudo-locales and translations (343018 checks) and `Locales` (5425 checks), above; packages a real APK with aapt2, d8, zipalign and apksigner
   (build-tools 37); links both overlays.
+- `tools/gaming-lineage/bringup/tests/thormenu-test.sh`: the bring-up script against recorded adb output (51
+  checks); the validator's new rules against their fixtures (`validate-test.sh`).
 - Every framework call, permission and protection level was read in frameworks/base lineage-24.0; the device
   states, keylayout and AynParts in device/ayn and hardware/ayn; hwd's commands in agent 5's and agent 9's code.
 
 Not checked (needs the ROM build and a Thor):
 
 - That Soong builds it (`platform_apis: true`, R8 with `proguard.flags`), and that system_server loads the key
-  handler from the APK (log: "Could not instantiate device key handler" if not).
+  handler from the APK (log: "Could not instantiate device key handler" if not): `bringup/thormenu.sh` reports it.
+- Round 9: safe mode after two real crashes (the record in `/data/user_de/0/org.hypnos.thormenu/files`), each
+  hidden API's fallback on the real build, a malformed intent from another app, the storage check before recording,
+  the Bluetooth switch with `BLUETOOTH_CONNECT` granted at first boot.
 - That the menu activity on the bottom display leaves the top game resumed, and that "Return to game" moves key
   focus back (multi-resume and `moveTaskToFront` behave so in AOSP; not seen on this hardware).
 - `requestBaseStateOverride` turning a panel off on the Thor (the device-state layouts are LineageOS's own), and
