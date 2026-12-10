@@ -7,7 +7,8 @@ public class Bundle {
     public void putFloat(String k, float v) { m.put(k, v); }
     public float getFloat(String k) { Object o = m.get(k); return o instanceof Float ? (Float) o : 0f; }
     public void putInt(String k, int v) { m.put(k, v); }
-    public int getInt(String k) { Object o = m.get(k); return o instanceof Integer ? (Integer) o : 0; }
+    public int getInt(String k) { return getInt(k, 0); }
+    public int getInt(String k, int or) { Object o = m.get(k); return o instanceof Integer ? (Integer) o : or; }
     public void putBoolean(String k, boolean v) { m.put(k, v); }
     public boolean getBoolean(String k) { Object o = m.get(k); return o instanceof Boolean && (Boolean) o; }
     public void putString(String k, String v) { m.put(k, v); }

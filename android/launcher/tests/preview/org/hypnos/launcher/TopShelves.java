@@ -315,6 +315,42 @@ public final class TopShelves {
         check(v.tabTitle(v.tab()).equals(COLL) && Systems.kind(Systems.COLLECTION_TAB + "c1") == Systems.COLLECTION, "a collection's tab, its kind the shelf glyph's");
     }
 
+    /**
+     * a process death (or Home made again for a font size) with the sheet open: L3's sort sheet comes back as itself,
+     * on its row; a menu further down (the listener's, not kept) comes back as the options on their first row, never
+     * on the row number the other menu had (round 11: it came back as the options on that number)
+     */
+    static void death() {
+        Tokens tk = Preview.tokens(null);
+        TopView v = state("sort", tk, 1f);
+        key(v, DOWN); key(v, DOWN);
+        android.os.Bundle b = new android.os.Bundle();
+        v.save(b);
+        TopView again = top(tk, 1f, true);
+        opening = -9;
+        again.restore(b);
+        Preview.settle(again);
+        check(again.sheetOpen() && opening == TopView.SHEET_SORT && again.sheetChosen() == 2,
+                "a process death on L3's sheet: the sort sheet again, on its row (" + opening + ", row " + again.sheetChosen() + ")");
+        v = state("collections", tk, 1f);
+        key(v, DOWN);
+        b = new android.os.Bundle();
+        v.save(b);
+        again = top(tk, 1f, true);
+        again.restore(b);
+        Preview.settle(again);
+        check(again.sheetOpen() && opening == TopView.SHEET_OPTIONS && again.sheetChosen() == 0,
+                "a process death on Collections: the options on their first row, not Collections' row number (row " + again.sheetChosen() + ")");
+        v = state("options", tk, 1f);
+        key(v, DOWN); key(v, DOWN); key(v, DOWN);
+        b = new android.os.Bundle();
+        v.save(b);
+        again = top(tk, 1f, true);
+        again.restore(b);
+        Preview.settle(again);
+        check(again.sheetOpen() && again.sheetChosen() == 3, "a process death on the options: their row kept (row " + again.sheetChosen() + ")");
+    }
+
     static void a11y() {
         Tokens tk = Preview.tokens(null);
         AccessibilityManager.enabled = true;
@@ -430,6 +466,7 @@ public final class TopShelves {
         Paint.realMetrics = true;
         Resources.hostLocale("en");
         keys();
+        death();
         a11y();
         swap();
         for (int pal = 0; pal < 2; pal++) {

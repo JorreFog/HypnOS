@@ -246,6 +246,8 @@ public class TopView extends View {
     // and a note of a few lines under that (a result, a question). A change of menu while it shows crossfades its
     // words (the old ones out first: sheetSwap, effects) and glides its height (sheetH, spatial)
     private int sheetMenu, sheetOldMenu = -1;
+    /** what the sheet last opened for (SHEET_OPTIONS, SHEET_SORT): a process death brings that sheet back, not the options */
+    private int sheetFor = SHEET_OPTIONS;
     private String sheetTitle, sheetSub, sheetNote;
     private final String[] sheetNoteLines = new String[4], sheetOldNote = new String[4], sheetOldRows = new String[SHEET_MAX];
     private int sheetNoteN, sheetOldNoteN, sheetOldCount;
@@ -659,6 +661,8 @@ public class TopView extends View {
         b.putInt(S_PILL, pill);
         b.putInt(S_SHEET, sheet);
         b.putInt(S_SHEET_ROW, sheetSel);
+        b.putInt(S_SHEET_FOR, sheetFor);
+        b.putInt(S_SHEET_MENU, sheetMenu);
     }
 
     /** the state save made (onCreate's or onRestoreInstanceState's Bundle; null: nothing), applied once its tab is there */
@@ -670,7 +674,7 @@ public class TopView extends View {
 
     private static final String S_TAB = "top.tab", S_TITLE = "top.title", S_SUB = "top.sub", S_COL = "top.col";	// (not shown: a Bundle's keys)
     private static final String S_IDS = "top.ids", S_COLS = "top.cols", S_PAGE = "top.page", S_PILL = "top.pill";	// (not shown: a Bundle's keys)
-    private static final String S_SHEET = "top.sheet", S_SHEET_ROW = "top.sheetRow";	// (not shown: a Bundle's keys)
+    private static final String S_SHEET = "top.sheet", S_SHEET_ROW = "top.sheetRow", S_SHEET_FOR = "top.sheetFor", S_SHEET_MENU = "top.sheetMenu";	// (not shown: a Bundle's keys)
 
     /** b applied; false: its tab isn't there yet (the library still being read) */
     private boolean restoreNow(Bundle b) {
@@ -705,8 +709,10 @@ public class TopView extends View {
         }
         int s = b.getInt(S_SHEET);
         if (s != NONE) {
-            openSheet(s);
-            sheetSel = Math.max(0, Math.min(b.getInt(S_SHEET_ROW), sheetCount - 1));
+            // (the sheet it opened for (L3's sort comes back as itself); its row only if the listener gave the same menu
+            // again: a menu further down, which the listener doesn't keep, comes back as the options on their first row)
+            openSheet(s, b.getInt(S_SHEET_FOR, SHEET_OPTIONS) == SHEET_SORT ? SHEET_SORT : SHEET_OPTIONS);
+            sheetSel = b.getInt(S_SHEET_MENU, sheetMenu) != sheetMenu ? 0 : Math.max(0, Math.min(b.getInt(S_SHEET_ROW), sheetCount - 1));
             sheetSelY.snap(sheetSel);
             sheetIn.snap(1);
             sheetSlide.snap(1);
@@ -1732,6 +1738,7 @@ public class TopView extends View {
 
     /** the sheet opened: which (Listener.sheetOpening) asks the listener for its rows first */
     private void openSheet(int kind, int which) {
+        if (which >= 0) sheetFor = which;
         if (listener != null) listener.sheetOpening(which, row());
         if (kind == OPTIONS && options.length == 0) return;
         // (opening, it is no change of menu: the words show at once, no crossfade from what it showed last time)
