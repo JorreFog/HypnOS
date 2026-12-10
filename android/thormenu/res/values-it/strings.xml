@@ -44,7 +44,6 @@
     <string name="short_rate">Una sola frequenza</string>
     <string name="short_system">Non indicato da Android</string>
     <string name="short_top_off">Superiore spento</string>
-    <string name="short_no_game">Serve un gioco in corso</string>
     <string name="value_on">Attivo</string>
     <string name="value_off">Disattivato</string>
     <string name="value_percent">%1$s%%</string>

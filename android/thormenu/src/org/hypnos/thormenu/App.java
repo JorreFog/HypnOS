@@ -18,13 +18,9 @@ public final class App extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
-        // (only the system user's instance: a second user's copy of a persistent app would fight over the key)
-        if (!Process.myUserHandle().equals(UserHandle.getUserHandleForUid(Process.SYSTEM_UID))) {
-            Log.i(Menu.TAG, "not the system user: idle");
-            menu = new Menu(this);
-            return;
-        }
         menu = new Menu(this);
-        menu.start();
+        // (only the system user's instance: a second user's copy of a persistent app would fight over the key)
+        if (Process.myUserHandle().equals(UserHandle.getUserHandleForUid(Process.SYSTEM_UID))) menu.start();
+        else Log.i(Menu.TAG, "not the system user: idle");
     }
 }

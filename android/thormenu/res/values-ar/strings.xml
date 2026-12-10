@@ -44,7 +44,6 @@
     <string name="short_rate">معدّل تحديث واحد</string>
     <string name="short_system">لم يُبلغ عنه Android</string>
     <string name="short_top_off">الشاشة العلوية متوقفة</string>
-    <string name="short_no_game">يتطلب لعبة قيد التشغيل</string>
     <string name="value_on">تشغيل</string>
     <string name="value_off">إيقاف</string>
     <string name="value_percent">%1$s٪</string>

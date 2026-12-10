@@ -13,7 +13,7 @@ package org.hypnos.thormenu;
  *
  * The words around each number ("60 FPS", "41°C", "82%") come from the string resources and the clock's shape from
  * the locale's own pattern (DateFormat.getBestDateTimePattern, 12 or 24 hours), with the locale's digits: Words, made
- * once per configuration change (Hud.relang) and applied by format() char by char, so a tick still allocates nothing.
+ * when the strip is shown and when the language changes (Hud.words) and applied by format() char by char, so a tick still allocates nothing.
  */
 public final class HudModel {
     public static final int OFF = 0, BASIC = 1, FULL = 2;

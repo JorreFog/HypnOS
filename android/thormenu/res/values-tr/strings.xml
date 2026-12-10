@@ -44,7 +44,6 @@
     <string name="short_rate">Tek yenileme hızı</string>
     <string name="short_system">Android bildirmedi</string>
     <string name="short_top_off">Üst ekran kapalı</string>
-    <string name="short_no_game">Çalışan oyun gerekli</string>
     <string name="value_on">Açık</string>
     <string name="value_off">Kapalı</string>
     <string name="value_percent">%%%1$s</string>

@@ -129,8 +129,6 @@
     <string name="short_system">Not reported by Android</string>
     <!-- short form of off_top_off -->
     <string name="short_top_off">Top screen is off</string>
-    <!-- short form of off_no_game -->
-    <string name="short_no_game">Needs a game running</string>
 
     <!-- ==== values in a row (its right side, room about 16) ==== -->
     <!-- a value that isn't known (a dash) -->

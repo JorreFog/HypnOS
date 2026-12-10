@@ -44,7 +44,6 @@
     <string name="short_rate">只有一种刷新率</string>
     <string name="short_system">Android 未报告</string>
     <string name="short_top_off">上屏已关闭</string>
-    <string name="short_no_game">需要正在运行的游戏</string>
     <string name="value_on">开启</string>
     <string name="value_off">关闭</string>
     <string name="value_percent">%1$s%%</string>

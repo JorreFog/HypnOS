@@ -44,7 +44,6 @@
     <string name="short_rate">Одна частота</string>
     <string name="short_system">Нет данных от Android</string>
     <string name="short_top_off">Верхний выключен</string>
-    <string name="short_no_game">Нужна запущенная игра</string>
     <string name="value_on">Вкл.</string>
     <string name="value_off">Выкл.</string>
     <string name="value_percent">%1$s %%</string>

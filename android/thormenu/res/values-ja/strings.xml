@@ -44,7 +44,6 @@
     <string name="short_rate">レートは 1 つのみ</string>
     <string name="short_system">Android から取得不可</string>
     <string name="short_top_off">上画面が OFF</string>
-    <string name="short_no_game">ゲームの実行が必要</string>
     <string name="value_on">ON</string>
     <string name="value_off">OFF</string>
     <string name="value_percent">%1$s%%</string>
