@@ -380,6 +380,7 @@ of game systems (`buildroot/board/thor/systems.conf`).
 
 | Document | About |
 |---|---|
+| [USER-GUIDE.md](docs/USER-GUIDE.md) | the player's guide: Home, the bottom screen, the Thor menu, the buttons |
 | [BUILD.md](docs/gaming-lineage/BUILD.md) | building, signing and flashing |
 | [structure.md](docs/gaming-lineage/structure.md) | the map of the OS and how to move through it |
 | [launcher.md](docs/gaming-lineage/launcher.md) | Home, the bottom screen, input, languages, accessibility |
