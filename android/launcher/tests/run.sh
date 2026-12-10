@@ -19,7 +19,7 @@ java -cp "$out/failsoft" org.hypnos.launcher.FailSoftTest "$src" "$here/../../..
 # the backup's shared format (BackupTest: docs/gaming-lineage/backup.md): JSON, the version, preferences' types, merge
 # and replace, the file written whole
 javac --release 17 -Xlint:all -Werror -d "$out/backup" "$src/Json.java" "$src/BackupFormat.java" "$here/java/BackupTest.java"
-java -cp "$out/backup" org.hypnos.launcher.BackupTest
+java -cp "$out/backup" org.hypnos.launcher.BackupTest "$src"
 # the shelves (ShelfTest): each shelf's sort and filter, the player's collections, a backup's play times put back
 # (Systems reads its accents from Tokens: the preview's Android stand-ins under it)
 javac --release 17 -nowarn -d "$out/shelf" $(find "$here/preview/shim" -name '*.java') "$src/Tokens.java" "$src/Json.java" "$src/BackupFormat.java" "$src/Systems.java" "$src/LaunchTable.java" \

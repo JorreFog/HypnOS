@@ -259,7 +259,7 @@ final class HomeMenus {
     /** A on row index of the menu shown (not MAIN's: HomeActivity's); true: the sheet stays open */
     boolean option(int index) {
         if (index < 0 || index >= rowIds.length) return true;
-        // (a backup or a restore on its way: a second press waits for it)
+        // (a backup or a restore on its way, this sheet's or HypnOS settings': a press meanwhile does nothing)
         if (Backup.busy) return true;
         int id = rowIds[index];
         switch (menu) {
@@ -334,10 +334,9 @@ final class HomeMenus {
             case RESTORE: {
                 if (id == ROW_RESTORE && found != null) {
                     Backup.restore(a, found, replace, ok -> {
-                        // (what was restored, shown: the library's play times read again, the tabs, the options, the bottom screen)
-                        Core.reload();
-                        refill();
-                        if (BottomActivity.current != null) BottomActivity.current.games();
+                        // (what was restored, shown: HomeActivity.restored; and on this view, if it isn't Home's)
+                        HomeActivity.restored();
+                        if (a != HomeActivity.current) HomeActivity.fill(a, v);
                         // (an area that couldn't take its part, another app's not there or refusing: said, calmly)
                         result(R.string.top_restore_done, a.getString(ok ? R.string.top_restore_done_note : R.string.top_restore_part_note));
                     });

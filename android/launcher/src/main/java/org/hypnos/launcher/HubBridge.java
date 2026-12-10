@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.util.ArrayList;
@@ -60,10 +61,11 @@ public class HubBridge extends ContentProvider {
             }
             case "backdrop":
                 c.getSharedPreferences("hypnos", Context.MODE_PRIVATE).edit().putBoolean("backdrop", !"off".equals(arg)).apply();	// (a write: no read to fail)
+                // (the tabs, and the options' switch if Home's sheet is open: HomeActivity.fill)
                 Core.ui.post(HomeActivity::refresh);
                 return new Bundle();
             // HypnOS settings' Back up / Restore rows (docs/gaming-lineage/backup.md): the same as Home's options,
-            // answered once done; null: it didn't work (or another backup or restore was on its way)
+            // answered once done (one already on its way: after it); null: it didn't work
             case "backup":
                 return backup(c) ? new Bundle() : null;
             case "restore":
@@ -73,17 +75,21 @@ public class HubBridge extends ContentProvider {
         }
     }
 
-    /** how long a backup or restore asked through the bridge may take (it asks the Thor menu's bridge in turn) */
+    /**
+     * how long a backup or restore asked through the bridge may take, its turn waited for included: one of Home's own
+     * on its way first, then this one (the Thor menu's bridge, Backup.BRIDGE_MS, within it); the Thor menu waits on
+     * its worker for the answer, never its main thread
+     */
     static final long BACKUP_WAIT_S = 30;
+    /** how long a turn is waited for (the job then has the rest of BACKUP_WAIT_S), and how often it is looked for */
+    private static final long TURN_WAIT_MS = 20_000;
+    private static final long TURN_MS = 100;
 
     /** (binder thread) a backup made, as Home's options make it: true, a file was written */
     private static boolean backup(Context c) {
         final CountDownLatch done = new CountDownLatch(1);
         final boolean[] ok = { false };
-        Core.ui.post(() -> {
-            if (Backup.busy) { done.countDown(); return; }
-            Backup.backUp(c, f -> { ok[0] = f != null; done.countDown(); });
-        });
+        inTurn(done, () -> Backup.backUp(c, f -> { ok[0] = f != null; done.countDown(); }));
         return await(done) && ok[0];
     }
 
@@ -91,22 +97,36 @@ public class HubBridge extends ContentProvider {
     private static boolean restore(Context c, boolean replace) {
         final CountDownLatch done = new CountDownLatch(1);
         final boolean[] ok = { false };
-        Core.ui.post(() -> {
+        inTurn(done, () -> {
             // (safe mode: restoring is off, as in Home's options)
-            if (Backup.busy || Safe.on) { done.countDown(); return; }
+            if (Safe.on) { done.countDown(); return; }
             Backup.find(found -> {
                 if (found.file == null || found.problem != BackupFormat.OK) { done.countDown(); return; }
                 Backup.restore(c, found, replace, all -> {
-                    // (what was restored, shown: the library's play times read again, Home, the bottom screen)
-                    Core.reload();
-                    HomeActivity.refresh();
-                    if (BottomActivity.current != null) BottomActivity.current.games();
+                    HomeActivity.restored();
                     ok[0] = all;
                     done.countDown();
                 });
             });
         });
         return await(done) && ok[0];
+    }
+
+    /**
+     * job on the main thread once it is this call's turn: no backup or restore on its way (Home's own, or another
+     * call's: this one waits for it rather than answer that it didn't work) and the storage picked (a process just
+     * started for this call: the games folder isn't known before). Past the wait, not at all: the caller is told it didn't work.
+     */
+    private static void inTurn(CountDownLatch done, Runnable job) {
+        final long until = SystemClock.uptimeMillis() + TURN_WAIT_MS;
+        Core.ui.post(new Runnable() {
+            @Override public void run() {
+                if (done.getCount() == 0) return;
+                if (!Backup.busy && Core.picked) { job.run(); return; }
+                if (SystemClock.uptimeMillis() < until) Core.ui.postDelayed(this, TURN_MS);
+                else done.countDown();
+            }
+        });
     }
 
     private static boolean await(CountDownLatch done) {

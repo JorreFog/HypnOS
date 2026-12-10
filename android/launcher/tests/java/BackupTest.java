@@ -17,8 +17,11 @@ import java.util.TreeSet;
  * cut short, nested too deep); the document's version (a newer one refused, NEWER), a file that is not a backup
  * (NOT_BACKUP), damaged (DAMAGED); preferences with their types (int, long, float, sets) kept through the file;
  * merge (sets joined, the file's values over what is there, the rest kept) and replace (what the file doesn't name
- * removed); the file written whole or not at all, and a file too large refused before it is read.
- *   java org.hypnos.launcher.BackupTest
+ * removed); the file written whole or not at all, and a file too large refused before it is read. With the launcher's
+ * sources (src): its use of it, read in the source (activities and a provider, no host stand-ins): Home's and the
+ * bottom screen's areas never both keep one preference; HypnOS settings' calls (HubBridge) wait their turn behind
+ * one on its way instead of failing; a restore, from either, shows what it changed through one HomeActivity.restored.
+ *   java org.hypnos.launcher.BackupTest [src]
  */
 public final class BackupTest {
     private static int passed, failed;
@@ -40,8 +43,59 @@ public final class BackupTest {
         document();
         prefs();
         files();
+        if (a.length > 0) launcher(new File(a[0]));
         System.out.println("BackupTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
+    }
+
+    private static String read(File src, String name) throws Exception {
+        return new String(Files.readAllBytes(new File(src, name).toPath()), StandardCharsets.UTF_8);
+    }
+
+    /** a constant's string value in a source ("static final String KEY = \"x\"") */
+    private static String constant(String text, String name) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b" + name + "\\s*=\\s*\"([^\"]*)\"").matcher(text);
+        return m.find() ? m.group(1) : null;
+    }
+
+    private static void launcher(File src) throws Exception {
+        // ---- Home's area and the bottom screen's ("bottom"): no preference in both (a restore would write it twice,
+        // a replace of one area remove the other's) ----
+        String backup = read(src, "Backup.java"), shade = read(src, "Shade.java"), care = read(src, "Care.java");
+        int at = backup.indexOf("HOME_KEYS =");
+        String home = backup.substring(at, backup.indexOf(';', at)).replace("Care.PREF", "\"" + constant(care, "PREF") + "\"");
+        Set<String> keys = new TreeSet<>(), prefixes = new TreeSet<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(equals|startsWith)\\(\"([^\"]+)\"\\)").matcher(home);
+        while (m.find()) (m.group(1).equals("equals") ? keys : prefixes).add(m.group(2));
+        int b = shade.indexOf("static boolean backedUp");
+        String bottomRule = shade.substring(b, shade.indexOf('}', b));
+        Set<String> bottom = new TreeSet<>();
+        for (String k : new String[] { "KEY_QUIET", "KEY_AUTOSTART", "KEY_DND_OURS" }) if (bottomRule.contains(k)) bottom.add(String.valueOf(constant(shade, k)));
+        check(keys.size() >= 5 && prefixes.size() >= 2 && bottom.size() == 2 && !bottom.contains("null"),
+                "the areas' keys read from the source (home " + keys + " " + prefixes + ", bottom " + bottom + ")");
+        boolean apart = true;
+        for (String k : bottom) {
+            if (keys.contains(k)) apart = false;
+            for (String p : prefixes) if (k.startsWith(p)) apart = false;
+        }
+        check(apart, "no preference kept by both Home's area and the bottom screen's (" + bottom + " against Home's)");
+
+        // ---- HypnOS settings' Back up and Restore (HubBridge, round 11) ----
+        String hub = read(src, "HubBridge.java"), menus = read(src, "HomeMenus.java"), activity = read(src, "HomeActivity.java");
+        check(!hub.matches("(?s).*if \\(Backup\\.busy[^)]*\\) \\{ done\\.countDown\\(\\); return; \\}.*"),
+                "HubBridge: a call while a backup or restore is on its way isn't answered at once that it didn't work");
+        check(hub.contains("!Backup.busy && Core.picked") && hub.contains("postDelayed(this"),
+                "HubBridge: it waits its turn (none on its way, the storage picked), looking again until its wait is over");
+        check(hub.contains("TURN_WAIT_MS = 20_000") && hub.contains("BACKUP_WAIT_S = 30") && backup.contains("BRIDGE_MS = 4000"),
+                "HubBridge: the turn's wait (20 s) leaves the job 10 s of the 30, more than the Thor menu's bridge's 4 s");
+        check(hub.contains("HomeActivity.restored();") && menus.contains("HomeActivity.restored();"),
+                "a restore from HypnOS settings and from Home's options shows what it changed the same way (HomeActivity.restored)");
+        int r = activity.indexOf("static void restored()");
+        String restored = r < 0 ? "" : activity.substring(r, activity.indexOf("\n    }\n", r));
+        check(restored.contains("Core.reload()") && restored.contains("fill()") && restored.contains("careOff()") && restored.contains("careStart()")
+                && restored.contains("BottomActivity.current.games()"), "HomeActivity.restored: the library, the tabs and sheet, screen care, the bottom screen");
+        check(activity.contains("if (menus != null) menus.show();") && !activity.contains("menus.menu() != HomeMenus.MAIN) menus.show()"),
+                "Home's fill shows the sheet's menu again whichever it is, the options too (their rows after a restore or HypnOS settings' backdrop switch)");
     }
 
     private static void json() throws Exception {

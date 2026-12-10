@@ -413,6 +413,22 @@ public class HomeActivity extends Activity {
     static void refresh() { if (current != null) current.fill(); }
 
     /**
+     * a backup restored (Home's options, or HypnOS settings through HubBridge): what it changed, shown. The library
+     * read again (its play times), the tabs and the sheet's rows, screen care as the restore set it, the bottom
+     * screen's games.
+     */
+    static void restored() {
+        Core.reload();
+        HomeActivity h = current;
+        if (h != null) {
+            h.fill();
+            if (!careOn(h)) h.view.careOff();
+            else if (!h.stopped) h.careStart();
+        }
+        if (BottomActivity.current != null) BottomActivity.current.games();
+    }
+
+    /**
      * Screenshot backdrops behind the scene: on unless the preference "backdrop" is false or the card's settings.conf
      * says "backdrop = off" (a device short of memory: each is up to width x 270dp x 2 bytes, two while they fade).
      */
@@ -483,8 +499,9 @@ public class HomeActivity extends Activity {
         v.setData(rows, dock(a, (int) (TopView.DOCK_ICON * dp), v));
         notices(a, v);
         player(a, v);
-        // (the sheet open on a menu of a shelf or a collection: what it shows again)
-        if (menus != null && menus.menu() != HomeMenus.MAIN) menus.show();
+        // (the sheet's menu, whichever it is, shown again: a shelf's or a collection's, or the options, whose rows a
+        // restore or HypnOS settings' backdrop switch may have changed while they were open)
+        if (menus != null) menus.show();
     }
 
     /**
