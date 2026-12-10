@@ -78,6 +78,10 @@ fi
 if [ -n "${PREVIEW_FILM:-}" ]; then
 	java -Djava.awt.headless=true $fonts -cp "$out/view" org.hypnos.launcher.FirstRunPreview film "$PREVIEW_FILM"
 fi
+# (PREVIEW_INPUT=<dir>: the foot with a pad, a keyboard, mid-crossfade and a mouse: FirstRunInput)
+if [ -n "${PREVIEW_INPUT:-}" ]; then
+	java -Djava.awt.headless=true $fonts -cp "$out/view" org.hypnos.launcher.FirstRunInput evidence "$PREVIEW_INPUT"
+fi
 if [ -n "${PREVIEW_FILM_STATES:-}" ]; then
 	java -Djava.awt.headless=true $fonts -Dfilm.palette="${PREVIEW_FILM_PALETTE:-}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview film-states "$PREVIEW_FILM_STATES"
 fi

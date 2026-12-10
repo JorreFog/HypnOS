@@ -58,8 +58,9 @@ public final class FirstRunInput {
     }
     static String state(FirstRunPreview.Scene s) { return "page " + s.m.page() + ", row " + s.m.focus() + ", " + s.host.calls; }
 
-    public static void main(String[] a) {
+    public static void main(String[] a) throws Exception {
         SystemClock.now = 1_000_000_000L;
+        if (a.length > 1 && a[0].equals("evidence")) { evidence(a[1]); return; }
         same4();
         keyboard();
         foot();
@@ -197,6 +198,34 @@ public final class FirstRunInput {
         int k = s.m.focus();
         trigger(s, MotionEvent.AXIS_RTRIGGER, 1f);
         same("a controller that sends R2 as a key too: its axis no second time", s.m.focus(), k);
+    }
+
+    /** evidence <dir>: the second page's foot with a pad, a keyboard (and mid-crossfade) and a mouse on a row */
+    static void evidence(String dir) throws Exception {
+        FirstRunPreview.Scene s = scene();
+        pad(s, KeyEvent.KEYCODE_BUTTON_Y);
+        s.settle();
+        shot(s, dir, "firstrun-input-pad");
+        kb(s, 59);
+        for (int i = 0; i < 6; i++) s.frame(FirstRunPreview.NONE);
+        shot(s, dir, "firstrun-input-crossfade");
+        s.settle();
+        shot(s, dir, "firstrun-input-keyboard");
+        hover(s, s.v.listX(), s.v.rowMid(s.m.focus() + 1));
+        s.settle();
+        shot(s, dir, "firstrun-input-mouse");
+    }
+
+    /** the frame as it is now (no settling first: a crossfade's middle) */
+    static void shot(FirstRunPreview.Scene s, String dir, String name) throws Exception {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(FirstRunPreview.W, FirstRunPreview.H, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        s.frame(new Canvas(g, FirstRunPreview.W, FirstRunPreview.H));
+        g.dispose();
+        java.io.File f = new java.io.File(dir, name + ".png");
+        f.getParentFile().mkdirs();
+        javax.imageio.ImageIO.write(img, "png", f);
+        System.out.println(f);
     }
 
     // ---- nothing allocated per frame while the foot crossfades and the hover fades -----------------------------------
