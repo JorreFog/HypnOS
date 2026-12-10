@@ -39,7 +39,8 @@ final class Status {
             f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
             f.addAction(Intent.ACTION_BATTERY_CHANGED);
             f.addAction(Intent.ACTION_LOCALE_CHANGED);	// (another language: the dates in its words)
-            Intent sticky = app.registerReceiver(receiver, f);
+            // (NOT_EXPORTED: these are the system's broadcasts, which still come; no other app may send them here)
+            Intent sticky = app.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED);
             read(app, sticky);
             ConnectivityManager cm = app.getSystemService(ConnectivityManager.class);
             netCb = new ConnectivityManager.NetworkCallback() {

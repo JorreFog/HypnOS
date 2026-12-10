@@ -63,7 +63,8 @@
         android:defaultToDeviceProtectedStorage="true"
         android:allowBackup="false"
         android:hasCode="true"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="false">
 
         <activity
             android:name=".MenuActivity"
