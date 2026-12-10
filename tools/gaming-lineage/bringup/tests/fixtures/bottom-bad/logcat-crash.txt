@@ -1,0 +1,6 @@
+--------- beginning of crash
+E/AndroidRuntime( 2201): FATAL EXCEPTION: hypnos-apps
+E/AndroidRuntime( 2201): Process: org.hypnos.launcher, PID: 2201
+E/AndroidRuntime( 2201): java.lang.SecurityException: LauncherApps
+E/AndroidRuntime( 2201): 	at android.content.pm.LauncherApps.getActivityList(LauncherApps.java:812)
+E/AndroidRuntime( 2201): 	at org.hypnos.launcher.Apps.list(Apps.java:196)

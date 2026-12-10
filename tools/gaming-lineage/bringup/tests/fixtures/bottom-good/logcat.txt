@@ -1,0 +1,5 @@
+I/hypnos  ( 1234): library: 41 systems, 0 games in 212 ms
+I/HypnosGestures( 1234): window gestures: spy strips true (MONITOR_INPUT true, INTERNAL_SYSTEM_WINDOW true)
+I/HypnosGestures( 1234): window gestures on: top screen true, bottom screen true, spy strips true
+I/hypnos  ( 1234): bottom screen on display 1
+I/HypnosTaskWatch( 1234): task stack listener on: the Running tab is told, no poll
