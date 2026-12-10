@@ -66,6 +66,9 @@ final class Apps {
 
     private Apps() {}
 
+    /** the icon cache let go (BottomActivity.onTrimMemory, when memory is short): icons are made again as asked */
+    static void trim() { synchronized (icons) { iconGen++; icons.clear(); } }
+
     /** one launchable activity */
     static final class Entry {
         final String label, pkg, activity;

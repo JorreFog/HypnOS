@@ -921,6 +921,60 @@ public class BottomView extends View {
     /** the window told again at the next frame (the activity let its icons go) */
     void windowAgain() { windowFirst = -1; invalidate(); }
 
+    // ---- memory given back (BottomActivity.onTrimMemory; docs/gaming-lineage/launcher.md, Memory) --------------------
+    /** onTrimMemory's levels (ComponentCallbacks2's values: the view compiles without it) */
+    static final int TRIM_RUNNING_MODERATE = 5, TRIM_RUNNING_LOW = 10, TRIM_UI_HIDDEN = 20;
+
+    /**
+     * The system asks for memory at a level (ComponentCallbacks2): the pictures this screen holds let go as far as it
+     * asks; returns the bytes the view's tiles held that it let go (a picture also in Apps' cache stays there until the
+     * activity trims that). Nothing is made again here, nor until it is drawn: a tile drawn without its picture shows
+     * its plate, and the grid's window is asked for again (appsShown) when the screen draws next.
+     *   RUNNING_MODERATE and up: the pictures of the tab not shown (the Running cards' on Apps, the drawer's on Running)
+     *   RUNNING_LOW and up: as well, the drawer's icons outside the rows in view and the games' covers out of view
+     *   UI_HIDDEN and up: every picture (nothing of this screen is on a display), as before
+     */
+    long trim(int level) {
+        if (level < TRIM_RUNNING_MODERATE) return 0;
+        long freed = 0;
+        boolean all = level >= TRIM_UI_HIDDEN, low = level >= TRIM_RUNNING_LOW;
+        if (all || tab != RUNNING) for (int i = 0; i < running.size(); i++) freed += drop(running.get(i));
+        if (all || tab != APPS) {
+            for (int i = 0; i < apps.size(); i++) freed += drop(apps.get(i));
+            for (int i = 0; i < games.size(); i++) freed += drop(games.get(i));
+            // (the grid's window asked for again when it is drawn next: its icons come back as it shows)
+            windowFirst = -1;
+        } else if (low) {
+            // (the rows in view, and only those, keep theirs: the shown list's, the rest of the apps and games all go)
+            int cols = getWidth() > 0 ? cols() : 1;
+            float row = CELL_H * d.dp;
+            int first = getWidth() > 0 ? Math.max(0, (int) (scroll.value / row) * cols) : 0,
+                    last = getWidth() > 0 ? first + ((int) Math.ceil(gridView() / row) + 1) * cols : -1;
+            java.util.Set<Tile> keep = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            for (int i = first; i < last && i < shown.size(); i++) keep.add(shown.get(i));
+            for (int i = 0; i < apps.size(); i++) if (!keep.contains(apps.get(i))) freed += drop(apps.get(i));
+            for (int i = 0; i < games.size(); i++) if (!keep.contains(games.get(i))) freed += drop(games.get(i));
+        }
+        if (freed > 0) invalidate();
+        return freed;
+    }
+
+    private static long drop(Tile t) {
+        if (t.image == null) return 0;
+        long b = t.image.getAllocationByteCount();
+        t.image = null;
+        return b;
+    }
+
+    /** the Running tab's tiles (the checks ask) */
+    List<Tile> runningTiles() { return running; }
+    /** the bytes of the pictures the view's tiles hold now (the checks ask) */
+    long held() {
+        long b = 0;
+        for (List<Tile> l : heldLists) for (int i = 0; i < l.size(); i++) if (l.get(i).image != null) b += l.get(i).image.getAllocationByteCount();
+        return b;
+    }
+    @SuppressWarnings("unchecked") private final List<Tile>[] heldLists = new List[] { apps, games, running };
     // the window last told (appsShown), -1: none yet or the list changed
     private int windowFirst = -1, windowCount;
     /**

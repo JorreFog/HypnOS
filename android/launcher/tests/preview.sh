@@ -157,6 +157,17 @@ java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Pictures
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Lean
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.LeanTime
+# the bottom screen's performance (BottomPerf; docs/gaming-lineage/launcher.md, Performance): onTrimMemory at every
+# level (what goes, the bytes, the next frame), the drawer's work from 100 to 1600 apps and 1250 to 20000 games (linear
+# or better), the frame budget (one core and a busy sibling: $budget; p99 within 60 Hz / 4) for the grid with 400
+# apps, the search with 5000 games, 12 Running cards and the tray, and the cold start to the first frame before and
+# after (fresh JVMs). PREVIEW_PERF=<dir>: the budgets' CSVs, a chart of their distributions and the cold start's numbers
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.BottomPerf memory
+java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.BottomPerf scale
+$budget java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.BottomPerf budget ${PREVIEW_PERF:-}
+$budget java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.BottomPerf cold ${PREVIEW_PERF:-}
 if [ -n "${PREVIEW_ROBUST:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Robust render "$PREVIEW_ROBUST"
