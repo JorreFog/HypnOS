@@ -1380,7 +1380,9 @@ public class TopView extends View {
         // foot has room for them between what is at its left and at its right
         Row r = row();
         if (r == null || getWidth() == 0 || r.tiles.size() <= perScreen(r)) return;
-        float dp = d.dp, gap = 28 * dp, room = getWidth() - 2 * SIDE * dp;
+        // (the room fitFoot gives the foot: a Page hint admitted here always fits with every word; before, 16 dp more
+        // here than there, and a hint that fit only bare made fitFoot take the right's words away to keep it)
+        float dp = d.dp, gap = 28 * dp, room = getWidth() - 2 * SIDE * dp - 16 * dp;
         for (int i = 0; i < hintCount; i++) room -= d.hintWidth(hintButton[i], hintWord[i]) + gap;
         if (other) room -= d.hintWidth(key(w.select_), w.apps) + gap;
         if (rows.size() > 1) room -= l1Width() + d.hintWidth(key(w.r1), w.system) + gap;
@@ -2168,6 +2170,9 @@ public class TopView extends View {
 
     // (what the checks ask)
     int footKind() { return footKind; }
+    /** the foot's buttons at the right shown without their words, and whether L2 R2 Page is among them */
+    boolean footBare() { return footBare; }
+    boolean pageHinted() { return pageHint; }
     float footAlpha() { return footIn.value; }
     /** the hovered item as "kind:index" (-1:-1 none), and its layer's opacity now */
     String hovered() { return hoverKind + ":" + hoverIndex; }

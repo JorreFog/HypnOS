@@ -197,6 +197,16 @@ public final class TopStress {
             check(v.drawnTabs >= Math.min(v.tabCount(), 4) && v.drawnOpenTabs == 1, "the strip holds four tabs or more, the shown one open" + at + " (" + v.drawnTabs + ", " + v.drawnOpenTabs + ")");
             check(v.drawnFootLeft + 16 * Preview.DENSITY <= v.drawnFootRight + 28 * Preview.DENSITY,
                     "the foot's words at the left end before those at the right begin" + at + " (" + v.drawnFootLeft + " vs " + (v.drawnFootRight + 28 * Preview.DENSITY) + ")");
+            // a failed start that can be set up ("Set up" where "Play" was, a little wider) in a long row: the optional
+            // L2 R2 Page hint gives way, never the words of the right's buttons (before: all three bare, Page kept)
+            for (int t = 0; t < 4; t++) v.onKeyDown(KeyEvent.KEYCODE_BUTTON_R1, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_R1));
+            for (String chip : new String[] { null, "No emulator for Disc Station" }) {
+                if (chip != null) v.failed(chip, true);
+                Preview.settle(v);
+                check(!(v.footBare() && v.pageHinted()), "the foot keeps its words rather than the Page hint" + at + (chip != null ? ", Set up shown" : "")
+                        + " (bare " + v.footBare() + ", Page " + v.pageHinted() + ": " + v.hintLine() + ")");
+            }
+            for (int t = 0; t < 4; t++) v.onKeyDown(KeyEvent.KEYCODE_BUTTON_L1, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_L1));
             v.onKeyDown(108, new KeyEvent(KeyEvent.ACTION_DOWN, 108));
             Preview.settle(v);
             check(v.sheetGap() >= 0.25f * v.textPx(Tokens.HEADLINE_SMALL) + 0.75f * v.textPx(Tokens.BODY_MEDIUM) + 2 * Preview.DENSITY,
