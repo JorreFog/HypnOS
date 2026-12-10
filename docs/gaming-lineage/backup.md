@@ -64,6 +64,13 @@ Anything else is skipped on restore (counted, logged).
 Keys that are only this boot's (the top screen's kept state, `topState.*`) and the device's own (`askedFiles`) are never
 in the file.
 
+## On the device
+
+Home's options, Backup and restore (launcher.md, round 10): Back up now writes the file to the games folder, else
+Download, and says where; Restore and add (merge) or Restore and replace find the newest file of the two folders and ask
+first, with its date. A file of a newer version, or one that isn't a HypnOS backup, is refused and nothing changes. In
+safe mode only Home's own area is backed up, and restoring is off.
+
 ## Adding an area
 
 ### In the launcher's process (the bottom screen)
