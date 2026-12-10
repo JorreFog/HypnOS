@@ -31,6 +31,9 @@ public class BottomActivity extends Activity {
     /** the one on a TV (docked), which isn't current: Select and the bottom screen's start leave it alone */
     static BottomActivity onTv;
     private BottomView view;
+    // the quick settings and notifications sheet over the screen, and what joins it, the bell and the player to Android
+    private ShadeView shade;
+    private final ShadeLink link = new ShadeLink(this);
     private TopView tv;
     private EditText search;
     private final Runnable statusChanged = this::status, libraryChanged = this::libraryChanged;
@@ -70,6 +73,8 @@ public class BottomActivity extends Activity {
             return;
         }
         current = this;
+        // (the bottom screen's settings in HypnOS's backup: BackupFormat's "bottom" area)
+        ShadeLink.backup(this);
         root = new FrameLayout(this);
         search = new EditText(this);
         search.setSingleLine(true);
@@ -125,6 +130,11 @@ public class BottomActivity extends Activity {
         // (safe mode: the launcher started again after crashing twice within a minute; the chip says so, calmly)
         view.setSafe(Safe.on);
         root.addView(view, 0);
+        // (the sheet over everything, the search field too; shown only while open)
+        if (shade != null) root.removeView(shade);
+        shade = new ShadeView(this, Core.tokens, dp, getResources().getConfiguration().fontScale);
+        root.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        link.attach(view, shade);
         // over the drawn search pill's words (BottomView.searchTop and the rest: at font scale 1 the pill at 112dp,
         // 52dp tall, the words from SIDE + 56 = 80dp, the Y button's disc from 64dp before the right edge; taller and
         // its disc wider with a larger font). While it is open the pill draws no words of its own
@@ -288,6 +298,9 @@ public class BottomActivity extends Activity {
             }
         }
         @Override public void restartNormally() { HomeActivity.restartNormally(BottomActivity.this); }
+        @Override public void media(int what) { link.media(what); }
+        @Override public void notices() { closeSearch(true); link.open(ShadeView.NOTICES); }
+        @Override public void quick() { closeSearch(true); link.open(ShadeView.QUICK); }
         @Override public void typed(char c) {
             // a keyboard's letter with no field open: the search opens with it, the field has the keys from here
             search();
@@ -382,6 +395,7 @@ public class BottomActivity extends Activity {
      */
     private void tasksChanged(boolean pictures) {
         if (view == null) return;
+        link.dnd();
         if (listing) { again = true; againPictures |= pictures; return; }
         listing = true;
         new Thread(() -> {
@@ -473,7 +487,7 @@ public class BottomActivity extends Activity {
         if (tv != null) HomeActivity.trimMemory(level);
         if (view == null) return;
         long freed = view.trim(level);
-        if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) Apps.trim();
+        if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) { Apps.trim(); Notices.trim(); }
         android.util.Log.i(Core.TAG, "trim " + level + ": " + freed / 1024 + " KB of pictures let go");
     }
 
@@ -515,6 +529,7 @@ public class BottomActivity extends Activity {
             // (safe mode, Safe.on: no hidden task listener, which reflection reaches and could be what crashed; the
             // Running tab polls instead, TaskRules.pollDelay)
             if (!Safe.on) watch.start();
+            link.start();
             // (Select's hint follows the top panel turned off or on while this screen shows)
             getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(displays, Core.ui);
             otherAgain();
@@ -546,6 +561,7 @@ public class BottomActivity extends Activity {
         started = false;
         Status.unlisten(this, statusChanged);
         watch.stop();
+        link.stop();
         if (tv == null) getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(displays);
         if (tv != null) { tv.loaded(false); Games.launcherLeft(this, BottomActivity::tvShown); }
     }
@@ -616,7 +632,8 @@ public class BottomActivity extends Activity {
     // display the game is on (a TV's game stays on the TV)
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
-        if (search != null && search.getVisibility() == View.VISIBLE) closeSearch(true);
+        if (shade != null && shade.isOpen()) shade.back();
+        else if (search != null && search.getVisibility() == View.VISIBLE) closeSearch(true);
         else if (Games.running()) Games.backToGame(this);
     }
 }
