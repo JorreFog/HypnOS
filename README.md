@@ -167,7 +167,10 @@ The Thor button (`KEY_F24`, under the bottom screen): a **tap** opens the menu o
 - The **in-game strip**: a thin pill in the top right corner of the top screen, Off, Battery and time, or Full
   (frame rate, temperature, battery, time).
 - The **HypnOS settings** hub: the controller page with remapping, and the button guide.
-- Per-game performance profiles applied by the `hypnos-hwd` hardware daemon.
+- **Per-game profiles**: Save for this game keeps performance, fan, frame rate, Extra dim, the strip and button
+  remaps, applied when the game comes to front and given back when it leaves; edited in HypnOS settings.
+- **Do not disturb while playing** (Off, On, Auto), the battery's **time left** in the menu and the strip, and a
+  **charge limit** where the charger allows one.
 
 More: [thormenu.md](docs/gaming-lineage/thormenu.md), [hud.md](docs/gaming-lineage/hud.md),
 [settings.md](docs/gaming-lineage/settings.md), [gaming.md](docs/gaming-lineage/gaming.md)

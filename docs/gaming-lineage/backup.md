@@ -109,6 +109,10 @@ The launcher asks each such provider it knows (`Backup.BRIDGES`; the Thor menu's
 an app that isn't installed, refuses, throws or is slow is left out and named in the log, the rest of the backup is
 made. The area's name in the file is the provider's package's last part (`thormenu`).
 
+The Thor menu's area is `android/thormenu` `ThorBackup` (thormenu.md, "Backup"). HypnOS settings (in the Thor menu,
+on the bottom screen) also offers Back up and Restore; it asks the launcher's `HubBridge` with `call("backup")` and
+`call("restore", "merge")`, which the launcher has yet to answer (until then those rows say they didn't work).
+
 ## Code
 
 | Class | What |
