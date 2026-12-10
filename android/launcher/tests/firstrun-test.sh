@@ -64,7 +64,7 @@ java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/
 # new language told in place, a new density or font scale made again: the same page, row and frame
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview lifecycle
-# the first run's frame budget and cold start (FirstRunPerf; docs/gaming-lineage/firstrun.md, Performance): one core and a
+# the first run's frame budget and cold start (FirstRunPerf; docs/gaming-lineage/firstrun.md, Motion and cost): one core and a
 # busy sibling (taskset), p99 within the top screen's 120 Hz / 4; the start to the first frame in fresh JVMs
 # (PREVIEW_PERF=<dir>: the budgets' CSVs, a chart, the cold start's numbers)
 budget=; command -v taskset >/dev/null 2>&1 && budget="taskset -c 0"

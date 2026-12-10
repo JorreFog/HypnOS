@@ -368,8 +368,8 @@ handheld sleep; BasicDreams is stripped). So the launcher does it, where the sta
 - Apps: a search pill on top (Y, or a tap, opens the keyboard) and an alphabetical grid of round icons, five per row,
   labels on up to two lines. The focused icon morphs into the 9-sided cookie on a plate, with the ring and glow.
   L2 and R2 move the focus a screenful (the rows the screen holds, two on the Thor) down or up the grid, in the
-  same column, stopping at the ends; the foot says "L2 R2 Page" when the grid is longer than the screen and the
-  foot has room.
+  same column, stopping at the ends; the foot says "L2 R2 Page" when the grid is longer than the screen (round 7:
+  always, the foot makes room for it; see the foot below).
 - Touch: a drag moves the grid (or the Running cards) with the finger, past an end only with resistance; let go,
   it goes on at the finger's speed on a critically damped spring to where that speed carries it, stopping at the
   ends without passing them. The ring hides until a key.
@@ -395,6 +395,19 @@ handheld sleep; BasicDreams is stripped). So the launcher does it, where the sta
   Page where the grid is longer than the screen; A Resume, X Close, START Close all on Running; SELECT Games at
   the right; a button is never named twice (on the search pill only A Search, on Close all only A Close all).
   L1/R1 switch the tabs (the focus goes into the tab); left and right on the tabs switch them and stay there.
+- Round 7, the foot fits every hint it names: with real Roboto, "L2 R2 Page" had been 26 px short of the Apps foot
+  since START Options replaced Y Search, and was dropped. The hints now flow onto a second line where one is not
+  enough (greedy, SELECT Games at the end of the last line, 16 dp between hints), and the foot grows to hold it
+  (`BottomView.fitMode`, `footFor`): on Apps the grid gives the room; on Running the large card and the small
+  cards' pictures give it, down to a floor (`NOW_MIN`, `THUMB_MIN`), then the hints' words are drawn smaller, never
+  below the system's font scale. A keyboard's names (Enter, Esc, Shift+F10...) first try the pad's foot height,
+  their words down to 0.85x, so nothing moves when the player switches from the pad to the keyboard. The foot's
+  height is worked out once per tab and input for the screen, the language and the font scale (`footFit`; on a
+  new size, configuration or language) and changes on a spring between tabs. `FootFit` (preview.sh) checks 15
+  locales (English, its 12 translations, en-XA and ar-XB) at font scales 1, 1.15, 1.3, 1.5, 1.75 and 2, pad and
+  keyboard, on an app, a found game, the search pill, a Running card and the options sheet, with 400 apps: every
+  hint that place names is drawn whole, on the screen, over nothing else, in at most two lines (2705 checks; 332
+  failed before). `FootFit render <dir>` writes renders of the foot.
 - The system's font scale (0.85 to 2.0) is honoured: the words grow and the rows, tabs, pills and cards that hold
   them grow with them (`g = clamp(fontScale - 1, 0, 1)`); the large card's name grows less (at most 1.35x, as
   Android scales large type). Long names, searches and facts are cut to their room with an ellipsis, a word wider
@@ -417,6 +430,21 @@ handheld sleep; BasicDreams is stripped). So the launcher does it, where the sta
   (`UI_HIDDEN` and past it) the drawer's icons, the Running pictures and the found covers are let go; the grid's
   window asks again as it is drawn, the tab on resume. The app list (`Apps.list`, a binder call per profile and a
   sort) is made off the main thread. A status broadcast with nothing changed draws nothing.
+  Round 7, every trim level (`BottomView.trim`): `RUNNING_MODERATE` lets go of the pictures of the tab not shown,
+  `RUNNING_LOW` and `_CRITICAL` also of every picture out of view (the grid's rows on the screen are kept) and of
+  `Apps`' icon cache, `UI_HIDDEN` and past it of all of them (the icon cache too from `BACKGROUND` on; a screen
+  merely hidden keeps it so the drawer comes back quickly). Nothing is made again until it is drawn. `BottomPerf
+  memory` checks each level on both tabs with 400 apps, 5000 games and 12 tasks: the bytes before and after (Apps
+  shown, `RUNNING_MODERATE` 7.1 to 3.1 MB, `RUNNING_LOW` 7.1 to 1.3 MB; Running shown 6.4 to 4.1 MB; 0 from
+  `UI_HIDDEN`; before, nothing below `UI_HIDDEN`) and that the next frame draws, the pictures asked for again.
+- Round 7, cold start: the library's games (only the search uses them) are listed after the first frame
+  (`view.post`), at once only when a search kept from before a process death needs them; `AutoLaunch.offer` reads
+  its choice, the boot count, safe mode and first run's state on a thread of its own. `BottomPerf cold` (seven fresh
+  JVMs each): first frame 454.9 ms before, 408.7 ms now on the host, 5.3 to 3.7 MB allocated before it.
+- Round 7, `TaskWatch` is listened to only while the Running tab is looked at (`TaskWatch.want`,
+  `TaskRules.wakes`): with a game in front, the system's task calls are dropped on the binder thread, and the main
+  thread wakes 0 times in an hour of play (87 calls), not 149 (`SwitcherRulesTest`). The Running tab reads the list
+  as it opens.
 - On a TV (display aspect above 1.5) BottomActivity shows the top screen's layout instead, with the same options
   sheet (START) and avatar, and the pad's Home pressed again there takes the player back to the game, as on the
   top screen (`BottomActivity.onNewIntent`). Round 4: its covers, let go at `onTrimMemory`, are asked for again when
@@ -711,6 +739,23 @@ Measured on a PC (`tests/preview.sh` runs `TopLean`; the films' times with `TopF
 
 Host times are for comparing two versions on one PC, not a device's frame times.
 
+Round 7, frame budgets on the bottom screen and first run (`BottomPerf budget`, `FirstRunPerf budget`, with the
+shared `tests/java/Budget.java`: pinned to one core with `taskset` and a busy sibling thread, `onDraw` plus the
+frame's step, p99 within the frame budget over 4 (4.17 ms at 60 Hz, 2.08 ms at 120 Hz); `PREVIEW_PERF=<dir>` writes
+CSVs and a chart of each distribution). On the host, p99 of a frame's CPU time:
+
+| Film | Frames | Inputs |
+|---|---|---|
+| Apps grid, 400 apps, scrolled end to end (the window's icons decoded) | 0.068 ms | 0.046 ms (a key) |
+| Search over 5000 games, "mango kart" typed | 0.071 ms | 0.638 ms (a letter: the search) |
+| Running, 12 cards, closed one by one | 0.035 ms | 0.153 ms |
+| Tray, 8 chips, out, along and away | 0.025 ms | 0.075 ms |
+| First run, language page (26) / time zone page (every zone), 120 Hz | 0.023 / 0.063 ms | 0.103 / 0.033 ms |
+
+`BottomPerf scale` checks that the costs grow no faster than the library (100 to 1600 apps: the list told, 20
+frames paged deep; 1250 to 20000 games: the library told, three letters typed; log-log slopes 0.45, -0.22, 0.83 and
+0.37, at most 1.25, where 1 is linear).
+
 Target: idle PSS at most 150 MB for both panels together. **Not measured** (no device). On a device:
 `adb shell dumpsys meminfo org.hypnos.launcher` after a minute at the home screen. Check for idle frames with
 `adb shell dumpsys gfxinfo org.hypnos.launcher reset`, wait 10 s, run it again: the frame count should not move.
@@ -892,6 +937,11 @@ Each script builds into a folder of its own (`mktemp -d`), removed when it ends,
   `LeanTime` (onDraw over a 502-frame film of the drawer with 300 apps and 2000 games: median 110 us and p99 175 us
   before, 22 us and 65 us now on the host, the resting icons' 180-point circles being the hotspot; no frame idle).
   `PREVIEW_ROBUST=<dir>` and `PREVIEW_A11Y=<dir>` write the renders and the node trees.
+- `android/launcher/tests/preview.sh`, the bottom screen's round 7: `FootFit` 2705 checks (the foot, above),
+  `BottomPerf memory` 71 (every trim level on both tabs), `scale` 4, `budget` (eight budgets within 60 Hz / 4) and
+  `cold` (fewer milliseconds and bytes to the first frame than before); `PREVIEW_PERF=<dir>` writes the budgets'
+  CSVs, `bottom-budget.png` and `cold.txt`. `tests/run.sh`: `SwitcherRulesTest` (no wakes with a game in front),
+  `AutoTest` (the cold start's reads off the main thread).
 - `android/launcher/tests/preview.sh`: `StringsTest` 15 checks, `Nodes` 21, `TopA11y` 43, `TopStress` 38, `TopLean` 65
   and `TopLang` 218 pass (round 4: the languages, the hero's long name, the page's cover), then
   224 checks of the views driven with the pad (among them the game page's
