@@ -74,6 +74,9 @@ final class Keys {
         if (e.getAction() != KeyEvent.ACTION_DOWN || e.getRepeatCount() > 0) return true;
         Activity to = from instanceof HomeActivity ? BottomActivity.current : HomeActivity.current;
         if (to == null || to == from) return true;
+        // (the other screen turned off: nothing to hand the pad to, it would go dark with it)
+        android.view.Display od = to.getDisplay();
+        if (!Screens.selectOffered(true, od == null ? Screens.GONE : od.getState())) return true;
         try {
             from.getSystemService(ActivityManager.class).moveTaskToFront(to.getTaskId(), 0);
         } catch (RuntimeException x) {
