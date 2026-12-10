@@ -453,4 +453,12 @@
     <string name="prof_delete_help">تعود %1$s إلى إعداداتك</string>
     <string name="prof_ask_delete">اضغط A مرة أخرى</string>
     <string name="prof_ask_delete_help">اضغط A مرة أخرى خلال 3 ثوانٍ لحذف ملف %1$s</string>
+    <string name="hub_sec_backup">النسخ الاحتياطي</string>
+    <string name="hub_backup">نسخ HypnOS احتياطيًا</string>
+    <string name="hub_backup_help">الإعدادات وملفات تعريف الألعاب والمفضلة وأوقات اللعب، محفوظة في HypnOS-backup.json في مجلد الألعاب</string>
+    <string name="hub_restore">استعادة HypnOS</string>
+    <string name="hub_restore_help">يعيد ما يحويه HypnOS-backup.json في مجلد الألعاب. الإعدادات التي لا يذكرها تبقى كما هي</string>
+    <string name="hub_restore_ask_help">اضغط مرة أخرى للاستعادة: إعدادات النسخة تحل محل الإعدادات الحالية</string>
+    <string name="hub_backup_failed">لم ينجح</string>
+    <string name="hub_backup_failed_help">لم يستجب المشغّل. خيارات الشاشة العليا (START) تنسخ وتستعيد أيضًا</string>
 </resources>

@@ -143,6 +143,24 @@ final class Profiles {
         return ok;
     }
 
+    /** (worker) the packages with a profile in hwd (PROFILE LIST, page by page), or null: hwd didn't answer */
+    static java.util.Set<String> hwdPackages() {
+        final java.util.Set<String> pkgs = new java.util.TreeSet<>();
+        String from = "";
+        for (int page = 0; page < 20; page++) {
+            final String r = Hwd.request("PROFILE LIST" + from);
+            if (r == null) return null;
+            String next = null;
+            for (String w : r.trim().split("\\s+")) {
+                if (w.startsWith("next=")) next = w.substring(5);
+                else if (!w.isEmpty()) pkgs.add(w);
+            }
+            if (next == null) break;
+            from = " " + next;
+        }
+        return pkgs;
+    }
+
     // ---- applying ------------------------------------------------------------------------------------------------------
     /** (worker) the game in front's profile applied again (its half here changed) */
     void reapply(String pkg) {

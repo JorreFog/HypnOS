@@ -433,4 +433,12 @@
     <string name="prof_delete_help">%1$s yeniden kendi ayarlarınızı kullanır</string>
     <string name="prof_ask_delete">A\'ya yeniden basın</string>
     <string name="prof_ask_delete_help">%1$s profilini silmek için 3 saniye içinde A\'ya yeniden basın</string>
+    <string name="hub_sec_backup">Yedek</string>
+    <string name="hub_backup">HypnOS\'u yedekle</string>
+    <string name="hub_backup_help">Ayarlar, oyun profilleri, favoriler ve oyun süreleri oyun klasöründeki HypnOS-backup.json dosyasına kaydedilir</string>
+    <string name="hub_restore">HypnOS\'u geri yükle</string>
+    <string name="hub_restore_help">Oyun klasöründeki HypnOS-backup.json içeriğini geri getirir. İçinde olmayan ayarlar olduğu gibi kalır</string>
+    <string name="hub_restore_ask_help">Geri yüklemek için tekrar basın: yedeğin ayarları buradakilerin yerine geçer</string>
+    <string name="hub_backup_failed">Olmadı</string>
+    <string name="hub_backup_failed_help">Başlatıcı yanıt vermedi. Üst ekranın seçenekleri (START) de yedekler ve geri yükler</string>
 </resources>

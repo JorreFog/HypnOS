@@ -234,19 +234,8 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
      * half (Profiles' store; a package with only that half is listed too), by the games' names. null: hwd didn't answer.
      */
     private java.util.List<HubModel.Prof> readProfiles() {
-        final java.util.Set<String> pkgs = new java.util.TreeSet<>();
-        String from = "";
-        for (int page = 0; page < 20; page++) {
-            final String r = Hwd.request("PROFILE LIST" + from);
-            if (r == null) return null;
-            String next = null;
-            for (String w : r.trim().split("\\s+")) {
-                if (w.startsWith("next=")) next = w.substring(5);
-                else if (!w.isEmpty()) pkgs.add(w);
-            }
-            if (next == null) break;
-            from = " " + next;
-        }
+        final java.util.Set<String> pkgs = Profiles.hwdPackages();
+        if (pkgs == null) return null;
         final Profiles store = profiles();
         pkgs.addAll(store.menuPackages());
         final java.util.List<HubModel.Prof> l = new java.util.ArrayList<>();

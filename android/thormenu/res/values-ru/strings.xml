@@ -443,4 +443,12 @@
     <string name="prof_delete_help">%1$s снова использует ваши настройки</string>
     <string name="prof_ask_delete">Нажмите A ещё раз</string>
     <string name="prof_ask_delete_help">Нажмите A ещё раз в течение 3 секунд, чтобы удалить профиль %1$s</string>
+    <string name="hub_sec_backup">Резервная копия</string>
+    <string name="hub_backup">Сохранить копию HypnOS</string>
+    <string name="hub_backup_help">Настройки, профили игр, избранное и время игры сохраняются в HypnOS-backup.json в папке игр</string>
+    <string name="hub_restore">Восстановить HypnOS</string>
+    <string name="hub_restore_help">Возвращает то, что хранит HypnOS-backup.json в папке игр. Настройки, которых в нём нет, остаются как есть</string>
+    <string name="hub_restore_ask_help">Нажмите ещё раз, чтобы восстановить: настройки из копии заменят текущие</string>
+    <string name="hub_backup_failed">Не получилось</string>
+    <string name="hub_backup_failed_help">Лаунчер не ответил. Параметры верхнего экрана (START) тоже сохраняют и восстанавливают копию</string>
 </resources>

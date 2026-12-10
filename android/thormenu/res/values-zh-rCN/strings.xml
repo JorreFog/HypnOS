@@ -428,4 +428,12 @@
     <string name="prof_delete_help">%1$s 恢复使用你自己的设置</string>
     <string name="prof_ask_delete">再按一次 A</string>
     <string name="prof_ask_delete_help">3 秒内再按一次 A 删除 %1$s 的配置</string>
+    <string name="hub_sec_backup">备份</string>
+    <string name="hub_backup">备份 HypnOS</string>
+    <string name="hub_backup_help">设置、游戏配置、收藏和游戏时长保存到游戏文件夹中的 HypnOS-backup.json</string>
+    <string name="hub_restore">恢复 HypnOS</string>
+    <string name="hub_restore_help">恢复游戏文件夹中 HypnOS-backup.json 的内容。文件中没有的设置保持不变</string>
+    <string name="hub_restore_ask_help">再按一次即可恢复：备份中的设置将替换当前设置</string>
+    <string name="hub_backup_failed">未成功</string>
+    <string name="hub_backup_failed_help">启动器没有响应。上屏的选项（START）也可以备份和恢复</string>
 </resources>

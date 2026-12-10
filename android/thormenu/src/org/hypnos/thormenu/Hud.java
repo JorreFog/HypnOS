@@ -118,6 +118,9 @@ final class Hud {
         return true;
     }
 
+    /** (worker) the kept mode applied again (a backup restored it) */
+    void reload() { setMode(Prefs.getInt(prefs, KEY, HudModel.OFF)); }
+
     /** (any thread) a per-game profile's mode while its game is in front, or -1: the owner's own again. Not kept */
     void hold(int mode) {
         final int m = mode < 0 ? -1 : HudModel.clamp(mode);

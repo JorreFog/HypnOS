@@ -944,4 +944,21 @@
     <string name="prof_ask_delete">Press A again</string>
     <!-- the foot while it asks; %1$s: the game\'s name -->
     <string name="prof_ask_delete_help">Press A again within 3 seconds to delete the profile of %1$s</string>
+    <!-- round 10: HypnOS's backup from HypnOS settings (the launcher makes the file: docs/gaming-lineage/backup.md) -->
+    <!-- section heading on the Updates page of HypnOS settings (room about 30) -->
+    <string name="hub_sec_backup">Backup</string>
+    <!-- Updates page: a row that makes HypnOS\'s backup file (room about 28) -->
+    <string name="hub_backup">Back up HypnOS</string>
+    <!-- help of Back up HypnOS -->
+    <string name="hub_backup_help">Settings, game profiles, favourites and play times, saved to HypnOS-backup.json in the games folder</string>
+    <!-- Updates page: a row that restores HypnOS\'s backup file (room about 28) -->
+    <string name="hub_restore">Restore HypnOS</string>
+    <!-- help of Restore HypnOS -->
+    <string name="hub_restore_help">Puts back what HypnOS-backup.json in the games folder holds. Settings it doesn\'t name stay as they are</string>
+    <!-- shown while Restore HypnOS asks to be pressed again -->
+    <string name="hub_restore_ask_help">Press again to restore: the backup\'s settings replace the ones here</string>
+    <!-- a row\'s value: backing up or restoring didn\'t work (room about 16) -->
+    <string name="hub_backup_failed">Didn\'t work</string>
+    <!-- help after a backup or restore didn\'t work -->
+    <string name="hub_backup_failed_help">The launcher didn\'t answer. The top screen\'s options (START) also back up and restore</string>
 </resources>

@@ -78,6 +78,7 @@ public final class HubTests {
         otherPages();
         missingBackends();
         profilesPage();
+        backupRows();
         guide();
         contrast();
         System.out.println("HubTests: " + checks + " checks, " + failed + " failed");
@@ -147,6 +148,32 @@ public final class HubTests {
         model.attach(screen, HubModel.PROFILES);
         eq(model.rows().size(), 1, "no hwd: one row");
         check(!model.rows().get(0).enabled, "dimmed");
+    }
+
+    /** round 10: Back up and Restore HypnOS on the Updates page, asked of the launcher (its options sheet is on the
+     *  top screen, out of the menu's reach) */
+    static void backupRows() {
+        open(HubModel.UPDATES);
+        Row b = row("backup"), r = row("restore");
+        check(b != null && r != null && b.enabled && r.enabled, "Back up and Restore HypnOS on the Updates page");
+        eq(b.section, "Backup", "under their own heading");
+        press("backup");
+        eq(hub.launcherCalls, Arrays.asList("backup"), "Back up asks the launcher");
+        eq(row("backup").valueText, "Done", "and says it's done");
+        model.action(row("restore"));
+        eq(hub.launcherCalls.size(), 1, "the first press of Restore only asks");
+        check(!row("restore").asking.isEmpty(), "asks");
+        model.action(row("restore"));
+        eq(hub.launcherCalls, Arrays.asList("backup", "restore merge"), "pressed again: restored, merged");
+        hub.launcher = false;
+        press("backup");
+        eq(row("backup").valueText, "Didn't work", "the launcher doesn't answer: said");
+        check(row("backup").help.contains("START"), "with where else to do it");
+        model.reload();
+        check(!row("backup").enabled && !row("restore").enabled, "no launcher: dimmed with the reason");
+        hub.updater = true;
+        model.reload();
+        check(row("updater") != null && row("backup") != null, "with an update feed too");
     }
 
     static void remapRules() {

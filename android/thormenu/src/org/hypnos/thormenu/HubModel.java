@@ -41,6 +41,8 @@ final class HubModel {
     static final int BACK = 0, ANDROID_SETTINGS = 1;
 
     static final int OFF_LAUNCHER = R.string.hub_off_launcher, SHORT_LAUNCHER = R.string.hub_short_launcher;
+    /** the launcher's bridge's backup calls (its HubBridge: "backup", "restore merge"; docs/gaming-lineage/backup.md) */
+    static final String BACKUP = "backup", RESTORE = "restore", RESTORE_MERGE = "merge";	// (not shown: a provider's method names)
     static final int ASK_RESET = R.string.hub_ask_reset, ASK_RESET_HELP = R.string.hub_ask_reset_help;
     static final int ASK_DELETE = R.string.prof_ask_delete;
 
@@ -648,14 +650,30 @@ final class HubModel {
         l.add(info("version", R.string.upd_this_build, st.version, R.string.upd_version_help));
         if (st.updater) {
             l.add(help(Row.action("updater", Str.t(R.string.upd_check), Str.t(R.string.value_open)), R.string.upd_check_help));
-            return l;
+        } else {
+            // (no over-the-air feed in this build: docs/gaming-lineage/RELEASE.md, "Updating")
+            l.add(sec(R.string.upd_sec_how, info("how1", step(1, R.string.upd_step1), "", Str.t(R.string.upd_step1_help))));
+            l.add(info("how2", step(2, R.string.upd_step2), "", Str.t(R.string.upd_step2_help)));
+            l.add(info("how3", step(3, R.string.upd_step3), "", Str.t(R.string.upd_step3_help)));
+            l.add(info("how4", step(4, R.string.upd_step4), "", Str.t(R.string.upd_step4_help)));
         }
-        // (no over-the-air feed in this build: docs/gaming-lineage/RELEASE.md, "Updating")
-        l.add(sec(R.string.upd_sec_how, info("how1", step(1, R.string.upd_step1), "", Str.t(R.string.upd_step1_help))));
-        l.add(info("how2", step(2, R.string.upd_step2), "", Str.t(R.string.upd_step2_help)));
-        l.add(info("how3", step(3, R.string.upd_step3), "", Str.t(R.string.upd_step3_help)));
-        l.add(info("how4", step(4, R.string.upd_step4), "", Str.t(R.string.upd_step4_help)));
+        // (round 10) HypnOS's backup: the launcher makes and reads the file (docs/gaming-lineage/backup.md); its
+        // options sheet is on the top screen, so the same two rows are here too, asked of it through its bridge
+        final Row backup = sec(R.string.hub_sec_backup, help(Row.action("backup", Str.t(R.string.hub_backup), ""), R.string.hub_backup_help));
+        final Row restore = help(Row.action("restore", Str.t(R.string.hub_restore), ""), R.string.hub_restore_help);
+        l.add(st.launcher || !loaded ? backup : off(backup, OFF_LAUNCHER, SHORT_LAUNCHER));
+        l.add(st.launcher || !loaded ? restore : off(restore, OFF_LAUNCHER, SHORT_LAUNCHER));
         return l;
+    }
+
+    /** (worker) the launcher asked to back up or restore; the row says how it went */
+    private void backupDone(Row r, boolean ok) {
+        port.ui(() -> {
+            r.idleAt = port.now();
+            r.valueText = Str.t(ok ? R.string.menu_done : R.string.hub_backup_failed);
+            r.help = Str.t(ok ? (r.key.equals("backup") ? R.string.hub_backup_help : R.string.hub_restore_help) : R.string.hub_backup_failed_help);
+            if (screen != null) screen.redraw();
+        });
     }
 
     private List<Row> about() {
@@ -769,6 +787,39 @@ final class HubModel {
                 screen.redraw();
                 break;
             }
+            case "backup":
+                clearDelete();
+                r.busyAt = port.now();
+                r.valueText = "";
+                port.worker(null, () -> {
+                    boolean ok;
+                    try { ok = port.launcher(BACKUP, null); } catch (RuntimeException e) { ok = false; }
+                    backupDone(r, ok);
+                }, 0);
+                screen.redraw();
+                break;
+            case "restore":
+                // (asked once: a restore changes settings everywhere; the same one-question-at-a-time as Delete profile)
+                if (deleteRow == r && confirm.press(r, port.now())) {
+                    clearDelete();
+                    r.busyAt = port.now();
+                    r.valueText = "";
+                    port.worker(null, () -> {
+                        boolean ok;
+                        try { ok = port.launcher(RESTORE, RESTORE_MERGE); } catch (RuntimeException e) { ok = false; }
+                        backupDone(r, ok);
+                    }, 0);
+                } else {
+                    clearDelete();
+                    confirm.clear();
+                    confirm.press(r, port.now());
+                    deleteRow = r;
+                    r.asking = Str.t(R.string.menu_confirm);
+                    r.askingHelp = Str.t(R.string.hub_restore_ask_help);
+                    port.later(deleteTimeout, Confirm.WINDOW_MS);
+                }
+                screen.redraw();
+                break;
             case "remap":
                 startRemap();
                 break;

@@ -438,4 +438,12 @@
     <string name="prof_delete_help">%1$s reprend vos propres réglages</string>
     <string name="prof_ask_delete">Rappuyez sur A</string>
     <string name="prof_ask_delete_help">Rappuyez sur A dans les 3 secondes pour supprimer le profil de %1$s</string>
+    <string name="hub_sec_backup">Sauvegarde</string>
+    <string name="hub_backup">Sauvegarder HypnOS</string>
+    <string name="hub_backup_help">Réglages, profils de jeu, favoris et temps de jeu, enregistrés dans HypnOS-backup.json dans le dossier des jeux</string>
+    <string name="hub_restore">Restaurer HypnOS</string>
+    <string name="hub_restore_help">Remet ce que contient HypnOS-backup.json dans le dossier des jeux. Les réglages qu’il ne nomme pas restent tels quels</string>
+    <string name="hub_restore_ask_help">Appuyez encore pour restaurer : les réglages de la sauvegarde remplacent ceux d’ici</string>
+    <string name="hub_backup_failed">Échec</string>
+    <string name="hub_backup_failed_help">Le launcher n’a pas répondu. Les options de l’écran du haut (START) sauvegardent et restaurent aussi</string>
 </resources>

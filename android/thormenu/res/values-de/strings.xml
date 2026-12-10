@@ -433,4 +433,12 @@
     <string name="prof_delete_help">%1$s nutzt wieder deine eigenen Einstellungen</string>
     <string name="prof_ask_delete">A erneut drücken</string>
     <string name="prof_ask_delete_help">Innerhalb von 3 Sekunden erneut A drücken, um das Profil von %1$s zu löschen</string>
+    <string name="hub_sec_backup">Sicherung</string>
+    <string name="hub_backup">HypnOS sichern</string>
+    <string name="hub_backup_help">Einstellungen, Spielprofile, Favoriten und Spielzeiten, gespeichert in HypnOS-backup.json im Spieleordner</string>
+    <string name="hub_restore">HypnOS wiederherstellen</string>
+    <string name="hub_restore_help">Stellt wieder her, was HypnOS-backup.json im Spieleordner enthält. Einstellungen, die darin fehlen, bleiben wie sie sind</string>
+    <string name="hub_restore_ask_help">Zum Wiederherstellen erneut drücken: die Einstellungen der Sicherung ersetzen die hiesigen</string>
+    <string name="hub_backup_failed">Hat nicht geklappt</string>
+    <string name="hub_backup_failed_help">Der Launcher hat nicht geantwortet. Die Optionen des oberen Bildschirms (START) sichern und stellen auch wieder her</string>
 </resources>

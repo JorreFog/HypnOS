@@ -108,6 +108,17 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     /** everything start() registers and the worker thread, each with its undo (close) */
     final Subs subs = new Subs();
 
+    /** (any thread) a backup was restored (BackupBridge): the strip, Do not disturb and the profile in front as the
+     *  restored preferences say (not in safe mode: none of them run then) */
+    void restored() {
+        if (safe) return;
+        worker.post(() -> {
+            hud.reload();
+            dnd.setMode(dnd.mode());
+            profiles.resync();
+        });
+    }
+
     Menu(Context app, boolean safe) {
         this.app = app;
         this.safe = safe;

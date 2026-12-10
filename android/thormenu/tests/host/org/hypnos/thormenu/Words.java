@@ -50,7 +50,9 @@ public final class Words {
     /** lines whose literals are for the log, an exception or reflection: no one sees them */
     static final Pattern NOT_SEEN = Pattern.compile("@SuppressWarnings|Log\\.[dwiev]\\(|Exception\\(|getMethod\\(|getField\\(|getDeclared|forName\\(|TAG\\b|setTitle\\(\"ThorMenu"
         // (ThorMenuCrash's lines: Crash's log calls, and its English words held in names ending in ForLog)
-        + "|Crash\\.(?:note|caught)\\(|out\\.line\\(|\\w+ForLog\\b");
+        + "|Crash\\.(?:note|caught)\\(|out\\.line\\(|\\w+ForLog\\b"
+        // (the backup's JSON reader, Json.java, copied from the launcher: why a file isn't JSON, logged, never shown)
+        + "|new Bad\\(");
 
     /**
      * Allowlisted literals: file:literal and why. Kept short; each is a name, not a sentence.
@@ -64,6 +66,7 @@ public final class Words {
         ALLOW.put("Recorder.java:ThorMenu_", "the video's file name stem, as the screenshots' are");
         ALLOW.put("Hud.java:ThorMenuHud", "the window's name (dumpsys), not shown");
         ALLOW.put("Palette.java:Roboto", "a font family name");
+        ALLOW.put("BackupFormat.java:HypnOS-backup.json", "the backup file's name (the shared format's, copied from the launcher)");
         ALLOW.put("DeepSleep.java:Now forced", "the answer of the device idle command, read, not shown");
     }
 

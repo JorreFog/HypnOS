@@ -46,6 +46,16 @@ final class Prefs {
         return l;
     }
 
+    /** every preference (the backup: ThorBackup picks the ones that travel); none when the file can't be read */
+    static java.util.Map<String, ?> all(SharedPreferences p) {
+        try {
+            return new java.util.HashMap<>(p.getAll());
+        } catch (RuntimeException e) {
+            Crash.note("preferences unreadable (" + e.getMessage() + ")");
+            return new java.util.HashMap<>();
+        }
+    }
+
     private static void reset(SharedPreferences p, String key, ClassCastException e) {
         Crash.note("preference " + key + " unreadable (" + e.getMessage() + "): reset to its default");
         try { p.edit().remove(key).apply(); } catch (RuntimeException x) { /* (read-only storage: the default each time) */ }

@@ -818,6 +818,53 @@ public final class HostTests {
         check(charge == null, "no Charge limit row until hwd says it has one");
     }
 
+    /** round 10: the Thor menu's area of HypnOS's backup file (ThorBackup, the shared BackupFormat and Json) */
+    static void backup() {
+        final Map<String, Object> prefs = new HashMap<>();
+        prefs.put("hud", 2);
+        prefs.put("dnd_mode", 2);
+        prefs.put("profile.com.x", "dim=on hud=full");
+        prefs.put("own_dim", 1);              // the moment's: never in the file
+        prefs.put("dnd_rule", "rule-id-123"); // the device's: never in the file
+        prefs.put("profile.bad pkg", "dim=on");
+        final Map<String, String> hwd = new HashMap<>();
+        hwd.put("com.x", "perf=performance gpuboost=off fan=max fps=120");
+        hwd.put("com.y", "active=com.y junk=1");  // nothing of a profile's: left out
+        final Map<String, Object> area = ThorBackup.save(prefs, hwd, 80);
+        final String text;
+        try {
+            text = Json.write(area);
+        } catch (RuntimeException e) { check(false, "the area as JSON: " + e); return; }
+        Map<String, Object> back = null;
+        try { back = BackupFormat.object(Json.parse(text)); } catch (Json.Bad e) { check(false, "read back: " + e); return; }
+        final Map<String, Object> bp = BackupFormat.object(back.get(ThorBackup.K_PREFS));
+        eq(new java.util.TreeSet<>(Arrays.asList("dnd_mode", "hud", "profile.com.x")), new java.util.TreeSet<>(bp.keySet()), "the player's settings only");
+        check(text.contains("{\n") && text.contains("\"int\": 2"), "the shared format's typed ints, indented: " + text.replace('\n', ' '));
+        eq(Arrays.asList("PROFILE SET com.x fan=max fps=120 gpuboost=off perf=performance", "CHARGE LIMIT 80"),
+            ThorBackup.lines(back, false, null), "restored: hwd's half and the charge limit");
+        eq(Arrays.asList("PROFILE CLEAR com.old", "PROFILE SET com.x fan=max fps=120 gpuboost=off perf=performance", "CHARGE LIMIT 80"),
+            ThorBackup.lines(back, true, Arrays.asList("com.old", "com.x")), "replace: a profile the file doesn't name cleared");
+        // an edited file can't put a second command on hwd's line, nor a key that isn't a profile's
+        final Map<String, Object> evil = new HashMap<>();
+        final Map<String, Object> ep = new HashMap<>();
+        ep.put("com.a\nBYPASS on", "perf=balanced");
+        ep.put("com.b", "perf=balanced\nCHARGE LIMIT off");
+        ep.put("com.c", "perf=balanced;reboot fan=quiet");
+        ep.put("com.d", 42L);
+        evil.put(ThorBackup.K_PROFILES, ep);
+        evil.put(ThorBackup.K_CHARGE, 20L);
+        eq(Arrays.asList("PROFILE SET com.b perf=balanced", "PROFILE SET com.c fan=quiet"), ThorBackup.lines(evil, false, null), "a damaged or hostile file: only whole words");
+        final Map<String, Object> off = new HashMap<>();
+        off.put(ThorBackup.K_CHARGE, 0L);
+        eq(Arrays.asList("CHARGE LIMIT off"), ThorBackup.lines(off, false, null), "no limit in the file: off");
+        check(ThorBackup.KEEP.test("profile.com.x") && !ThorBackup.KEEP.test("own_peak_rate") && !ThorBackup.KEEP.test("dnd_rule"), "what travels");
+        final Map<String, Object> newer = new HashMap<>();
+        newer.put(ThorBackup.K_VERSION, 2L);
+        check(!ThorBackup.readable(newer) && ThorBackup.readable(back), "a newer area is refused, calmly");
+        final Map<String, Object> noHwd = ThorBackup.save(prefs, null, -1);
+        check(!noHwd.containsKey(ThorBackup.K_PROFILES) && !noHwd.containsKey(ThorBackup.K_CHARGE), "hwd didn't answer: its parts left out, the rest saved");
+    }
+
     public static void main(String[] args) {
         androidNumbers();
         inputs();
@@ -833,6 +880,7 @@ public final class HostTests {
         motion();
         front();
         round10();
+        backup();
         System.out.println(checks + " checks, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
     }

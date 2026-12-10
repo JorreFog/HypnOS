@@ -428,4 +428,12 @@
     <string name="prof_delete_help">%1$s はご自身の設定に戻ります</string>
     <string name="prof_ask_delete">もう一度 A を押す</string>
     <string name="prof_ask_delete_help">3 秒以内にもう一度 A を押すと %1$s のプロファイルを削除します</string>
+    <string name="hub_sec_backup">バックアップ</string>
+    <string name="hub_backup">HypnOS をバックアップ</string>
+    <string name="hub_backup_help">設定、ゲームプロファイル、お気に入り、プレイ時間をゲームフォルダの HypnOS-backup.json に保存します</string>
+    <string name="hub_restore">HypnOS を復元</string>
+    <string name="hub_restore_help">ゲームフォルダの HypnOS-backup.json の内容を戻します。含まれない設定はそのままです</string>
+    <string name="hub_restore_ask_help">もう一度押すと復元します：バックアップの設定で置き換えます</string>
+    <string name="hub_backup_failed">できませんでした</string>
+    <string name="hub_backup_failed_help">ランチャーが応答しませんでした。上画面のオプション（START）でもバックアップと復元ができます</string>
 </resources>

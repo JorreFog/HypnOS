@@ -438,4 +438,12 @@
     <string name="prof_delete_help">%1$s volta às suas configurações</string>
     <string name="prof_ask_delete">Aperte A de novo</string>
     <string name="prof_ask_delete_help">Aperte A de novo em 3 segundos para excluir o perfil de %1$s</string>
+    <string name="hub_sec_backup">Cópia de segurança</string>
+    <string name="hub_backup">Fazer backup do HypnOS</string>
+    <string name="hub_backup_help">Configurações, perfis de jogo, favoritos e tempos de jogo, salvos em HypnOS-backup.json na pasta de jogos</string>
+    <string name="hub_restore">Restaurar HypnOS</string>
+    <string name="hub_restore_help">Traz de volta o que HypnOS-backup.json na pasta de jogos guarda. Configurações que ele não cita ficam como estão</string>
+    <string name="hub_restore_ask_help">Aperte de novo para restaurar: as configurações do backup substituem as daqui</string>
+    <string name="hub_backup_failed">Não funcionou</string>
+    <string name="hub_backup_failed_help">O launcher não respondeu. As opções da tela de cima (START) também fazem backup e restauram</string>
 </resources>
