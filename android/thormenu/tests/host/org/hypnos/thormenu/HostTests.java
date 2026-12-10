@@ -772,13 +772,26 @@ public final class HostTests {
         // ---- the battery's time left
         BatteryLeft b = new BatteryLeft();
         eq(240, b.update(4_000_000, -1_000_000, false), "4000 mAh at 1 A: 4 h");
-        eq(240, b.update(4_000_000, 1_000_000, false), "the sign doesn't matter (kernels differ)");
+        eq(240, new BatteryLeft().update(4_000_000, 1_000_000, false), "a kernel that gives draining as +: the same");
+        // (round 11) the sign is learnt from the session's first reading: one against it is power coming in (a charger
+        // plugged between status updates, a balance on bypass), so nothing rather than the time at its size
+        eq(-1, b.update(4_000_000, 300_000, false), "the other sign: nothing (before: 4000 mAh / 0.3 A read as 9 h)");
+        eq(240, b.update(4_000_000, 1_000_000, false), "that sign again: a fresh start");
         int m = b.update(4_000_000, 2_000_000, false);
         check(m > 120 && m < 240, "one busy reading moves it a quarter of the way, not to 2 h: " + m);
         eq(-1, b.update(4_000_000, 1_000_000, true), "charging: nothing");
         eq(240, b.update(4_000_000, 1_000_000, false), "back off the charger: a fresh start");
         b.reset();
         eq(120, b.update(4000, 2000, false), "mAh and mA read as such");
+        // (round 11) the units come from the charge counter: a few mA in µA (on power, held) aren't amps
+        eq(-1, new BatteryLeft().update(4_000_000, -3_000, false), "3 mA in µA: past 99 h, nothing (before: read as 3 A, 1 h 20 min)");
+        eq(80, new BatteryLeft().update(4_000_000, -3_000_000, false), "3 A in µA: 1 h 20 min");
+        eq(-1, new BatteryLeft().update(4000, -3_000_000, false), "mAh with a current in µA (mixed scales): nothing, never a guess");
+        check(BatteryLeft.onPower(android.os.BatteryManager.BATTERY_STATUS_NOT_CHARGING, false),
+            "plugged but held (the charge limit, Charge bypass): on power, no estimate");
+        check(BatteryLeft.onPower(android.os.BatteryManager.BATTERY_STATUS_FULL, false) && BatteryLeft.onPower(android.os.BatteryManager.BATTERY_STATUS_CHARGING, false), "full, charging");
+        check(!BatteryLeft.onPower(android.os.BatteryManager.BATTERY_STATUS_DISCHARGING, false), "discharging: an estimate");
+        check(BatteryLeft.onPower(android.os.BatteryManager.BATTERY_STATUS_UNKNOWN, true), "Android says charging: on power");
         eq(-1, new BatteryLeft().update(BatteryLeft.UNKNOWN, 1_000_000, false), "no charge counter");
         eq(-1, new BatteryLeft().update(4_000_000, 0, false), "no draw");
         eq(-1, new BatteryLeft().update(4_000_000_000L, 6_000, false), "past 99 h: nothing");
@@ -794,6 +807,32 @@ public final class HostTests {
 
         // ---- Do not disturb
         check(!Dnd.want(Dnd.OFF, true, false), "Off: never, a game in front or not");
+        // (round 11) Foreground looks at the resumed packages first and tells hwd; hwd's "EVENT profile" for them comes
+        // after. Each half is kept on its own: before, Foreground's half folded in Profiles.active(), still the last
+        // front's, so leaving a profiled app that isn't a CATEGORY_GAME one kept Do not disturb on at Home, and coming
+        // to one didn't turn it on
+        Dnd.Wants w = new Dnd.Wants();
+        w.front(false);                                // an emulator with a profile, not CATEGORY_GAME, resumed
+        check(!w.want(Dnd.AUTO), "Auto: not yet (hwd hasn't said)");
+        check(w.profile("org.ppsspp.ppsspp", false), "hwd: its profile holds");
+        check(w.want(Dnd.AUTO), "Auto: on for a profiled package");
+        check(!w.want(Dnd.OFF), "Off: a profile that doesn't ask leaves it off");
+        check(!w.front(false), "Home resumed: no game app (no change of that half)");
+        check(w.want(Dnd.AUTO), "still on until hwd says no profile holds");
+        check(w.profile(null, false), "hwd: none");
+        check(!w.want(Dnd.AUTO), "Auto at Home after a profiled app: off");
+        w.profile("com.x", true);
+        check(w.want(Dnd.OFF), "a profile that asks: on whatever the row");
+        w.profile(null, true);
+        check(!w.asks && !w.want(Dnd.OFF), "none holds: its ask goes with it");
+        w.front(true);
+        check(w.want(Dnd.AUTO) && !w.want(Dnd.OFF), "a game app: Auto on, Off off");
+        // the rule's id found again when it wasn't kept (a ThorMenu that ended before writing it): never a second rule
+        final Map<String, String> rules = new HashMap<>();
+        rules.put("b", "condition://other/x");
+        eq(null, Dnd.ours(rules), "another rule of ours isn't it");
+        rules.put("a", Dnd.CONDITION);
+        eq("a", Dnd.ours(rules), "the one with our condition");
         check(Dnd.want(Dnd.OFF, false, true), "a profile that asks: on, whatever the row");
         check(Dnd.want(Dnd.ON, false, false), "On: always");
         check(Dnd.want(Dnd.AUTO, true, false), "Auto with a game in front: on");

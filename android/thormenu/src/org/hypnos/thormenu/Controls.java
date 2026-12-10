@@ -381,15 +381,14 @@ final class Controls {
         return ExtraDim.mode(Prefs.getBoolean(prefs, ExtraDim.PREF_AUTO, false), Settings.Secure.getInt(cr, ExtraDim.ACTIVATED, 0) != 0);
     }
 
-    /** the battery for the time left (BatteryLeft): the charge counter, the current, charging; UNKNOWN where missing */
+    /** the battery for the time left (BatteryLeft): the charge counter, the current, on power; UNKNOWN where missing */
     long[] battery() {
         final BatteryManager bm = c.getSystemService(BatteryManager.class);
         if (bm == null) return new long[] { BatteryLeft.UNKNOWN, BatteryLeft.UNKNOWN, 0 };
         final long charge = BatteryLeft.property(bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER));
         final long current = BatteryLeft.property(bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW));
         final int status = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS);
-        final boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL || bm.isCharging();
-        return new long[] { charge, current, charging ? 1 : 0 };
+        return new long[] { charge, current, BatteryLeft.onPower(status, bm.isCharging()) ? 1 : 0 };
     }
 
     // ---- Extra dim (ExtraDim: Android's "reduce bright colors", and HypnOS's Auto) ---------------------------------

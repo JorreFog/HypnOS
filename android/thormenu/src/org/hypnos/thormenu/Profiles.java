@@ -23,7 +23,8 @@ import java.util.Map;
  *   EVENT profile none                 no profiled game in front: the owner's own values come back
  *
  * The owner's own values are recorded before the first change a profile makes and put back after (kept in the
- * preferences, so a ThorMenu that restarts in between still puts them back: resync). A change the owner makes in the
+ * preferences, written at once (commit), so a ThorMenu killed the moment after still puts them back: resync; a write
+ * lost to the kill would have the restarted menu record the game's value as the owner's). A change the owner makes in the
  * menu while a profile holds that key edits the profile instead (Menu: the performance, fan, Extra dim and strip rows);
  * the frame rate row's change becomes the owner's own (ownRate).
  *
@@ -181,7 +182,7 @@ final class Profiles {
         final Map<String, String> menu = menuKeys(e.pkg);
         activeMenu = menu;
         rate(e.pkg == null ? -1 : fps(e.keys));
-        if (dnd != null) dnd.profile(e.pkg != null && "on".equals(e.keys.get("dnd")));
+        if (dnd != null) dnd.profile(e.pkg, "on".equals(e.keys.get("dnd")));
         // ThorMenu's own half (each on its own: one that fails leaves the others applied)
         try { dim(GameProfile.dim(menu)); } catch (RuntimeException x) { Log.w(TAG, "profile: Extra dim", x); }
         if (hud != null) hud.hold(GameProfile.hud(menu));
@@ -273,7 +274,7 @@ final class Profiles {
         if (hz > 0) {
             if (!prefs.contains(OWN_PEAK) && !prefs.contains(LEGACY_PEAK)) {
                 prefs.edit().putString(OWN_PEAK, recorded(Settings.System.getString(cr, PEAK)))
-                    .putString(OWN_MIN, recorded(Settings.System.getString(cr, MIN))).apply();
+                    .putString(OWN_MIN, recorded(Settings.System.getString(cr, MIN))).commit();
             }
             Settings.System.putFloat(cr, PEAK, hz);
             Settings.System.putFloat(cr, MIN, hz);
@@ -283,7 +284,7 @@ final class Profiles {
             else { peak = legacy(Prefs.getFloat(prefs, LEGACY_PEAK, 0f)); min = legacy(Prefs.getFloat(prefs, LEGACY_MIN, 0f)); }
             putBack(PEAK, restored(peak));
             putBack(MIN, restored(min));
-            prefs.edit().remove(OWN_PEAK).remove(OWN_MIN).remove(LEGACY_PEAK).remove(LEGACY_MIN).apply();
+            prefs.edit().remove(OWN_PEAK).remove(OWN_MIN).remove(LEGACY_PEAK).remove(LEGACY_MIN).commit();
         }
     }
 
@@ -291,7 +292,7 @@ final class Profiles {
     void ownRate(int hz) {
         if (prefs.contains(OWN_PEAK) || prefs.contains(LEGACY_PEAK)) {
             String v = Float.toString(hz);
-            prefs.edit().putString(OWN_PEAK, v).putString(OWN_MIN, v).remove(LEGACY_PEAK).remove(LEGACY_MIN).apply();
+            prefs.edit().putString(OWN_PEAK, v).putString(OWN_MIN, v).remove(LEGACY_PEAK).remove(LEGACY_MIN).commit();
         }
     }
 

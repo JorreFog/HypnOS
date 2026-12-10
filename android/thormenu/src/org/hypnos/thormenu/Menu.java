@@ -265,8 +265,10 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         // Do not disturb while playing: the rule as the row says (an older ThorMenu's filter put back; in safe mode
         // only turned off), and its Auto told whether a game is in front (a profiled package counts as one)
         worker.post(() -> part("dnd", () -> dnd.start(safe)));
+        // (a package with a profile counts too: Dnd hears of it from hwd's event, which comes after this, not from
+        // profiles.active() here, which is still the last front's)
         if (!safe) foreground.onFront(pkgs -> {
-            boolean g = profiles.active() != null;
+            boolean g = false;
             for (String p : pkgs) if (!g) g = tasks.isGame(p);
             dnd.game(g);
         });
