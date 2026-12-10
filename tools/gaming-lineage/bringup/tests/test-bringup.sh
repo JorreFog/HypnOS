@@ -56,7 +56,7 @@ expect good PASS top.installed top.privileged top.persistent top.permissions top
 	top.overlay.homeboot.frameworks top.overlay.homeboot.settingsprovider top.overlay.homeboot.lineagesdk \
 	top.overlay.homeboot.lineagesettings top.storage
 ! grep -qE '^(FAIL|WARN) ' "$out/good.out"; check $? "good: no FAIL or WARN: $(grep -E '^(FAIL|WARN) ' "$out/good.out" | head -n 2)"
-grep -q 'all 20 granted' "$out/good.out"; check $? "good: the 20 permissions counted"
+grep -q 'all 22 granted' "$out/good.out"; check $? "good: the 22 permissions counted"
 grep -q '14 systems, 812 games' "$out/good.out"; check $? "good: the library's size read from the log"
 [ ! -s "$out/good.missing" ]; check $? "good: every command the kit runs is in the recording (missing: $(cat "$out/good.missing" 2>/dev/null | tr '\n' ' '))"
 for l in 'HypnOS bring-up report' 'device:      AYN AYN Thor (odin2thor)' 'HypnOS:      thor oss' 'SELinux Enforcing' '== top' '== 26 passed, 0 failed, 0 warnings, 0 skipped'; do

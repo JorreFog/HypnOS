@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HypnosLauncher's runtime permissions, granted at first boot (/system_ext/etc/default-permissions, read by
+     DefaultPermissionGrantPolicy). BLUETOOTH_CONNECT (dangerous): the bottom screen's quick settings switch Bluetooth
+     on and off in place (Quick: BluetoothAdapter.enable/disable, with BLUETOOTH_PRIVILEGED from the privapp list); the
+     launcher is persistent and never shows a permission dialog, so without it here the switch opens Android's page. -->
+<exceptions>
+    <exception package="org.hypnos.launcher">
+        <permission name="android.permission.BLUETOOTH_CONNECT" fixed="true" />
+    </exception>
+</exceptions>

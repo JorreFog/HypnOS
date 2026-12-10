@@ -82,7 +82,7 @@ the chord keys above are taken; the others pass as before.
 "The focused app" is the front app of the screen that has the pad's focus (per-display focus, home-boot.md); when the
 focus is on a launcher, the top screen's app. Up and Down need no focus: each names the screen the app comes from.
 
-### A keyboard, a mouse, other controllers (round 6)
+### A keyboard, a mouse, other controllers
 
 The gestures' windows are overlays that never take the focus (`FLAG_NOT_FOCUSABLE`): a keyboard's keys go to the
 app under them, so the window moves have no keyboard shortcut of their own. A controller's Guide button
@@ -164,7 +164,7 @@ All springs from `Tokens`; the drawing allocates nothing per frame (checked on t
 - **The tray**: chips come out from the side the swipe came from, each 35ms after the one before, rising 12dp and
   fading in (standard spatial default + effects default, as the launcher's entrance). The selected chip (pad) is
   the focus style: 1.06x, secondaryContainer fill, a 3dp primary ring 3dp out.
-- Round 4: the tray's scrim comes and goes without a tail of 1-level steps: its spring settles at 0.03 and the
+- The tray's scrim comes and goes without a tail of 1-level steps: its spring settles at 0.03 and the
   scrim reaches its end over the last 12% of the way (`GestureView.TRAY_EDGE`, `TRAY_BAND`), continuous, so its
   last 8-bit steps are 23, 25, 16, 9, 6, 3 both ways (were 2, 1, 2 for nine frames; `GesturePreview` checks).
 - Right to left the tray is mirrored (the title and count swap sides, the chips run right to left, a chip's icon
@@ -188,13 +188,13 @@ All springs from `Tokens`; the drawing allocates nothing per frame (checked on t
 
 All of it runs on one worker thread; the overlay is told the result and finishes its animation. The worker never
 reads the screens themselves (`Gestures.top`, `bottom`: let go on the main thread when a display goes away): the
-display ids a job needs are read on the main thread when it is queued (round 8: a pad move or a touch swap queued
-as the TV or the bottom screen went away crashed the launcher). `GestureTest` reads `Gestures.java` and fails on a
+display ids a job needs are read on the main thread when it is queued (a pad move or a touch swap queued as the TV
+or the bottom screen went away used to crash the launcher). `GestureTest` reads `Gestures.java` and fails on a
 worker job that names them, with a control.
 
-Round 9:
+When a step fails:
 - **The worker catches its jobs.** An uncaught exception in a worker job ends the launcher. The worker's thread
-  factory now wraps each job: a job that throws (including a `LinkageError` or an out-of-memory error) is logged
+  factory wraps each job: a job that throws (including a `LinkageError` or an out-of-memory error) is logged
   ("a window gesture's step failed: dropped") and the worker goes on with the next job.
 - **The reflective calls catch `LinkageError` too.** These are the spy field, `pilferPointers` and the hidden task
   calls. A hidden class whose static initializer fails throws `ExceptionInInitializerError`, which
@@ -238,7 +238,7 @@ frameworks/base `core/res/AndroidManifest.xml` at the pinned revision. No SELinu
 | Whether a status bar exists on the bottom display in Android 17 (system decorations on a secondary display) | its pull-down and our strip would meet at the hinge edge | the strip is placed under the status-bar inset, so the bar keeps its edge |
 | The key handler sees the controller's HOME in `interceptKeyBeforeQueueing` and can drop its repeats and release after a chord (read in PhoneWindowManager: `dispatchKeyToKeyHandlers` before the special-key switch; `DisplayHomeButtonHandler` only acts on the release) | a Home chord would also go home on release | Thor chords, which do not depend on it |
 | Task snapshots for the lifting card | no picture | the card is the app's icon on a surface-container plate |
-| Round 5: the display states the Thor reports when the top screen is turned off by its own switch or the lid (`Display.STATE_OFF` assumed; `Screens`) | Select may still offer the dark screen | the move fails as before, with its toast |
+| The display states the Thor reports when the top screen is turned off by its own switch or the lid (`Display.STATE_OFF` assumed; `Screens`) | Select may still offer the dark screen | the move fails as before, with its toast |
 | That a hidden (`GONE`) overlay window made visible draws its first frame sooner than a window added then (it skips addWindow, the input channel and the renderer's set-up; it still needs a relayout for its surface) | the first frame or two of the lift without the card | none needed; the overlay is also made visible at touch-down, 24dp of pull before the lift, and the other screen's when the card lifts |
 
 ## Tests and renders
@@ -248,7 +248,7 @@ frameworks/base `core/res/AndroidManifest.xml` at the pinned revision. No SELinu
   away) and its chips (name and screen; a click restores one here, actions open it on the other screen or close
   it, as a tap, a drag to the hinge and a drag away do), the pad's selection the focus. `BottomA11y` (preview.sh)
   checks the tree at font scale 1 and 2 and the actions; `Robust` checks the tray's words at each scale.
-- Round 4: the tray's words are string resources (`strings_bottom.xml`); `Locales` checks it in en-XA and ar-XB and
+- The tray's words are string resources (`strings_bottom.xml`); `Locales` checks it in en-XA and ar-XB and
   mirrored item by item, `HighText` with High contrast text on (launcher.md).
 
 - `android/launcher/tests/java/run.sh` also runs `GestureTest`: the edge recogniser (zones, the grab distance, which

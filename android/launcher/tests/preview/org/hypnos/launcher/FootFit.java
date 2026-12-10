@@ -25,7 +25,7 @@ import java.util.List;
 public final class FootFit {
     static final float[] SCALES = { 1f, 1.15f, 1.3f, 1.5f, 1.75f, 2f };
     static final String[] LOCALES = { "en", "en-XA", "ar-XB", "de", "es", "fr", "it", "pt-BR", "ru", "pl", "tr", "ja", "ko", "zh-CN", "ar" };
-    static final String[] PLACES = { "app", "game", "pill", "running", "sheet" };
+    static final String[] PLACES = { "app", "game", "pill", "running", "sheet", "bell", "quick" };
     static int passed, failed, worstShort;
     static String worst = "";
 
@@ -58,6 +58,12 @@ public final class FootFit {
             case "pill": Preview.key(v, KeyEvent.KEYCODE_DPAD_UP); break;
             case "running": Preview.key(v, Lang.rtl(v.getContext()) ? 102 : 103); Preview.key(v, KeyEvent.KEYCODE_DPAD_DOWN); break;
             case "sheet": Preview.key(v, KeyEvent.KEYCODE_DPAD_DOWN); Preview.key(v, 108); break;
+            // (the status row, up from the tabs: the bell first, the quick settings at the end)
+            case "bell": case "quick":
+                v.setNotices(true, 3);
+                for (int i = 0; i < 6 && !v.focus().startsWith("status"); i++) Preview.key(v, KeyEvent.KEYCODE_DPAD_UP);
+                if (p.equals("quick")) Preview.key(v, Lang.rtl(v.getContext()) ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);
+                break;
         }
         Preview.settle(v);
         return v;
@@ -92,6 +98,8 @@ public final class FootFit {
                             case "pill": want.add(nA + " " + s(R.string.bottom_search)); break;
                             case "running": want.add(nA + " " + s(R.string.action_resume)); if (nX != null) want.add(nX + " " + s(R.string.action_close)); want.add(nStart + " " + s(R.string.bottom_close_all)); break;
                             case "sheet": want.add(nA + " " + s(R.string.action_select)); want.add(nB + " " + s(R.string.action_back)); break;
+                            case "bell": want.add(nA + " " + s(R.string.bottom_notices)); break;
+                            case "quick": want.add(nA + " " + s(R.string.bottom_quick)); break;
                         }
                         if (nSel != null && !p.equals("sheet")) want.add(nSel + " " + s(R.string.games));
                         String missing = null;

@@ -10,5 +10,8 @@
         <permission name="android.permission.START_TASKS_FROM_RECENTS" />
         <!-- the launcher forward over a game from the background (the Home button, through hypnos-hwd) -->
         <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND" />
+        <!-- the quick settings' Bluetooth switch (BluetoothAdapter.enable/disable; BLUETOOTH_CONNECT, a runtime
+             permission, comes from default-permissions-org.hypnos.launcher.xml) -->
+        <permission name="android.permission.BLUETOOTH_PRIVILEGED" />
     </privapp-permissions>
 </permissions>

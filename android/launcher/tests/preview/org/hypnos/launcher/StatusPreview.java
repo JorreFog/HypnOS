@@ -56,7 +56,7 @@ public final class StatusPreview {
         key(b, U); presses++;
         check(b.focus().equals("status 3"), "up from the tabs: the bell first (" + b.focus() + ")");
         System.out.println("presses from the first app to the bell: " + presses + " and A");
-        check(b.hintLine().startsWith("A "), "its foot: A (" + b.hintLine() + ")");
+        check(b.hintLine().startsWith("A Notifications"), "its foot: A and what it opens (" + b.hintLine() + ")");
         Preview.statusTold = "";
         key(b, A);
         check(Preview.statusTold.equals("notices"), "A on the bell: the notifications");
@@ -66,10 +66,15 @@ public final class StatusPreview {
         check(b.focus().equals("status 4"), "and no further");
         key(b, A);
         check(Preview.statusTold.equals("quick"), "A: the quick settings");
+        check(b.hintLine().startsWith("A Quick settings"), "its foot: A Quick settings (" + b.hintLine() + ")");
         key(b, L); key(b, L); key(b, L);
         check(b.focus().equals("status 1"), "left along: play");
         key(b, A);
         check(Preview.statusTold.equals("media " + Shade.MEDIA_PLAY), "A on it: play or pause");
+        check(b.hintLine().startsWith("A Pause"), "its foot while it plays: A Pause (" + b.hintLine() + ")");
+        b.setPlayer(true, "Lo-fi Beats to Speedrun To", false);
+        check(b.hintLine().startsWith("A Play"), "paused: A Play, at once (" + b.hintLine() + ")");
+        b.setPlayer(true, "Lo-fi Beats to Speedrun To", true);
         key(b, L); key(b, A);
         check(Preview.statusTold.equals("media " + Shade.MEDIA_PREV), "the one before");
         key(b, R); key(b, R); key(b, A);

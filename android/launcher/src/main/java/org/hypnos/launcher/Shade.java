@@ -87,26 +87,51 @@ final class Shade {
      */
     static boolean quiet(boolean setting, boolean gameInFront) { return setting && gameInFront; }
 
-    // ---- Do Not Disturb while a game is in front (NotificationListenerService.requestInterruptionFilter) ---------------
+    // ---- Do Not Disturb while a game is in front (Notices.quietRule: an automatic zen rule of the launcher's) ---------
     /** the platform's interruption filters (NotificationListenerService.INTERRUPTION_FILTER_*) */
     static final int FILTER_UNKNOWN = 0, FILTER_ALL = 1, FILTER_PRIORITY = 2, FILTER_NONE = 3, FILTER_ALARMS = 4;
-    /** what to do: nothing, ask for priority only (a game came to the front), or ask for all again (it went) */
+    /** what to do: nothing, turn Quiet while playing's rule on (a game came to the front), or off (it went) */
     static final int DND_KEEP = 0, DND_ON = 1, DND_OFF = 2;
 
     /**
-     * The filter to ask for now: setting on and a game in front, priority only, but only over "all" (a person's own
-     * Do Not Disturb is never changed, nor taken off); off again only if this asked for it (ours) and it is still the
-     * one in force (a person who changed it meanwhile keeps theirs).
+     * What to do with the launcher's rule now (now: the interruption filter in force). Setting on and a game in front:
+     * on, but only over "all" (with the person's own Do Not Disturb or the Thor menu's rule already on, nothing is
+     * added); off whenever this turned it on (ours), whatever else is in force (the person's or the Thor menu's stays:
+     * turning the launcher's rule off touches no other).
      */
     static int dnd(boolean setting, boolean gameInFront, int now, boolean ours) {
         boolean want = setting && gameInFront;
         if (want && !ours && now == FILTER_ALL) return DND_ON;
-        if (!want && ours && now == FILTER_PRIORITY) return DND_OFF;
+        if (!want && ours) return DND_OFF;
         return DND_KEEP;
     }
 
-    /** whether "ours" stays true after the filter now is now: a person who changed it took it back */
-    static boolean stillOurs(boolean ours, int now) { return ours && now == FILTER_PRIORITY; }
+    /**
+     * Quiet while playing's Do Not Disturb as ShadeLink looks at it: what the last look settled (-1 none yet, so a
+     * process's first look always settles, and a rule left on by a launcher that ended mid-game is turned off; 0 not
+     * wanted, 1 wanted) and whether the rule is on by this (ours, kept by ShadeLink: KEY_DND_OURS).
+     */
+    static final class Dnd {
+        int looked = -1;
+        boolean ours;
+
+        /**
+         * Looks again (a game came or went, the setting, the filter changed): turns the rule on or off through rule
+         * (true: the system took it) once per change of what is wanted. An ask that fails (the listener gone in between) is not
+         * settled: the next look asks again. true: ours changed.
+         */
+        boolean look(boolean setting, boolean gameInFront, int now, java.util.function.Predicate<Boolean> rule) {
+            int w = setting && gameInFront ? 1 : 0;
+            if (w == looked) return false;
+            int act = dnd(setting, gameInFront, now, ours);
+            if (act != DND_KEEP && !rule.test(act == DND_ON)) return false;
+            looked = w;
+            boolean was = ours;
+            if (act == DND_ON) ours = true;
+            else if (act == DND_OFF) ours = false;
+            return ours != was;
+        }
+    }
 
     // ---- when -----------------------------------------------------------------------------------------------------
     /** the time is the day's (said as a time), or another day's (said as a date) */
@@ -129,12 +154,17 @@ final class Shade {
     /**
      * The sheet's rows, top to bottom, each a few settings side by side: Restart normally first in safe mode, the
      * switches (rotation lock only where it means something: a screen that turns), brightness, volume, then quiet while
-     * playing and the notifications (where the listener is on: not in safe mode). Never empty.
+     * playing and the notifications (where the listener is on: not in safe mode). Never empty. narrow: the switches
+     * two to a row (their names don't fit a row of all of them: a large font, a long language).
      */
-    static int[][] layout(boolean safe, boolean rotation, boolean notices) {
+    static int[][] layout(boolean safe, boolean rotation, boolean notices, boolean narrow) {
         List<int[]> rows = new ArrayList<>();
         if (safe) rows.add(new int[] { Q_SAFE });
-        rows.add(rotation ? new int[] { Q_WIFI, Q_BT, Q_AIRPLANE, Q_ROTATE } : new int[] { Q_WIFI, Q_BT, Q_AIRPLANE });
+        if (!narrow) rows.add(rotation ? new int[] { Q_WIFI, Q_BT, Q_AIRPLANE, Q_ROTATE } : new int[] { Q_WIFI, Q_BT, Q_AIRPLANE });
+        else {
+            rows.add(new int[] { Q_WIFI, Q_BT });
+            rows.add(rotation ? new int[] { Q_AIRPLANE, Q_ROTATE } : new int[] { Q_AIRPLANE });
+        }
         rows.add(new int[] { Q_BRIGHT });
         rows.add(new int[] { Q_VOLUME });
         if (notices) rows.add(new int[] { Q_QUIET, Q_NOTICES });
@@ -187,9 +217,12 @@ final class Shade {
     }
     static final long MEDIA_KEEP_MS = 10 * 60_000L;
 
+    /** ms from now until a player paused at pausedAt leaves the row (playerShown false), 0 if it has */
+    static long playerLeaves(long pausedAt, long now) { return Math.max(0, pausedAt + MEDIA_KEEP_MS + 1 - now); }
+
     // ---- the settings kept (the launcher's preferences, "hypnos") and those in HypnOS's backup ----------------------------
     /** quiet while playing (on by default); whether the Do Not Disturb in force is the one this asked for */
-    static final String KEY_QUIET = "bottom.quiet", KEY_DND_OURS = "bottom.dndOurs";	// (not shown: preferences' keys)
+    static final String KEY_QUIET = "bottom.quiet", KEY_DND_OURS = "bottom.dndOurs", KEY_DND_RULE = "bottom.dndRule";	// (not shown: preferences' keys)
     /** Open at startup's choice (AutoLaunch's; its boot number is this boot's only) */
     static final String KEY_AUTOSTART = "autostart";	// (not shown: a preference's key)
 

@@ -11,11 +11,13 @@
 ifeq ($(HYPNOS_LAUNCHER),hypnos)
 
 # HypnosLauncher                     the HOME of both screens (its module overrides Launcher3/QuickStep/Trebuchet)
-# privapp-permissions-...xml         its privileged permissions, allowed by name (recent tasks, resume from recents, start from the background)
+# privapp-permissions-...xml         its privileged permissions, allowed by name (recent tasks, resume from recents, start from the background, Bluetooth)
+# default-permissions-...xml         its runtime permission granted at first boot (BLUETOOTH_CONNECT: the quick settings' Bluetooth switch)
 # HypnosLauncherFrameworksOverlay    config_secondaryHomePackage = org.hypnos.launcher, for the bottom screen
 PRODUCT_PACKAGES += \
     HypnosLauncher \
     privapp-permissions-org.hypnos.launcher.xml \
+    default-permissions-org.hypnos.launcher.xml \
     HypnosLauncherFrameworksOverlay
 
 # Compiled ahead of time with "speed", as LineageOS does for its own launcher (vendor/lineage

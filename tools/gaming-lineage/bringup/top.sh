@@ -47,7 +47,8 @@ android.permission.START_ACTIVITIES_FROM_BACKGROUND android.permission.SYSTEM_AL
 android.permission.MONITOR_INPUT android.permission.MANAGE_ACTIVITY_TASKS android.permission.QUERY_ALL_PACKAGES
 android.permission.ACCESS_NETWORK_STATE android.permission.ACCESS_WIFI_STATE org.hypnos.permission.FIRSTRUN
 org.hypnos.permission.BACKUP android.permission.CHANGE_WIFI_STATE android.permission.NETWORK_SETTINGS
-android.permission.WRITE_SETTINGS android.permission.MANAGE_NOTIFICATION_LISTENERS"
+android.permission.WRITE_SETTINGS android.permission.MANAGE_NOTIFICATION_LISTENERS android.permission.BLUETOOTH_CONNECT
+android.permission.BLUETOOTH_PRIVILEGED"
 missing=""
 n=0
 for p in $PERMS; do

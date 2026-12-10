@@ -234,16 +234,6 @@ final class Apps {
 
     private static List<Entry> fallback() { return last != null ? last : Collections.<Entry>emptyList(); }
 
-    /**
-     * The system's icon shape (config_icon_mask, or the theme's) as a Path at sizePx x sizePx: the outline to draw
-     * focus rings or shadows around an icon from icon(size).
-     */
-    static Path systemShape(int sizePx) {
-        AdaptiveIconDrawable a = new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), null);
-        a.setBounds(0, 0, sizePx, sizePx);
-        return new Path(a.getIconMask());
-    }
-
     // (the density whose resources best fit a size: launchers pick one bucket up from the display's)
     private static int densityFor(int sizePx) {
         if (sizePx > 144) return 640;		// xxxhdpi

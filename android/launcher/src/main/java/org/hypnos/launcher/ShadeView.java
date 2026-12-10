@@ -60,7 +60,9 @@ public class ShadeView extends View {
     private final int[] state = new int[Shade.Q_COUNT];
     private int bright, brightMax = 255, vol, volMax = 15;
     private boolean safe, rotation, noticesOn = true, allowed = true;
-    private int[][] layout = Shade.layout(false, false, true);
+    private int[][] layout = Shade.layout(false, false, true, false);
+    // the switches two to a row (Shade.layout's narrow: their words don't fit four, or three, across)
+    private boolean narrow;
     private final List<Shade.Notice> notices = new ArrayList<>();
     private int clearable;
     /** the notices' words cut to the row as last laid out (made in layout(), never in onDraw) */
@@ -136,10 +138,27 @@ public class ShadeView extends View {
     public void setPlaces(boolean safe, boolean rotation, boolean notices) {
         if (safe == this.safe && rotation == this.rotation && notices == noticesOn) return;
         this.safe = safe; this.rotation = rotation; noticesOn = notices;
-        int was = page == QUICK && row < layout.length && col < layout[row].length ? layout[row][col] : -1;
-        layout = Shade.layout(safe, rotation, notices);
-        if (was >= 0) { int[] at = Shade.find(layout, was); if (at != null) { row = at[0]; col = at[1]; } }
+        relayout();
         changed();
+    }
+
+    /** the quick settings' rows made again, the focus kept on the setting it was on */
+    private void relayout() {
+        int was = page == QUICK && row < layout.length && col < layout[row].length ? layout[row][col] : -1;
+        layout = Shade.layout(safe, rotation, noticesOn, narrow);
+        if (was >= 0) { int[] at = Shade.find(layout, was); if (at != null) { row = at[0]; col = at[1]; } }
+    }
+
+    /** whether the switches' names and states fit their tiles with all of them across (w: the rows' width, px) */
+    private boolean switchesFit(float w, float gap) {
+        if (wOn == null) return true;
+        int n = rotation ? 4 : 3;
+        float room = (w - gap * (n - 1)) / n - 28 * d.dp;
+        float state = Math.max(d.width(wOn, Tokens.BODY_MEDIUM, d.regular), Math.max(d.width(wOff, Tokens.BODY_MEDIUM, d.regular), d.width(wSettings, Tokens.BODY_MEDIUM, d.regular)));
+        if (state > room) return false;
+        for (int q : new int[] { Shade.Q_WIFI, Shade.Q_BT, Shade.Q_AIRPLANE, Shade.Q_ROTATE })
+            if ((q != Shade.Q_ROTATE || rotation) && d.width(qName[q], Tokens.LABEL_LARGE, d.medium) > room) return false;
+        return true;
     }
 
     /** a switch's state (Shade.ON, OFF, NONE) */
@@ -217,6 +236,40 @@ public class ShadeView extends View {
         changed();
     }
 
+    // ---- kept through a process death or a remade view (BottomActivity.onSaveInstanceState, makeView) ---------------
+    private static final String S_PAGE = "shade.page", S_FROM = "shade.fromQuick", S_ROW = "shade.row", S_COL = "shade.col",	// (not shown: a Bundle's keys)
+            S_KEY = "shade.key";	// (not shown: a Bundle's key)
+
+    /** whether it was open, its page, where the focus was (a notification by its key), and the page it came from */
+    public void save(android.os.Bundle b) {
+        b.putInt(S_PAGE, open ? page : -1);
+        b.putBoolean(S_FROM, fromQuick);
+        b.putInt(S_ROW, row);
+        b.putInt(S_COL, col);
+        Shade.Notice n = focusedNotice();
+        b.putString(S_KEY, n == null ? null : n.key);
+    }
+
+    /** a Bundle saved while it was open (makeView: the switches read first, then restore) */
+    static boolean wasOpen(android.os.Bundle b) { return b != null && b.containsKey(S_PAGE) && b.getInt(S_PAGE) >= 0; }
+
+    /** open again as saved, at once (it was open: nothing rises), the focus where it was; told what there is first */
+    public void restore(android.os.Bundle b) {
+        if (!wasOpen(b)) return;
+        open(b.getInt(S_PAGE) == NOTICES ? NOTICES : QUICK);
+        fromQuick = page == NOTICES && b.getBoolean(S_FROM);
+        row = Math.max(0, b.getInt(S_ROW));
+        col = Math.max(0, b.getInt(S_COL));
+        // (a notification by its key: the list may have changed while the process was gone)
+        String key = b.getString(S_KEY);
+        if (page == NOTICES && key != null)
+            for (int i = 0; i < notices.size(); i++) if (key.equals(notices.get(i).key)) { row = i + (clearable > 0 ? 1 : 0); col = 0; }
+        in.snap(1); up.snap(1);
+        placed = false;
+        changed();
+        scroll.snap(scroll.target);
+    }
+
     /** closes (B, a tap outside, the activity): the listener told */
     public void close() {
         if (!open) return;
@@ -255,6 +308,9 @@ public class ShadeView extends View {
         float dp = d.dp, w = sw() - 32 * dp, gap = 8 * dp;
         rows = cells = 0;
         float y = 0;
+        // (the words measured once per layout, never per frame: two to a row where all across would cut them)
+        boolean thin = !switchesFit(w, gap);
+        if (thin != narrow) { narrow = thin; relayout(); }
         if (page == QUICK) {
             for (int[] r : layout) {
                 float h = r[0] == Shade.Q_BRIGHT || r[0] == Shade.Q_VOLUME ? sliderH() : tileH();
@@ -481,7 +537,7 @@ public class ShadeView extends View {
     private static final class Bottom { static final float GAP = 16; }
 
     // ---- input -------------------------------------------------------------------------------------------------------
-    private static final int KEY_DEL = 67, KEY_FORWARD_DEL = 112, KEY_START = 108, KEY_MENU = 82;
+    private static final int KEY_DEL = 67, KEY_FORWARD_DEL = 112, KEY_START = 108, KEY_MENU = 82, KEY_THUMBL = 106, KEY_THUMBR = 107;
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
@@ -515,6 +571,14 @@ public class ShadeView extends View {
                 return true;
             case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KEY_START: case KEY_MENU:
                 back();
+                return true;
+            // (the sticks' clicks, as from the screen under it: L3 the notifications, R3 the quick settings; the page
+            // already open closes, a press again as on the status row's button)
+            case KEY_THUMBL:
+                if (page == NOTICES) close(); else if (noticesOn) open(NOTICES);
+                return true;
+            case KEY_THUMBR:
+                if (page == QUICK) close(); else open(QUICK);
                 return true;
             default:
                 return true;	// (the screen under it takes no key while it is open)
@@ -707,8 +771,6 @@ public class ShadeView extends View {
         nodes.pane(open ? (page == QUICK ? wQuick : wNotices) : null);
     }
 
-    private final Rect nr = new Rect();
-
     private void cellBounds(int c, Rect r) {
         float l = left(), top = sheetTop() + head() - scroll.value;
         if (c == -2) {
@@ -865,6 +927,8 @@ public class ShadeView extends View {
         // (from under the title: the ring round a first row is whole; a list scrolled under the title is covered after)
         c.clipRect(l, top + 16 * dp, l + sw, cb);
         c.translate(l, ct - scroll.value);
+        // (what of the content shows, in its own place: a row scrolled out of it is not drawn)
+        visT = top + 16 * dp - ct + scroll.value; visB = cb - ct + scroll.value;
         float plA = plateA.value * a * pa;
         if (plA > 0.004f && (page == QUICK || allowed) && cells + (page == NOTICES && !allowed ? 1 : 0) > 0) {
             // the chosen cell's plate (and the pad's ring on it, not after a touch)
@@ -922,11 +986,15 @@ public class ShadeView extends View {
         d.fade = base;
     }
 
+    // the content's part inside the sheet's clip (content px; paint sets it each frame)
+    private float visT, visB;
+
     private void drawQuick(Canvas c) {
         Tokens t = d.t;
         float dp = d.dp;
         for (int r = 0; r < rows; r++) {
             float y = rowTop[r], h = rowH[r];
+            if (y + h < visT || y > visB) continue;
             for (int k = rowFirst[r]; k < rowFirst[r] + rowCells[r]; k++) {
                 int q = cellKind[k];
                 float l = cellL[k], rt = cellR[k];
@@ -944,10 +1012,13 @@ public class ShadeView extends View {
                     continue;
                 }
                 glyph(c, q, l + 28 * dp, y + 28 * dp, ink);
-                float base = y + 16 * dp + 24 * dp + 8 * dp + d.px(Tokens.LABEL_LARGE);
-                d.label(c, cutName(q, rt - l - 28 * dp), l + 16 * dp, base, Tokens.LABEL_LARGE, d.medium, ink);
+                float base = y + 16 * dp + 24 * dp + 8 * dp + d.px(Tokens.LABEL_LARGE), base2 = base + 1.35f * d.px(Tokens.BODY_MEDIUM);
+                // (a line wholly outside the clip, scrolled out: not drawn)
+                if (base + 0.3f * d.px(Tokens.LABEL_LARGE) >= visT && base - d.px(Tokens.LABEL_LARGE) <= visB)
+                    d.label(c, cutName(q, rt - l - 28 * dp), l + 16 * dp, base, Tokens.LABEL_LARGE, d.medium, ink);
                 String s = q == Shade.Q_NOTICES ? noticesWords() : state[q] == Shade.NONE ? wSettings : state[q] == Shade.ON ? wOn : wOff;
-                d.label(c, cutState(q, s, rt - l - 28 * dp), l + 16 * dp, base + 1.35f * d.px(Tokens.BODY_MEDIUM), Tokens.BODY_MEDIUM, d.regular, Draw.mix(ink, bg, 0.2f));
+                if (base2 + 0.3f * d.px(Tokens.BODY_MEDIUM) >= visT && base2 - d.px(Tokens.BODY_MEDIUM) <= visB)
+                    d.label(c, cutState(q, s, rt - l - 28 * dp), l + 16 * dp, base2, Tokens.BODY_MEDIUM, d.regular, Draw.mix(ink, bg, 0.2f));
             }
         }
     }
@@ -1165,12 +1236,8 @@ public class ShadeView extends View {
 
     // ---- what the checks read -------------------------------------------------------------------------------------
     int rows() { return rows; }
-    int focusRow() { return row; }
-    int focusCol() { return col; }
-    float plateAlpha() { return plateA.value; }
     float scrolled() { return scroll.value; }
     float sheetHeight() { return height.value; }
-    float footHeight() { return foot(); }
     /** the middle of cell c (layout px), to tap it */
     float cellX(int c) { return left() + (cellL[c] + cellR[c]) / 2; }
     float cellY(int c) { return sheetTop() + head() - scroll.value + rowTop[rowOf(c)] + rowH[rowOf(c)] / 2; }

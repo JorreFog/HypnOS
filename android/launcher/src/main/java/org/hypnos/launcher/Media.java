@@ -35,6 +35,8 @@ final class Media {
     private String title;
     private boolean playing;
     private long pausedAt;
+    // the session followed last (its token; kept through stop)
+    private Object last;
 
     /** changed: run on the main thread when the player's title or state changes */
     Media(Context c, Runnable changed) {
@@ -73,10 +75,15 @@ final class Media {
         follow(null);
     }
 
-    /** the session to show: the first playing, else the first with a title (the system lists the latest first) */
+    /**
+     * The session to show: the first playing, else the first with a title (the system lists the latest first). Not
+     * after stop: the system's word posted before it was let go is dropped (it would follow a session again, its
+     * callback holding the activity, with nothing to let it go).
+     */
     private void pick(List<MediaController> l) {
+        if (!listening) return;
         if (l == null) {
-            try { l = msm == null || !listening ? null : msm.getActiveSessions(Notices.component(app)); }
+            try { l = msm.getActiveSessions(Notices.component(app)); }
             catch (RuntimeException e) { l = null; }
         }
         MediaController best = null;
@@ -90,6 +97,9 @@ final class Media {
     private void follow(MediaController m) {
         if (controller != null && m != null && controller.getSessionToken().equals(m.getSessionToken())) { read(); return; }
         if (controller != null) try { controller.unregisterCallback(callback); } catch (RuntimeException e) { Log.w(TAG, "unfollow: " + e); }
+        // (another session than the one followed last: that one's title and pause are not its own; the same one
+        // picked again after a stop keeps its pause, so the player still leaves the row on time)
+        if (m != null && !m.getSessionToken().equals(last)) { title = null; pausedAt = 0; last = m.getSessionToken(); }
         controller = m;
         if (m != null) try { m.registerCallback(callback, main); } catch (RuntimeException e) { controller = null; }
         read();
@@ -129,6 +139,8 @@ final class Media {
     String title() { return title; }
     boolean playing() { return playing; }
     boolean shown() { return Shade.playerShown(title, playing, pausedAt, SystemClock.uptimeMillis()); }
+    /** ms until a paused player leaves the row (Shade.playerLeaves), -1: not paused */
+    long leavesIn() { return playing || pausedAt == 0 ? -1 : Shade.playerLeaves(pausedAt, SystemClock.uptimeMillis()); }
 
     /** Shade.MEDIA_PREV, MEDIA_PLAY (play or pause, by its state), MEDIA_NEXT; false: no session to tell */
     boolean control(int what) {

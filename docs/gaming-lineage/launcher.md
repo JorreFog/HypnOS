@@ -586,378 +586,360 @@ What the host can't show, in one list (each section's checks are on a PC):
 
 ### Bottom screen (BottomActivity, `BottomView`)
 
-- A status row with the HypnOS mark, the time, Wi-Fi and the battery; under it two tab pills with glyphs, Apps and
-  Running (with a badge for how many), between L1 and R1 badges. The selected tab is filled.
-- Apps: a search pill on top (Y, or a tap, opens the keyboard) and an alphabetical grid of round icons, five per row,
-  labels on up to two lines. The focused icon morphs into the 9-sided cookie on a plate, with the ring and glow.
-  L2 and R2 move the focus a screenful (the rows the screen holds, two on the Thor) down or up the grid, in the
-  same column, stopping at the ends; the foot says "L2 R2 Page" when the grid is longer than the screen (round 7:
-  always, the foot makes room for it; see the foot below).
-- Touch: a drag moves the grid (or the Running cards) with the finger, past an end only with resistance; let go,
+The bottom screen is the launcher's second home: a status row, two tabs (Apps and Running), a foot that names the
+buttons, a quick-settings and notifications sheet, and an item's options. On a TV (display aspect above 1.5)
+BottomActivity shows the top screen's layout instead, with the same options sheet (START) and avatar; the pad's Home
+pressed again there takes the player back to the game (`BottomActivity.onNewIntent`), and its covers, let go at
+`onTrimMemory`, are asked for again when the screen is shown again (`onStart`: `TopView.reportAgain`).
+
+#### The tabs
+
+- **The status row**: the HypnOS mark and the time on the left, the player in the middle while something plays, and
+  three buttons on the right: the bell, the quick settings (the Wi-Fi, battery and percentage cluster on a tonal
+  pill) and, in safe mode, a "Safe mode" chip with its one line (TalkBack reads it first). Under it two tab pills
+  with glyphs, Apps and Running (with a badge for how many), between L1 and R1 badges; the selected tab is filled.
+- **Apps**: a search pill on top (Y, or a tap, opens the keyboard) and an alphabetical grid of round icons, five per
+  row, labels on up to two lines (a row holds the icon, two lines of the label, their descent and the focused cell's
+  plate above the next icon at every font scale: `CELL_H`). The focused icon morphs into the 9-sided cookie on a
+  plate, with the ring and glow. L2 and R2 move the focus a screenful (two rows on the Thor) down or up, in the same
+  column, stopping at the ends.
+- **The search** is one search for the whole device, "Search games and apps": a query shows the games it matches
+  first (at most ten, `BottomView.GAMES_MAX`, as small covers with rounded corners, or their system's plate), then
+  the apps; hidden games are left out. A (or a tap) on a game starts it on the top screen (its loading and any error
+  are shown there). Each title is lowered once, when the lists arrive (`appKeys`, `gameKeys`, `Locale.ROOT`), not at
+  each typed letter; only the covers a search shows are decoded.
+- **Running**: the newest task as one large card, "NOW PLAYING" when it is the game started from the launcher (with
+  the game's name, its system's badge and its play time), "LAST OPENED" for anything else: its snapshot under a
+  scrim, the title, and a filled "A Resume" pill. Under it "Also running": the other tasks as small cards with their
+  snapshot, label and a close X, and "Close all" beside the header. A brings a task back on the display it was on;
+  X closes the focused one; START closes all. A card closed (X, its button, or gone by the next read) shrinks and
+  fades where it was while the cards after it slide into its place; a task new to the list fades and grows in. With
+  nothing running, a glyph and two lines say so.
+- **How Running learns of changes.** While the tab is looked at, the system tells the launcher of task changes
+  (`TaskWatch`, an `ITaskStackListener` registered by reflection with `MANAGE_ACTIVITY_TASKS`; a burst of calls read
+  once, 300 ms after the last), and the list is read when told, never polled; with a game in front the calls are
+  dropped on the binder thread (`TaskWatch.want`, `TaskRules.wakes`: 0 main-thread wakes in an hour of play). Where
+  registering fails, the list is polled while the tab is visible: 3 s after a change or an input, then 6, 12, 24 and
+  30 s while it comes back the same, and not at all 5 minutes after the last input (`TaskRules.pollDelay`: an idle
+  hour wakes 13 times). `SwitcherRulesTest` checks both.
+- **Touch**: a drag moves the grid (or the Running cards) with the finger, past an end only with resistance; let go,
   it goes on at the finger's speed on a critically damped spring to where that speed carries it, stopping at the
   ends without passing them. The ring hides until a key.
-- The search is one search for the whole device: "Search games and apps". A query shows the games it matches
-  first (at most ten, `BottomView.GAMES_MAX`, as small covers with rounded corners, or their system's plate),
-  then the apps; the hidden games are left out. A (or a tap) on a game starts it on the top screen (its loading
-  and any error are shown there); the foot says A Play. Only the covers of the games a search shows are decoded.
-- Running: the newest task as one large card, "NOW PLAYING" when it is the game started from the launcher (then
-  with the game's name, its system's badge and its play time), "LAST OPENED" for anything else: its snapshot
-  under a scrim, the title, and a filled "A Resume" pill. Under it "Also running": the other tasks as small cards
-  with their snapshot, label and a close X, and a "Close all" pill beside the header. A brings a task back on the
-  display it was on; X closes the focused one; START closes all. The list is polled while the tab is visible: 3 s
-  after a change or an input, then 6, 12, 24 and 30 s while it comes back the same, and not at all 5 minutes after
-  the last input (`TaskRules.pollDelay`: an idle hour wakes 13 times, not 1200; the next key, touch, resume or the
-  tab opened polls again). Round 4: while the system tells the launcher of task changes (`TaskWatch`, an
-  `ITaskStackListener` registered by reflection with `MANAGE_ACTIVITY_TASKS`; a burst of calls read once, 300 ms
-  after the last) the list is read when told and never polled, the first 5 idle minutes included (0 wakes; checked
-  in `SwitcherRulesTest`); where registering fails, the poll above stays. With nothing running, a glyph and two lines say so. A card closed (X, its close button, or gone
-  by the next poll) shrinks and fades where it was while the cards after it slide into its place; a task new to
-  the list fades and grows in.
-- The foot names the buttons: A Open, X Pin to dock, START Options on an app (A Play, START Options on a game the
-  search found; Y Search where the focus is on no item: the pill's own Y disc says it over the grid), L2 R2
-  Page where the grid is longer than the screen; A Resume, X Close, START Close all on Running; SELECT Games at
-  the right; a button is never named twice (on the search pill only A Search, on Close all only A Close all).
-  L1/R1 switch the tabs (the focus goes into the tab); left and right on the tabs switch them and stay there.
-- Round 7, the foot fits every hint it names: with real Roboto, "L2 R2 Page" had been 26 px short of the Apps foot
-  since START Options replaced Y Search, and was dropped. The hints now flow onto a second line where one is not
-  enough (greedy, SELECT Games at the end of the last line, 16 dp between hints), and the foot grows to hold it
-  (`BottomView.fitMode`, `footFor`): on Apps the grid gives the room; on Running the large card and the small
-  cards' pictures give it, down to a floor (`NOW_MIN`, `THUMB_MIN`), then the hints' words are drawn smaller, never
-  below the system's font scale. A keyboard's names (Enter, Esc, Shift+F10...) first try the pad's foot height,
-  their words down to 0.85x, so nothing moves when the player switches from the pad to the keyboard. The foot's
-  height is worked out once per tab and input for the screen, the language and the font scale (`footFit`; on a
-  new size, configuration or language) and changes on a spring between tabs. `FootFit` (preview.sh) checks 15
-  locales (English, its 12 translations, en-XA and ar-XB) at font scales 1, 1.15, 1.3, 1.5, 1.75 and 2, pad and
-  keyboard, on an app, a found game, the search pill, a Running card and the options sheet, with 400 apps: every
-  hint that place names is drawn whole, on the screen, over nothing else, in at most two lines (2705 checks; 332
-  failed before). `FootFit render <dir>` writes renders of the foot.
-- The system's font scale (0.85 to 2.0) is honoured: the words grow and the rows, tabs, pills and cards that hold
-  them grow with them (`g = clamp(fontScale - 1, 0, 1)`); the large card's name grows less (at most 1.35x, as
-  Android scales large type). Long names, searches and facts are cut to their room with an ellipsis, a word wider
-  than its cell is ellipsized, never broken mid-word, and no cut falls inside a surrogate pair, an emoji's ZWJ
-  sequence or a combining mark (`Draw.whole`). Checked by `Robust` (below).
-- Accessibility: `BottomView` is an `AccessibilityNodeProvider` (`Nodes`, shared with the top screen): the tabs (a
-  tab strip; Running says how many run), the status in words, the search field, the grid (a collection of all its
-  rows and columns; scroll forward and back a page) and its items in view (a click opens an app or plays a found
-  game; a long click opens its options, the Pin action pins an app), the large card and the "Also running" row of small cards (click
-  resumes, dismiss or the Close action closes), Close all, and the foot's words. Bounds follow the scroll as drawn
-  and are at least 48 dp (the tabs' touch area is 48 dp too); items cut under 48 dp by the grid's edges are not
-  shown. The pad's focus and TalkBack's move together; where TalkBack's focus is on something the pad cannot reach
-  (the status, the foot), the view draws a ring of its own there. The pane title is the tab's name. Remove
-  animations snaps every spring (`Spring.durationScale` 0).
-- Memory: the drawer holds icons only for the grid's window and half a window either side (`appsShown`; 49 icons at
-  most for 300 apps, 3.1 MB, were all 300, 18 MB); `Apps`' icon cache is bounded at 4 MB as well as 160 entries;
-  a found game's cover is decoded at its card's size (48 x 64 dp at the focus's growth, not 88 dp square) and
-  `Art.fill` scales a cover the power-of-two sampling left over 1.5x too large; a Running card's picture is as
-  wide as its card (the large card's 1167 px, a small card's 348 px; all were 640 px). At `onTrimMemory`
-  (`UI_HIDDEN` and past it) the drawer's icons, the Running pictures and the found covers are let go; the grid's
-  window asks again as it is drawn, the tab on resume. The app list (`Apps.list`, a binder call per profile and a
-  sort) is made off the main thread. A status broadcast with nothing changed draws nothing.
-  Round 7, every trim level (`BottomView.trim`): `RUNNING_MODERATE` lets go of the pictures of the tab not shown,
-  `RUNNING_LOW` and `_CRITICAL` also of every picture out of view (the grid's rows on the screen are kept) and of
-  `Apps`' icon cache, `UI_HIDDEN` and past it of all of them (the icon cache too from `BACKGROUND` on; a screen
-  merely hidden keeps it so the drawer comes back quickly). Nothing is made again until it is drawn. `BottomPerf
-  memory` checks each level on both tabs with 400 apps, 5000 games and 12 tasks: the bytes before and after (Apps
-  shown, `RUNNING_MODERATE` 7.1 to 3.1 MB, `RUNNING_LOW` 7.1 to 1.3 MB; Running shown 6.4 to 4.1 MB; 0 from
-  `UI_HIDDEN`; before, nothing below `UI_HIDDEN`) and that the next frame draws, the pictures asked for again.
-- Round 7, cold start: the library's games (only the search uses them) are listed after the first frame
-  (`view.post`), at once only when a search kept from before a process death needs them; `AutoLaunch.offer` reads
-  its choice, the boot count, safe mode and first run's state on a thread of its own. `BottomPerf cold` (seven fresh
-  JVMs each): first frame 454.9 ms before, 408.7 ms now on the host, 5.3 to 3.7 MB allocated before it.
-- Round 8, the search lowers each title once, when the lists arrive (`BottomView.setApps`, `setGames`: `appKeys`,
-  `gameKeys`, in `Locale.ROOT`), not each title at each typed letter; `Preview checks` types "game num" letter by
-  letter over 2000 games and counts no title lowered again (`keysMade`).
-- Round 8, the options sheet fits the screen at every font scale: with too many rows for the room above the foot
-  its paddings and row heights tighten (`sheetSq`, in tenths, worked out with the rows) down to the text's own height.
-  At font scale 2 it used to rise 46 px past the top of the screen; `Robust` opens it in English and en-XA at 0.85 to
-  2 and finds its top on the screen and its bottom above the foot.
-- Round 8, the pictures a remade view asks for (a density or font change: `BottomActivity.remake`) are told to the
-  view in front, not the one let go (`redraw`); `Registrations` refuses a method reference to `view` in a file
-  that makes it again.
-- Round 7, `TaskWatch` is listened to only while the Running tab is looked at (`TaskWatch.want`,
-  `TaskRules.wakes`): with a game in front, the system's task calls are dropped on the binder thread, and the main
-  thread wakes 0 times in an hour of play (87 calls), not 149 (`SwitcherRulesTest`). The Running tab reads the list
-  as it opens.
-- On a TV (display aspect above 1.5) BottomActivity shows the top screen's layout instead, with the same options
-  sheet (START) and avatar, and the pad's Home pressed again there takes the player back to the game, as on the
-  top screen (`BottomActivity.onNewIntent`). Round 4: its covers, let go at `onTrimMemory`, are asked for again when
-  the screen is shown again (`onStart`: `TopView.reportAgain`), not only when the focus moves.
-- Round 4, the grid's rows have the room for a two-line label at every font scale: a row is the icon, two lines of
-  the label, their descent, a gap and the focused cell's plate above the next icon (`CELL_H`); "Dual Screen
-  Player" at 1.3 no longer runs into the focused cell below (`Robust`: the second line inside its own plate and
-  above the plate of the cell under it, at 0.85 to 2.0).
-- Pictures from files (covers, scraped art) are decoded through `Decode`: the bounds read first, a file over 64
+- **Pictures from files** (covers, scraped art) are decoded through `Decode`: the bounds read first, a file over 64
   megapixels or more than 8:1 refused, the rest sampled to the size drawn; a file that fails is remembered by its
   name, length and time and not decoded again until it changes or memory is trimmed. `Pictures` (preview.sh) feeds
-  real files: empty, noise, text, a PNG cut in its header and half way, a 60000 x 60000 header, 4000 x 4000 PNG and
-  JPEG, 20:1 strips; each is drawn or refused without a crash and at its drawn size (16 checks).
+  empty files, noise, text, PNGs cut in the header and half way, a 60000 x 60000 header, 4000 x 4000 PNG and JPEG
+  and 20:1 strips: each is drawn or refused without a crash, at its drawn size.
 
-#### Words, languages, right to left and High contrast text (round 4)
+#### The foot
 
-- Every word the bottom screen, the tray and the first run show or say is a string resource (`strings_bottom.xml`,
-  45; `strings_firstrun.xml`, 52; the shared `strings.xml`), read when the view is made and again on a configuration
-  change (`words()`), never per frame. Numbers and percentages are the locale's (`Lang.number`, `Lang.percent`),
-  names put into a sentence are isolated (`Lang.isolate`). `tests/run.sh` fails on a literal a person would see in
-  `BottomView`, `BottomActivity`, `Apps`, `Tray`, `Switcher`, `TaskWatch`, `Decode`, `GestureView`, `Gestures`,
-  `EdgeGesture` and the first run's three files (`Literals`).
-- Right to left (Arabic, Hebrew, Persian, Urdu, ar-XB, Force RTL layout direction) the views draw their layout
-  mirrored about the middle (`Draw.mirror`): the tabs, the grid's rows, the cards and the hint bar run right to
-  left, text is start-aligned on the right, chevrons and switches mirror. Words and pictures are flipped back about
-  their own middle and read the right way round; so are the things that do not mirror: the HypnOS mark, the
-  battery, the magnifier, a tick, the systems' glyphs (`Draw.straight`). TalkBack's boxes and touches follow. The
-  pad's sides keep their place on the screen: left and L1 go to what is drawn on the left, and the names drawn for
-  L1 and R1 are swapped to match. Only the tray mirrors in `GestureView`; the carried card follows the finger.
-- `Locales` (preview.sh) draws every state in en-XA and ar-XB at font scale 1 and 1.3 and checks their words (none
-  over another, off the screen, cut); with the en words right to left, each of 48 frames is the left-to-right one
-  reflected item by item within 1 px (1524 items, 576 TalkBack boxes; pictures and names the right way round), the
-  shoulder keys' names the only allowed difference. A control (a frame against itself) fails it.
-- High contrast text (Settings, Accessibility): read with the words and when the window has the focus again
-  (`Lang.highTextContrast`), every word is drawn pure white or black, as its colour is light or dark, over an
-  outline of the other (`Draw.say`). `HighText` (preview.sh) checks 600 words in both palettes at font scale 1 and
-  1.3: all pure and outlined, 7:1 or more from the surface around them (the lowest 8.1:1).
+The foot names what the buttons do where the focus is, and never names a button twice:
 
-#### Languages and the lifecycle (round 5)
+| Where | The foot |
+|---|---|
+| an app | A Open, X Pin to dock, START Options, L2 R2 Page (where the grid is longer than the screen), SELECT Games |
+| a game the search found | A Play, START Options |
+| the search pill | A Search (its own Y disc says Y over the grid) |
+| nothing focused on Apps | Y Search |
+| a Running card / Close all | A Resume, X Close, START Close all / A Close all |
+| the status row | what A does there: A Quick settings, A Notifications, A Pause or A Play, A Previous, A Next |
+| the options sheet | A Select, B Back |
+| the quick-settings sheet | what each key does on the focused row (A, X, Y, B) |
 
-- **Languages.** `strings_bottom.xml` (45) and `strings_firstrun.xml` (52) are in de, es, fr, it, pt-rBR, ru, pl, tr,
-  ja, ko, zh-rCN and ar (`res/values-<lang>/`, 97 strings each, 1164 in all). They are **machine-made and need a
-  native speaker's review before a release**; each file says so at its head. Platform words as Android's Settings
-  say them (WLAN in German and Chinese, Wi-Fi elsewhere; the dock as the top screen's files name it); product,
-  system, folder (`roms`) and button names are not translated. There are no plurals in these files (the dock's
-  count is fixed at 6, said with a colon or a "most" where a language would need a plural). `Translations`
-  (run.sh) checks them with their own allowlist, `tests/translations-allowed-bottom.txt` (GMT, Wi-Fi, GB/MB, TV,
-  Italian "Password"): every string there, the same placeholders, nothing left word for word English.
-- `Locales languages` (preview.sh) draws every bottom state and the tray (10) in the 12 languages at font scale 1
-  and 1.3 (240 frames) with the host's fonts for CJK, Arabic and Cyrillic (tests only): Robust's word checks, none
-  of the screen's words left in English (a control: the en screen read as Japanese is seen) or cut short with an
-  ellipsis, Arabic's 108 pictures where Force RTL puts them. `PREVIEW_LANGUAGES=<dir>` writes a contact sheet per
-  language. Three first-run titles and five rows were shortened where the check found them cut at 1.3 (the
-  translator comments now give the real room: titles ~16 characters, rows ~30).
-- **The shoulder keys right to left.** The names drawn beside the tabs stay the keys' names: Android never renames
-  or mirrors a pad's keys by language (KeyEvent's codes and the Thor's printed L1 and R1 are the same in every
-  locale), so with the layout mirrored the name drawn on the left is still L1 and L1 brings the tab drawn there
-  (Running, in Arabic). `Locales languages` checks it in de and ar.
-- **Process death.** BottomActivity no longer has `stateNotNeeded`: `BottomView.save` puts the tab, the focus (by
-  title and subtitle, found again when the lists come back), both scrolls, a small card's focus and the search
-  (its words and whether the field was open) in a small Bundle; `restore` takes them back once the lists arrive.
-  `Lifecycle` (preview.sh) saves 7 states, makes a fresh view from the Bundle alone and compares the frames to the
-  pixel, the running order shuffled, a Bundle saved before the lists, a gone item, and a control.
-- **Configuration changes in place** (manifest `configChanges`: locale, layout direction, ui mode, density, ...):
-  the words, direction, night mode and High contrast text are read again in the same view, which draws as a fresh
-  one would (checked for en-XA, de, Force RTL, night mode told twice, High contrast on and off); a new density or
-  font scale remakes the view with its state kept (2.5, 1.75; 1.3, 2.0); the blue palette too.
-- **Displays.** `Screens` says which screens are usable (absent or off: not); Select is offered (hint, foot and key)
-  only while the other screen is there and on, and the tray moves to the screen that is (`Gestures.refresh`).
-  BottomActivity listens to the displays while started. `GestureTest` walks 7 display lists (the top screen off, gone,
-  back, a TV, ...). `Registrations` (run.sh) counts every receiver, callback, listener and timer registered against
-  those let go in the same file (BottomActivity 6/6, FirstRunActivity 5/5, TaskWatch 1/1), with a control.
+SELECT Games sits at the right, only while the top screen is there and on. L1 and R1 switch the tabs (the focus
+goes into the tab); left and right on the tabs switch them and stay there.
 
-#### An item's options and Open at startup (round 6)
+The foot fits every hint it names: the hints flow onto a second line where one is not enough (greedy, SELECT Games
+at the end of the last line, 16 dp between hints) and the foot grows to hold it (`BottomView.fitMode`, `footFor`):
+on Apps the grid gives the room; on Running the large card and the small cards' pictures give it, down to a floor
+(`NOW_MIN`, `THUMB_MIN`), then the hints' words are drawn smaller, never below the system's font scale. A keyboard's
+names (Enter, Esc, Shift+F10...) first try the pad's foot height, their words down to 0.85x, so nothing moves when
+the player switches from the pad to the keyboard. The height is worked out once per tab and input for the screen,
+the language and the font scale (`footFit`) and changes on a spring between tabs. `FootFit` (preview.sh) checks 15
+locales (English, its 12 translations, en-XA and ar-XB) at font scales 1 to 2, pad and keyboard, on an app, a found
+game, the search pill, a Running card, the options sheet and the status row's places, with 400 apps: every hint
+drawn whole, on the screen, over nothing else, in at most two lines (3787 checks). `FootFit render <dir>` writes
+renders of the foot.
 
-- **Options.** A long press on an app or a game the search found (the options open while the finger is still down,
-  at Android's 400 ms; the lift picks nothing), START or the keyboard's menu key on it, or TalkBack's long click,
-  opens its options: a sheet that rises from the foot over a scrim (`BottomView.openSheet`; opacity on the effects
-  spring, position on the spatial default, the chosen row's plate gliding on the spatial fast one). An app's rows:
-  Open, Pin to dock (Take off dock when it is there), Open at startup, App info (Android's page about the app,
-  `LauncherApps.startAppDetailsActivity`, on the top screen). A game's: Play, Open at startup. Up and down move along
-  the rows, A (Enter, Space, a tap) picks one, B (Back, Esc, START, the menu key, a tap outside) closes it; the keys
-  under it do nothing while it is open; the foot says A Select, B Back. TalkBack sees a list named for the item, its
-  rows as buttons and Open at startup as a switch, and can dismiss it. A long press used to pin an app at once: X
-  still does, and Pin to dock is the sheet's second row.
-- **Open at startup** (parity row `apps.auto_launch`). A switch: on, this app or game opens by itself after each
-  restart; only one at a time (switching it on for another replaces the first), none by default. Kept in the
-  launcher's preferences (`hypnos`, `autostart`: `app:<package>/<activity>` or `game:<system>/<path>`), so it
-  survives reboots and updates. At a boot `AutoLaunch.offer` (from Home's and the bottom screen's `onResume`,
-  whichever comes first) asks `AutoRules.decide`: nothing is chosen, safe mode (`PackageManager.isSafeMode`), the
-  first run not finished (`FirstRunActivity.pending`), already handled in this boot (`Settings.Global.BOOT_COUNT`,
-  kept before the wait, so a launcher restarted in the same boot never opens it again; without a boot count, only
-  in the first 3 minutes after the boot) or something started meanwhile: nothing. Otherwise it waits for that
-  window's first frame (a frame-commit callback) and for the boot animation's end (`HomeActivity.afterBootAnimation`),
-  shows a notice on the top screen ("Opening Mango Kart… Hold B to stay on Home") and opens it 3 s later
-  (`AutoRules.GRACE_MS`) on the top screen, as the drawer would (`Games.app`, `Games.launch`; a game waits up to 30 s
-  for the library when the card is read late). B, Back or Esc at any moment before (from the boot animation on: the
-  launcher's window has the keys under it) keeps Home and says so. A chosen app uninstalled or a game no longer in the
-  library: nothing opens, the choice stays (the card may be back). The first run's last page offers the same choice
-  as a row (firstrun.md; optional, off by default). If the window's first frame is never reported (the frame-commit
-  callback lost: round 8), the wait gives up on it after 10 s (`AutoRules.FRAME_WAIT_MS`, `Countdown.late`) instead
-  of waiting, and keeping B, for the life of the process. `AutoTest` (run.sh, 59 checks): the choice's form,
-  the switch, every reason not to open, the steps (frame and boot animation in either order, the notice's time, B,
-  Back and Esc counting or waiting, each step once) and the Android side read from the sources; `Preview checks`
-  (29 checks: START, the menu key, the rows, the switch, B, Esc, a long press held and lifted, a tap outside, a
-  game's rows), `BottomA11y` (the sheet's nodes, 48 dp), `Preview alloc` (the sheet: 0 bytes per frame), `Preview
-  contrast` (its lines, mid-glide). **Device only:** the boot count, the toast on the top screen, the frame-commit
-  callback at a real boot, B held through the boot animation, safe mode.
+#### Notifications, quick settings and the player
 
-#### Every kind of input on the bottom screen (round 6)
-
-Built on the shared table `Input.java` (the kind of input in use, a keyboard's keys as the pad's, the triggers, the
-wheel). The activity passes each key's kind to `Input.seen` before the view has it; touches, the pointer and the wheel
-tell it from the view.
-
-- **A keyboard.** The arrows move the focus as the D-pad does; Tab and Shift+Tab go through the reading order (the
-  grid row by row, then the search pill and the tabs before it; on Running the cards, then Close all); Home and End
-  the first and the last item; PgUp and PgDn page as L2 and R2; Enter and Space open (A); Esc is B (it closes the
-  options and the search field); the menu key opens an item's options (START); Shift+F10 pins as X does and Ctrl+D or
-  Ctrl+F open the search (Y), as the shared table has them; Ctrl+Tab and Ctrl+Shift+Tab switch tabs (R1, L1). A
-  letter or a digit typed with no field open opens the search with it in the field (Apps first if Running was
-  shown); from then on the field has every key it needs (the letters, the arrows inside it, Backspace) and only Esc
-  (or B) closes it and Down goes to what it found, the words kept. Nothing is taken with Ctrl, Alt or Meta held
-  except Ctrl+Tab, Ctrl+D and Ctrl+F; a controller's button that carries a character is its button, never typing.
-- **A mouse or a trackpad.** The thing under the pointer (a tab, the search pill, an app, a running card, Close all,
-  a row of the options) gets M3's hover state layer, `onSurface` at 8 %, fading in on the effects fast spring as the
-  one it left fades out; it is not the pad's focus, which a click moves no more than a tap does. The pointer is a
-  hand (`PointerIcon.TYPE_HAND`) over each of them, Android's own elsewhere. The wheel and two fingers scroll the grid
-  or the Running cards on their spatial spring, 64 dp a notch (`BottomView.WHEEL_DP`, Android's scaled scroll
-  factor; a trackpad's fractions as much less), and step along the options' rows. The right button opens an item's
-  options (Android's secondary click, as a long press), and outside the open options closes them; a left click is a
-  tap.
-- **Other controllers.** Xbox, PlayStation and Switch-layout controllers arrive as Android's `KEYCODE_BUTTON_*`; the
-  left stick and the hat are left to Android, which turns them into D-pad keys with repeat. Analog triggers are L2
-  and R2 once past half way (released under 30 %: no flicker), never twice from a controller that sends the
-  buttons as keys too (`Input.Trigger`). A controller's Guide or Home button: `KEYCODE_BUTTON_MODE` is the Thor
-  button's (`Keys.key` hands it to `ThorButton`); one that sends `KEYCODE_HOME` is Android's Home, which the system
-  keeps and which brings Home anyway. HypnOS's A/B swap is the built-in pad's, made in `hypnos-hwd` before Android
-  sees the keys (`padmap.c`, `swap_ab`), so the launcher follows it with nothing to do; other controllers keep
-  Android's own layout for them.
-- **The hints.** They name the keys of what is in use: the pad's glyphs (the pad, touch), a keyboard's keys (Enter
-  Open, Shift+F10 Pin to dock, Menu Options, PgUp PgDn Page, F6 Games; a key the keyboard has nothing for is left
-  out), or nothing while a mouse is used (its clicks need none: the Android and Steam convention). The next pad press
-  brings the glyphs back. A change crossfades the foot on the effects spring (the line before fades out where it was
-  while the new one fades in; nothing moves) and fades the pad's glyphs elsewhere (L1 and R1 by the tabs, Y on the
-  search pill, A on Resume).
-- **Tests.** `BottomInput` (preview.sh, 69 checks) drives real `KeyEvent`s and `MotionEvent`s with their sources:
-  an app's options reached by the pad (Right, START), a keyboard (Tab, Menu), a mouse (its right button) and touch
-  (a long press) land in the same state, and the same app opened by A, Enter, Space, a click; Tab's reading order,
-  Home, End, PgUp, PgDn, Ctrl+F, Ctrl+D, typing (and not with Ctrl or Alt, not from a controller, not under the
-  options), Esc; the hints for each kind and the crossfade on and never back with nothing moving; hover, the hand,
-  the wheel (one notch 64 dp on its spring, a trackpad's quarter, clamped at the top), the right button; the
-  triggers' threshold and the keyed controller. `Preview alloc` gains "BottomView (keyboard, mouse)": 0 bytes per
-  frame. **Device only:** a real keyboard's and trackpad's events (Android's scroll factor on the device, a
-  trackpad's two-finger right click), a Bluetooth controller's trigger axes and Guide key.
-
-#### Fail soft and the platform's rules (round 9)
-
-When the system says no, the bottom screen says so calmly. It does not crash, and it does not wait forever.
-
-- **Apps.** `Apps.list` never throws. If `LauncherApps` is missing or refuses (a `SecurityException`, a profile
-  that is going away), it logs, keeps the last list it had, and waits `Apps.RETRY_MS` (2 s) before asking again.
-  `Apps.failed()` tells the activity. The grid then shows "Apps can't be listed" with its line under,
-  and tries again after 3 s, 6 s, 12 s and so on up to 60 s (`TaskRules.appsRetry`). A list that comes back empty
-  shows "No apps yet" instead of "Loading" forever. These are `BottomView.APPS_LOADING`, `APPS_READY` and
-  `APPS_FAILED`.
-- **Running.** `getRecentTasks` without `REAL_GET_TASKS` does not throw: it quietly lists only the launcher's own
-  tasks. `Switcher.list` therefore checks the permission first. When the permission is missing, or the system throws
-  or returns nothing, Running says "Can't see what's open" (`RUN_UNAVAILABLE`) and does not show "Nothing
-  running", which would be wrong.
-- **Hidden calls.** `Class.forName` on a hidden class can fail with `ExceptionInInitializerError` or
-  `NoClassDefFoundError`. Both are `LinkageError`s, so `catch (Exception)` does not catch them. `Switcher`, `Moves`,
-  `TaskWatch` and `Gestures` now catch `Exception | LinkageError` and fall back as gestures.md lists.
-- **Open at startup.** Its preferences are read with `getAll()`, and a value of the wrong type (a corrupt file, an
-  old version) counts as no choice (`AutoRules.choiceOf`, `bootOf`). It does not throw `ClassCastException`. A
-  choice is saved with `commit()` off the main thread. When the write fails (for example, a full disk), the screen
-  says "Couldn't save: the device storage is full", where `apply()` would have said nothing.
-- **Safe mode** (the crash guard above). A tertiary chip, "Safe mode", sits in the status row with its one line,
-  and TalkBack reads them first. Open at startup and the first run wait. The chip is drawn from cached cuts, so it
-  allocates nothing per frame.
-- **Back on Android 16 and later.** With `targetSdk` 36 or higher, predictive back is on: the system calls neither
-  `onBackPressed` nor `dispatchKeyEvent(KEYCODE_BACK)`, and back would just close the activity. `BackKey` registers
-  an `OnBackInvokedCallback` (API 33+), which replays the key through `dispatchKeyEvent`. The bottom screen and the
-  first run keep their own back handling (close the options, the search, step back).
-- **The words** (`bottom_apps_none`, `bottom_apps_failed`, `bottom_running_unavailable`, each with `_more`,
-  `bottom_gestures_off` and `bottom_not_saved`) are in the 12 languages, and the pseudo-locale, right-to-left and
-  high-contrast checks cover them.
-- **Tests.**
-  - `tests/hidden` (run by `tests/run.sh`) compiles the real `Switcher`, `Moves`, `TaskWatch`, `Apps`, `TaskRules`
-    and `BackKey` against stand-in Android classes in three variants of the platform: hidden classes absent,
-    present but refusing (`SecurityException`), and broken (`ExceptionInInitializerError`). Every call has to come
-    back with its fallback and nothing thrown. On the round 8 code it reported 10 failures.
-  - `Robust` adds the states apps-failed, apps-none, running-off and safe, and checks the words drawn in each.
-    `BottomA11y`, `Locales` and `HighText` render them too.
-  - `Preview alloc` adds "BottomView (safe mode, the lists refused)", at 0 bytes per frame.
-  - `SwitcherRulesTest` checks the retry steps, and `AutoTest` checks the corrupt preferences.
-- **Bring-up.** `tools/gaming-lineage/bringup/bottom.sh` runs over adb only. It checks the install, the privileged
-  flags, the 11 permissions, the bottom display, the window gestures, the task listener, the recent tasks, the
-  apps, the hidden calls, safe mode and crashes, one PASS, FAIL or WARN each, and writes one report file
-  (`-o file`). Its test (`tests/test-bottom.sh`) runs it over recorded output from a good device and a broken one.
-- **Device only.** The predictive-back callback on a real Android 17 build, the spy windows and
-  `moveRootTaskToDisplay` (gestures.md), and `files/last-crash.txt`, which only `adb root` can read (the kit
-  says so).
-
-#### Notifications, quick settings and the player (round 10)
-
-The status row is now three buttons on the right and a player in the middle:
-
-- **The quick settings** (the Wi-Fi, battery and percentage cluster, on a tonal pill; R3 from anywhere): a sheet over
-  the screen (`ShadeView`, `Shade`) with Wi-Fi, Bluetooth, Airplane mode and Auto-rotate (only where the screen
-  turns: an accelerometer) as switch tiles, brightness and media volume as sliders (left and right step a sixteenth;
-  a drag), then **Quiet while playing** and **Notifications**. In safe mode a **Restart normally** row comes first
-  and the notifications are left out.
+- **The quick settings** (the cluster, or R3 from anywhere): a sheet over the screen (`ShadeView`, `Shade`) with
+  Wi-Fi, Bluetooth, Airplane mode and Auto-rotate (only where the screen turns: an accelerometer) as switch tiles,
+  brightness and media volume as sliders (left and right step a sixteenth; a drag), then **Quiet while playing** and
+  **Notifications**. The switches stand four to a row, or two to a row where any name or state word would be cut
+  (a large font, a long language: `ShadeView.switchesFit`). In safe mode a **Restart normally** row comes first and
+  the notifications are left out.
 - **The bell** (L3 from anywhere) with the count on its shoulder (an M3 badge, `9+` past nine, the language's
   digits). It opens the same sheet on its **Notifications** page: newest first, each with its app's icon (or its
   letter), the app, the title, the text and the time (today's a time, another day's a date). A opens it on the top
   screen, where the game is (its own action; the app when it has none), X dismisses it (not the ones the app keeps),
   Y clears all, B goes back. A swipe sideways dismisses it by touch. A notification coming in pulses the bell
-  (spatial spring) unless **Quiet while playing** is on and a game is in front.
-- **The player** (while something plays, or paused for under 10 minutes: `Shade.playerShown`): its title, the one
-  before, play or pause (crossfaded) and the next. It fades in and out (effects); its buttons keep a tape's order
-  right to left too, as Android's own media controls.
-
-Pad: up from the tabs reaches the row (the bell first, left and right along it, down back to the tabs; Tab and
-Shift+Tab go through it). Touch and a mouse (hover's state layer, the hand pointer) reach each button; TalkBack reads
-each as a button that says what it does (the bell with its count, play with the title). The sheet: up and down
-between rows (the column under the same place; from a slider the row's first), left and right along a row or a
-slider, A, X, Y and B as its foot says; a keyboard's Enter, Delete and Esc; a mouse's wheel scrolls the list; touch
-taps, drags a slider, scrolls the list, taps above the sheet to close it. Its plate glides between cells on a
-critically damped spatial spring (never past the sheet), the cells' colours follow it on effects springs, and the
-sheet's height changes between the pages on a spring. 0 bytes per frame in `onDraw` (the words are cut and the
-percentages made when they change).
+  (spatial spring) unless Quiet while playing is on and a game is in front.
+- **In the sheet**, L3 and R3 keep their meaning: L3 closes it from the Notifications page and goes there from the
+  quick settings; R3 the other way round. Up and down move between rows (the column under the same place; from a
+  slider the row's first), left and right along a row or a slider, A, X, Y and B as the foot says; a keyboard's
+  Enter, Delete and Esc; a mouse's wheel scrolls the list; touch taps, drags a slider, scrolls the list, and a tap
+  above the sheet closes it. Its plate glides between cells on a critically damped spatial spring (never past the
+  sheet), the cells' colours follow on effects springs, and the sheet's height changes between the pages on a
+  spring. Rows scrolled out of the sheet are not drawn. 0 bytes per frame in `onDraw` (the words are cut and the
+  percentages made when they change).
+- **The player** (while something plays, or paused for under 10 minutes from the pause: `Shade.playerShown`,
+  `Media.leavesIn`): its title, the one before, play or pause (crossfaded) and the next. It fades in and out
+  (effects); its buttons keep a tape's order right to left too, as Android's own media controls. Another session
+  starts with no title until its own arrives, never the last one's.
+- **The row by pad**: up from the tabs reaches it (the bell first, left and right along it, down back to the tabs;
+  Tab and Shift+Tab go through it). Touch and a mouse (hover's state layer, the hand pointer) reach each button;
+  TalkBack reads each as a button that says what it does (the bell with its count, play with the title).
 
 **Quiet while playing** (on by default, kept: `bottom.quiet`): with a game in front (`Games.running()` and the top
-screen's Home not in front) no notification is announced on the bottom screen, and Do Not Disturb (priority only)
-is asked for through the listener (`requestInterruptionFilter`). It is given back when the game goes, but only if it
-is still the one this asked for: a person's own Do Not Disturb is never changed and never taken off (`Shade.dnd`,
-`bottom.dndOurs`; a launcher that ended mid-game gives it back at its next start).
+screen's Home not in front, looked at every 3 s while the screen is started) no notification is announced on the
+bottom screen, and Do Not Disturb comes on through an automatic zen rule of the launcher's own, named "Quiet while
+playing" (`Notices.quietRule`: `AutomaticZenRule.TYPE_IMMERSIVE`, priority only as the person's Settings > Modes
+has it, turned on and off with `setAutomaticZenRuleState`; the id kept as `bottom.dndRule`). It needs Do Not Disturb
+access, which Android gives an enabled notification listener. The rule comes on only over "all": with the person's
+own Do Not Disturb or the Thor menu's "Playing games" rule already in force nothing is added. It goes off when the
+game leaves or the setting is turned off, if this turned it on (`Shade.Dnd`, `bottom.dndOurs`), and turning it off
+ends only this rule: the person's own and the Thor menu's stay as they are (thormenu.md). The launcher does not
+use the listener's `requestInterruptionFilter`: where a listener asking for "all" ends every rule in force, that
+would have ended the menu's rule mid-game. A launcher that ended mid-game turns its rule off at its next start (in
+safe mode too, before the listener unbinds). Earlier builds asked the listener's filter instead; on Android 15 and
+later the platform keeps such a request as an implicit rule of the app's own, under its name ("Home") in Settings >
+Modes (not seen on a device). A filter one of them left on is given back once, as it was asked; the inert implicit
+rule can be deleted in Settings > Modes.
 
 Android's side, each failing soft:
 
 | Class | What | Refused or missing |
 |---|---|---|
-| `Notices` | the `NotificationListenerService`: the list (read on its own thread, 150 ms after a burst), open, dismiss, clear all, the interruption filter | no access: the bell stays, the list says "Notifications are hidden" with **Allow** (granted in place where `MANAGE_NOTIFICATION_LISTENERS` lets it, else Android's page on the top screen). Safe mode: it reads nothing and unbinds itself |
-| `Media` | `MediaSessionManager.getActiveSessions` through the listener's component; the first playing session, its transport controls | no access or a session gone: no player |
-| `Quick` | Wi-Fi (`setWifiEnabled`), airplane mode (`ConnectivityManager.setAirplaneMode`), brightness and rotation (`Settings.System`), the media volume (`AudioManager`, no system panel); Bluetooth's state from `Settings.Global` | each refused: Android's page for it opened on the top screen and the bottom screen says "Wi-Fi: opened in Settings on the top screen". Bluetooth on and off in place needs `BLUETOOTH_CONNECT` (runtime) and `BLUETOOTH_PRIVILEGED`, not asked for yet: its page opens |
-| `ShadeLink` | joins them to the views (BottomActivity's part), the setting, Do Not Disturb, the backup | |
+| `Notices` | the `NotificationListenerService`: the list (read on its own thread, 150 ms after a burst), open, dismiss, clear all, Quiet while playing's rule | no access: the bell stays, the list says "Notifications are hidden" with **Allow** (granted in place where `MANAGE_NOTIFICATION_LISTENERS` lets it, else Android's page on the top screen). A list read while the system unbinds the listener is dropped. Safe mode: it reads nothing, turns its rule off and unbinds itself (`requestUnbind`); the next normal start asks for it again (`requestRebind`, once a process), as Android otherwise keeps it unbound until a reboot |
+| `Media` | `MediaSessionManager.getActiveSessions` through the listener's component; the first playing session, its transport controls | no access or a session gone: no player. A change the system posted before the player was let go is not followed |
+| `Quick` | Wi-Fi (`setWifiEnabled`), Bluetooth (`BluetoothAdapter.enable`/`disable`), airplane mode (`ConnectivityManager.setAirplaneMode`), brightness and rotation (`Settings.System`), the media volume (`AudioManager`, no system panel) | each refused: Android's page for it opened on the top screen and the bottom screen says "Wi-Fi: opened in Settings on the top screen" |
+| `ShadeLink` | joins them to the views (BottomActivity's part), the setting, Quiet while playing, the sheet kept through a process death, the backup | |
 
-The backup (docs/gaming-lineage/backup.md) has a `bottom` area: quiet while playing and Open at startup's choice
-(`Shade.backedUp`; not this boot's `bottom.dndOurs` or `autostart.boot`).
+The backup (docs/gaming-lineage/backup.md) has a `bottom` area: Quiet while playing and Open at startup's choice
+(`Shade.backedUp`; not this device's `bottom.dndOurs`, `bottom.dndRule` or `autostart.boot`).
 
 Presses with the pad, from the first app on the Apps tab (the top screen's game running):
 
-| Task | Before (round 9) | After |
+| Task | Before the status row (round 9) | Now |
 |---|---|---|
 | See the notifications | not possible with the pad (Android's shade is pulled down on the top screen by touch) | 1 (L3), or 4 (up 3, A) |
 | Open the newest notification | not possible with the pad | 3 (L3, down, A) |
 | Dismiss one | not possible with the pad | 3 (L3, down, X) |
 | Clear all | not possible with the pad | 2 (L3, Y) |
 | Wi-Fi off | 4 or more (the Thor button, to the menu's Wi-Fi row, A, B), the menu over the game | 2 (R3, A), on the bottom screen: the game untouched |
+| Bluetooth off | 4 or more (the Thor button, to the menu's Bluetooth row, A, B), the menu over the game | 3 (R3, right, A), switched in place |
 | Volume a step up | 1 (the volume key) | 1 (the volume key, unchanged), or 4 (R3, down, down, right) |
 | Quiet while playing on or off | not possible (Do Not Disturb by touch in Android's shade) | 5 (R3, down 3, A) |
 | Pause the music | not possible with the pad (the player's notification, by touch) | 6 (up 3, left 2, A); 1 more for each press after |
+| From the notifications to the quick settings | | 1 (R3, inside the sheet) |
 
-(The counts after are the pad paths `StatusPreview` and `ShadePreview` walk. The Thor menu's per-game profiles may
-ask for Do Not Disturb too (thormenu.md): each gives back only its own. How the two meet on a device is not checked.)
+(The counts are the pad paths `StatusPreview` and `ShadePreview` walk, at font scale 1 in English; with the switches
+two to a row, Quiet while playing is one row further down.)
 
-Tests: `ShadeTest` (the model: the list's order, summaries, the count, Do Not Disturb never touching a person's own,
-the rows and moves, a slider's steps, the player's keep, the backup's keys), `ShadePreview` (pad, keyboard, mouse,
-touch and TalkBack through both pages; the plate inside the sheet in every frame; the height on a spring; the words
-in 15 languages and pseudo-locales at font scales 1 to 2; 0 bytes a frame with a control; contrast 4.5:1 in both
-palettes), `StatusPreview` (the row: up from the tabs, a tap, a hover, TalkBack, L3 and R3, the player going with the
-focus handed to the bell, right to left, safe mode; the words; 0 bytes a frame with a control), `HiddenApiTest`'s
-sources (every call into the notification service caught, safe mode off, refusals said), `LifecycleTest` (the
-listener and the sessions' listener paired), the bring-up kit's permission list.
+#### An item's options and Open at startup
 
-**Device only**: the listener's binding with `config_defaultListenerAccessPackages`, a PendingIntent started on the
-top screen from the bottom (the background start lent on 14+), `setAirplaneMode` and `setWifiEnabled` from the
-platform-signed launcher, `WRITE_SETTINGS` granted by the platform key, Do Not Disturb from a listener while a
-game plays, the media sessions handed to the listener's component, and how the sheet feels at arm's length.
+- **Options.** A long press on an app or a game the search found (the options open while the finger is still down,
+  at Android's 400 ms; the lift picks nothing), START or the keyboard's menu key on it, the mouse's right button, or
+  TalkBack's long click, opens its options: a sheet that rises from the foot over a scrim (`BottomView.openSheet`;
+  opacity on the effects spring, position on the spatial default, the chosen row's plate gliding on the spatial fast
+  one). An app's rows: Open, Pin to dock (Take off dock when it is there), Open at startup, App info (Android's page
+  about the app, `LauncherApps.startAppDetailsActivity`, on the top screen). A game's: Play, Open at startup. Up and
+  down move along the rows, A (Enter, Space, a tap) picks one, B (Back, Esc, START, the menu key, a tap outside)
+  closes it; the keys under it do nothing while it is open. TalkBack sees a list named for the item, its rows as
+  buttons and Open at startup as a switch, and can dismiss it. X pins an app at once. With too many rows for the room
+  above the foot (a large font), the sheet's paddings and row heights tighten (`sheetSq`) down to the text's own
+  height, so it never rises past the top of the screen.
+- **Open at startup** (parity row `apps.auto_launch`). A switch: on, this app or game opens by itself after each
+  restart; only one at a time (switching it on for another replaces the first), none by default. Kept in the
+  launcher's preferences (`hypnos`, `autostart`: `app:<package>/<activity>` or `game:<system>/<path>`), saved with
+  `commit()` off the main thread (a write the disk refused says "Couldn't save: the device storage is full"), read
+  with `getAll()` so a value of the wrong type counts as no choice (`AutoRules.choiceOf`, `bootOf`). At a boot
+  `AutoLaunch.offer` (from Home's and the bottom screen's `onResume`, whichever comes first, its reads on a thread of
+  its own) asks `AutoRules.decide`: nothing is chosen, safe mode, the first run not finished
+  (`FirstRunActivity.pending`), already handled in this boot (`Settings.Global.BOOT_COUNT`, kept before the wait, so
+  a launcher restarted in the same boot never opens it again; without a boot count, only in the first 3 minutes after
+  the boot) or something started meanwhile: nothing. Otherwise it waits for that window's first frame (a
+  frame-commit callback; given up on after 10 s, `AutoRules.FRAME_WAIT_MS`) and for the boot animation's end
+  (`HomeActivity.afterBootAnimation`), shows a notice on the top screen ("Opening Mango Kart… Hold B to stay on
+  Home") and opens it 3 s later (`AutoRules.GRACE_MS`) on the top screen, as the drawer would (`Games.app`,
+  `Games.launch`; a game waits up to 30 s for the library when the card is read late). B, Back or Esc at any moment
+  before keeps Home and says so. A chosen app uninstalled or a game no longer in the library: nothing opens, the
+  choice stays. The first run's last page offers the same choice (firstrun.md).
+
+#### Every kind of input on the bottom screen
+
+Built on the shared table `Input.java` (the kind of input in use, a keyboard's keys as the pad's, the triggers, the
+wheel). The activity passes each key's kind to `Input.seen` before the view has it; touches, the pointer and the wheel
+tell it from the view.
+
+- **A keyboard.** The arrows move the focus as the D-pad does; Tab and Shift+Tab go through the reading order (the
+  status row, the tabs, the search pill, then the grid row by row; on Running the cards, then Close all); Home and
+  End the first and the last item; PgUp and PgDn page as L2 and R2; Enter and Space open (A); Esc is B; the menu key
+  opens an item's options (START); Shift+F10 pins as X does and Ctrl+D or Ctrl+F open the search (Y); Ctrl+Tab and
+  Ctrl+Shift+Tab switch tabs (R1, L1). A letter or a digit typed with no field open opens the search with it in the
+  field (Apps first if Running was shown); from then on the field has every key it needs and only Esc (or B) closes
+  it, and Down goes to what it found, the words kept. Nothing is taken with Ctrl, Alt or Meta held except Ctrl+Tab,
+  Ctrl+D and Ctrl+F; a controller's button that carries a character is its button, never typing.
+- **A mouse or a trackpad.** The thing under the pointer (a tab, the search pill, an app, a running card, Close all, a
+  row of a sheet, a button of the status row) gets M3's hover state layer, `onSurface` at 8 %, fading in on the
+  effects fast spring as the one it left fades out; it is not the pad's focus, which a click moves no more than a tap
+  does. The pointer is a hand (`PointerIcon.TYPE_HAND`) over each of them. The wheel and two fingers scroll the grid,
+  the Running cards or the notifications on their spatial spring, 64 dp a notch (`BottomView.WHEEL_DP`; a trackpad's
+  fractions as much less), and step along the options' rows. The right button opens an item's options, and outside
+  the open options closes them; a left click is a tap.
+- **Other controllers.** Xbox, PlayStation and Switch-layout controllers arrive as Android's `KEYCODE_BUTTON_*`; the
+  left stick and the hat are left to Android, which turns them into D-pad keys with repeat. Analog triggers are L2
+  and R2 once past half way (released under 30 %: no flicker), never twice from a controller that sends the buttons
+  as keys too (`Input.Trigger`). A controller's Guide button (`KEYCODE_BUTTON_MODE`) is the Thor button's (`Keys.key`
+  hands it to `ThorButton`); one that sends `KEYCODE_HOME` is Android's Home. HypnOS's A/B swap is the built-in
+  pad's, made in `hypnos-hwd` before Android sees the keys (`padmap.c`, `swap_ab`), so the launcher follows it with
+  nothing to do.
+- **The hints** name the keys of what is in use: the pad's glyphs (the pad, touch), a keyboard's keys (Enter Open,
+  Shift+F10 Pin to dock, Menu Options, PgUp PgDn Page, F6 Games; a key the keyboard has nothing for is left out), or
+  nothing while a mouse is used (its clicks need none). The next pad press brings the glyphs back. A change
+  crossfades the foot on the effects spring (nothing moves) and fades the pad's glyphs elsewhere (L1 and R1 by the
+  tabs, Y on the search pill, A on Resume).
+- **Back.** With `targetSdk` 36 or higher predictive back is on, and the system calls neither `onBackPressed` nor
+  `dispatchKeyEvent(KEYCODE_BACK)`. `BackKey` registers an `OnBackInvokedCallback` (API 33+) that replays the key
+  through `dispatchKeyEvent`, so the bottom screen and the first run keep their own back (close a sheet, the
+  search, step back).
+
+#### Languages and the lifecycle
+
+- **Words.** Every word the bottom screen, the tray, the sheets and the first run show or say is a string resource
+  (`strings_bottom.xml`, `strings_firstrun.xml`, the shared `strings.xml`), read when the view is made and again on
+  a configuration change (`words()`), never per frame. Numbers and percentages are the locale's (`Lang.number`,
+  `Lang.percent`), names put into a sentence are isolated (`Lang.isolate`). `tests/run.sh` fails on a literal a
+  person would see in the bottom screen's files and the first run's (`Literals`).
+- **Languages.** The bottom screen's and the first run's strings are in de, es, fr, it, pt-rBR, ru, pl, tr, ja, ko,
+  zh-rCN and ar (`res/values-<lang>/`). They are **machine-made and need a native speaker's review before a
+  release**; each file says so at its head. Platform words are as Android's Settings say them (WLAN in German and
+  Chinese, Wi-Fi elsewhere); product, system, folder (`roms`) and button names are not translated. `Translations`
+  (run.sh) checks them with their own allowlist, `tests/translations-allowed-bottom.txt`: every string there, the
+  same placeholders, nothing left word for word English. `Locales languages` (preview.sh) draws every bottom state
+  and the tray in the 12 languages at font scale 1 and 1.3 with the host's fonts for CJK, Arabic and Cyrillic (tests
+  only): no word over another, off the screen, cut short or left in English (with a control).
+  `PREVIEW_LANGUAGES=<dir>` writes a contact sheet per language.
+- **Right to left** (Arabic, Hebrew, Persian, Urdu, ar-XB, Force RTL layout direction): the views draw their layout
+  mirrored about the middle (`Draw.mirror`): the tabs, the grid's rows, the cards, the status row, the sheets and the
+  hint bar run right to left, text is start-aligned on the right, chevrons and switches mirror. Words and pictures
+  are flipped back about their own middle; so are the things that do not mirror: the HypnOS mark, the battery, the
+  magnifier, a tick, the systems' glyphs (`Draw.straight`). TalkBack's boxes and touches follow. The pad's keys keep
+  their place on the screen: left and L1 go to what is drawn on the left, and the names drawn for L1 and R1 stay the
+  keys' names (Android never renames a pad's keys by language), so in Arabic L1 brings Running, drawn on the left.
+  `Locales` checks each frame against the left-to-right one reflected item by item within 1 px.
+- **High contrast text** (Settings, Accessibility; `Lang.highTextContrast`, read with the words and when the window
+  has the focus again): every word is drawn pure white or black over an outline of the other (`Draw.say`).
+  `HighText` checks the words in both palettes at font scale 1 and 1.3: 7:1 or more from the surface around them.
+- **The font scale** (0.85 to 2.0) is honoured: the words grow and the rows, tabs, pills, cards and sheets that hold
+  them grow with them (`g = clamp(fontScale - 1, 0, 1)`); the large card's name grows less (at most 1.35x). Long
+  names, searches and facts are cut to their room with an ellipsis, a word wider than its cell is ellipsized, never
+  broken mid-word, and no cut falls inside a surrogate pair, an emoji's ZWJ sequence or a combining mark
+  (`Draw.whole`). `Robust` checks every state at 0.85 to 2.0.
+- **Accessibility**: `BottomView` and `ShadeView` are `AccessibilityNodeProvider`s (`Nodes`, shared with the top
+  screen): the tabs (a tab strip; Running says how many run), the status row's buttons, the search field, the grid
+  (a collection; scroll forward and back a page) and its items in view (a click opens an app or plays a found game;
+  a long click opens its options, the Pin action pins an app), the cards (click resumes, dismiss or the Close action
+  closes), Close all, the sheets' rows and switches, and the foot's words. Bounds follow the scroll as drawn and are
+  at least 48 dp; items cut under 48 dp by the grid's edges are not shown. The pad's focus and TalkBack's move
+  together; where TalkBack's focus is on something the pad cannot reach (the foot), the view draws a ring of its own
+  there. The pane title is the tab's name. Remove animations snaps every spring (`Spring.durationScale` 0).
+- **Process death.** BottomActivity has no `stateNotNeeded`: `BottomView.save` puts the tab, the focus (by title and
+  subtitle, found again when the lists come back), both scrolls, a small card's focus and the search (its words and
+  whether the field was open) in a small Bundle, and `ShadeView.save` the open sheet, its page and the focused cell;
+  `restore` takes them back (the sheet with its settings read first, open, focused). `Lifecycle` and `ShadePreview`
+  make a fresh view from the Bundle alone and compare the frames to the pixel.
+- **Configuration changes in place** (manifest `configChanges`: locale, layout direction, ui mode, density, ...):
+  the words, direction, night mode and High contrast text are read again in the same view, which draws as a fresh
+  one would; a new density or font scale remakes the view with its state kept, the open sheet included, and the
+  pictures it asks for are told to the view in front, not the one let go (`redraw`).
+- **Displays.** `Screens` says which screens are usable (absent or off: not); SELECT Games is offered (hint, foot and
+  key) only while the other screen is there and on, and the tray moves to the screen that is
+  (`Gestures.refresh`). `GestureTest` walks the display lists (the top screen off, gone, back, a TV, ...).
+  `Registrations` (run.sh) counts every receiver, callback, listener and timer registered against those let go in the
+  same file, with a control; `LifecycleTest` pairs the notification and media listeners and the posted runnables.
+- **Memory.** The drawer holds icons only for the grid's window and half a window either side (`appsShown`: 49 icons
+  for 300 apps, 3.1 MB); `Apps`' icon cache is bounded at 4 MB and 160 entries; a found game's cover is decoded at
+  its card's size, a Running card's picture as wide as its card. `onTrimMemory` (`BottomView.trim`):
+  `RUNNING_MODERATE` lets go of the pictures of the tab not shown, `RUNNING_LOW` and `_CRITICAL` also of every
+  picture out of view and of `Apps`' icon cache, `UI_HIDDEN` and past it of all of them (the icon cache too from
+  `BACKGROUND` on; the notifications' app icons go with it). Nothing is made again until it is drawn. `BottomPerf
+  memory` checks each level on both tabs with 400 apps, 5000 games and 12 tasks.
+- **Cold start.** The app list (`Apps.list`, a binder call per profile and a sort) is made off the main thread; the
+  library's games (only the search uses them) are listed after the first frame, at once only when a search kept
+  from before a process death needs them. A status broadcast with nothing changed draws nothing. `BottomPerf cold`
+  measures the first frame.
+
+#### Fail soft and the platform's rules
+
+When the system says no, the bottom screen says so calmly. It does not crash, and it does not wait forever.
+
+- **Apps.** `Apps.list` never throws. If `LauncherApps` is missing or refuses (a `SecurityException`, a profile that
+  is going away), it logs, keeps the last list it had, and waits `Apps.RETRY_MS` (2 s) before asking again. The grid
+  then shows "Apps can't be listed" with its line under and tries again after 3, 6, 12 s and so on up to 60 s
+  (`TaskRules.appsRetry`). A list that comes back empty shows "No apps yet" (`APPS_LOADING`, `APPS_READY`,
+  `APPS_FAILED`).
+- **Running.** `getRecentTasks` without `REAL_GET_TASKS` quietly lists only the launcher's own tasks, so
+  `Switcher.list` checks the permission first. When it is missing, or the system throws or returns nothing, Running
+  says "Can't see what's open" (`RUN_UNAVAILABLE`), not "Nothing running".
+- **Hidden calls.** `Class.forName` on a hidden class can fail with `ExceptionInInitializerError` or
+  `NoClassDefFoundError`, `LinkageError`s that `catch (Exception)` misses. `Switcher`, `Moves`, `TaskWatch` and
+  `Gestures` catch `Exception | LinkageError` and fall back as gestures.md lists.
+- **Safe mode** (the crash guard below): the "Safe mode" chip in the status row (drawn from cached cuts: 0 bytes a
+  frame), Restart normally first in the options and the quick settings, no notifications listener (it unbinds
+  itself) and no player; Open at startup and the first run wait.
+- **The words** for each refusal are in the 12 languages, and the pseudo-locale, right-to-left and high-contrast
+  checks cover them.
+- **Bring-up.** `tools/gaming-lineage/bringup/bottom.sh` runs over adb only. It checks the install, the privileged
+  flags, the permissions, the bottom display, the window gestures, the task listener, the recent tasks, the apps,
+  the hidden calls, safe mode and crashes, one PASS, FAIL or WARN each, and writes one report file (`-o file`). Its
+  test (`tests/test-bottom.sh`) runs it over recorded output from a good device and a broken one. `top.sh` checks
+  the launcher's permissions, the Bluetooth pair among them.
+
+#### Tests
+
+- `tests/run.sh`: `ShadeTest` (the model: the list's order, summaries, the count, Quiet while playing never touching
+  a person's own Do Not Disturb or the Thor menu's rule, on together and off in either order, the rows and moves, two
+  to a row, a slider's steps, the player's keep, the backup's keys); `tests/shade`'s `ShadeLifeTest` (the real
+  `Notices`, `Media`, `Shade` and `Safe` against stand-ins whose threads the test plays: a list read during an
+  unbind, safe mode turning the rule off and unbinding, the rebind after it, a session's word after the stop, a new
+  session's title, the pause's time, the launcher's rule off with the Thor menu's left on where the listener's "all"
+  would end both, the Bluetooth permissions and their grants); `tests/hidden` (the real `Switcher`, `Moves`,
+  `TaskWatch`, `Apps`, `TaskRules` and `BackKey` against hidden classes absent, refusing and broken, and the
+  notification service's calls caught); `SwitcherRulesTest`, `AutoTest`, `LifecycleTest`, `Registrations`,
+  `Translations`, `Literals`.
+- `tests/preview.sh`: `Preview` (the views driven with the pad; 0 bytes a frame with a control; contrast 4.5:1 in
+  both palettes), `ShadePreview` (pad, keyboard, mouse, touch and TalkBack through both pages, L3 and R3 inside the
+  sheet, the plate inside the sheet in every frame, the sheet through a save and a fresh view, the switches two to a
+  row where their words would be cut, the words in 15 languages and pseudo-locales at font scales 1 to 2),
+  `StatusPreview` (the row: up from the tabs, a tap, a hover, TalkBack, L3 and R3, the foot saying what A does, the
+  player going with the focus handed to the bell, right to left, safe mode), `BottomInput`, `BottomA11y`, `Robust`,
+  `Locales`, `HighText`, `Lifecycle`, `FootFit`, `BottomPerf`, `Pictures`, `GesturePreview`.
+
+#### Not checked on a Thor
+
+- `TaskWatch`'s registration (`IActivityTaskManager.registerTaskStackListener` by reflection from a platform-signed
+  app holding `MANAGE_ACTIVITY_TASKS`; refused, the poll stays) and the hidden task calls on Android 17.
+- `Decode` against the real `BitmapFactory` (a partly written file, `inSampleSize` on a JPEG), High contrast text's
+  setting read by reflection, and an Arabic font's digits (the host font has none).
+- The TV screen's covers asked for again at `onStart`.
+- Open at startup at a real boot: the boot count, the notice on the top screen, the frame-commit callback, B held
+  through the boot animation, safe mode.
+- A real keyboard's and trackpad's events (Android's scroll factor, a trackpad's two-finger right click), a
+  Bluetooth controller's trigger axes and Guide key.
+- The predictive-back callback on a real Android 17 build, and `files/last-crash.txt`, which only `adb root` can read.
+- The notification listener bound at first boot by `config_defaultListenerAccessPackages`; `requestRebind` after
+  safe mode bringing it back without a reboot; the media sessions handed to the listener's component.
+- A notification's PendingIntent started on the top screen from the bottom (the background start lent on 14+).
+- `setWifiEnabled` and `setAirplaneMode` from the platform-signed launcher, `WRITE_SETTINGS` granted by the
+  platform key, the brightness slider (it sets the default display's), and Bluetooth switched in place
+  (`BLUETOOTH_CONNECT` granted at first boot by `default-permissions-org.hypnos.launcher.xml`,
+  `BLUETOOTH_PRIVILEGED` allowed by name).
+- Quiet while playing's rule: Do Not Disturb access through the enabled listener (without it the rule is refused
+  and nothing changes), how Settings > Modes shows it, and it and the Thor menu's "Playing games" on together and off
+  in either order on a device.
+- How the sheet, the status row and the foot read at arm's length, and the motion on the real panels.
 
 ## Visual design
 
@@ -1264,12 +1246,13 @@ scales 1, 1.3 and 2, both palettes; nothing over, off or cut, TalkBack reading e
   overrides `onBackPressed` while the app has callbacks elsewhere but none for it.
 - **Receivers.** `Status` registers its battery and Wi-Fi receiver with `RECEIVER_NOT_EXPORTED`. The validator warns on
   `registerReceiver` without a flag. `Apps.java` (the bottom screen's) is left: its actions are protected broadcasts.
-- **The privapp allowlist** names exactly the privileged permissions: `REAL_GET_TASKS`, `START_TASKS_FROM_RECENTS` and
-  `START_ACTIVITIES_FROM_BACKGROUND`. The validator reads the levels from frameworks/base. `MANAGE_ACTIVITY_TASKS`,
+- **The privapp allowlist** names exactly the privileged permissions: `REAL_GET_TASKS`, `START_TASKS_FROM_RECENTS`,
+  `START_ACTIVITIES_FROM_BACKGROUND` and `BLUETOOTH_PRIVILEGED`. The validator reads the levels from frameworks/base. `MANAGE_ACTIVITY_TASKS`,
   `INTERNAL_SYSTEM_WINDOW`, `MONITOR_INPUT`, `REMOVE_TASKS` and `READ_FRAME_BUFFER` are signature (with recents, module
   or role) and need no entry. The validator warns on an allowlist entry that isn't privileged. It errors on an
   allowlist installed on another partition than the app (the launcher's are both on system_ext).
-- **No runtime permissions.** A persistent app has no screen to ask on. `READ_EXTERNAL_STORAGE` (capped at API 32,
+- **No runtime permission asked.** A persistent app has no screen to ask on: the one it holds, `BLUETOOTH_CONNECT`, is
+  granted at first boot ("Permissions"). `READ_EXTERNAL_STORAGE` (capped at API 32,
   never requested on Android 17) was removed. All-files access covers the card. The validator warns on a
   uses-permission capped below the platform.
 
@@ -1280,10 +1263,15 @@ The manifest asks for `MANAGE_EXTERNAL_STORAGE` (the card's roms; asked for at t
 `ACCESS_NETWORK_STATE` and `ACCESS_WIFI_STATE`. The platform certificate grants the signature ones. The privileged
 ones are allowed in `privapp-permissions-org.hypnos.launcher.xml`. `CONTROL_DISPLAY_BRIGHTNESS` is not asked for.
 
-Round 10's quick settings and notifications add `CHANGE_WIFI_STATE` (normal), `NETWORK_SETTINGS` (airplane mode),
-`WRITE_SETTINGS` (brightness, Auto-rotate) and `MANAGE_NOTIFICATION_LISTENERS` (Allow), all granted by the platform
-signature, and declare `Notices` as a notification listener (`BIND_NOTIFICATION_LISTENER_SERVICE`). The framework
-overlay grants it notification access from the first boot (`config_defaultListenerAccessPackages`).
+The bottom screen's quick settings and notifications add `CHANGE_WIFI_STATE` (normal), `NETWORK_SETTINGS` (airplane
+mode), `WRITE_SETTINGS` (brightness, Auto-rotate) and `MANAGE_NOTIFICATION_LISTENERS` (Allow), all granted by the
+platform signature, and declare `Notices` as a notification listener (`BIND_NOTIFICATION_LISTENER_SERVICE`). The
+framework overlay grants it notification access from the first boot (`config_defaultListenerAccessPackages`), and
+with it the Do Not Disturb access Quiet while playing's rule needs. Bluetooth switched in place
+(`BluetoothAdapter.enable`, `disable`) needs `BLUETOOTH_CONNECT` (runtime, dangerous: a persistent app has no screen
+to ask on, so `default-permissions-org.hypnos.launcher.xml`, installed with the launcher, grants it at first boot,
+fixed) and `BLUETOOTH_PRIVILEGED` (privileged: allowed by name in the privapp list). Without them its tile opens
+Android's page, as before.
 
 The window gestures add `SYSTEM_ALERT_WINDOW`, `INTERNAL_SYSTEM_WINDOW`, `MONITOR_INPUT` and `MANAGE_ACTIVITY_TASKS`.
 All four are signature-level, so they need no privapp entry. The first run adds `org.hypnos.permission.FIRSTRUN`
@@ -1302,11 +1290,7 @@ gestures.md, "APIs and permissions".
   games screen, for both). Time spent in another app opened over the game (Settings from the Thor menu) counts as
   play until Home comes back. Never checked against a device's own task events.
 - The first run (`FirstRunActivity`, `firstrun.md`) is written and tested on a PC; it has not run on a device.
-- Round 4, never run on a device: `TaskWatch`'s registration (`IActivityTaskManager.registerTaskStackListener` by
-  reflection from a platform-signed app holding `MANAGE_ACTIVITY_TASKS`; if it is refused the poll stays), the TV
-  screen's covers asked for again at `onStart`, `Decode` against the real `BitmapFactory` (a partly written file,
-  `inSampleSize` on a JPEG), High contrast text's setting read by reflection, and an Arabic font's digits (the PC's
-  font has none: the pseudo-locale's numbers show as boxes in the host renders).
+- The bottom screen's: "Not checked on a Thor" under "Bottom screen" above.
 - The screenshots below are not from a device. See the next section.
 - The spotlight look has not been seen on a Thor: the scrims' gradients on the real panels (banding), the sizes at
   arm's length and on a TV, and frame times with a full-screen picture and three full-width gradient passes are
@@ -1363,7 +1347,7 @@ Each script builds into a folder of its own (`mktemp -d`), removed when it ends,
 
 ## Verified
 
-- `android/launcher/tests/preview.sh`, the bottom screen's round 3: `Robust` 82 checks (font scale 0.85, 1, 1.3, 2;
+- `android/launcher/tests/preview.sh`, the bottom screen: `Robust` 82 checks (font scale 0.85, 1, 1.3, 2;
   long names, emoji and combining marks; 0, 1 and 300 apps, 2000 games; nothing found; nothing running; the clock
   and the battery at 0, 5 and 100 and charging; the tray at each scale: no words over words, off the screen, over a
   picture or cut mid-character); `BottomA11y` 35 checks (the node trees of eight states at font scale 1 and 2 and of
@@ -1372,7 +1356,7 @@ Each script builds into a folder of its own (`mktemp -d`), removed when it ends,
   `LeanTime` (onDraw over a 502-frame film of the drawer with 300 apps and 2000 games: median 110 us and p99 175 us
   before, 22 us and 65 us now on the host, the resting icons' 180-point circles being the hotspot; no frame idle).
   `PREVIEW_ROBUST=<dir>` and `PREVIEW_A11Y=<dir>` write the renders and the node trees.
-- `android/launcher/tests/preview.sh`, the bottom screen's round 7: `FootFit` 2705 checks (the foot, above),
+- `android/launcher/tests/preview.sh`, the bottom screen's budgets: `FootFit` (the foot, above),
   `BottomPerf memory` 71 (every trim level on both tabs), `scale` 4, `budget` (eight budgets within 60 Hz / 4) and
   `cold` (fewer milliseconds and bytes to the first frame than before); `PREVIEW_PERF=<dir>` writes the budgets'
   CSVs, `bottom-budget.png` and `cold.txt`. `tests/run.sh`: `SwitcherRulesTest` (no wakes with a game in front),

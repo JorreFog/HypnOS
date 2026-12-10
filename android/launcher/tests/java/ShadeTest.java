@@ -78,28 +78,65 @@ public final class ShadeTest {
     }
 
     static void dnd() {
-        int ALL = Shade.FILTER_ALL, PRI = Shade.FILTER_PRIORITY, NONE = Shade.FILTER_NONE;
+        int ALL = Shade.FILTER_ALL, PRI = Shade.FILTER_PRIORITY, NONE = Shade.FILTER_NONE, ALARMS = Shade.FILTER_ALARMS;
         check(Shade.dnd(true, true, ALL, false) == Shade.DND_ON, "a game comes to the front: priority only asked for");
         check(Shade.dnd(true, true, PRI, true) == Shade.DND_KEEP, "while it plays: asked once");
         check(Shade.dnd(true, false, PRI, true) == Shade.DND_OFF, "the game goes: all again (it was ours)");
         check(Shade.dnd(true, true, NONE, false) == Shade.DND_KEEP && Shade.dnd(true, true, PRI, false) == Shade.DND_KEEP,
-                "a person's own Do Not Disturb on: left as it is");
+                "a person's own Do Not Disturb (or the Thor menu's rule) on: nothing added");
         check(Shade.dnd(true, false, PRI, false) == Shade.DND_KEEP, "a person's own priority only: never taken off");
-        check(Shade.dnd(true, false, NONE, true) == Shade.DND_KEEP, "changed by the person meanwhile (total silence): theirs kept");
+        // (round 11: the launcher's request is its own mode on Android 15+, so giving it back never touches theirs)
+        check(Shade.dnd(true, false, NONE, true) == Shade.DND_OFF && Shade.dnd(true, false, ALARMS, true) == Shade.DND_OFF,
+                "the person's own on top of ours: ours still given back (theirs stays: a mode of its own)");
         check(Shade.dnd(false, true, ALL, false) == Shade.DND_KEEP, "the setting off: nothing asked");
         check(Shade.dnd(false, true, PRI, true) == Shade.DND_OFF, "the setting turned off while playing: ours given back");
         check(Shade.dnd(true, true, Shade.FILTER_UNKNOWN, false) == Shade.DND_KEEP, "the filter unknown (no access): nothing asked");
-        check(Shade.stillOurs(true, PRI) && !Shade.stillOurs(true, NONE) && !Shade.stillOurs(true, ALL) && !Shade.stillOurs(false, PRI),
-                "ours while it is still priority only; a person's change takes it back");
+
+        // the looks over time (ShadeLink's: a game check every 3 s, a list, the setting, the filter changed)
+        List<Integer> asked = new ArrayList<>();
+        // (the rule turned on is logged as PRI, off as ALL: what it puts in force)
+        java.util.function.Predicate<Boolean> yes = on -> { asked.add(on ? PRI : ALL); return true; }, no = on -> { asked.add(on ? PRI : ALL); return false; };
+        Shade.Dnd d = new Shade.Dnd();
+        d.look(true, false, ALL, yes);
+        check(asked.isEmpty() && d.looked == 0 && !d.ours, "the first look, no game: nothing asked, settled");
+        d.look(true, true, ALL, no);
+        check(asked.equals(List.of(PRI)) && !d.ours && d.looked == 0, "a game came, the ask refused (the listener just went): not settled");
+        d.look(true, true, ALL, yes);
+        check(asked.equals(List.of(PRI, PRI)) && d.ours && d.looked == 1, "the next look asks again, and it is ours");
+        d.look(true, true, ALARMS, yes);
+        check(asked.size() == 2, "while it plays (the person's alarms only on top): nothing asked again");
+        d.look(true, false, ALARMS, no);
+        check(asked.equals(List.of(PRI, PRI, ALL)) && d.ours && d.looked == 1, "the game went, giving back refused: still ours, not settled");
+        d.look(true, false, ALARMS, yes);
+        check(asked.equals(List.of(PRI, PRI, ALL, ALL)) && !d.ours && d.looked == 0,
+                "the next look gives ours back, with the person's alarms only on top (round 10 kept ours on forever)");
+
+        // the Thor menu's rule (its own mode, AutomaticZenRule) and this one, on together and off in either order
+        asked.clear();
+        Shade.Dnd e = new Shade.Dnd();
+        e.look(true, true, PRI, yes);
+        check(asked.isEmpty() && !e.ours, "the Thor menu's rule on first: nothing added, not ours");
+        e.look(true, false, ALL, yes);
+        check(asked.isEmpty() && !e.ours, "the game went (and the Thor menu's rule with it): nothing to give back");
+        e.look(true, true, ALL, yes);
+        check(asked.equals(List.of(PRI)) && e.ours, "this one first: ours");
+        e.look(true, false, PRI, yes);
+        check(asked.equals(List.of(PRI, ALL)) && !e.ours, "the game went, the Thor menu's rule still on: ours given back, its own left to it");
+
+        Shade.Dnd f = new Shade.Dnd();
+        f.ours = true;
+        asked.clear();
+        f.look(true, false, PRI, yes);
+        check(asked.equals(List.of(ALL)) && !f.ours, "a process's first look, ours left by one that ended mid-game: given back");
     }
 
     static void layout() {
-        int[][] l = Shade.layout(false, true, true);
+        int[][] l = Shade.layout(false, true, true, false);
         check(l.length == 4 && l[0].length == 4 && l[0][3] == Shade.Q_ROTATE, "a screen that turns: four switches, Auto-rotate last");
         check(l[1][0] == Shade.Q_BRIGHT && l[2][0] == Shade.Q_VOLUME && l[3][0] == Shade.Q_QUIET && l[3][1] == Shade.Q_NOTICES, "then brightness, volume, quiet and the list");
-        int[][] f = Shade.layout(false, false, true);
+        int[][] f = Shade.layout(false, false, true, false);
         check(f[0].length == 3 && Shade.find(f, Shade.Q_ROTATE) == null, "a fixed screen: no Auto-rotate");
-        int[][] s = Shade.layout(true, true, false);
+        int[][] s = Shade.layout(true, true, false, false);
         check(s[0].length == 1 && s[0][0] == Shade.Q_SAFE, "safe mode: Restart normally first");
         check(Shade.find(s, Shade.Q_NOTICES) == null && Shade.find(s, Shade.Q_QUIET) == null, "safe mode: no notifications, no quiet (the listener is off)");
         int[] at = Shade.find(l, Shade.Q_NOTICES);
@@ -111,6 +148,12 @@ public final class ShadeTest {
         check(Shade.column(l, 1, 0, 2) == 0, "slider to slider: itself");
         for (int q = 0; q < Shade.Q_COUNT; q++) check(!(Shade.toggle(q) && Shade.slider(q)), "a setting is a switch or a slider, not both (" + q + ")");
         check(Shade.toggle(Shade.Q_QUIET) && !Shade.toggle(Shade.Q_NOTICES) && !Shade.toggle(Shade.Q_SAFE), "Quiet is a switch; the list and Restart are buttons");
+        // (narrow: a large font or a long language, the switches two to a row)
+        int[][] n = Shade.layout(false, true, true, true);
+        check(n.length == 5 && n[0].length == 2 && n[1].length == 2 && n[1][1] == Shade.Q_ROTATE && n[2][0] == Shade.Q_BRIGHT, "narrow: the four switches two to a row");
+        int[][] n3 = Shade.layout(true, false, true, true);
+        check(n3[0][0] == Shade.Q_SAFE && n3[1].length == 2 && n3[2].length == 1 && n3[2][0] == Shade.Q_AIRPLANE, "narrow, three switches: two, then Airplane mode alone");
+        check(Shade.column(n, 0, 1, 1) == 1 && Shade.column(n, 1, 1, 2) == 0, "narrow: down keeps the column, then to the slider");
     }
 
     static void sliders() {
@@ -125,7 +168,7 @@ public final class ShadeTest {
 
     static void backup() {
         check(Shade.backedUp("bottom.quiet") && Shade.backedUp("autostart"), "the backup keeps quiet while playing and Open at startup's choice");
-        check(!Shade.backedUp("bottom.dndOurs") && !Shade.backedUp("autostart.boot") && !Shade.backedUp("backdrop") && !Shade.backedUp("pins"),
+        check(!Shade.backedUp("bottom.dndOurs") && !Shade.backedUp(Shade.KEY_DND_RULE) && !Shade.backedUp("autostart.boot") && !Shade.backedUp("backdrop") && !Shade.backedUp("pins"),
                 "but not this boot's (Do Not Disturb ours, the boot's number) nor the top screen's");
     }
 
@@ -136,5 +179,10 @@ public final class ShadeTest {
         check(!Shade.playerShown("Song", false, now - Shade.MEDIA_KEEP_MS - 1, now), "paused long ago: gone from the row");
         check(!Shade.playerShown(null, true, 0, now) && !Shade.playerShown("  ", true, 0, now), "nothing to name: not shown");
         check(!Shade.playerShown("Song", false, 0, now), "never played: not shown");
+        // (the row's timer counts from the pause: a look at minute 5 still lets it go at minute 10, not 16)
+        long paused = now - 5 * 60_000L, left = Shade.playerLeaves(paused, now);
+        check(Shade.playerShown("Song", false, paused, now + left - 1) && !Shade.playerShown("Song", false, paused, now + left),
+                "the player leaves the row the moment its pause is long (" + left + " ms after a look 5 minutes in)");
+        check(Shade.playerLeaves(now - Shade.MEDIA_KEEP_MS - 5, now) == 0, "a pause already long: at once");
     }
 }

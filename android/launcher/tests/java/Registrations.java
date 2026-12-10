@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 /**
  * What the bottom screen's and the first run's activities register, counted in their sources, each with what lets it
- * go (docs/gaming-lineage/launcher.md, "Lifecycle"): a listener, a receiver, a callback, a watch or a thread started
+ * go (docs/gaming-lineage/launcher.md, "Languages and the lifecycle"): a listener, a receiver, a callback, a watch or a thread started
  * has its unregister, unlisten, stop or quit in the same file, in a method the activity's end runs (onPause, onStop,
  * onDestroy, or a switch's off branch that those reach: FirstRunWatch, checked at run time by FirstRunTest); a
  * repeating post has its removeCallbacks. Threads started for one job (new Thread(...).start()) end by themselves and

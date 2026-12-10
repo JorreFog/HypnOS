@@ -100,7 +100,7 @@ public class BottomActivity extends Activity {
         });
         search.setOnEditorActionListener((v, id, ev) -> { closeSearch(false); return true; });
         setContentView(root);
-        view.requestFocus();
+        if (shade.isOpen()) shade.requestFocus(); else view.requestFocus();
         searchBack();
         // the first appearance after the process starts: the entrance, with the top screen's (the same wait)
         HomeActivity.motionScale();
@@ -135,6 +135,8 @@ public class BottomActivity extends Activity {
         shade = new ShadeView(this, Core.tokens, dp, getResources().getConfiguration().fontScale);
         root.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         link.attach(view, shade);
+        // (the sheet open again where it was: ShadeView.save)
+        link.restore(state);
         // over the drawn search pill's words (BottomView.searchTop and the rest: at font scale 1 the pill at 112dp,
         // 52dp tall, the words from SIDE + 56 = 80dp, the Y button's disc from 64dp before the right edge; taller and
         // its disc wider with a larger font). While it is open the pill draws no words of its own
@@ -161,6 +163,7 @@ public class BottomActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
         if (view != null) view.save(b);
+        if (shade != null) shade.save(b);
     }
 
     /** whether Select can hand the pad to the top screen now: Home is there and its display is on (Screens) */
@@ -508,6 +511,7 @@ public class BottomActivity extends Activity {
         if (view != null && BottomView.remake(view, getResources().getDisplayMetrics().density, c.fontScale)) {
             Bundle state = new Bundle();
             view.save(state);
+            shade.save(state);
             boolean focused = view.hasFocus();
             root.removeView(view);
             makeView(state);
@@ -517,7 +521,8 @@ public class BottomActivity extends Activity {
             view.setRunState(runState);
             games();
             status();
-            if (focused || search.getVisibility() != View.VISIBLE) view.requestFocus();
+            if (shade.isOpen()) shade.requestFocus();
+            else if (focused || search.getVisibility() != View.VISIBLE) view.requestFocus();
         }
     }
 

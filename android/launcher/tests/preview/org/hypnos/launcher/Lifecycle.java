@@ -16,7 +16,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The bottom screen and its tray surviving what Android does to an app (docs/gaming-lineage/launcher.md, "Lifecycle"):
+ * The bottom screen and its tray surviving what Android does to an app (docs/gaming-lineage/launcher.md, "Languages and the lifecycle"):
  *   process death   each state (a tab, the focus deep in the grid, a search with its field open, a card in the Running
  *                   row, the tabs, the search pill) saved (BottomView.save) and a fresh view made from the Bundle alone,
  *                   its lists coming later as from the system (the running ones in another order): the same tab, focus

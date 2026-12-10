@@ -15,9 +15,9 @@ import android.util.Log;
 /**
  * The quick settings' Android side (docs/gaming-lineage/launcher.md, "Notifications, quick settings and the player"):
  * each setting read and changed where the system lets the launcher (a system app on a HypnOS image: Wi-Fi, airplane
- * mode with NETWORK_SETTINGS, brightness and rotation with WRITE_SETTINGS, the media volume; Bluetooth only with
- * BLUETOOTH_CONNECT and BLUETOOTH_PRIVILEGED, which the manifest doesn't ask for yet), else Android's own page for it opened on the top screen and the bottom screen says so
- * (R.string.bottom_setting_failed). A setting the device has none of (no Bluetooth, no accelerometer) reads
+ * mode with NETWORK_SETTINGS, brightness and rotation with WRITE_SETTINGS, the media volume, Bluetooth with
+ * BLUETOOTH_CONNECT, granted at first boot by default-permissions, and BLUETOOTH_PRIVILEGED), else Android's own page
+ * for it opened on the top screen and the bottom screen says so (R.string.bottom_setting_failed). A setting the device has none of (no Bluetooth, no accelerometer) reads
  * Shade.NONE. Every call is caught: a refusal is a page opened, never a crash.
  */
 final class Quick {

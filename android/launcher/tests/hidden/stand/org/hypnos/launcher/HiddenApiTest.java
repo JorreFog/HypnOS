@@ -11,8 +11,8 @@ import hypnos.fake.Fake;
 import java.util.List;
 
 /**
- * The bottom screen's system calls when the system doesn't give them (ROUND 9, "Platform integration"; docs/gaming-
- * lineage/launcher.md, "When the system says no"): Switcher, Moves, TaskWatch and Apps, the real sources, compiled
+ * The bottom screen's system calls when the system doesn't give them (docs/gaming-lineage/launcher.md, "Fail soft
+ * and the platform's rules"):Switcher, Moves, TaskWatch and Apps, the real sources, compiled
  * against stand-ins of the Android classes they call (tests/hidden/shim) and run in three builds of the platform's
  * hidden task calls (each in a JVM of its own):
  *   absent   no ActivityTaskManager, no TaskSnapshotManager (another Android, a stripped build): ClassNotFoundException
@@ -252,7 +252,7 @@ public final class HiddenApiTest {
                     "the player's calls are caught (no access: no player)");
             check(quick.contains("if (!done) page(c, q);") && quick.contains("Notices.start(c, new Intent(a)"), "a quick setting refused opens Android's page for it");
             check(link.contains("R.string.bottom_setting_failed") && link.contains("R.string.bottom_notice_failed"), "a refusal is said on the bottom screen");
-            check(link.contains("Shade.dnd(") && link.contains("KEY_DND_OURS"), "Do Not Disturb asked for and given back only when it is ours");
+            check(link.contains("dnd.look(") && link.contains("KEY_DND_OURS") && link.contains("Notices.quietRule("), "Do Not Disturb: the launcher's own rule, on and off only when it is ours (Shade.Dnd)");
             check(auto.contains("e.commit()") && auto.contains("R.string.bottom_not_saved") && !auto.matches("(?s).*save\\(c, e\\);.*e\\.apply\\(\\);.*"),
                     "Open at startup's choice is committed, and a write the disk refused is said");
         } catch (java.io.IOException e) { check(false, "the sources: " + e); }
