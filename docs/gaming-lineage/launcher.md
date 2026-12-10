@@ -486,6 +486,9 @@ code before it.
 - **Product.** HypnosLauncher and ThorMenu are compiled ahead of time with `speed` from one list (perf.mk's
   `HYPNOS_PERF_SPEED_APPS`; launcher.mk's second entry went), and `check-product.sh` fails a product that installs
   either without it.
+- Films: `TopFilm` has `care` (the orbit's steps, the dim, a key that only wakes; the idle minutes are a time skip),
+  `input` (the same moves by pad, keyboard and mouse, the pointer drawn, the foot's hints switching) and `tour`, which
+  `-Dfilm.lang=ar -Dfilm.scale=1.3` and `-Dfilm.hc=1` record right to left at a larger font and with high contrast.
 
 ### Bottom screen (BottomActivity, `BottomView`)
 
