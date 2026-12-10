@@ -47,4 +47,11 @@
     <string name="bottom_screen_top">Tela de cima</string>
     <string name="bottom_screen_bottom">Tela de baixo</string>
     <string name="bottom_screen_tv">TV</string>
+    <string name="bottom_options">Opções</string>
+    <string name="bottom_autostart">Abrir ao iniciar</string>
+    <string name="bottom_autostart_more">Abre sozinho após cada reinício. Segure B para ficar na tela inicial.</string>
+    <string name="bottom_unpin">Tirar do dock</string>
+    <string name="bottom_app_info">Info do app</string>
+    <string name="bottom_autostart_notice">Abrindo %1$s… Segure B para ficar na tela inicial</string>
+    <string name="bottom_autostart_kept">Ficando na tela inicial</string>
 </resources>

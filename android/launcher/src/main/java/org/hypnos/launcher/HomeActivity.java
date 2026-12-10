@@ -717,6 +717,7 @@ public class HomeActivity extends Activity {
         emptyCheck();
         if (BottomActivity.current != null) BottomActivity.current.tasksChanged();
         FirstRunActivity.offer(this); // (the first run, once Home is up: docs/gaming-lineage/firstrun.md)
+        AutoLaunch.offer(this); // (the app or game chosen to open at startup, once per boot: AutoLaunch)
     }
 
     @Override
@@ -760,7 +761,7 @@ public class HomeActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         // (B after the views: they have no use for it today, but one that does, a sheet or a page, comes first)
-        return Keys.repeat(e) || Keys.key(e) || Keys.select(this, e) || super.dispatchKeyEvent(e) || Keys.back(e);
+        return AutoLaunch.key(e) || Keys.repeat(e) || Keys.key(e) || Keys.select(this, e) || super.dispatchKeyEvent(e) || Keys.back(e);
     }
 
     // (Back: Activity's own key handling ends here; B is Keys.back's, which takes it before Android makes it a Back)

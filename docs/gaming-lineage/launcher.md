@@ -309,7 +309,8 @@ and plurals each (1008 in all):
   in `SwitcherRulesTest`); where registering fails, the poll above stays. With nothing running, a glyph and two lines say so. A card closed (X, its close button, or gone
   by the next poll) shrinks and fades where it was while the cards after it slide into its place; a task new to
   the list fades and grows in.
-- The foot names the buttons: A Open, X Pin to dock, Y Search on Apps (A Play on a game the search found), L2 R2
+- The foot names the buttons: A Open, X Pin to dock, START Options on an app (A Play, START Options on a game the
+  search found; Y Search where the focus is on no item: the pill's own Y disc says it over the grid), L2 R2
   Page where the grid is longer than the screen; A Resume, X Close, START Close all on Running; SELECT Games at
   the right; a button is never named twice (on the search pill only A Search, on Close all only A Close all).
   L1/R1 switch the tabs (the focus goes into the tab); left and right on the tabs switch them and stay there.
@@ -321,7 +322,7 @@ and plurals each (1008 in all):
 - Accessibility: `BottomView` is an `AccessibilityNodeProvider` (`Nodes`, shared with the top screen): the tabs (a
   tab strip; Running says how many run), the status in words, the search field, the grid (a collection of all its
   rows and columns; scroll forward and back a page) and its items in view (a click opens an app or plays a found
-  game; a long click or the action pins an app), the large card and the "Also running" row of small cards (click
+  game; a long click opens its options, the Pin action pins an app), the large card and the "Also running" row of small cards (click
   resumes, dismiss or the Close action closes), Close all, and the foot's words. Bounds follow the scroll as drawn
   and are at least 48 dp (the tabs' touch area is 48 dp too); items cut under 48 dp by the grid's edges are not
   shown. The pad's focus and TalkBack's move together; where TalkBack's focus is on something the pad cannot reach
@@ -407,6 +408,39 @@ and plurals each (1008 in all):
   BottomActivity listens to the displays while started. `GestureTest` walks 7 display lists (the top screen off, gone,
   back, a TV, ...). `Registrations` (run.sh) counts every receiver, callback, listener and timer registered against
   those let go in the same file (BottomActivity 6/6, FirstRunActivity 5/5, TaskWatch 1/1), with a control.
+
+#### An item's options and Open at startup (round 6)
+
+- **Options.** A long press on an app or a game the search found (the options open while the finger is still down,
+  at Android's 400 ms; the lift picks nothing), START or the keyboard's menu key on it, or TalkBack's long click,
+  opens its options: a sheet that rises from the foot over a scrim (`BottomView.openSheet`; opacity on the effects
+  spring, position on the spatial default, the chosen row's plate gliding on the spatial fast one). An app's rows:
+  Open, Pin to dock (Take off dock when it is there), Open at startup, App info (Android's page about the app,
+  `LauncherApps.startAppDetailsActivity`, on the top screen). A game's: Play, Open at startup. Up and down move along
+  the rows, A (Enter, Space, a tap) picks one, B (Back, Esc, START, the menu key, a tap outside) closes it; the keys
+  under it do nothing while it is open; the foot says A Select, B Back. TalkBack sees a list named for the item, its
+  rows as buttons and Open at startup as a switch, and can dismiss it. A long press used to pin an app at once: X
+  still does, and Pin to dock is the sheet's second row.
+- **Open at startup** (parity row `apps.auto_launch`). A switch: on, this app or game opens by itself after each
+  restart; only one at a time (switching it on for another replaces the first), none by default. Kept in the
+  launcher's preferences (`hypnos`, `autostart`: `app:<package>/<activity>` or `game:<system>/<path>`), so it
+  survives reboots and updates. At a boot `AutoLaunch.offer` (from Home's and the bottom screen's `onResume`,
+  whichever comes first) asks `AutoRules.decide`: nothing is chosen, safe mode (`PackageManager.isSafeMode`), the
+  first run not finished (`FirstRunActivity.pending`), already handled in this boot (`Settings.Global.BOOT_COUNT`,
+  kept before the wait, so a launcher restarted in the same boot never opens it again; without a boot count, only
+  in the first 3 minutes after the boot) or something started meanwhile: nothing. Otherwise it waits for that
+  window's first frame (a frame-commit callback) and for the boot animation's end (`HomeActivity.afterBootAnimation`),
+  shows a notice on the top screen ("Opening Mango Kart… Hold B to stay on Home") and opens it 3 s later
+  (`AutoRules.GRACE_MS`) on the top screen, as the drawer would (`Games.app`, `Games.launch`; a game waits up to 30 s
+  for the library when the card is read late). B, Back or Esc at any moment before (from the boot animation on: the
+  launcher's window has the keys under it) keeps Home and says so. A chosen app uninstalled or a game no longer in the
+  library: nothing opens, the choice stays (the card may be back). `AutoTest` (run.sh, 49 checks): the choice's form,
+  the switch, every reason not to open, the steps (frame and boot animation in either order, the notice's time, B,
+  Back and Esc counting or waiting, each step once) and the Android side read from the sources; `Preview checks`
+  (29 checks: START, the menu key, the rows, the switch, B, Esc, a long press held and lifted, a tap outside, a
+  game's rows), `BottomA11y` (the sheet's nodes, 48 dp), `Preview alloc` (the sheet: 0 bytes per frame), `Preview
+  contrast` (its lines, mid-glide). **Device only:** the boot count, the toast on the top screen, the frame-commit
+  callback at a real boot, B held through the boot animation, safe mode.
 
 ## Visual design
 

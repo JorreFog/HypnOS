@@ -36,7 +36,8 @@ java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$s
 	"$src/Library.java" "$src/Games.java" "$src/Core.java" "$src/Entrance.java"
 # (the bottom screen, the window gestures and their tray, and their activity's helpers: strings_bottom.xml)
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/BottomView.java" "$src/BottomActivity.java" "$src/Apps.java" \
-	"$src/Tray.java" "$src/Switcher.java" "$src/TaskWatch.java" "$src/Decode.java" "$src/GestureView.java" "$src/Gestures.java" "$src/EdgeGesture.java" "$src/Screens.java"
+	"$src/Tray.java" "$src/Switcher.java" "$src/TaskWatch.java" "$src/Decode.java" "$src/GestureView.java" "$src/Gestures.java" "$src/EdgeGesture.java" "$src/Screens.java" \
+	"$src/AutoLaunch.java" "$src/AutoRules.java"
 # (the first run: strings_firstrun.xml)
 java -cp "$out/res" org.hypnos.launcher.Literals "$here/strings-allowed.txt" "$src/FirstRun.java" "$src/FirstRunView.java" "$src/FirstRunActivity.java" "$src/FirstRunWatch.java"
 if [ -n "$ANDROID_JAR" ]; then

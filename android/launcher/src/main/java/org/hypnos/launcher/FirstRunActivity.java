@@ -82,6 +82,18 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         }, OFFER_DELAY_MS);
     }
 
+    /**
+     * The first run isn't finished (and this image has it): nothing opens by itself at startup meanwhile (AutoLaunch),
+     * the first run's pages come first.
+     */
+    static boolean pending(Context c) {
+        try {
+            return !prefs(c).getBoolean(KEY_DONE, false) && c.getPackageManager().resolveContentProvider(HELPER.getAuthority(), 0) != null;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     private static SharedPreferences prefs(Context c) {
         // (device-protected: the answer is the same before and after the first unlock)
         return c.getApplicationContext().createDeviceProtectedStorageContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);

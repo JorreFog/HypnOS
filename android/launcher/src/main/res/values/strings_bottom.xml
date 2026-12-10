@@ -100,4 +100,18 @@
     <string name="bottom_screen_bottom">Bottom screen</string>
     <!-- A tray chip's second line and TalkBack: the app was minimized from a connected TV. ~14 characters. -->
     <string name="bottom_screen_tv">TV</string>
+    <!-- The options of an app or a game on the bottom screen (a long press, START, a right click): TalkBack's name for the sheet, its long-press action and the hint beside START. One word, ~12 characters. -->
+    <string name="bottom_options">Options</string>
+    <!-- In an app's or a game's options: a switch; on, it opens by itself after each restart (only one app or game at a time). ~24 characters. -->
+    <string name="bottom_autostart">Open at startup</string>
+    <!-- Under "Open at startup", what it does. Wraps to two lines of ~44 characters. -->
+    <string name="bottom_autostart_more">Opens by itself after each restart. Hold B to stay on Home.</string>
+    <!-- In an app's options, when it is on the top screen's dock: takes it off. ~20 characters. -->
+    <string name="bottom_unpin">Take off dock</string>
+    <!-- In an app's options: opens Android's page about the app (storage, permissions, uninstall). ~20 characters. -->
+    <string name="bottom_app_info">App info</string>
+    <!-- A short message (toast) after a restart: the app or game chosen opens in 3 seconds unless B is held. %1$s: its name. -->
+    <string name="bottom_autostart_notice">Opening %1$s… Hold B to stay on Home</string>
+    <!-- A short message (toast): B was held, the app or game chosen doesn't open this time. ~30 characters. -->
+    <string name="bottom_autostart_kept">Staying on Home</string>
 </resources>

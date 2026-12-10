@@ -47,4 +47,11 @@
     <string name="bottom_screen_top">Górny ekran</string>
     <string name="bottom_screen_bottom">Dolny ekran</string>
     <string name="bottom_screen_tv">Telewizor</string>
+    <string name="bottom_options">Opcje</string>
+    <string name="bottom_autostart">Otwieraj przy starcie</string>
+    <string name="bottom_autostart_more">Otwiera się sama po każdym restarcie. Przytrzymaj B, aby zostać na ekranie głównym.</string>
+    <string name="bottom_unpin">Odepnij od doku</string>
+    <string name="bottom_app_info">Informacje o aplikacji</string>
+    <string name="bottom_autostart_notice">Otwieranie: %1$s… Przytrzymaj B, aby zostać na ekranie głównym</string>
+    <string name="bottom_autostart_kept">Zostajesz na ekranie głównym</string>
 </resources>

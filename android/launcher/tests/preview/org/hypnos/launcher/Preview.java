@@ -334,7 +334,9 @@ public final class Preview {
     static final int[] SWITCHES = { -1, 1, -1, -1 };
     static final String[] SWITCH_NAMES = { null, "Game backdrops", null, null };
     /** what the listener was last told (the checks read it) */
-    static Tile opened, favoured, resumed, closed, openedGame;
+    static Tile opened, favoured, resumed, closed, openedGame, pinnedTile, infoTile;
+    /** what opens at startup in the made-up bottom screen (BottomView.Listener.startAtBoot), its title */
+    static String autoStart;
     static int openedRow = -2, closedAll, rescans, setups, pageActed = -1, perfAt = 2, emuAt;
     /** the game page's made-up facts (GamePage's on the device): the profile's values, two emulators installed */
     static final String[] PERF_NAMES = { "Default", "Power saving", "Balanced", "High", "Max" }, EMULATORS = { "Arcade Core", "Disc Runner" };
@@ -443,8 +445,12 @@ public final class Preview {
             @Override public void close(Tile t) { closed = t; }
             @Override public void closeAll() { closedAll++; }
             @Override public void search() { }
-            @Override public void pin(Tile t) { }
+            @Override public void pin(Tile t) { pinnedTile = t; }
             @Override public void tabChanged(int tab) { }
+            @Override public boolean pinned(Tile t) { return t.title.startsWith("B"); }
+            @Override public boolean startsAtBoot(Tile t) { return t.title.equals(autoStart); }
+            @Override public void startAtBoot(Tile t) { autoStart = t.title.equals(autoStart) ? null : t.title; }
+            @Override public void info(Tile t) { infoTile = t; }
         });
         v.setStatus("9:41", 82, false, 3);
         v.hostLayout(BOTTOM_W, BOTTOM_H);
@@ -661,7 +667,7 @@ public final class Preview {
         check(app != null && app.title.equals(b.focusedItem().title), "Apps: one uninstalled before it: the focus stays on its app");
         settle(b);
 
-        // a tap on an app opens it; a long press pins it (as X)
+        // a tap on an app opens it; a long press opens its options
         final String[] did = new String[1];
         b.setListener(new BottomView.Listener() {
             @Override public void openApp(Tile t) { did[0] = "open " + t.title; }
@@ -681,7 +687,8 @@ public final class Preview {
         b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_DOWN, cx, cy));
         SystemClock.now += 600_000_000L;
         b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_UP, cx, cy));
-        check(tapped != null && ("pin " + tapped.substring(5)).equals(did[0]), "Apps: a long press pins it (" + did[0] + ")");
+        check(tapped != null && tapped.equals(did[0]) && b.sheetOpen(), "Apps: a long press opens its options (Pin to dock is there, as X)");
+        b.closeSheet();
         settle(b);
         System.out.println("focus: " + focusFailed + " failed");
         if (focusFailed > 0) System.exit(1);
@@ -822,6 +829,21 @@ public final class Preview {
         b = bottom(violet, true, false);
         settle(b); key(b, R1); settle(b);
         save(b, BOTTOM_W, BOTTOM_H, dir, "bottom-running-empty");
+        // an app's options (START, a long press, a right click): Open at startup off, then on; in blue; a game's
+        for (Tokens tk : new Tokens[] { violet, blue }) {
+            autoStart = null;
+            b = bottom(tk, true, true);
+            settle(b); key(b, R); key(b, START); settle(b);
+            save(b, BOTTOM_W, BOTTOM_H, dir, "bottom-options" + (tk == blue ? "-blue" : ""));
+            key(b, KeyEvent.KEYCODE_DPAD_DOWN); key(b, KeyEvent.KEYCODE_DPAD_DOWN); key(b, KeyEvent.KEYCODE_BUTTON_A); settle(b);
+            save(b, BOTTOM_W, BOTTOM_H, dir, "bottom-options-autostart" + (tk == blue ? "-blue" : ""));
+        }
+        autoStart = null;
+        b = bottom(violet, true, true);
+        b.setQuery("mo");
+        settle(b); key(b, START); settle(b);
+        save(b, BOTTOM_W, BOTTOM_H, dir, "bottom-options-game");
+        autoStart = null;
     }
 
     // ---- the film: both screens as the Thor is held, at 60 fps -------------------------------------------------------
@@ -1159,6 +1181,12 @@ public final class Preview {
             // white on the art scrim's foot, over a white picture (the worst case); the subtitle is 85% white
             int foot = Draw.mix(0xFFFFFFFF, 0xFF000000, Tokens.ART_SCRIM);
             pair("white / scrim foot over a white picture", 0xFFFFFFFF, foot);
+            // the bottom screen's options: Open at startup's line under it, on the sheet and on the chosen row's plate,
+            // and mid-glide (the plate's ink and the line's mixed half way)
+            pair("onSurfaceVariant / surfaceContainer (an option's line)", t.onSurfaceVariant, t.surfaceContainer);
+            pair("an option's line on the chosen row's plate", Draw.mix(t.onSurfaceVariant, t.onSecondaryContainer, 1f), t.secondaryContainer);
+            worst("an option's line mid-glide (worst of the two grounds)", Math.min(Draw.contrast(Draw.mix(t.onSurfaceVariant, t.onSecondaryContainer, 0.5f), t.surfaceContainer),
+                    Draw.contrast(Draw.mix(t.onSurfaceVariant, t.onSecondaryContainer, 0.5f), t.secondaryContainer)));
         }
         if (bad) { System.out.println("FAIL: contrast under 4.5:1"); System.exit(1); }
     }
@@ -1185,6 +1213,8 @@ public final class Preview {
             L1, L1, L1, L1, R, A, L, R1, L, L, R1, L, R1, L, R1, L, L, L, L, L, L1, L1, L1 }, control);
         ok &= measure("BottomView", bottom(t, true, true), new int[] { SEARCH, SEARCH_CLEAR, D, R, A, D, D, D, D, U, U, U, U, R2, R2, L2, L2, SEARCH_GAMES, D, R, A, SEARCH_CLEAR,
             R1, CLOSE_ONE, RUN_ALL, A, D, R, A, R, D, U, L, U, U, L1 }, control);
+        // an app's options: the sheet rising, its plate gliding, Open at startup's switch sliding on and off, B
+        ok &= measure("BottomView (options)", bottom(t, true, true), new int[] { R, START, D, D, A, A, U, D, B, START, D, D, A, B, SEARCH_GAMES, START, D, A, B }, control);
         // the game page (X: its cover flying out of the row and back, its pills, a value changed, B), a failed start's
         // error chip coming and going, and the empty panel's Rescan pressed
         ok &= measure("TopView (game page, error)", top(t, true, true), new int[] { R, X, R, A, R, A, R, A, L, L, L, B, FAIL, R, FAIL, L, X, B, L }, control);
@@ -1521,7 +1551,7 @@ public final class Preview {
         // the bottom screen
         BottomView b = bottom(tk, true, true);
         same("the bottom screen starts on Apps", b.tab(), BottomView.APPS);
-        same("hints, Apps (a grid longer than the screen: L2 R2 page it)", b.hintLine(), "A Open, X Pin to dock, Y Search, L2 R2 Page, SELECT Games");
+        same("hints, Apps (a grid longer than the screen: L2 R2 page it)", b.hintLine(), "A Open, X Pin to dock, START Options, L2 R2 Page, SELECT Games");
         // L2 and R2: a screenful of the grid (2 rows of 5 here), stopping at the ends
         key(b, R);
         key(b, R2);
@@ -1538,7 +1568,7 @@ public final class Preview {
         // the search: games first (at most GAMES_MAX), then apps; A on a game plays it (on the top screen)
         b.setQuery("mo");
         check("a search finds games first (" + b.shownLine() + ")", b.shownLine().startsWith("game Moon Monkey Mayhem, game Monkey Puzzle League, game Moonlit Mangrove"));
-        same("hints, a game found", b.hintLine(), "A Play, Y Search, SELECT Games");
+        same("hints, a game found", b.hintLine(), "A Play, START Options, SELECT Games");
         key(b, U); key(b, D);	// (the search pill, then the first result)
         openedGame = null;
         opened = null;
@@ -1591,6 +1621,7 @@ public final class Preview {
         key(b, START);
         same("Start closes nothing when nothing runs", closedAll, 2);
         check("the bottom screen settles", settles(b));
+        bottomOptions(tk);
         bottomMotion(tk);
 
         // a long row (a system of hundreds of games): L2 and R2 page by a screen of tiles, a held d-pad speeds up, and
@@ -1993,6 +2024,103 @@ public final class Preview {
             }
         }
         return most;
+    }
+
+    /**
+     * An app's or a game's options on the bottom screen (Open at startup, parity row apps.auto_launch): START (and the
+     * menu key) on an app, the rows, the switch, B; a long press (held, the options open before the lift); a tap
+     * outside; a game's own rows; the keys under the sheet doing nothing while it is open
+     */
+    static void bottomOptions(Tokens tk) {
+        int D = KeyEvent.KEYCODE_DPAD_DOWN, U = KeyEvent.KEYCODE_DPAD_UP, A = KeyEvent.KEYCODE_BUTTON_A, B = KeyEvent.KEYCODE_BUTTON_B,
+            R = KeyEvent.KEYCODE_DPAD_RIGHT, START = 108, MENU = 82;
+        autoStart = null;
+        pinnedTile = infoTile = opened = null;
+        BottomView b = bottom(tk, true, true);
+        settle(b);
+        key(b, R);	// (the second app: Browser, which the made-up dock has)
+        Tile app = b.focusedItem();
+        key(b, START);
+        check("START on an app: its options", b.sheetOpen());
+        same("its rows", b.sheetLine(), "Open, Take off dock, Open at startup: off, App info");
+        same("hints in the options", b.hintLine(), "A Select, B Back, SELECT Games");
+        run(b, 700);
+        check("the sheet rises to rest above the foot (" + b.sheetDrawnB + " <= " + b.footTop() + ")", b.sheetDrawnB <= b.footTop() && b.sheetDrawnT > 0);
+        key(b, D); key(b, D);
+        same("down twice: Open at startup", b.sheetRow(), 2);
+        key(b, A);
+        same("A on it: this app opens at startup", autoStart, app.title);
+        check("... the sheet stays open", b.sheetOpen());
+        same("... the switch says it", b.sheetLine(), "Open, Take off dock, Open at startup: on, App info");
+        float last = 0f;
+        boolean onward = true;
+        for (int i = 0; i < 40; i++) { run(b, 16); float t = b.autoThumb(); if (t < last - 1e-4f || t > 1.0001f) onward = false; last = t; }
+        check("the switch's thumb slides on, never back nor past its end", onward && Math.abs(last - 1f) < 0.01f);
+        key(b, R); key(b, KeyEvent.KEYCODE_BUTTON_L1); key(b, KeyEvent.KEYCODE_BUTTON_X);
+        check("the keys under it do nothing while it is open", b.sheetOpen() && b.tab() == BottomView.APPS && pinnedTile == null);
+        key(b, A);
+        same("A again: none opens at startup", autoStart, null);
+        key(b, B);
+        check("B closes the options", !b.sheetOpen());
+        check("... the focus is on the app still", b.focusedItem() == app);
+        same("... the hints are the grid's", b.hintLine(), "A Open, X Pin to dock, START Options, L2 R2 Page, SELECT Games");
+        check("the options' close settles", settles(b));
+        key(b, MENU);
+        check("the menu key: the options too", b.sheetOpen());
+        key(b, D); key(b, A);
+        check("Take off dock: the dock asked, the sheet closed", pinnedTile == app && !b.sheetOpen());
+        key(b, MENU); key(b, U); key(b, U); for (int i = 0; i < 6; i++) key(b, D);
+        same("down past the last row: it stays on App info", b.sheetRow(), 3);
+        key(b, A);
+        check("App info: Android's page asked for", infoTile == app && !b.sheetOpen());
+        key(b, MENU); key(b, A);
+        check("Open: the app opens", opened == app && !b.sheetOpen());
+        settle(b);
+
+        // touch: held on an app, its options open before the lift; the lift picks nothing; a tap outside closes them
+        b = bottom(tk, true, true);
+        settle(b);
+        float cx = (24 + 56) * DENSITY, cy = (200 + 30) * DENSITY;
+        opened = null;
+        b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_DOWN, cx, cy));
+        run(b, 450);
+        check("held on an app: its options open while the finger is down", b.sheetOpen());
+        b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_UP, cx, cy));
+        check("the lift opens nothing and keeps the options", b.sheetOpen() && opened == null);
+        run(b, 700);
+        b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_DOWN, BOTTOM_W / 2f, 40 * DENSITY));
+        b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_UP, BOTTOM_W / 2f, 40 * DENSITY));
+        check("a tap above the sheet closes it", !b.sheetOpen());
+        settle(b);
+        b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_DOWN, cx, cy));
+        SystemClock.now += 100_000_000L;
+        b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_UP, cx, cy));
+        check("a quick tap opens the app (no options)", opened != null && !b.sheetOpen());
+        // (held, its timer not run before the lift: the options on the lift), then a row tapped
+        autoStart = null;
+        b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_DOWN, cx, cy));
+        SystemClock.now += 600_000_000L;
+        b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_UP, cx, cy));
+        check("held: the options on the lift", b.sheetOpen());
+        run(b, 700);
+        float y = b.sheetRowCentre(2);
+        b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_DOWN, BOTTOM_W / 2f, y));
+        b.onTouchEvent(new android.view.MotionEvent(android.view.MotionEvent.ACTION_UP, BOTTOM_W / 2f, y));
+        check("a tap on Open at startup flips it (" + autoStart + ")", autoStart != null && b.sheetOpen());
+        settle(b);
+
+        // a game the search found: Play and Open at startup
+        b = bottom(tk, true, true);
+        b.setQuery("mo");
+        settle(b);
+        key(b, START);
+        same("a game's options", b.sheetLine(), "Play, Open at startup: off");
+        key(b, D); key(b, A);
+        same("a game chosen to open at startup", autoStart, "Moon Monkey Mayhem");
+        key(b, KeyEvent.KEYCODE_ESCAPE);
+        check("Esc closes the options", !b.sheetOpen());
+        autoStart = null;
+        settle(b);
     }
 
     static void bottomMotion(Tokens tk) {

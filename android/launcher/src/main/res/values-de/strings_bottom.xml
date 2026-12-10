@@ -47,4 +47,11 @@
     <string name="bottom_screen_top">Oberes Display</string>
     <string name="bottom_screen_bottom">Unteres Display</string>
     <string name="bottom_screen_tv">Fernseher</string>
+    <string name="bottom_options">Optionen</string>
+    <string name="bottom_autostart">Beim Start öffnen</string>
+    <string name="bottom_autostart_more">Öffnet sich nach jedem Neustart von selbst. B halten, um auf Home zu bleiben.</string>
+    <string name="bottom_unpin">Aus dem Dock</string>
+    <string name="bottom_app_info">App-Info</string>
+    <string name="bottom_autostart_notice">%1$s wird geöffnet… B halten, um auf Home zu bleiben</string>
+    <string name="bottom_autostart_kept">Home bleibt offen</string>
 </resources>

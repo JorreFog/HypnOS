@@ -50,3 +50,5 @@ tr:bottom_screen_tv
 ko:bottom_screen_tv
 # Password: "Password" in Italian Android
 it:firstrun_password
+# Options: French writes the word the same way (Android's own French says Options)
+fr:bottom_options

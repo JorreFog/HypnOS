@@ -47,4 +47,11 @@
     <string name="bottom_screen_top">위쪽 화면</string>
     <string name="bottom_screen_bottom">아래쪽 화면</string>
     <string name="bottom_screen_tv">TV</string>
+    <string name="bottom_options">옵션</string>
+    <string name="bottom_autostart">시작할 때 열기</string>
+    <string name="bottom_autostart_more">다시 시작할 때마다 자동으로 열립니다. 홈에 머무르려면 B를 길게 누르세요.</string>
+    <string name="bottom_unpin">독에서 빼기</string>
+    <string name="bottom_app_info">앱 정보</string>
+    <string name="bottom_autostart_notice">%1$s 여는 중… 홈에 머무르려면 B를 길게 누르세요</string>
+    <string name="bottom_autostart_kept">홈에 머무릅니다</string>
 </resources>

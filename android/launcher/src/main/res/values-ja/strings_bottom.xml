@@ -47,4 +47,11 @@
     <string name="bottom_screen_top">上画面</string>
     <string name="bottom_screen_bottom">下画面</string>
     <string name="bottom_screen_tv">テレビ</string>
+    <string name="bottom_options">オプション</string>
+    <string name="bottom_autostart">起動時に開く</string>
+    <string name="bottom_autostart_more">再起動のたびに自動で開きます。ホームのままにするには B を長押しします。</string>
+    <string name="bottom_unpin">ドックから外す</string>
+    <string name="bottom_app_info">アプリ情報</string>
+    <string name="bottom_autostart_notice">%1$s を開いています… ホームのままにするには B を長押し</string>
+    <string name="bottom_autostart_kept">ホームのままにします</string>
 </resources>

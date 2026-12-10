@@ -47,4 +47,11 @@
     <string name="bottom_screen_top">Верхний экран</string>
     <string name="bottom_screen_bottom">Нижний экран</string>
     <string name="bottom_screen_tv">Телевизор</string>
+    <string name="bottom_options">Параметры</string>
+    <string name="bottom_autostart">Открывать при запуске</string>
+    <string name="bottom_autostart_more">Открывается сама после каждой перезагрузки. Удерживайте B, чтобы остаться на главном экране.</string>
+    <string name="bottom_unpin">Убрать из дока</string>
+    <string name="bottom_app_info">О приложении</string>
+    <string name="bottom_autostart_notice">Открывается %1$s… Удерживайте B, чтобы остаться на главном экране</string>
+    <string name="bottom_autostart_kept">Остаёмся на главном экране</string>
 </resources>
