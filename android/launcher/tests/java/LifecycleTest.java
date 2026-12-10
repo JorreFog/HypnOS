@@ -112,6 +112,9 @@ public final class LifecycleTest {
                 check(destroy.contains("listener.gone()"), name + ": the view's listener let go in onDestroy (its posted backdrop and lights taken back)");
                 check(stop.contains("removeCallbacks(emptyTick)"), name + ": the empty library's poll stopped in onStop");
                 check(src.contains("void onSaveInstanceState(") && create.contains("restore("), name + ": the state saved and given back");
+                String boot = body(src, "long bootAt(");
+                check(boot.contains("BOOT_COUNT") && !boot.contains("currentTimeMillis"), name + ": the state kept for a boot is told by the boot's"
+                        + " number, not the wall clock less the uptime (the network setting the clock after a boot lost it)");
             }
             if (name.equals("TopView.java")) {
                 String detach = body(src, "void onDetachedFromWindow()");

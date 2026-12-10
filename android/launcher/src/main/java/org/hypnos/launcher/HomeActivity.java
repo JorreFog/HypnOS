@@ -617,8 +617,15 @@ public class HomeActivity extends Activity {
     // the same boot gets it back; a new boot starts as a boot does (Jump back in, the first game)
     private static final String KEPT = "topState.", KEPT_BOOT = "topStateBoot";	// (not shown: preferences' keys)
 
-    /** the boot's start (wall clock), to the second: the same in every process of one boot */
-    private static long bootAt() { return (System.currentTimeMillis() - SystemClock.elapsedRealtime()) / 1000; }
+    /**
+     * this boot's number (Settings.Global.BOOT_COUNT, which the system counts up at each boot): the same in every
+     * process of one boot whatever the clock does; -1 unreadable. (Before: the wall clock less the uptime, which moved
+     * when the network set the clock after the boot, and the state kept before that was lost.)
+     */
+    private static long bootAt(Context c) {
+        try { return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, -1); }
+        catch (RuntimeException e) { return -1; }
+    }
 
     static void keep(Context c, Bundle b) {
         SharedPreferences p = c.getSharedPreferences("hypnos", MODE_PRIVATE);
@@ -632,13 +639,14 @@ public class HomeActivity extends Activity {
             else if (v instanceof String[]) e.putString(KEPT + k, 'S' + String.join("\u001f", (String[]) v));
             else if (v instanceof int[]) e.putString(KEPT + k, 'I' + Arrays.toString((int[]) v).replaceAll("[\\[\\] ]", ""));
         }
-        e.putLong(KEPT_BOOT, bootAt()).apply();
+        e.putLong(KEPT_BOOT, bootAt(c)).apply();
     }
 
     /** the state kept in this boot, or null (none, or from another boot) */
     static Bundle kept(Context c) {
         SharedPreferences p = c.getSharedPreferences("hypnos", MODE_PRIVATE);
-        if (Math.abs(p.getLong(KEPT_BOOT, 0) - bootAt()) > 2) return null;
+        long boot = bootAt(c);
+        if (boot < 0 || p.getLong(KEPT_BOOT, -1) != boot) return null;
         Bundle b = new Bundle();
         for (java.util.Map.Entry<String, ?> en : p.getAll().entrySet()) {
             if (!en.getKey().startsWith(KEPT) || !(en.getValue() instanceof String) || ((String) en.getValue()).isEmpty()) continue;

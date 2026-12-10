@@ -255,8 +255,10 @@ and plurals each (1008 in all):
   system, each tab's focus, the game page and its pill, the options sheet and its row; names and numbers only, never
   a picture) and `onCreate` gives it back (`TopView.restore`) before the library is read: it waits for the tab it
   names and is applied at rest, so the screen is as it was rather than moving to it. Home is `stateNotNeeded`, so the
-  same state is also kept in the preferences with the boot it was made in: the process ended in the background comes
-  back to it, a new boot starts as a boot does.
+  same state is also kept in the preferences with the boot it was made in (the system's boot count,
+  `Settings.Global.BOOT_COUNT`; round 8: before, the wall clock less the uptime, which the network's setting of the
+  clock after a boot moved, losing the state): the process ended in the background comes back to it, a new boot starts
+  as a boot does.
 - **Configuration changes while running.** The language and the direction in place (as round 4; the open game page's
   facts are now asked for again in the new language: they stayed English before). The font size, the display size
   and the dark theme (`fontScale`, `density`, `uiMode` in `configChanges`) make the view again in place in the same
