@@ -341,6 +341,16 @@ class CheckProductTest(unittest.TestCase):
         rc, out = self.fx.run()
         self.assertIn("needs the HOME app HypnosLauncher installed (defined but not in PRODUCT_PACKAGES)", out)
 
+    def test_home_and_thor_menu_are_speed_compiled(self):
+        rc, out = self.fx.run()
+        self.assertIn("HypnosLauncher is compiled ahead of time", out)
+        self.assertIn("ThorMenu is compiled ahead of time", out)
+        # a device that sets its own list and leaves them out: both are errors
+        rc, out = self.fx.run("-D", "HYPNOS_PERF_SPEED_APPS=SomethingElse")
+        self.assertEqual(rc, 1)
+        self.assertIn("ERROR speed: HypnosLauncher is installed but not in PRODUCT_DEXPREOPT_SPEED_APPS", out)
+        self.assertIn("ERROR speed: ThorMenu is installed but not in PRODUCT_DEXPREOPT_SPEED_APPS", out)
+
     def test_comment_markers_inside_strings(self):
         # "/*" in a glob, "//" in a URL and `/*` in a raw string are not comments: the module after them is seen.
         write(f"{self.fx.hypnos}/android/testapp/Android.bp",

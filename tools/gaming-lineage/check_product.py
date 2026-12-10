@@ -1065,6 +1065,18 @@ def main(argv=None):
             elif value == chosen:
                 report.add("INFO", "launcher", f"HYPNOS_LAUNCHER={chosen}: {module} installed")
 
+    # The HOME app and the Thor menu compiled ahead of time with "speed" (perf.mk's HYPNOS_PERF_SPEED_APPS into
+    # PRODUCT_DEXPREOPT_SPEED_APPS): both are opened at every boot and every Home or Thor button press, and with
+    # speed-profile alone their first opens after a boot run in the interpreter and the JIT.
+    speed = set(prod.expand_list(args.product_mk, "PRODUCT_DEXPREOPT_SPEED_APPS"))
+    home = launchers.get(prod.make.get("HYPNOS_LAUNCHER").strip()) if launchers else None
+    for module in (home, "ThorMenu"):
+        if module and module in installed and module not in speed:
+            report.add("ERROR", "speed", f"{module} is installed but not in PRODUCT_DEXPREOPT_SPEED_APPS: it would not be "
+                                         f"compiled ahead of time (perf.mk, HYPNOS_PERF_SPEED_APPS)")
+        elif module and module in installed:
+            report.add("INFO", "speed", f"{module} is compiled ahead of time (PRODUCT_DEXPREOPT_SPEED_APPS)")
+
     report.add("INFO", "read order", " -> ".join(prod.order))
     report.print()
     return 1 if report.count("ERROR") else 0

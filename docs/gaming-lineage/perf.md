@@ -122,7 +122,9 @@ build, and the Thor menu.
 - **Risk.** Larger odex on /system_ext or /product. ART service keeps `speed` code: it only re-compiles when the
   current code is worse than its target, and its target for the HOME app is speed-profile (art
   `libartservice/.../Dexopter.java`). An update of the launcher from outside the image is compiled speed-profile,
-  which is fine. A module name that is not in the build is ignored, so a renamed module silently loses `speed`.
+  which is fine. A module name that is not in the build is ignored, so a renamed module would silently lose `speed`:
+  `tools/gaming-lineage/check-product.sh` fails a product whose HOME app or ThorMenu is installed but not on the list
+  (a device's own `HYPNOS_PERF_SPEED_APPS` that leaves one out included).
 
 ### 6. No blur (`HYPNOS_PERF_KEEP_BLUR=true` keeps it)
 

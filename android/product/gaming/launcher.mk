@@ -19,9 +19,7 @@ PRODUCT_PACKAGES += \
     HypnosLauncherFrameworksOverlay
 
 # Compiled ahead of time with "speed", as LineageOS does for its own launcher (vendor/lineage
-# config/common_mobile.mk: PRODUCT_DEXPREOPT_SPEED_APPS += Launcher3QuickStep): HOME starts at every boot and every
-# Home press. (perf.mk's HYPNOS_PERF_SPEED_APPS follows HYPNOS_LAUNCHER too; the list is de-duplicated by the build.)
-PRODUCT_DEXPREOPT_SPEED_APPS += \
-    HypnosLauncher
+# config/common_mobile.mk: PRODUCT_DEXPREOPT_SPEED_APPS += Launcher3QuickStep): perf.mk's HYPNOS_PERF_SPEED_APPS,
+# which follows HYPNOS_LAUNCHER, names it with ThorMenu (one list; check-product.sh fails a product that leaves either out).
 
 endif
