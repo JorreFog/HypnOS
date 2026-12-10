@@ -96,7 +96,9 @@ public class BottomActivity extends Activity {
         HomeActivity.motionScale();
         if (HomeActivity.firstAppearance(this)) { view.enterWait(); HomeActivity.afterBootAnimation(view::enterPlay); }
         appsChanged();
-        games();
+        // (the library's games are for the search only: listed after the first frame, the hidden ones read from the
+        // preferences then; at once when the search kept from before a process death needs them)
+        if (view.query().isEmpty()) view.post(this::games); else games();
         Core.listen(libraryChanged);
     }
 

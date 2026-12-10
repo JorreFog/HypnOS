@@ -32,7 +32,8 @@ javac --release 17 -nowarn -d "$out/view" "$here/preview/shim/android/content/re
 java -cp "$out/view" android.content.res.HostXml "$here/../src/main/res" "$out/gen" "$out/view"
 javac --release 17 -nowarn -d "$out/view" $(find "$here/preview/shim" "$here/firstrun" -name '*.java') "$out/gen/org/hypnos/launcher/R.java" \
 	"$src/Lang.java" "$src/Input.java" "$src/FirstRun.java" "$src/FirstRunView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
-	"$src/Shapes.java" "$src/Systems.java" "$src/Nodes.java" "$here/preview/org/hypnos/launcher/NodeCheck.java" "$here/preview/org/hypnos/launcher/HighTextCheck.java" "$here/preview/org/hypnos/launcher/MirrorCheck.java"
+	"$src/Shapes.java" "$src/Systems.java" "$src/Nodes.java" "$here/preview/org/hypnos/launcher/NodeCheck.java" "$here/preview/org/hypnos/launcher/HighTextCheck.java" "$here/preview/org/hypnos/launcher/MirrorCheck.java" \
+	"$here/java/Budget.java"
 java -Djava.awt.headless=true -cp "$out/view" org.hypnos.launcher.FirstRunPreview checks
 # a keyboard, a mouse or a trackpad, another controller's triggers and touch: the same state each way, the foot
 # naming the keys in use, nothing allocated per frame (FirstRunInput)
@@ -63,6 +64,14 @@ java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/
 # new language told in place, a new density or font scale made again: the same page, row and frame
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview lifecycle
+# the first run's frame budget and cold start (FirstRunPerf; docs/gaming-lineage/firstrun.md, Performance): one core and a
+# busy sibling (taskset), p99 within the top screen's 120 Hz / 4; the start to the first frame in fresh JVMs
+# (PREVIEW_PERF=<dir>: the budgets' CSVs, a chart, the cold start's numbers)
+budget=; command -v taskset >/dev/null 2>&1 && budget="taskset -c 0"
+$budget java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPerf budget ${PREVIEW_PERF:-}
+$budget java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPerf cold ${PREVIEW_PERF:-}
 if [ -n "${ANDROID_JAR:-}" ]; then
 	# (R.java: HostXml's, made above from src/main/res)
 	mkdir -p "$out/app"

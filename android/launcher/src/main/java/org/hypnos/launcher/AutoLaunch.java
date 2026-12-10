@@ -67,13 +67,30 @@ final class AutoLaunch {
     static void offer(Activity a) {
         if (offered) return;
         offered = true;
+        // (the preferences' first read, the boot count, safe mode and the first run's helper are disk and binder calls:
+        // on a thread of their own, off the first frame's path; the rules then decide on the main thread)
+        final Context c = a.getApplicationContext();
+        new Thread(() -> {
+            try {
+                String choice = choice(c);
+                if (choice == null) { Log.i(TAG, "not opened at this start: nothing chosen"); return; }
+                int boot = Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+                boolean safe = c.getPackageManager().isSafeMode(), pending = FirstRunActivity.pending(c);
+                int last = prefs(c).getInt(KEY_BOOT, -1);
+                Core.ui.post(() -> decide(a, c, choice, safe, pending, boot, last));
+            } catch (RuntimeException e) {
+                Log.w(TAG, "open at startup: not offered", e);
+            }
+        }, "hypnos-autostart").start();
+    }
+
+    private static void decide(Activity a, Context c, String choice, boolean safe, boolean pending, int boot, int last) {
         try {
-            Context c = a.getApplicationContext();
-            String choice = choice(c);
-            int boot = Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
-            int why = AutoRules.decide(choice, c.getPackageManager().isSafeMode(), FirstRunActivity.pending(c), boot,
-                    prefs(c).getInt(KEY_BOOT, -1), SystemClock.elapsedRealtime(), Games.running() || Games.starting());
+            int why = AutoRules.decide(choice, safe, pending, boot, last, SystemClock.elapsedRealtime(), Games.running() || Games.starting());
             if (why != AutoRules.START) { Log.i(TAG, "not opened at this start: " + why); return; }
+            // (the screen that offered gone meanwhile: the other one's, if it is up)
+            if (a.isDestroyed() || a.isFinishing()) a = HomeActivity.current != null ? HomeActivity.current : BottomActivity.current;
+            if (a == null) return;
             // (kept at once: a launcher that dies while it counts doesn't open it again in the same boot)
             prefs(c).edit().putInt(KEY_BOOT, boot).apply();
             countdown = new AutoRules.Countdown();

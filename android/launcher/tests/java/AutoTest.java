@@ -104,5 +104,14 @@ public final class AutoTest {
         check(home.contains("AutoLaunch.offer(this)") && bottom.contains("AutoLaunch.offer(this)"), "both screens offer it (whichever is up first)");
         check(home.contains("if (AutoLaunch.key(e) || Keys.repeat(e) || Keys.key(e)) return true;"), "Home's keys go to AutoLaunch first (B keeps Home; after a keyboard's keys become the pad's)");
         check(bottom.contains("if (AutoLaunch.key(e) || Keys.repeat(e)) return true;"), "the bottom screen's keys go to AutoLaunch first");
+        // the cold start's first frame (round 7): no disk or binder call of Open at startup, of the search's games or
+        // of the first run's guide on the main thread before it
+        int thread = auto.indexOf("new Thread(() -> {", auto.indexOf("static void offer(Activity a)"));
+        check(thread > 0 && thread < auto.indexOf("String choice = choice(c);") && thread < auto.indexOf("Settings.Global.getInt(")
+                && thread < auto.indexOf("isSafeMode()"), "AutoLaunch reads its choice, the boot count and safe mode on a thread of its own");
+        check(bottom.contains("view.post(this::games)"), "the bottom screen lists the library's games for the search after its first frame");
+        int load = first.indexOf("private void load()"), oc = first.indexOf("protected void onCreate(");
+        check(first.indexOf("resolveActivity(", load) > load && first.substring(oc, first.indexOf("\n    }", oc)).indexOf("resolveActivity(") < 0,
+                "the first run asks for the guide's activity on its worker, not in onCreate");
     }
 }
