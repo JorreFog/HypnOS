@@ -14,6 +14,9 @@ page wins, because the product has gained fragments, editions and signing since 
 
 ## The short way: one script
 
+No Linux PC with 300 GB to spare? [RUNNER.md](RUNNER.md) runs the same script on a rented machine registered as a
+self-hosted GitHub Actions runner, started from the Actions tab.
+
 `tools/gaming-lineage/build-rom.sh` runs sections 2 to 6 for you:
 - preflight
 - `repo init` (lineage-24.0, Git LFS)

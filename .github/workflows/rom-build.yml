@@ -1,0 +1,167 @@
+# Builds the HypnOS image for the AYN Thor on the owner's self-hosted runner: tools/gaming-lineage/build-rom.sh,
+# then the signed install zip and the boot images as a run artifact (and, if asked, a draft release).
+#
+# A LineageOS 24.0 tree needs about 300 GB of disk and 32 GB of RAM, more than any free hosted runner has, so
+# this job runs only on a machine the owner registered with the label `hypnos-rom`
+# (docs/gaming-lineage/RUNNER.md, tools/gaming-lineage/runner/setup-runner.sh).
+#
+# Safety, because a self-hosted runner in a public repository runs whatever a workflow asks of it:
+# - started by hand only (workflow_dispatch), never by a push or a pull request: nobody outside the repository's
+#   writers can make this job run on the owner's machine (tools/gaming-lineage/tests/test_rom_workflow.py
+#   fails if a trigger is added);
+# - only the repository owner's runs go ahead (the job's `if`);
+# - inputs are choices, passed to the script through the environment, never pasted into a shell line;
+# - the signing keys stay on the runner (~/.hypnos-thor-keys) and are never uploaded.
+name: Build ROM (self-hosted)
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: "lite: no Google apps; full: with Google apps"
+        type: choice
+        options: [lite, full]
+        default: lite
+      emulators:
+        description: "emulator APKs in the image"
+        type: choice
+        options: [core, all, none]
+        default: core
+      variant:
+        description: "build variant"
+        type: choice
+        options: [userdebug, user]
+        default: userdebug
+      clean:
+        description: "run every step again (build-rom.sh --force)"
+        type: boolean
+        default: false
+      release:
+        description: "also make a draft GitHub release with the files"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# one build at a time on the runner's tree; a second run waits instead of cancelling a build hours in
+concurrency:
+  group: rom-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.actor == github.repository_owner
+    runs-on: [self-hosted, linux, x64, hypnos-rom]
+    # a first build (sync and compile) takes several hours; later ones minutes to an hour
+    timeout-minutes: 1440
+    permissions:
+      contents: write   # only for the optional draft release
+    env:
+      EDITION: ${{ inputs.edition }}
+      EMULATORS: ${{ inputs.emulators }}
+      VARIANT: ${{ inputs.variant }}
+      CLEAN: ${{ inputs.clean }}
+      # where the tree, the keys and the finished files live on the runner (setup-runner.sh makes them);
+      # a runner can override them in its .env file
+      ROM_DIR: ${{ vars.HYPNOS_ROM_DIR || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Paths
+        run: |
+          set -eu
+          rom_dir="${ROM_DIR:-$HOME/android/hypnos-thor}"
+          dist="$HOME/hypnos-dist/run-${GITHUB_RUN_NUMBER}"
+          mkdir -p "$rom_dir" "$dist"
+          {
+            echo "HYPNOS_TREE=$rom_dir"
+            echo "HYPNOS_DIST=$dist"
+            echo "HYPNOS_KEYS=$HOME/.hypnos-thor-keys"
+          } >> "$GITHUB_ENV"
+          df -h "$rom_dir" | tail -1
+          free -g | head -2
+
+      - name: Dry run (every command the build will run)
+        run: |
+          set -eu
+          tools/gaming-lineage/build-rom.sh --dry-run --dir "$HYPNOS_TREE" --dist "$HYPNOS_DIST" \
+            --keys "$HYPNOS_KEYS" --edition "$EDITION" --emulators "$EMULATORS" --variant "$VARIANT"
+
+      - name: Build
+        run: |
+          set -eu
+          set -- --dir "$HYPNOS_TREE" --dist "$HYPNOS_DIST" --keys "$HYPNOS_KEYS" \
+            --edition "$EDITION" --emulators "$EMULATORS" --variant "$VARIANT"
+          [ "$CLEAN" = true ] && set -- "$@" --force
+          export PATH="$HOME/bin:$PATH" USE_CCACHE=1 CCACHE_EXEC=/usr/bin/ccache
+          tools/gaming-lineage/build-rom.sh "$@" 2>&1 | tee "$HYPNOS_DIST/build-rom.log"
+
+      - name: The build's logs, when it failed
+        if: failure()
+        run: |
+          set -u
+          mkdir -p "$HYPNOS_DIST/logs"
+          cp "$HYPNOS_TREE/out/error.log" "$HYPNOS_DIST/logs/" 2>/dev/null || true
+          cp "$HYPNOS_TREE/out/soong.log" "$HYPNOS_DIST/logs/" 2>/dev/null || true
+          tail -n 400 "$HYPNOS_DIST/build-rom.log" > "$HYPNOS_DIST/logs/build-rom.tail.log" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: hypnos-thor-logs-${{ github.run_number }}
+          path: |
+            ${{ env.HYPNOS_DIST }}/logs/
+            ${{ env.HYPNOS_DIST }}/build-rom.log
+          retention-days: 14
+
+      - name: List the files
+        run: |
+          set -eu
+          cd "$HYPNOS_DIST"
+          ls -la
+          cat SHA256SUMS
+          # the summary page of the run
+          {
+            echo "### HypnOS for the AYN Thor: run ${GITHUB_RUN_NUMBER}"
+            echo
+            echo "Edition \`$EDITION\`, emulators \`$EMULATORS\`, variant \`$VARIANT\`, commit \`${GITHUB_SHA:0:12}\`"
+            echo
+            echo '```'
+            cat SHA256SUMS
+            echo '```'
+            echo
+            echo "Flashing: docs/gaming-lineage/RELEASE.md. This build has not been tested on a device unless a release says so."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hypnos-thor-${{ inputs.edition }}-${{ github.run_number }}
+          path: |
+            ${{ env.HYPNOS_DIST }}/*.zip
+            ${{ env.HYPNOS_DIST }}/*.img
+            ${{ env.HYPNOS_DIST }}/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0   # the zip and images are compressed already
+          retention-days: 14
+
+      - name: Draft release
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="hypnos-thor-$(date -u +%Y%m%d)-${EDITION}-r${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" --draft --target "$GITHUB_SHA" \
+            --title "HypnOS for the AYN Thor ($EDITION, $(date -u +%Y-%m-%d))" \
+            --notes "Built by run ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA}. Untested on a device until this note says otherwise. Flashing: docs/gaming-lineage/RELEASE.md." \
+            "$HYPNOS_DIST"/*.zip "$HYPNOS_DIST"/*.img "$HYPNOS_DIST/SHA256SUMS"
+
+      # the tree stays for the next (incremental) build; the finished files of older runs don't
+      - name: Keep the last three runs' files
+        if: always()
+        run: |
+          set -u
+          ls -1dt "$HOME"/hypnos-dist/run-* 2>/dev/null | tail -n +4 | xargs -r rm -rf

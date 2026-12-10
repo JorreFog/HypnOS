@@ -1,6 +1,6 @@
 # The gaming LineageOS route (android/, tools/gaming-lineage/): tools/gaming-lineage/validate/run.sh on every push.
 #
-# This does NOT build the ROM. A LineageOS 24.0 sync is about 150 GB and the build needs 32 GB of RAM; a hosted
+# This does NOT build the ROM (rom-build.yml does, on a self-hosted runner: docs/gaming-lineage/RUNNER.md). A LineageOS 24.0 sync is about 150 GB and the build needs 32 GB of RAM; a hosted
 # runner has about 14 GB of free disk and 16 GB of RAM. The validator checks what can be checked without the tree:
 # Blueprint and Make syntax, module types, system property clashes against vendor/lineage, overlays against
 # lineage-24.0's resources (and aapt2 compile + link), init scripts, the whole SELinux policy with every
