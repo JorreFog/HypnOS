@@ -118,7 +118,8 @@ made. The area's name in the file is the provider's package's last part (`thorme
 
 The Thor menu's area is `android/thormenu` `ThorBackup` (thormenu.md, "Backup"). HypnOS settings (in the Thor menu,
 on the bottom screen) also offers Back up and Restore; it asks the launcher's `HubBridge` with `call("backup")` and
-`call("restore", "merge")`, which the launcher has yet to answer (until then those rows say they didn't work).
+`call("restore", "merge")` (or `"replace"`): the bridge runs the same backup or restore as Home's options and answers
+once it is done, with a Bundle when it worked and null when it didn't (another one on its way, no file, safe mode).
 
 ## Code
 

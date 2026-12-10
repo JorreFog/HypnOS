@@ -1071,8 +1071,8 @@ the charge limit; a restore puts them back (merge or replace) and sends only lin
 (`ThorBackup.lines`: an edited file can't add a command). Never in the file: the owner's values recorded mid-game,
 the zen rule's id. HypnOS settings > Updates has **Back up HypnOS** and **Restore HypnOS** (asked once), because the
 launcher's options sheet is on the top screen: they ask the launcher's hub bridge (`backup`, `restore merge`) and
-say "Didn't work", with where else to do it, if it doesn't answer. **The launcher's `HubBridge` doesn't answer those
-two calls yet** (the top screen's change; until then the rows say so).
+say "Didn't work", with where else to do it, if it doesn't answer. The launcher's `HubBridge` runs the same backup or
+restore as Home's options and answers once it is done (at most 30 s; restoring is off in safe mode).
 
 ### Presses, before and after
 

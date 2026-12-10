@@ -62,9 +62,56 @@ public class HubBridge extends ContentProvider {
                 c.getSharedPreferences("hypnos", Context.MODE_PRIVATE).edit().putBoolean("backdrop", !"off".equals(arg)).apply();	// (a write: no read to fail)
                 Core.ui.post(HomeActivity::refresh);
                 return new Bundle();
+            // HypnOS settings' Back up / Restore rows (docs/gaming-lineage/backup.md): the same as Home's options,
+            // answered once done; null: it didn't work (or another backup or restore was on its way)
+            case "backup":
+                return backup(c) ? new Bundle() : null;
+            case "restore":
+                return restore(c, "replace".equals(arg)) ? new Bundle() : null;
             default:
                 return null;
         }
+    }
+
+    /** how long a backup or restore asked through the bridge may take (it asks the Thor menu's bridge in turn) */
+    static final long BACKUP_WAIT_S = 30;
+
+    /** (binder thread) a backup made, as Home's options make it: true, a file was written */
+    private static boolean backup(Context c) {
+        final CountDownLatch done = new CountDownLatch(1);
+        final boolean[] ok = { false };
+        Core.ui.post(() -> {
+            if (Backup.busy) { done.countDown(); return; }
+            Backup.backUp(c, f -> { ok[0] = f != null; done.countDown(); });
+        });
+        return await(done) && ok[0];
+    }
+
+    /** (binder thread) the newest backup restored (merge, or replace): true, it was read and every area took its part */
+    private static boolean restore(Context c, boolean replace) {
+        final CountDownLatch done = new CountDownLatch(1);
+        final boolean[] ok = { false };
+        Core.ui.post(() -> {
+            // (safe mode: restoring is off, as in Home's options)
+            if (Backup.busy || Safe.on) { done.countDown(); return; }
+            Backup.find(found -> {
+                if (found.file == null || found.problem != BackupFormat.OK) { done.countDown(); return; }
+                Backup.restore(c, found, replace, all -> {
+                    // (what was restored, shown: the library's play times read again, Home, the bottom screen)
+                    Core.reload();
+                    HomeActivity.refresh();
+                    if (BottomActivity.current != null) BottomActivity.current.games();
+                    ok[0] = all;
+                    done.countDown();
+                });
+            });
+        });
+        return await(done) && ok[0];
+    }
+
+    private static boolean await(CountDownLatch done) {
+        try { return done.await(BACKUP_WAIT_S, TimeUnit.SECONDS); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
     }
 
     private static Bundle state(Context c) {
