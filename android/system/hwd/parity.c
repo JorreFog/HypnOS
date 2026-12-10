@@ -143,6 +143,7 @@ static void state_load(struct parity *p)
         else if (!strcmp(line, "pad_calibration")) copy(s->calibration, sizeof s->calibration, v);
         else if (!strcmp(line, "pad_remap")) copy(s->remap, sizeof s->remap, v);
         else if (!strcmp(line, "bypass")) s->bypass = atoi(v) ? 1 : 0;
+        else if (!strcmp(line, "charge_limit")) s->charge_limit = atoi(v);
     }
     fclose(f);
 }
@@ -154,8 +155,9 @@ int parity_save(const struct parity *p)
     if (s->threshold >= 0)
         snprintf(thr, sizeof thr, "%d", s->threshold);
     snprintf(text, sizeof text, "pad_layout=%s\npad_triggers=%s\npad_threshold=%s\npad_m1=%s\npad_m2=%s\n"
-             "pad_ignore=%s\npad_calibration=%s\npad_remap=%s\nbypass=%d\n",
-             s->layout, s->triggers, thr, s->m1, s->m2, s->ignore, s->calibration, s->remap, s->bypass);
+             "pad_ignore=%s\npad_calibration=%s\npad_remap=%s\nbypass=%d\ncharge_limit=%d\n",
+             s->layout, s->triggers, thr, s->m1, s->m2, s->ignore, s->calibration, s->remap, s->bypass,
+             s->charge_limit);
     if (hwd_write_file_atomic(p->state_file, text)) {
         /* (the change is on the pad already; only the next boot loses it) */
         hwd_log("could not keep the pad's settings in %s: %s", p->state_file, strerror(errno));
@@ -281,6 +283,8 @@ static void state_check(struct parity_state *s)
     padmap_cfg_defaults(&c);
     if (*s->remap && padmap_cfg_parse(&c, s->remap))
         s->remap[0] = 0;
+    if (s->charge_limit && (s->charge_limit < CHARGE_LIMIT_MIN || s->charge_limit >= 100))
+        s->charge_limit = 0;
 }
 
 static void pad_apply(struct parity *p, struct hwd *h)
@@ -466,7 +470,9 @@ static long battery_pct(struct parity *p, struct hwd *h)
     return v;
 }
 
-/* what the node should say now: charging (1) unless bypass is on and the battery is above the floor */
+/* what the node should say now: charging (1), unless bypass is on and the battery is above the floor, or the charge
+ * limit was reached and the level hasn't fallen CHARGE_LIMIT_BACK points under it since (so a battery that sits at
+ * its limit isn't started and stopped every 30 s). A level that can't be read charges: neither holds then */
 static int bypass_apply(struct parity *p, struct hwd *h)
 {
     char node[HWD_PATH + 32];
@@ -482,13 +488,23 @@ static int bypass_apply(struct parity *p, struct hwd *h)
             p->bypass_held = 0;
     } else
         p->bypass_held = 0;
+    if (!p->st.charge_limit || pct < 0 || pct <= p->st.charge_limit - CHARGE_LIMIT_BACK)
+        p->limit_held = 0;
+    else if (pct >= p->st.charge_limit)
+        p->limit_held = 1;
     {
-        int want = (p->st.bypass && !p->bypass_held) ? 0 : 1;
+        int want = ((p->st.bypass && !p->bypass_held) || p->limit_held) ? 0 : 1;
         hwd_read_long(node, &cur);
         if (cur == want)
             return 0;
         return hwd_write_long(node, want) ? -3 : 0;
     }
+}
+
+/* the node needs watching: bypass or a charge limit is on (what it should say changes with the level) */
+static int charge_watched(const struct parity *p)
+{
+    return p->st.bypass || p->st.charge_limit;
 }
 
 /* ---- the interface ---------------------------------------------------------------------------------------- */
@@ -511,7 +527,7 @@ void parity_init(struct parity *p, struct hwd *h, const char *conf)
 void parity_apply(struct parity *p, struct hwd *h)
 {
     pad_apply(p, h);
-    if (p->st.bypass)
+    if (charge_watched(p))
         bypass_apply(p, h);
     if (*p->st.remap)
         pad_remap_start(p, h);
@@ -555,7 +571,7 @@ void parity_caps(struct parity *p, struct hwd *h, char *out, size_t n)
         }
     }
     if (!bypass_node(p, h, path, sizeof path))
-        strncat(out, "bypass ", n - strlen(out) - 1);
+        strncat(out, "bypass charge_limit ", n - strlen(out) - 1);
     strncat(out, "remap", n - strlen(out) - 1);
 }
 
@@ -741,6 +757,30 @@ int parity_command(struct parity *p, struct hwd *h, int argc, char **argv, const
             snprintf(out, n, "ERR badarg bypass");
         return 1;
     }
+    if (eq(cmd, "CHARGE")) {
+        /* the charge limit: "CHARGE" reads it, "CHARGE LIMIT <50-100>|off" sets it (100 and off: no limit) */
+        char node[HWD_PATH + 32], *end = NULL;
+        if (bypass_node(p, h, node, sizeof node))
+            snprintf(out, n, "ERR unsupported charge");
+        else if (!a1 || eq(a1, "GET")) {
+            long cur = -1;
+            hwd_read_long(node, &cur);
+            snprintf(out, n, "OK limit=%d held=%d charging_enabled=%ld battery=%ld", p->st.charge_limit, p->limit_held,
+                     cur, battery_pct(p, h));
+        } else if (eq(a1, "LIMIT") && a2 && argc == 3) {
+            long v = eq(a2, "OFF") ? 100 : strtol(a2, &end, 10);
+            if ((end && (*end || end == a2)) || v < CHARGE_LIMIT_MIN || v > 100)
+                snprintf(out, n, "ERR badarg charge");
+            else {
+                p->st.charge_limit = v >= 100 ? 0 : (int)v;
+                r = bypass_apply(p, h);
+                parity_save(p);
+                result(out, n, r, "charge");
+            }
+        } else
+            snprintf(out, n, "ERR badarg charge");
+        return 1;
+    }
     return 0;
 }
 
@@ -772,7 +812,7 @@ int parity_tick(struct parity *p, struct hwd *h, long long now_ms)
     }
     if (at >= 0 && p->started_ms + at - now_ms < wait)
         wait = (int)(p->started_ms + at - now_ms);
-    if (p->st.bypass && now_ms >= p->next_bypass) {
+    if (charge_watched(p) && now_ms >= p->next_bypass) {
         bypass_apply(p, h);
         p->next_bypass = now_ms + 30000;
     }
@@ -781,7 +821,7 @@ int parity_tick(struct parity *p, struct hwd *h, long long now_ms)
         pad_remap_start(p, h);
         p->next_remap = now_ms + 5000;
     }
-    if (p->st.bypass && p->next_bypass - now_ms < wait)
+    if (charge_watched(p) && p->next_bypass - now_ms < wait)
         wait = (int)(p->next_bypass - now_ms);
     if (*p->st.remap && p->ui_pad_fd < 0 && p->next_remap - now_ms < wait)
         wait = (int)(p->next_remap - now_ms);

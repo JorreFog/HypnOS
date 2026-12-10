@@ -51,7 +51,7 @@ requests.
 |---|---|---|
 | `PING` | `OK pong 1` | the protocol version is the last word (1) |
 | `VERSION` | `OK 1` | |
-| `CAPS` | `OK <words>` | what this handheld has: `fan`, `fan_trips` or `fan_pwm` (which fan control, below), `leds`, `perf`, `gpuboost`, `backlight_top`, `backlight_bottom`, `temps`, `home`; then the stock-parity ones: `pad` (and `pad_m1`, `pad_m2` where the device tree gives M1/M2), `touch_top`, `touch_bottom`, `bypass`, `remap` |
+| `CAPS` | `OK <words>` | what this handheld has: `fan`, `fan_trips` or `fan_pwm` (which fan control, below), `leds`, `perf`, `gpuboost`, `backlight_top`, `backlight_bottom`, `temps`, `home`; then the stock-parity ones: `pad` (and `pad_m1`, `pad_m2` where the device tree gives M1/M2), `touch_top`, `touch_bottom`, `bypass`, `charge_limit`, `remap` |
 | `SUBSCRIBE` / `UNSUBSCRIBE` | `OK` | events on this connection, or not |
 | `STATS` | `OK cpu=.. cpu_mhz=..` | sysstat's values (below). The first call after start has no `cpu=` (nothing to compare with). Cheap enough once a second |
 | `FAN` (or `FAN GET`) | `OK mode=quiet backend=trips pwm=60 pct=23 state=2 max_state=8 trips=32 manual_pct=50 soc_c=47` | the profile, the fan's drive (pwm 0-255, pct 0-100), the cooling device's state, the mean CPU/GPU temperature |
@@ -107,6 +107,8 @@ Replies: `OK`, `ERR badarg <what>`, `ERR unsupported <what>` (no such node on th
 | `TOUCH RESTORE` | `OK` | both digitisers given back |
 | `BYPASS` | `OK on\|off held=0\|1 charging_enabled=1 battery=80 floor=15` | |
 | `BYPASS ON\|OFF` | `OK` | stock's "direct power supply": with a charger in, the battery is not charged (`/sys/class/qcom-battery/charging_enabled` 0) and the charger runs the handheld. Under `bypass_floor_pct` (15), or while the level can't be read, the battery charges again until `bypass_resume_pct` (20). Kept. LineageOS's charging control (Settings > Battery > Charging control) writes the same node: use one or the other |
+| `CHARGE` (or `CHARGE GET`) | `OK limit=80 held=1 charging_enabled=0 battery=80` | the charge limit (round 10); `limit=0`: none |
+| `CHARGE LIMIT <50-100>\|off` | `OK` | charging stops when the battery reaches the limit and starts again 3 points under it (`charging_enabled`, the node `BYPASS` uses: checked at each change and every 30 s); 100 and `off`: no limit. A level that can't be read charges. With `BYPASS ON` as well, either one holding keeps charging off. Kept (`charge_limit=` in the parity state). CAPS says `charge_limit` where the node is there. LineageOS's Charging control writes the same node: use this or that |
 
 Panels off, dock mode and per-screen brightness are not commands here: the framework does them (device states and
 DisplayManager), driven by ThorMenu. docs/gaming-lineage/parity.md, "Screens" and "Dock".
@@ -242,7 +244,7 @@ while the screens are off.
 | `/system_ext/etc/hypnos/hwd.conf` | node overrides (`hwd.conf` here lists every node, measured or not) |
 | `/data/misc/hypnos/hwd.state` | the settings kept across boots |
 | `/data/misc/hypnos/hwd.state.trips` | the fan trips' boot values, for this boot |
-| `/data/misc/hypnos/hwd.state.parity` | the stock-parity settings (PAD, BYPASS) |
+| `/data/misc/hypnos/hwd.state.parity` | the stock-parity settings (PAD, BYPASS, CHARGE) |
 | `/dev/socket/hypnos-hwd` | the socket |
 | `adb logcat -s hypnos-hwd` | its log: what it found at start, the Home device it watches, a failed save, a client turned away |
 

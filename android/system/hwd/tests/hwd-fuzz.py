@@ -22,10 +22,10 @@ import time
 
 WORDS = [
     "PING", "VERSION", "CAPS", "STATS", "SUBSCRIBE", "UNSUBSCRIBE", "FAN", "LEDS", "PERF", "GPUBOOST", "BACKLIGHT",
-    "GAME", "SUSPEND", "RESUME", "PAD", "TOUCH", "BYPASS", "PROFILE",
+    "GAME", "SUSPEND", "RESUME", "PAD", "TOUCH", "BYPASS", "CHARGE", "PROFILE",
     "GET", "MODE", "SET", "CURVE", "TRIPS", "COLOR", "COLOUR", "LEVEL", "BRIGHTNESS", "EFFECT", "SYSTEM", "SCREEN",
     "FOLLOW", "ON", "OFF", "START", "END", "top", "bottom", "REMAP", "MOUSE", "LAYOUT", "TRIGGERS", "THRESHOLD",
-    "M1", "M2", "IGNORE", "CALIBRATION", "RESTORE", "FOREGROUND", "LIST", "RESET",
+    "M1", "M2", "IGNORE", "CALIBRATION", "RESTORE", "FOREGROUND", "LIST", "RESET", "LIMIT",
     "quiet", "moderate", "aggressive", "max", "off", "manual", "stock", "custom", "smart", "sports", "battery",
     "system", "color", "screen", "breathe", "none", "ui", "powersave", "balanced", "steady", "performance",
     "superdrastic", "psx", "xbox", "nintendo", "both", "analog", "digital", "half", "full", "all", "buttons",
@@ -46,7 +46,7 @@ ARGS = [
 STATE_KEYS = ["fan_mode", "fan_manual_pct", "leds_mode", "leds_rgb", "leds_level", "leds_effect", "perf", "gpu_boost",
               "fan_curve", "leds_follow"]
 PARITY_KEYS = ["pad_layout", "pad_triggers", "pad_threshold", "pad_m1", "pad_m2", "pad_ignore", "pad_calibration",
-               "pad_remap", "bypass"]
+               "pad_remap", "bypass", "charge_limit"]
 PROFILE_KEYS = ["perf", "gpuboost", "fan", "system", "fps", "dnd", "poll_ms", "restore_delay_ms"]
 
 
@@ -56,7 +56,7 @@ SUBS = {
     "LEDS": ["GET", "MODE", "COLOR", "LEVEL", "EFFECT", "SYSTEM", "SCREEN", "FOLLOW"],
     "PERF": ["GET", "SET"], "GPUBOOST": ["ON", "OFF"], "BACKLIGHT": ["top", "bottom"], "GAME": ["START", "END"],
     "PAD": ["GET", "REMAP", "MOUSE", "LAYOUT", "TRIGGERS", "THRESHOLD", "M1", "M2", "IGNORE", "CALIBRATION"],
-    "TOUCH": ["GET", "RESTORE", "top", "bottom"], "BYPASS": ["GET", "ON", "OFF"],
+    "TOUCH": ["GET", "RESTORE", "top", "bottom"], "BYPASS": ["GET", "ON", "OFF"], "CHARGE": ["GET", "LIMIT"],
     "PROFILE": ["FOREGROUND", "FG", "ACTIVE", "GET", "SET", "CLEAR", "LIST"],
 }
 
