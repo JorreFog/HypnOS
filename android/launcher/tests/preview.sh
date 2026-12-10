@@ -51,7 +51,11 @@ java -cp "$out" android.content.res.HostXml "$here/../src/main/res" "$out/gen" "
 javac --release 17 -nowarn -d "$out" $(find "$here/preview" -name '*.java') "$out/gen/org/hypnos/launcher/R.java" \
 	"$src/TopView.java" "$src/BottomView.java" "$src/Draw.java" "$src/Tokens.java" "$src/Spring.java" "$src/Tile.java" \
 	"$src/Shapes.java" "$src/Entrance.java" "$src/Systems.java" "$src/GestureView.java" "$src/EdgeGesture.java" "$src/Tray.java" \
-	"$src/Nodes.java" "$src/Covers.java" "$src/Decode.java" "$src/Lang.java" "$src/Input.java" "$src/Care.java"
+	"$src/Nodes.java" "$src/Covers.java" "$src/Decode.java" "$src/Lang.java" "$src/Input.java" "$src/Care.java" \
+	"$here/java/Budget.java"
+# the frame budget's squeeze (tests/java/Budget.java): a timing run as `$budget java ...` is pinned to one core, where
+# Budget.squeeze() starts a busy sibling; without taskset the timings run free and say so
+budget=; command -v taskset >/dev/null 2>&1 && budget="taskset -c 0"
 # the words' host support on its own: the real XML, the locale switch, en-XA and ar-XB, plurals (StringsTest)
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.StringsTest
 # the accessibility helper (Nodes) on its own, with a made-up view
