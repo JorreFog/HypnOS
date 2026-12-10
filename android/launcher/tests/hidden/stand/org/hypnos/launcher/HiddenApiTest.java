@@ -11,8 +11,8 @@ import hypnos.fake.Fake;
 import java.util.List;
 
 /**
- * The bottom screen's system calls when the system doesn't give them (ROUND 9, "Platform integration"; docs/gaming-
- * lineage/launcher.md, "When the system says no"): Switcher, Moves, TaskWatch and Apps, the real sources, compiled
+ * The bottom screen's system calls when the system doesn't give them (docs/gaming-lineage/launcher.md, "Fail soft
+ * and the platform's rules"):Switcher, Moves, TaskWatch and Apps, the real sources, compiled
  * against stand-ins of the Android classes they call (tests/hidden/shim) and run in three builds of the platform's
  * hidden task calls (each in a JVM of its own):
  *   absent   no ActivityTaskManager, no TaskSnapshotManager (another Android, a stripped build): ClassNotFoundException
