@@ -139,6 +139,90 @@ public final class Robust {
         }
     }
 
+    /**
+     * Round 5: the tabs' and the bar's pills hold their words whole (no ellipsis in them): a row of tabs too long for
+     * the header scrolls, a bar whose labels don't fit one row takes two (MenuView.layTabs, layBar). Fails on round 4's
+     * drawing, which cut them with an ellipsis in en-XA at font scale 1.3. Returns the pills seen cut.
+     */
+    static int pillsWhole(String name, Nodes.Shot s) {
+        s.settle();
+        List<Object[]> rec = Nodes.drawn(s.v, new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB));
+        final android.graphics.RectF r = new android.graphics.RectF();
+        List<Rectangle2D> pills = new ArrayList<>();
+        for (int i = 0; i < s.v.tabCount(); i++) { s.v.tabBounds(i, r); pills.add(new Rectangle2D.Float(r.left, r.top, r.width(), r.height())); }
+        for (int i = 0; i < s.v.footerCount(); i++) { s.v.barBounds(i, r); pills.add(new Rectangle2D.Float(r.left, r.top, r.width(), r.height())); }
+        int cut = 0;
+        for (Object[] o : rec) {
+            if (!o[0].equals("text") || !((String) o[1]).contains(MenuView.ELLIPSIS) || (Boolean) o[8]) continue;
+            // (what of it shows: a row's text scrolled under the foot, clipped away, is not in the bar)
+            Rectangle2D b = seen(o);
+            if (b.getWidth() <= 1 || b.getHeight() <= 1) continue;
+            for (Rectangle2D p : pills)
+                if (p.contains(b.getCenterX(), b.getCenterY())) { cut++; System.out.println("  " + name + ": cut in " + fmt(p) + " at " + fmt(b)); break; }
+        }
+        return cut;
+    }
+
+    /**
+     * The bar in two rows (en-XA at 1.3, the menu): the pad moves through it as drawn: up from the first row's button
+     * leaves the bar for the rows, down from it is the button below it, up from there the one above; left and right
+     * go along the bar in order. The tabs' row scrolls in the hub's Help at 1.3 and keeps the selected tab whole.
+     */
+    static void barTwoRows() {
+        HostStr.use("en-XA");
+        set(1.3f, false);
+        Nodes.Shot s = Nodes.menu(0, KeyEvent.KEYCODE_DPAD_UP, 1);
+        s.settle();
+        check(s.v.barRows() == 2, "menu@1.3 en-XA: the bar in two rows (" + s.v.barRows() + ")");
+        final int first = s.v.sel(), cols = (s.v.footerCount() + 1) / 2;
+        s.key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(s.v.sel() == first + cols, "two-row bar: down from the first button is the one below it (" + (s.v.sel() - first) + ")");
+        s.key(KeyEvent.KEYCODE_DPAD_UP);
+        check(s.v.sel() == first, "two-row bar: up from there is the one above (" + (s.v.sel() - first) + ")");
+        s.key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check(s.v.sel() == first + 1, "two-row bar: right is the next button along (" + (s.v.sel() - first) + ")");
+        s.key(KeyEvent.KEYCODE_DPAD_UP);
+        check(s.v.sel() < first, "two-row bar: up from its first row leaves it for the rows");
+        // the bar's pills don't overlap, and each lies in the foot below the rows' box
+        final android.graphics.RectF a = new android.graphics.RectF(), b = new android.graphics.RectF();
+        for (int i = 0; i < s.v.footerCount(); i++) {
+            s.v.barBounds(i, a);
+            check(a.bottom <= H && a.top > H / 2, "two-row bar: button " + i + " in the foot " + a.top + "-" + a.bottom);
+            for (int j = i + 1; j < s.v.footerCount(); j++) { s.v.barBounds(j, b); check(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, "two-row bar: buttons " + i + " and " + j + " apart"); }
+        }
+        Nodes.Shot h = Nodes.hub(HubModel.HELP);
+        h.settle();
+        check(h.v.tabsScrolling(), "Help@1.3 en-XA: its tabs' row scrolls");
+        // (each tab chosen in turn with R1: the row scrolls to it, its label drawn whole inside its pill)
+        for (int t = 0; t < h.v.tabCount(); t++) {
+            if (t > 0) h.key(KeyEvent.KEYCODE_BUTTON_R1);
+            h.settle();
+            h.v.tabBounds(t, a);
+            int inside = 0;
+            for (Object[] o : Nodes.drawn(h.v, new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB))) {
+                if (!o[0].equals("text") || ((String) o[1]).trim().isEmpty() || (Boolean) o[8]) continue;
+                final Rectangle2D bx = box(o);
+                if (bx.getMinX() >= a.left - 0.5 && bx.getMaxX() <= a.right + 0.5 && bx.getCenterY() > a.top && bx.getCenterY() < a.bottom) inside++;
+            }
+            check(inside == 1, "Help@1.3 en-XA: tab " + t + " chosen, its label whole in view (" + inside + " texts in " + a + ")");
+        }
+        set(1f, false);
+        HostStr.en();
+    }
+
+    /** each text drawn in a language's script font can be drawn by it (no missing glyph boxes: Thor's Noto has them all) */
+    static void glyphs(String name, Nodes.Shot s) {
+        s.settle();
+        final Font f = android.graphics.Typeface.hostFont(false);
+        for (Object[] o : Nodes.drawn(s.v, new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB))) {
+            if (!o[0].equals("text")) continue;
+            final String t = (String) o[1];
+            // (the bidi controls Android's text layout acts on and draws nothing for)
+            final String shown = t.replaceAll("[\\u200e\\u200f\\u2066-\\u2069\\u061c\\u202a-\\u202e]", "");
+            check(shown.isEmpty() || f.canDisplayUpTo(shown) < 0, name + ": \"" + t + "\" drawn whole by its font");
+        }
+    }
+
     static String fmt(Rectangle2D r) { return String.format("[%.0f,%.0f-%.0f,%.0f]", r.getMinX(), r.getMinY(), r.getMaxX(), r.getMaxY()); }
 
     // ---- the renders --------------------------------------------------------------------------------------------------
@@ -223,6 +307,9 @@ public final class Robust {
             // (as rows, those below the fold are a scroll away: each label is a row)
             if (rows) check(s.hub.model.rows().size() == Guide.pages()[0].length, "Help@" + scale + ": each label a row");
             else check(big.size() == titles.size(), "Help@" + scale + ": every label round the drawing");
+            // round 5: at 1.3 the labels stay round the drawing (a long second line wraps into two: PadArt.wrap);
+            // round 4 listed them as rows from 1.15 up
+            if (scale == 1.3f) check(!rows, "Help@1.3: the labels round the drawing, not rows");
             System.out.println("Help@" + scale + ": " + (rows ? "the labels as rows beside the drawing" : "the labels round the drawing"));
         }
         set(1f, false);
@@ -248,6 +335,46 @@ public final class Robust {
                     screenChecks(e.getKey() + "@" + scale + " " + lang, e.getValue().get());
             }
         }
+        // round 5: the pills whole wherever there is a way to give them room (up to 1.3; at 2.0 a label may still
+        // be wider than half the screen: cut with an ellipsis, the last resort)
+        int pillsCut = 0, pillShots = 0;
+        for (String lang : new String[] { "en", "en-XA", "ar-XB" }) {
+            HostStr.use(lang);
+            for (float scale : new float[] { 1f, 1.3f }) {
+                set(scale, false);
+                for (Map.Entry<String, Supplier<Nodes.Shot>> e : screens().entrySet()) {
+                    final int cut = pillsWhole(e.getKey(), e.getValue().get());
+                    pillShots++; pillsCut += cut;
+                    check(cut == 0, e.getKey() + "@" + scale + " " + lang + ": every tab and bar pill's words whole (" + cut + " cut)");
+                }
+            }
+        }
+        // the translations (res/values-<lang>, tests/strings HostStr), each in its script's font (tests/strings Fonts):
+        // the same checks at font scales 1 and 1.3, the pills whole, every glyph in the font
+        Fonts.install();
+        int langShots = 0;
+        for (String lang : HostStr.LANGS) {
+            HostStr.use(lang);
+            for (float scale : new float[] { 1f, 1.3f }) {
+                set(scale, false);
+                for (Map.Entry<String, Supplier<Nodes.Shot>> e : screens().entrySet()) {
+                    final String n = e.getKey() + "@" + scale + " " + lang;
+                    screenChecks(n, e.getValue().get());
+                    final int cut = pillsWhole(n, e.getValue().get());
+                    pillShots++; pillsCut += cut;
+                    check(cut == 0, n + ": every tab and bar pill's words whole (" + cut + " cut)");
+                    glyphs(n, e.getValue().get());
+                    langShots++;
+                }
+            }
+        }
+        HostStr.onUse = null;
+        barTwoRows();
+        Fonts.install();
+        check(!Fonts.missing, "the host has the script fonts (Roboto, IPAGothic, WenQuanYi Zen Hei, DejaVu Sans)");
+        System.out.println("languages: " + HostStr.LANGS.length + " translations x 2 font scales: " + langShots
+            + " screens checked; pills: " + pillShots + " screens, " + pillsCut + " cut");
+        HostStr.onUse = null;
         HostStr.en();
         set(1f, false);
         System.out.println("robust: " + checks + " checks, " + failed + " failed");

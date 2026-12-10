@@ -26,8 +26,11 @@ import java.util.function.Supplier;
  *            High contrast text (MenuView.setHighContrast): every text, violet and blue, its fill against what is
  *            behind it 7:1 or more (an outline of the other color drawn under it); off, the same screens fall short
  *            (the check's control: the old drawing)
+ *            Arabic (res/values-ar, an Arabic font): the same mirror check against its words laid out left to right
+ *            (HostStr "ar-ltr"), at font scales 1 and 1.3, nothing drawn backwards
  *   render <dir>  contact sheets: en-XA and ar-XB at font scales 1 and 1.3 in both palettes, high contrast in both
- *            palettes (locale-<lang>-<palette>-<scale>.png, contrast-<palette>.png)
+ *            palettes (locale-<lang>-<palette>-<scale>.png, contrast-<palette>.png); each translation at font scales 1
+ *            and 1.3 in both palettes, in its script's font (lang-<lang>-<palette>-<scale>.png, the sheets only)
  * en-XA's and ar-XB's own text checks (inside the view, its card, no overlap, at every font scale) are Robust's.
  */
 public final class Locales {
@@ -64,15 +67,18 @@ public final class Locales {
     }
 
     // ---- right to left ------------------------------------------------------------------------------------------------
-    static int mirrorItems, mirrorArt;
+    static int mirrorItems, mirrorArt, arMirrored;
 
-    static void mirror(String name, Supplier<Nodes.Shot> shot) {
-        HostStr.use("en");
+    static void mirror(String name, Supplier<Nodes.Shot> shot) { mirror(name, shot, "en", "rtl"); }
+
+    /** ltr's screen and rtl's (the same words, one layout the other's reflection): item by item */
+    static void mirror(String name, Supplier<Nodes.Shot> shot, String ltrMode, String rtlMode) {
+        HostStr.use(ltrMode);
         Nodes.Shot l = shot.get();
         List<Object[]> ltr = draw(l, new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB));
         RectF art = new RectF();
         boolean hasArt = l.v.artBounds(art);
-        HostStr.use("rtl");
+        HostStr.use(rtlMode);
         Nodes.Shot r = shot.get();
         List<Object[]> rtl = draw(r, new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB));
         RectF artR = new RectF();
@@ -101,7 +107,10 @@ public final class Locales {
                 check(!(Boolean) y[6], name + ": \"" + y[1] + "\" is drawn the right way round");
             }
             mirrorItems++;
-            boolean ok = Math.abs(by.getMinX() - (W - bx.getMaxX())) <= 1 && Math.abs(by.getMaxX() - (W - bx.getMinX())) <= 1
+            // (L1 and R1 trade places: two words of their own widths in a font, each centred on its badge: the centres)
+            final boolean swapped = x[0].equals("text") && !x[1].equals(y[1]);
+            boolean ok = swapped ? Math.abs(by.getCenterX() - (W - bx.getCenterX())) <= 1 && Math.abs(by.getCenterY() - bx.getCenterY()) <= 1
+                : Math.abs(by.getMinX() - (W - bx.getMaxX())) <= 1 && Math.abs(by.getMaxX() - (W - bx.getMinX())) <= 1
                 && Math.abs(by.getMinY() - bx.getMinY()) <= 1 && Math.abs(by.getMaxY() - bx.getMaxY()) <= 1;
             if (!ok && bad++ < 4) System.out.println("  " + name + ": " + (x[0].equals("text") ? "\"" + x[1] + "\"" : "card") + " "
                 + Robust.fmt(bx) + " mirrored is " + Robust.fmt(by) + ", want [" + Math.round(W - bx.getMaxX()) + "," + Math.round(bx.getMinY()) + "-...]");
@@ -141,13 +150,15 @@ public final class Locales {
     }
 
     /** ar-XB: nothing drawn backwards */
-    static void noneBackwards(String name, Supplier<Nodes.Shot> shot) {
-        HostStr.use("ar-XB");
+    static void noneBackwards(String name, Supplier<Nodes.Shot> shot) { noneBackwards(name, shot, "ar-XB"); }
+
+    static void noneBackwards(String name, Supplier<Nodes.Shot> shot, String mode) {
+        HostStr.use(mode);
         List<Object[]> rec = draw(shot.get(), new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB));
         HostStr.en();
         int back = 0;
         for (Object[] o : rec) if (o[0].equals("text") && (Boolean) o[6]) back++;
-        check(back == 0, name + ": ar-XB draws no text backwards (" + back + ")");
+        check(back == 0, name + ": " + mode + " draws no text backwards (" + back + ")");
     }
 
     // ---- high contrast ------------------------------------------------------------------------------------------------
@@ -227,8 +238,24 @@ public final class Locales {
             mirror(e.getKey(), e.getValue());
             noneBackwards(e.getKey(), e.getValue());
         }
+        // Arabic (res/values-ar, in an Arabic font: tests/strings Fonts): its layout is the left-to-right one with the
+        // same words (ar-ltr) reflected, item by item, at font scales 1 and 1.3
+        Fonts.install();
+        final int before = mirrorItems;
+        for (float scale : new float[] { 1f, 1.3f }) {
+            Robust.set(scale, false);
+            for (Map.Entry<String, Supplier<Nodes.Shot>> e : Robust.screens().entrySet())
+            {
+                mirror(e.getKey() + "@" + scale + " ar", e.getValue(), "ar-ltr", "ar");
+                noneBackwards(e.getKey() + "@" + scale, e.getValue(), "ar");
+            }
+        }
+        HostStr.onUse = null;
+        HostStr.en();
+        Robust.set(1f, false);
+        arMirrored = mirrorItems - before;
         System.out.println("mirror: " + mirrorItems + " texts and cards reflected item by item, " + mirrorArt
-            + " inside the pad's drawing kept as drawn");
+            + " inside the pad's drawing kept as drawn; Arabic: " + arMirrored + " of them");
         for (boolean blue : new boolean[] { false, true }) {
             Preview.theme = blue ? new Theme17(Films.BLUE) : null;
             for (float scale : new float[] { 1f, 2f }) {
@@ -249,7 +276,10 @@ public final class Locales {
     }
 
     // ---- the renders --------------------------------------------------------------------------------------------------
-    static void sheet(String dir, String file, String title, Map<String, Supplier<Nodes.Shot>> m) throws Exception {
+    static void sheet(String dir, String file, String title, Map<String, Supplier<Nodes.Shot>> m) throws Exception { sheet(dir, file, title, m, true); }
+
+    /** a contact sheet of the screens (and each screen's own PNG when each) */
+    static void sheet(String dir, String file, String title, Map<String, Supplier<Nodes.Shot>> m, boolean each) throws Exception {
         final int cols = 6, tw = W / 3, th = H / 3, rowsN = (m.size() + cols - 1) / cols;
         BufferedImage sheet = new BufferedImage(cols * tw, rowsN * (th + 24) + 40, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = sheet.createGraphics();
@@ -267,7 +297,7 @@ public final class Locales {
             g.drawImage(img, x, y + 20, tw, th, null);
             g.setColor(Color.WHITE);
             g.drawString(e.getKey(), x + 6, y + 16);
-            Preview.save(img, dir, file + "-" + e.getKey());
+            if (each) Preview.save(img, dir, file + "-" + e.getKey());
             i++;
         }
         g.dispose();
@@ -286,6 +316,15 @@ public final class Locales {
                     sheet(dir, "locale-" + lang + "-" + pal + "-" + scale, lang + "  " + pal + "  font scale " + scale, Robust.screens());
                 }
             }
+            // the translations, each in its script's font: a sheet per language, palette and font scale
+            Fonts.install();
+            for (String lang : HostStr.LANGS)
+                for (float scale : new float[] { 1f, 1.3f }) {
+                    HostStr.use(lang);
+                    Robust.set(scale, false);
+                    sheet(dir, "lang-" + lang + "-" + pal + "-" + scale, lang + "  " + pal + "  font scale " + scale, Robust.screens(), false);
+                }
+            HostStr.onUse = null;
             HostStr.en();
             Robust.set(1f, false);
             Preview.highContrast = true;

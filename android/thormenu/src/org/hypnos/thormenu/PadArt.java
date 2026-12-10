@@ -56,6 +56,12 @@ final class PadArt {
     // the Help page's layout, worked out when the labels, the room or the words change (never each frame)
     private Guide.Label[] laidOut;
     private float laidL, laidT, laidR, laidB, laidScale;
+    /** per label (Guide's order): its slot's middle from the top (px), and where its second line wraps (an index in
+     *  sub, or -1: one line); each side's column width; room for CAP labels a page, never grown while drawing */
+    private static final int CAP = 32;
+    private final float[] slotY = new float[CAP];
+    private final int[] wrapAt = new int[CAP];
+    private float colL, colR;
 
     PadArt(float dp, float sp) {
         this.dp = dp;
@@ -83,28 +89,80 @@ final class PadArt {
      */
     float guideScale(Guide.Label[] labels, float l, float t, float r, float b) {
         if (labels == laidOut && l == laidL && t == laidT && r == laidR && b == laidB) return laidScale;
-        float need = 0;
-        int nl = 0, nr = 0;
-        boolean two = false;
-        for (int i = 0; i < labels.length; i++) {
-            final Guide.Label g = labels[i];
-            if (g.left) nl++; else nr++;
-            final boolean run = runEnd(labels, i) - runStart(labels, i) >= 2;
-            float words = run ? 8 * dp + titleP.measureText(g.title) : Math.max(titleP.measureText(g.title), g.sub.isEmpty() ? 0 : subP.measureText(g.sub));
-            need = Math.max(need, badgeW(g.key) + 8 * dp + words);
-            two |= !g.sub.isEmpty();
+        laidOut = labels; laidL = l; laidT = t; laidR = r; laidB = b;
+        if (labels.length > CAP) return laidScale = -1;
+        // first each label on its lines (a title, a second line under it); where the columns leave the drawing too
+        // little room (a large font, a long language), a second line wider than its title wraps at a space into two:
+        // the column narrower, the label taller (callouts, M3's two-line list item)
+        float sc = -1;
+        for (int pass = 0; pass < 2 && sc <= 0; pass++) {
+            colL = colR = 0;
+            for (int i = 0; i < labels.length; i++) {
+                final Guide.Label g = labels[i];
+                final boolean run = runEnd(labels, i) - runStart(labels, i) >= 2;
+                final float tw = titleP.measureText(g.title);
+                wrapAt[i] = pass == 1 && !run ? wrap(g.sub, tw) : -1;
+                final float sw = g.sub.isEmpty() ? 0 : wrapAt[i] < 0 ? subP.measureText(g.sub)
+                    : Math.max(subP.measureText(g.sub, 0, wrapAt[i]), subP.measureText(g.sub, wrapAt[i] + 1, g.sub.length()));
+                final float need = badgeW(g.key) + 8 * dp + (run ? 8 * dp + tw : Math.max(tw, sw));
+                if (g.left) colL = Math.max(colL, need); else colR = Math.max(colR, need);
+            }
+            // (wrapped, a column is as wide as its widest label: a label that fits that width on its lines stays so)
+            if (pass == 1) for (int i = 0; i < labels.length; i++) {
+                final Guide.Label g = labels[i];
+                if (wrapAt[i] >= 0 && badgeW(g.key) + 8 * dp + subP.measureText(g.sub) <= (g.left ? colL : colR)) wrapAt[i] = -1;
+            }
+            // (the drawing between the two columns: each as wide as it needs, 14 dp to the drawing, 4 dp to the edge)
+            sc = Math.min(Math.min((r - l) * 0.31f / W, (b - t - 16 * dp) / H), (r - l - colL - colR - 2 * (14 * dp + 4 * dp)) / W);
+            if (sc * W < MIN_ART * dp || !slots(labels, true, t, b) || !slots(labels, false, t, b)) sc = -1;
         }
-        final float slot = (b - t) / Math.max(1, Math.max(nl, nr));
-        final float lines = two ? titleP.getTextSize() * 0.9f + subP.getTextSize() * 1.15f : Math.max(titleP.getTextSize() * 1.2f, 2 * badgeHalf());
-        float sc = Math.min(Math.min((r - l) * 0.31f / W, (b - t - 16 * dp) / H), (r - l - 2 * (need + 14 * dp + 4 * dp)) / W);
-        if (sc * W < MIN_ART * dp || slot < lines + 2 * dp) sc = -1;
-        laidOut = labels; laidL = l; laidT = t; laidR = r; laidB = b; laidScale = sc;
-        return sc;
+        return laidScale = sc;
+    }
+
+    /** where a second line wider than its title (tw) wraps: the space that makes its wider half narrowest, or -1 */
+    private int wrap(String sub, float tw) {
+        if (sub.isEmpty() || subP.measureText(sub) <= tw) return -1;
+        int best = -1;
+        float bestW = Float.MAX_VALUE;
+        for (int i = sub.indexOf(' '); i > 0; i = sub.indexOf(' ', i + 1)) {
+            final float w = Math.max(subP.measureText(sub, 0, i), subP.measureText(sub, i + 1, sub.length()));
+            if (w < bestW) { bestW = w; best = i; }
+        }
+        return best;
+    }
+
+    /** a label's height: its lines, or its badge where that is taller */
+    private float labelH(Guide.Label g, int i) {
+        if (g.sub.isEmpty()) return Math.max(titleP.getTextSize() * 1.2f, 2 * badgeHalf());
+        return Math.max(2 * badgeHalf(), titleP.getTextSize() * 0.9f + subP.getTextSize() * 1.15f * (wrapAt[i] < 0 ? 1 : 2));
+    }
+
+    /**
+     * One side's slots, top to bottom: each label's height and an equal share of what is left (2 dp at least, else
+     * false); slotY gets each slot's middle. A side whose labels are all one line has equal slots, as before.
+     */
+    private boolean slots(Guide.Label[] labels, boolean left, float t, float b) {
+        float sum = 0;
+        int n = 0;
+        for (int i = 0; i < labels.length; i++) if (labels[i].left == left) { sum += labelH(labels[i], i); n++; }
+        if (n == 0) return true;
+        final float extra = (b - t - sum) / n;
+        if (extra < 2 * dp) return false;
+        float y = 0;
+        for (int i = 0; i < labels.length; i++) {
+            if (labels[i].left != left) continue;
+            final float h = labelH(labels[i], i) + extra;
+            slotY[i] = y + h / 2;
+            y += h;
+        }
+        return true;
     }
 
     /** the glyphs, plain or under "High contrast text" (MenuView.glyphs) */
-    private void glyphs(Canvas c, String s, float x, float y, Paint p) {
-        if (!hct) { c.drawText(s, x, y, p); return; }
+    private void glyphs(Canvas c, String s, float x, float y, Paint p) { glyphs(c, s, 0, s.length(), x, y, p); }
+
+    private void glyphs(Canvas c, String s, int start, int end, float x, float y, Paint p) {
+        if (!hct) { c.drawText(s, start, end, x, y, p); return; }
         // (a text meant to be read, at 2/3 of its opacity or more, reads at full; a dimmed row's stays dimmed: a fade
         // still fades, faster)
         final int col = p.getColor(), alpha = Math.min(255, (col >>> 24) * 3 / 2) << 24;
@@ -112,10 +170,10 @@ final class PadArt {
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(dp, p.getTextSize() * MenuView.HCT_OUTLINE));
         p.setColor(alpha | (light ? 0x000000 : 0xFFFFFF));
-        c.drawText(s, x, y, p);
+        c.drawText(s, start, end, x, y, p);
         p.setStyle(Paint.Style.FILL);
         p.setColor(alpha | (light ? 0xFFFFFF : 0x000000));
-        c.drawText(s, x, y, p);
+        c.drawText(s, start, end, x, y, p);
         p.setColor(col);
     }
 
@@ -140,25 +198,24 @@ final class PadArt {
         }
         // the page: the drawing in the middle, a column of labels on each side, as wide as they need
         s = guideScale(labels, l, t, r, b);
-        if (s <= 0) s = MIN_ART * dp / W; // (HubModel shows the labels as rows then: not reached on the Help page)
-        x0 = (l + r) / 2 - W * s / 2;
+        if (s <= 0) { // (HubModel shows the labels as rows then: not reached on the Help page)
+            s = MIN_ART * dp / W;
+            for (int i = 0; i < Math.min(CAP, labels.length); i++) { wrapAt[i] = -1; slotY[i] = (b - t) / 2; }
+        }
+        // the drawing between the columns, the three together in the middle (a wider column pushes it over)
+        x0 = (l + r) / 2 + (colL - colR) / 2 - W * s / 2;
         y0 = (t + b) / 2 - H * s / 2;
-        int nl = 0, nr = 0;
-        for (Guide.Label g : labels) { if (g.left) nl++; else nr++; }
-        int il = 0, ir = 0;
         stroke.setStrokeWidth(dp);
-        for (int i = 0; i < labels.length; i++) {
+        for (int i = 0; i < Math.min(CAP, labels.length); i++) {
             final Guide.Label g = labels[i];
-            final float slot = (b - t) / Math.max(1, g.left ? nl : nr);
-            final int at = g.left ? il++ : ir++;
-            final float cy = t + slot * (at + 0.5f);
+            final float cy = t + slotY[i];
             // a run of labels on one side that say the same ("The game's"): the words once, beside a bracket that
             // joins their badges, not once a line
             final int first = runStart(labels, i), last = runEnd(labels, i);
             final boolean run = last - first >= 2;
             final float edge = g.left ? x0 - 14 * dp : x0 + W * s + 14 * dp;
-            label(c, g, edge, cy, l + 4 * dp, r - 4 * dp, !run);
-            if (run && i == last) bracket(c, g, labels, first, last, slot, t, edge, l + 4 * dp);
+            label(c, g, i, edge, cy, l + 4 * dp, r - 4 * dp, !run);
+            if (run && i == last) bracket(c, g, labels, first, last, t, edge, l + 4 * dp);
         }
         pad(c);
     }
@@ -181,13 +238,11 @@ final class PadArt {
     }
 
     /** a run's words once: a thin bracket beyond the badges of labels first..last, the title by its middle */
-    private void bracket(Canvas c, Guide.Label g, Guide.Label[] ls, int first, int last, float slot, float t, float edge, float minX) {
+    private void bracket(Canvas c, Guide.Label g, Guide.Label[] ls, int first, int last, float t, float edge, float minX) {
         // (past the run's widest badge)
         float kw = 0;
         for (int j = first; j <= last; j++) kw = Math.max(kw, badgeW(ls[j].key));
-        int before = 0;
-        for (int j = 0; j < first; j++) if (ls[j].left == g.left) before++;
-        final float y0 = t + slot * (before + 0.5f), y1 = t + slot * (before + last - first + 0.5f);
+        final float y0 = t + slotY[first], y1 = t + slotY[last];
         final float bx = g.left ? edge - kw - 8 * dp : edge + kw + 8 * dp, tick = 4 * dp * (g.left ? 1 : -1);
         stroke.setColor(ink(k[Theme17.OUTLINE_VARIANT]));
         c.drawLine(bx, y0, bx, y1, stroke);
@@ -200,7 +255,7 @@ final class PadArt {
 
     /** one label: the button's badge nearest the drawing, its words beyond (words: else a bracket says them), a line
      *  from the badge to the control */
-    private void label(Canvas c, Guide.Label g, float edge, float cy, float minX, float maxX, boolean words) {
+    private void label(Canvas c, Guide.Label g, int i, float edge, float cy, float minX, float maxX, boolean words) {
         final int dir = g.left ? -1 : 1;
         final float kw = badgeW(g.key), hh = badgeHalf();
         final float bx0 = g.left ? edge - kw : edge, bx1 = bx0 + kw;
@@ -221,13 +276,20 @@ final class PadArt {
         if (!words) return;
         final float tx = g.left ? bx0 - 8 * dp : bx1 + 8 * dp;
         final boolean two = !g.sub.isEmpty();
-        // (two lines: the title's baseline a little above the middle, the second line's under it, both by their sizes)
-        final float ty = two ? cy - 0.1f * titleP.getTextSize() : cy + titleP.getTextSize() / 3;
+        // (two lines: the title's baseline a little above the middle, the second line's under it, both by their sizes;
+        // a wrapped second line: the three lines' block centred on the badge)
+        final int wa = wrapAt[i];
+        final float up = wa < 0 ? 0 : 0.575f * subP.getTextSize();
+        final float ty = two ? cy - 0.1f * titleP.getTextSize() - up : cy + titleP.getTextSize() / 3;
         titleP.setColor(ink(k[Theme17.ON_SURFACE]));
-        glyphs(c, g.title, g.left ? Math.max(minX, tx - titleP.measureText(g.title)) : tx, ty, titleP);
+        glyphs(c, g.title, 0, g.title.length(), g.left ? Math.max(minX, tx - titleP.measureText(g.title)) : tx, ty, titleP);
         if (two) {
             subP.setColor(ink(k[Theme17.ON_SURFACE_VARIANT]));
-            glyphs(c, g.sub, g.left ? Math.max(minX, tx - subP.measureText(g.sub)) : tx, cy + 0.95f * subP.getTextSize(), subP);
+            final int end1 = wa < 0 ? g.sub.length() : wa;
+            final float sy = cy + 0.95f * subP.getTextSize() - up;
+            glyphs(c, g.sub, 0, end1, g.left ? Math.max(minX, tx - subP.measureText(g.sub, 0, end1)) : tx, sy, subP);
+            if (wa >= 0) glyphs(c, g.sub, wa + 1, g.sub.length(),
+                g.left ? Math.max(minX, tx - subP.measureText(g.sub, wa + 1, g.sub.length())) : tx, sy + 1.15f * subP.getTextSize(), subP);
         }
     }
 

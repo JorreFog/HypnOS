@@ -37,20 +37,31 @@ final class Foreground {
         this.game = game;
     }
 
+    private TaskStackListener listener;
+
     void start() {
         try {
-            ActivityTaskManager.getInstance().registerTaskStackListener(new TaskStackListener() {
+            listener = new TaskStackListener() {
                 @Override public void onTaskStackChanged() { changed(); }
                 @Override public void onTaskMovedToFront(ActivityManager.RunningTaskInfo info) { changed(); }
                 @Override public void onTaskRemoved(int taskId) { changed(); }
                 // (a game moved to the other screen is still in front, on another display: the menu's title and the
                 // Apps tab's "where" follow it)
                 @Override public void onTaskDisplayChanged(int taskId, int displayId) { changed(); }
-            });
+            };
+            ActivityTaskManager.getInstance().registerTaskStackListener(listener);
         } catch (Throwable e) {
             Log.w(TAG, "task stack listener", e);
         }
         changed();
+    }
+
+    /** the listener gone (Menu.stop) */
+    void stop() {
+        worker.removeCallbacks(look);
+        if (listener == null) return;
+        try { ActivityTaskManager.getInstance().unregisterTaskStackListener(listener); } catch (Throwable e) { Log.w(TAG, "task stack listener", e); }
+        listener = null;
     }
 
     /** hypnos-hwd came back (its event connection opened again): it gets the current list whatever was sent before */

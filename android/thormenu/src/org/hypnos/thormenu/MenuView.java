@@ -100,7 +100,8 @@ final class MenuView extends View {
     private final Callbacks cb;
     /** the accessibility services' view of what is drawn (MenuNodes) */
     final MenuNodes nodes = new MenuNodes(this);
-    private final float dp, sp;
+    /** the display's density and the font's (density times the font scale): a configuration change can change both */
+    private float dp, sp;
     private Theme17 theme;
     private String[] tabs = new String[0];
     private List<Row>[] rows;
@@ -156,16 +157,16 @@ final class MenuView extends View {
     private final Paint subP = new Paint(Paint.ANTI_ALIAS_FLAG);    // a dimmed row's reason, under its label
     private final Paint headP = new Paint(Paint.ANTI_ALIAS_FLAG);   // a settings page's name
     private final RectF rect = new RectF(), ringRect = new RectF();
-    private final Path path = new Path(), box = new Path(), shape = new Path();
+    private final Path path = new Path(), box = new Path(), shape = new Path(), clip = new Path();
     private final float[] radii = new float[8];
 
     // layout (px)
-    private final float pad, tabTop, tabH, chipTop, chipH, headerH, footerH, btnH, rowH, gap, inset, trackH;
-    private float segWant;
+    // (worked out from the density and the font scale: metrics(), again on a configuration change)
+    private float pad, tabTop, tabH, chipTop, chipH, headerH, footerH, btnH, rowH, gap, inset, trackH;
     /** a group heading's height above its first row; the foot line's height; a shoulder badge's width and its gap */
-    private final float secH, hintH, keyW, keyGap;
+    private float secH, hintH, keyW, keyGap;
     /** a pad button's badge's half height (10 dp at the default font scale) */
-    private final float badgeH;
+    private float badgeH;
     /** where this page's slider tracks start (the same for every slider of a page; worked out per frame) */
     private float trackX0;
 
@@ -227,19 +228,32 @@ final class MenuView extends View {
         super(c);
         this.cb = cb;
         this.theme = theme;
-        dp = c.getResources().getDisplayMetrics().density;
-        sp = dp * c.getResources().getConfiguration().fontScale;
+        metrics(c.getResources().getDisplayMetrics().density, c.getResources().getConfiguration().fontScale);
+        fill.setStyle(Paint.Style.FILL);
+        stroke.setStyle(Paint.Style.STROKE);
+        setFocusable(true);
+        setFocusableInTouchMode(true);
+        words();
+        setAccessibilityPaneTitle(pane);
+        Shapes.outline(shape, Shapes.CIRCLE, Shapes.CIRCLE, 0, 0, 0, 1, 0); // (sizes the morph path's storage now)
+    }
+
+    /**
+     * Every size from the density and the font scale (at its start, and again on a configuration change: Settings'
+     * display size or font size changed while the view is up).
+     */
+    private void metrics(float density, float fontScale) {
+        dp = density;
+        sp = dp * fontScale;
         pad = 16 * dp;
         // (with a larger font every row, tab, chip and button grows with its words, the Material way, from the sizes
         // at the default font scale: a dimmed row's two lines, a button's label, never squeezed into a fixed height)
-        tabTop = 12 * dp; tabH = Math.max(44 * dp, 20 * sp + 12 * dp); segWant = 96 * dp;
+        tabTop = 12 * dp; tabH = Math.max(44 * dp, 20 * sp + 12 * dp);
         chipTop = tabTop + tabH + 8 * dp; chipH = Math.max(28 * dp, 20 * sp + 8 * dp); headerH = chipTop + chipH + 8 * dp;
         hintH = Math.max(24 * dp, 17 * sp + 4 * dp); secH = Math.max(32 * dp, 20 * sp + 12 * dp); keyGap = 6 * dp;
         btnH = Math.max(44 * dp, 20 * sp + 16 * dp); footerH = btnH + 22 * dp + hintH;
         rowH = Math.max(52 * dp, 35 * sp + 16 * dp); gap = 4 * dp; inset = 8 * dp; trackH = 16 * dp;
-        Typeface medium = Typeface.create(Theme17.FAMILY_MEDIUM, Typeface.NORMAL);
-        fill.setStyle(Paint.Style.FILL);
-        stroke.setStyle(Paint.Style.STROKE);
+        final Typeface medium = Typeface.create(Theme17.FAMILY_MEDIUM, Typeface.NORMAL);
         label.setTextSize(Theme17.BODY_LARGE * sp); label.setTypeface(Typeface.DEFAULT);
         value.setTextSize(Theme17.LABEL_LARGE * sp); value.setTypeface(medium);
         tabP.setTextSize(Theme17.LABEL_LARGE * sp); tabP.setTypeface(medium);
@@ -251,15 +265,68 @@ final class MenuView extends View {
         // a pad button's badge: a disc (or a pill for L1, R1) as big as its letters need
         badgeH = Math.max(10 * dp, 10 * sp);
         keyW = Math.max(28 * dp, 28 * sp);
-        setFocusable(true);
-        setFocusableInTouchMode(true);
-        words();
-        setAccessibilityPaneTitle(pane);
-        Shapes.outline(shape, Shapes.CIRCLE, Shapes.CIRCLE, 0, 0, 0, 1, 0); // (sizes the morph path's storage now)
+        tabsLaid = null; barLaid = null; fitsClear();
     }
 
     /** a configuration change: the new colors, and the words again if the language changed */
     void setTheme(Theme17 t) { theme = t; words(); invalidate(); }
+
+    /**
+     * A configuration change handled in place (the activities declare locale, fontScale, layoutDirection, density and
+     * uiMode: docs/gaming-lineage/thormenu.md, "Surviving the lifecycle"): every size from the new density and font
+     * scale, the words and the direction from Str (the caller has run Lang.apply), the colors; the tab, the focus and
+     * the list's place kept, the focused row kept in view. Nothing is registered or kept from before: the old
+     * drawing's layout and the text-fit cache are dropped with it.
+     */
+    void configure(float density, float fontScale, Theme17 t) {
+        final float scrollDp = scroll / dp;
+        metrics(density, fontScale);
+        theme = t;
+        words();
+        if (art != null) { art = new PadArt(dp, sp); art.setHighContrast(hct); }
+        nodes.changed();
+        clampSel();
+        hlValid = false; // (the highlight is where the new sizes put it, not sprung from the old place)
+        scrollTo(clampScroll(scrollDp * dp), false);
+        keepVisible();
+        if (hub) cb.resized(); // (Help's labels round the drawing or as rows: at the new sizes)
+        requestLayout();
+        invalidate();
+    }
+
+    /**
+     * What a process death mustn't lose (MenuActivity's and HubActivity's onSaveInstanceState, a few ints in the
+     * Bundle, no bitmaps): the tab, the focused item, the list's place (in dp: a density change between keeps it).
+     */
+    int[] saveState() { return new int[] { tab, sel, Math.round(scroll / dp) }; }
+
+    /** the state saveState gave, on a view made again (its rows set): the same tab, focus and place, at once */
+    void restoreState(int[] s) {
+        if (s == null || s.length < 3 || rows == null) return;
+        tab = tabFrom = Math.max(0, Math.min(s[0], rows.length - 1));
+        segFrom = tab; segV = 0; tabAt = -1;
+        sel = s[1];
+        clampSel();
+        hlValid = false;
+        scrollTo(clampScroll(s[2] * dp), false);
+        keepVisible();
+        // (the focused row is this one now, for a list read again later; the foot's words are its)
+        selN = nRows();
+        focusRow = sel < selN ? cur().get(sel) : null;
+        iconsAt = -1;
+        focusMoved(sel < selN);
+        relight();
+        nodes.tabChanged();
+        invalidate();
+    }
+
+    /** a list place no further than the list's end */
+    private float clampScroll(float y) {
+        if (rows == null || nRows() == 0) return 0;
+        final List<Row> rs = cur();
+        final float area = boxBottom() - boxTop() - 2 * inset;
+        return Math.max(0, Math.min(y, rowY(rs, rs.size() - 1) + rowH - area));
+    }
 
     /** the words the view draws itself, in the configuration's language (Str): made again when they change */
     private void words() {
@@ -309,13 +376,11 @@ final class MenuView extends View {
         if (dir != 0) leave(dir);
         final boolean head = this.tabs.length == 0;
         this.tabs = tabs;
+        tabsRoomFor(tabs.length);
         this.rows = rows;
         this.tab = tabFrom = Math.max(0, Math.min(tab, rows.length - 1));
         segFrom = this.tab; segV = 0;
         icons = null; iconsTab = -1; pressed = -1;
-        float widest = 0;
-        for (String t : tabs) widest = Math.max(widest, tabP.measureText(t));
-        segWant = Math.max(96 * dp, widest + 28 * dp);
         if (dir != 0) {
             this.sel = sel;
             scrollTo(0, false);
@@ -351,7 +416,7 @@ final class MenuView extends View {
             w = m.widthPixels; h = m.heightPixels;
         }
         if (w <= 0 || h <= 0) return true;
-        final float top = headerH + inset, bottom = h - footerH - inset;
+        final float top = headerH + inset, bottom = h - footH() - inset;
         return art.guideScale(labels, pad + inset, top, w - pad - inset, bottom) > 0;
     }
 
@@ -377,6 +442,7 @@ final class MenuView extends View {
 
     void setModel(String[] tabs, List<Row>[] rows) {
         this.tabs = tabs;
+        tabsRoomFor(tabs.length);
         this.rows = rows;
         if (tab >= tabs.length) tab = 0;
         // a page that was empty (loading) and now has rows: they come in, staggered
@@ -691,7 +757,9 @@ final class MenuView extends View {
 
     // ---- geometry ---------------------------------------------------------------------------------------------------
     private float boxTop() { return headerH; }
-    private float boxBottom() { return getHeight() - footerH; }
+    private float boxBottom() { return getHeight() - footH(); }
+    /** the foot's height: one row of buttons or two (layBar) */
+    private float footH() { layBar(); return footerH; }
     /** row i's top on screen as drawn: its place, the list's scroll, and its spring after a move */
     private float rowTop(List<Row> rs, int i) { return boxTop() + inset + rowY(rs, i) - sc + shift(rs.get(i), now, true); }
     /** row i's place in its list (px from the list's top): the rows before it, and every group heading down to its own */
@@ -704,21 +772,121 @@ final class MenuView extends View {
     /** the drawing's share of the page beside the rows */
     private float paneW() { return (getWidth() - 2 * pad - 2 * inset) * 0.4f; }
     private float rowRight() { return getWidth() - pad - inset; }
-    private float btnW() { return (getWidth() - pad * (footer.length + 1)) / footer.length; }
-    private float btnLeft(int i) { return pad + i * (btnW() + pad); }
-    private float btnTop() { return getHeight() - footerH + 10 * dp; }
+    // ---- the bar: its buttons in one row, or two when a label wouldn't fit its pill whole (a long language, a large
+    // font): each button then twice as wide, the foot taller, the rows' container shorter (layBar)
+    private int barRows = 1;
+    private String[] barLaid;
+    private int barLaidW = -1;
+    private boolean barLaidHub;
+    private int barCols() { return (footer.length + barRows - 1) / barRows; }
+    private float btnW() { layBar(); final int n = barCols(); return (getWidth() - pad * (n + 1)) / n; }
+    private float btnLeft(int i) { layBar(); return pad + (i % barCols()) * (btnW() + pad); }
+    private float btnTop(int i) { layBar(); return getHeight() - footerH + 10 * dp + (i / barCols()) * (btnH + BAR_GAP * dp); }
+    /** the gap between the bar's two rows (dp) */
+    private static final float BAR_GAP = 8;
+    /** the bar's row of button i */
+    private int barRow(int i) { layBar(); return i / barCols(); }
     /** how far the focus highlight may reach along the bar: the end buttons' focused size */
     private float hlBarL() { return btnLeft(0) - btnH / 2 * (Theme17.FOCUS_SCALE - 1); }
-    private float hlBarR() { return btnLeft(footer.length - 1) + btnW() + btnH / 2 * (Theme17.FOCUS_SCALE - 1); }
-    private float tabLeft(float i) { return pad + keyW + keyGap + i * segW(); }
-    /** a tab's width: as wide as the widest label wants, or a share of the header when the labels are long (large font)
-     *  and the tabs would run past the screen's edge (then each label is cut with an ellipsis) */
-    private float segW() {
-        final float room = getWidth() - 2 * pad - 2 * (keyW + keyGap);
-        return tabs.length == 0 || room <= 0 ? segWant : Math.min(segWant, room / tabs.length);
+    private float hlBarR() { return btnLeft(barCols() - 1) + btnW() + btnH / 2 * (Theme17.FOCUS_SCALE - 1); }
+
+    /**
+     * The bar's rows: one, unless a label (any a button can show: Resume's "Close menu" with no game, Close game's
+     * question) doesn't fit its pill at its full size; then two, every label whole (the foot grows: footerH). Worked out
+     * when the words, the bar or the width change, never while drawing.
+     */
+    private void layBar() {
+        final int w = getWidth();
+        if (barLaid == footer && barLaidW == w && barLaidHub == hub) return;
+        barLaid = footer; barLaidW = w; barLaidHub = hub;
+        barRows = 1;
+        if (w > 0 && footer.length > 2 && !barFits(footer.length)) barRows = 2;
+        footerH = barRows * btnH + (barRows - 1) * BAR_GAP * dp + 22 * dp + hintH;
     }
+
+    /** every label any button can show fits its pill whole with cols buttons a row */
+    private boolean barFits(int cols) {
+        final float bw = (getWidth() - pad * (cols + 1)) / cols;
+        for (int i = 0; i < footer.length; i++) {
+            final float kw = footerKey[i].isEmpty() ? 0 : 2 * badgeH + 6 * dp, room = bw - 24 * dp - kw;
+            if (tabP.measureText(footerLabel(i, false)) > room) return false;
+            if (!hub && i == CLOSE_GAME && tabP.measureText(confirmWord) > room) return false;
+            if (!hub && i == RESUME && tabP.measureText(noGame) > room) return false;
+        }
+        return true;
+    }
+
+    // ---- the tabs: a segmented row, the segments as wide as the widest label wants; where that is too wide for the
+    // header, each as wide as its own label wants; where even that is too wide, the row scrolls (Material's scrollable
+    // tabs): the selected tab is kept whole in view, springing with the selection, every label whole (layTabs)
+    private String[] tabsLaid;
+    private int tabsLaidW = -1;
+    /** each tab's width and where it starts in the row (tabX[n]: the row's length) */
+    private float[] tabWs = new float[8], tabX = new float[9]; // (room for 8 tabs: grown, never in onDraw, by tabsRoomFor)
+    /** a tab is never narrower than this (dp): the M3 segmented button's own */
+    private static final float TAB_MIN = 96, TAB_PAD = 28;
+
+    private void layTabs() {
+        final int w = getWidth();
+        if (tabsLaid == tabs && tabsLaidW == w) return;
+        tabsLaid = tabs; tabsLaidW = w;
+        final int n = tabs.length;
+        tabsRoomFor(n);
+        float widest = 0;
+        final float room = tabsRoom();
+        // (one label wider than the whole room, a huge font: its tab takes the room, the label cut with an ellipsis)
+        for (int i = 0; i < n; i++) { tabWs[i] = Math.min(Math.max(room, TAB_MIN * dp), Math.max(TAB_MIN * dp, tabP.measureText(tabs[i]) + TAB_PAD * dp)); widest = Math.max(widest, tabWs[i]); }
+        if (widest * n <= room) for (int i = 0; i < n; i++) tabWs[i] = widest;
+        tabX[0] = 0;
+        for (int i = 0; i < n; i++) tabX[i + 1] = tabX[i] + tabWs[i];
+    }
+
+    /** the tab arrays hold n tabs (grown when the words are set, so never while drawing) */
+    private void tabsRoomFor(int n) { if (tabWs.length < n) { tabWs = new float[n]; tabX = new float[n + 1]; } }
+
+    /** the header's room for the tabs: between the L1 and the R1 badges at the screen's edges */
+    private float tabsRoom() { return getWidth() - 2 * pad - 2 * (keyW + keyGap); }
+    /** the tabs' row is longer than its room: it scrolls */
+    private boolean tabsScroll() { layTabs(); return tabs.length > 0 && tabX[tabs.length] > tabsRoom() + 0.5f; }
+    /** where the row starts on screen */
+    private float tabsStart() { return pad + keyW + keyGap; }
+    /** where the row's room ends on screen (the R1 badge past it) */
+    private float tabsEnd() { layTabs(); return tabsStart() + Math.min(tabX[tabs.length], tabsRoom()); }
+    /** position i (a tab, or between two while the selection springs) in the row, from its start */
+    private float tabPos(float i) {
+        layTabs();
+        final int n = tabs.length;
+        if (n == 0) return 0;
+        if (i <= 0) return tabWs[0] * i;
+        if (i >= n) return tabX[n] + tabWs[n - 1] * (i - n);
+        final int j = (int) i;
+        return tabX[j] + tabWs[j] * (i - j);
+    }
+    /** the width of the segment at position i (between two tabs' widths while the selection springs) */
+    private float tabWidth(float i) {
+        layTabs();
+        final int n = tabs.length;
+        if (n == 0) return 0;
+        final int j = Math.max(0, Math.min(n - 1, (int) Math.floor(i)));
+        final int k = Math.max(0, Math.min(n - 1, j + 1));
+        final float f = Math.max(0, Math.min(1, i - j));
+        return tabWs[j] + (tabWs[k] - tabWs[j]) * f;
+    }
+    /** how far the row is scrolled with the selection at position i: the selected segment whole and centred where
+     *  it can be, the row's ends never past its room's */
+    private float tabOff(float i) {
+        if (!tabsScroll()) return 0;
+        final float room = tabsRoom(), total = tabX[tabs.length];
+        return Math.max(0, Math.min(total - room, tabPos(i) + tabWidth(i) / 2 - room / 2));
+    }
+    /** the selection's position as drawn now (springing to the tab) */
+    private float tabShown() { return segFrom + (tab - segFrom) * spring(Theme17.SPATIAL_DEFAULT, since(tabAt, now)) + segV * Theme17.SPATIAL_DEFAULT.kick(since(tabAt, now)); }
+    /** tab i's left edge on screen, the row scrolled for the selection at sel */
+    private float tabLeft(float i, float sel) { return tabsStart() + tabPos(i) - tabOff(sel); }
+    /** tab i's left edge at rest (the selection on its tab) */
+    private float tabLeft(float i) { return tabLeft(i, tab); }
     /** where the header's free part starts: past the tabs and the R1 badge */
-    private float tabsRight() { return tabs.length == 0 ? 0 : tabLeft(tabs.length) + keyGap + keyW; }
+    private float tabsRight() { return tabs.length == 0 ? 0 : tabsEnd() + keyGap + keyW; }
     /** where a page's slider tracks start: past its longest slider label, and half way across at least (no drawing) */
     private float trackLeft(List<Row> rs, int w) {
         // (the page's labels are measured once, not each frame: kept until the page, its length, the art or the width
@@ -748,7 +916,7 @@ final class MenuView extends View {
             rect.set(rowLeft(), y, rowRight(), y + rowH);
             return Theme17.CARD_REST * dp;
         }
-        float x = btnLeft(sel - n), y = btnTop();
+        float x = btnLeft(sel - n), y = btnTop(sel - n);
         rect.set(x, y, x + btnW(), y + btnH);
         return btnH / 2;
     }
@@ -1003,25 +1171,35 @@ final class MenuView extends View {
         final float tt = since(tabAt, now);
         final float tp = spring(Theme17.SPATIAL_DEFAULT, tt);
         final float te = spring(Theme17.EFFECTS_DEFAULT, tt);
-        final float segX = tabLeft(segFrom + (tab - segFrom) * tp + segV * Theme17.SPATIAL_DEFAULT.kick(tt));
+        final float selAt = segFrom + (tab - segFrom) * tp + segV * Theme17.SPATIAL_DEFAULT.kick(tt);
         if (tabs.length > 0) {
-            rect.set(segX + 4 * dp, tabTop + 4 * dp, segX + segW() - 4 * dp, tabTop + tabH - 4 * dp);
+            // (a row too long for the header scrolls inside its outline, the selection kept in view: tabOff)
+            final boolean scroll = tabsScroll();
+            final float segX = tabLeft(selAt, selAt), segWd = tabWidth(selAt);
+            rect.set(tabsStart(), tabTop, tabsEnd(), tabTop + tabH);
+            if (scroll) { c.save(); clip.reset(); corners(tabH / 2, tabH / 2, tabH / 2, tabH / 2); clip.addRoundRect(rect, radii, Path.Direction.CW); c.clipPath(clip); }
+            rect.set(segX + 4 * dp, tabTop + 4 * dp, segX + segWd - 4 * dp, tabTop + tabH - 4 * dp);
             fill.setColor(ink(k[Theme17.SECONDARY_CONTAINER]));
             c.drawRoundRect(rect, rect.height() / 2, rect.height() / 2, fill);
-            rect.set(tabLeft(0), tabTop, tabLeft(tabs.length), tabTop + tabH);
+            for (int i = 0; i < tabs.length; i++) {
+                final float l = tabLeft(i, selAt);
+                if (i > 0) { stroke.setColor(ink(k[Theme17.OUTLINE_VARIANT])); stroke.setStrokeWidth(dp); c.drawLine(l, tabTop + 10 * dp, l, tabTop + tabH - 10 * dp, stroke); }
+                float on = i == tab ? te : i == tabFrom ? 1 - te : 0;
+                tabP.setColor(ink(Theme17.blend(k[Theme17.ON_SURFACE], k[Theme17.ON_SECONDARY_CONTAINER], on)));
+                final float tr = tabWs[i] - 16 * dp, tw = fitWidth(tabP, tabs[i], tr), lx = l + (tabWs[i] - tw) / 2;
+                // (scrolled: a label part out of the row's room isn't drawn, never cut mid-letter by the edge; its
+                // segment and divider show there is more, and it is whole again as the row brings it in)
+                if (scroll && (lx < tabsStart() + 6 * dp || lx + tw > tabsEnd() - 6 * dp)) continue;
+                drawFit(c, tabs[i], lx, tabTop + tabH / 2 + tabP.getTextSize() / 3, tr, tabP);
+            }
+            if (scroll) c.restore();
+            rect.set(tabsStart(), tabTop, tabsEnd(), tabTop + tabH);
             stroke.setColor(ink(k[Theme17.OUTLINE]));
             stroke.setStrokeWidth(dp);
             c.drawRoundRect(rect, tabH / 2, tabH / 2, stroke);
-            for (int i = 0; i < tabs.length; i++) {
-                if (i > 0) { stroke.setColor(ink(k[Theme17.OUTLINE_VARIANT])); c.drawLine(tabLeft(i), tabTop + 10 * dp, tabLeft(i), tabTop + tabH - 10 * dp, stroke); }
-                float on = i == tab ? te : i == tabFrom ? 1 - te : 0;
-                tabP.setColor(ink(Theme17.blend(k[Theme17.ON_SURFACE], k[Theme17.ON_SECONDARY_CONTAINER], on)));
-                final float tr = segW() - 16 * dp;
-                drawFit(c, tabs[i], tabLeft(i) + (segW() - fitWidth(tabP, tabs[i], tr)) / 2, tabTop + tabH / 2 + tabP.getTextSize() / 3, tr, tabP);
-            }
             // the shoulder buttons that change the tab, beside the tabs (as on the launcher's bottom screen)
             badge(c, rtl ? kR1 : kL1, pad + keyW / 2, tabTop + tabH / 2, ink(k[Theme17.SURFACE_CONTAINER_HIGH]), ink(k[Theme17.ON_SURFACE_VARIANT]));
-            badge(c, rtl ? kL1 : kR1, tabLeft(tabs.length) + keyGap + keyW / 2, tabTop + tabH / 2, ink(k[Theme17.SURFACE_CONTAINER_HIGH]), ink(k[Theme17.ON_SURFACE_VARIANT]));
+            badge(c, rtl ? kL1 : kR1, tabsEnd() + keyGap + keyW / 2, tabTop + tabH / 2, ink(k[Theme17.SURFACE_CONTAINER_HIGH]), ink(k[Theme17.ON_SURFACE_VARIANT]));
         }
         c.restore();
 
@@ -1175,8 +1353,8 @@ final class MenuView extends View {
             final float base = a;
             c.save();
             c.translate(0, by);
-            c.scale(sq, sq, btnLeft(i) + btnW() / 2, btnTop() + btnH / 2);
-            rect.set(btnLeft(i), btnTop(), btnLeft(i) + btnW(), btnTop() + btnH);
+            c.scale(sq, sq, btnLeft(i) + btnW() / 2, btnTop(i) + btnH / 2);
+            rect.set(btnLeft(i), btnTop(i), btnLeft(i) + btnW(), btnTop(i) + btnH);
             final int rest = k[i == RESUME ? Theme17.PRIMARY : Theme17.SURFACE_CONTAINER_HIGH];
             fill.setColor(ink(Theme17.blend(rest, k[Theme17.ERROR], ask)));
             c.drawRoundRect(rect, btnH / 2, btnH / 2, fill);
@@ -1210,7 +1388,7 @@ final class MenuView extends View {
         // (a label longer than its pill, at a large font: a little smaller, then cut with an ellipsis)
         float tw = width(tabP, text);
         if (tw > room) { tabP.setTextSize(size * Math.max(MIN_HELP_SIZE, room / tw)); tw = fitWidth(tabP, text, room); }
-        final float tx = btnLeft(i) + (btnW() - tw - kw) / 2, bcy = btnTop() + btnH / 2;
+        final float tx = btnLeft(i) + (btnW() - tw - kw) / 2, bcy = btnTop(i) + btnH / 2;
         if (kw > 0) badge(c, key, tx + badgeH, bcy, ink(on), ink(under));
         tabP.setColor(ink(on));
         drawFit(c, text, tx + kw, bcy + tabP.getTextSize() / 3, room, tabP);
@@ -1313,6 +1491,8 @@ final class MenuView extends View {
     private final int[] fitEnd = new int[FITS];
     private int fitNext;
     private final boolean[] fitRtl = new boolean[FITS];
+    /** the fits forgotten (the sizes changed) */
+    private void fitsClear() { java.util.Arrays.fill(fitS, null); fitNext = 0; }
     /** the last fit's width (the words kept and the ellipsis), and the words kept's alone (where the ellipsis goes);
      *  its words read right to left (the ellipsis at their left) */
     private float fitWidth, fitCutW;
@@ -1763,10 +1943,13 @@ final class MenuView extends View {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP:
                 // (up from the first row is the bar: one press from where the menu opens)
-                if (sel >= n) sel = Math.max(0, n - 1); else if (sel > 0) sel--; else sel = n;
+                // (a bar in two rows: up from its second row is its first, the same column)
+                if (sel >= n && barRow(sel - n) > 0) sel -= barCols();
+                else if (sel >= n) sel = Math.max(0, n - 1); else if (sel > 0) sel--; else sel = n;
                 break;
             case KeyEvent.KEYCODE_DPAD_DOWN:
-                if (sel < n - 1) sel++; else if (sel < n) sel = n; else sel = 0;
+                if (sel >= n && barRow(sel - n) == 0 && barRows > 1 && sel - n + barCols() < footer.length) sel += barCols();
+                else if (sel < n - 1) sel++; else if (sel < n) sel = n; else sel = 0;
                 break;
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_DPAD_RIGHT: {
@@ -1886,14 +2069,17 @@ final class MenuView extends View {
                 if (y < headerH) {
                     // (a tab's touch target is 48 dp tall at least, more than it is drawn)
                     final float grow = Math.max(0, (TOUCH_MIN * dp - tabH) / 2);
-                    if (tabs.length > 0 && y >= tabTop - grow && y <= tabTop + tabH + grow && x >= tabLeft(0) && x < tabLeft(tabs.length)) {
-                        int i = (int) ((x - tabLeft(0)) / segW());
+                    if (tabs.length > 0 && y >= tabTop - grow && y <= tabTop + tabH + grow && x >= tabsStart() && x < tabsEnd()) {
+                        int i = 0;
+                        while (i < tabs.length - 1 && x >= tabLeft(i + 1, tabShown())) i++;
                         if (i != tab) { setTab(i); cb.tab(i); }
                     }
                     return true;
                 }
-                if (y > h - footerH) {
-                    int i = (int) ((x - pad / 2) / (btnW() + pad));
+                if (y > h - footH()) {
+                    final int col = (int) ((x - pad / 2) / (btnW() + pad));
+                    final int row = barRows < 2 || y < btnTop(0) + btnH + BAR_GAP * dp / 2 ? 0 : 1;
+                    final int i = col < 0 || col >= barCols() ? -1 : row * barCols() + col;
                     if (y < h - hintH && i >= 0 && i < footer.length && (hub || i != CLOSE_GAME || hasGame)) { moveFocus(nRows() + i); press(nRows() + i); cb.footer(i); }
                     return true;
                 }
@@ -1955,6 +2141,7 @@ final class MenuView extends View {
     int rowCount() { return nRows(); }
     Row row(int i) { return cur().get(i); }
     int footerCount() { return footer.length; }
+    int tabCount() { return tabs.length; }
     String title() { return title; }
     String stats() { return stats; }
     int artMode() { return artMode; }
@@ -1992,8 +2179,17 @@ final class MenuView extends View {
         mirror(out);
         return cy - ts >= boxTop() && cy + ts / 2 <= boxBottom() - inset;
     }
-    void barBounds(int i, RectF out) { out.set(btnLeft(i), btnTop(), btnLeft(i) + btnW(), btnTop() + btnH); mirror(out); }
-    void tabBounds(int i, RectF out) { out.set(tabLeft(i), tabTop, tabLeft(i + 1), tabTop + tabH); mirror(out); }
+    void barBounds(int i, RectF out) { out.set(btnLeft(i), btnTop(i), btnLeft(i) + btnW(), btnTop(i) + btnH); mirror(out); }
+    /** the bar's rows (1, or 2 when a label wouldn't fit its pill in one) */
+    int barRows() { layBar(); return barRows; }
+    /** the tabs' row scrolls (too long for the header at this font and language) */
+    boolean tabsScrolling() { return tabsScroll(); }
+    void tabBounds(int i, RectF out) {
+        // (as shown: a tab scrolled partly out of the row's room is cut at its edge)
+        out.set(Math.max(tabsStart(), tabLeft(i)), tabTop, Math.min(tabsEnd(), tabLeft(i + 1)), tabTop + tabH);
+        if (out.right < out.left) out.right = out.left;
+        mirror(out);
+    }
     void listBounds(RectF out) { out.set(pad, boxTop(), getWidth() - pad, boxBottom()); }
     boolean titleBounds(RectF out) {
         if (title.isEmpty()) return false;

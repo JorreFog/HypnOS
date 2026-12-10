@@ -64,6 +64,19 @@ final class Controls {
     private final DeviceStateManager states;
     private volatile int screenState = Options.STATE_DUAL;
     private volatile Runnable screenStateChanged;
+    private final DeviceStateManager.DeviceStateCallback stateCallback = new DeviceStateManager.DeviceStateCallback() {
+        @Override public void onDeviceStateChanged(DeviceState s) {
+            screenState = s.getIdentifier();
+            final Runnable r = screenStateChanged;
+            if (r != null) r.run();
+        }
+    };
+
+    /** the device-state callback gone (Menu.stop) */
+    void close() {
+        screenStateChanged = null;
+        try { if (states != null) states.unregisterCallback(stateCallback); } catch (Throwable e) { Log.w(TAG, "device states", e); }
+    }
 
     Controls(Context context) {
         c = context;
@@ -74,13 +87,7 @@ final class Controls {
         DeviceStateManager d = null;
         try {
             d = context.getSystemService(DeviceStateManager.class);
-            if (d != null) d.registerCallback(Runnable::run, new DeviceStateManager.DeviceStateCallback() {
-                @Override public void onDeviceStateChanged(DeviceState s) {
-                    screenState = s.getIdentifier();
-                    final Runnable r = screenStateChanged;
-                    if (r != null) r.run();
-                }
-            });
+            if (d != null) d.registerCallback(Runnable::run, stateCallback);
         } catch (Throwable e) {
             Log.w(TAG, "device states", e);
         }

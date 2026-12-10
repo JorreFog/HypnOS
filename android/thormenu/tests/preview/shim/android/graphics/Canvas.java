@@ -53,12 +53,12 @@ public class Canvas {
         if (!paint(p)) return;
         g.setFont(p.font());
         if (drawText) {
-            if (p.style == Paint.Style.STROKE && !s.isEmpty()) {
+            if (p.style == Paint.Style.STROKE && !Paint.shown(s).isEmpty()) {
                 // (an outlined text: "High contrast text")
-                java.awt.font.TextLayout t = new java.awt.font.TextLayout(s, p.font(), g.getFontRenderContext());
+                java.awt.font.TextLayout t = new java.awt.font.TextLayout(Paint.shown(s), p.font(), g.getFontRenderContext());
                 g.setStroke(new BasicStroke(p.strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.draw(t.getOutline(AffineTransform.getTranslateInstance(x, y)));
-            } else if (p.style != Paint.Style.STROKE) g.drawString(s, x, y);
+            } else if (p.style != Paint.Style.STROKE) g.drawString(Paint.shown(s), x, y);
         }
         if (record != null) {
             Shape clip = g.getClip();

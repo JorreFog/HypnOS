@@ -50,8 +50,6 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
     private HubModel model;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean gone, started;
-    /** "High contrast text" watched while the activity lives */
-    private android.database.ContentObserver contrast;
 
     /** the intent that opens the hub (page: one of HubModel.KEYS, or null for the list of pages) */
     static Intent intent(Context c, String page) {
@@ -86,11 +84,51 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         view = new MenuView(this, this, Palette.read(this));
         view.setHub(HubModel.footer(), HubModel.footerKeys(), HubModel.footerHelp());
         view.setHighContrast(Lang.highTextContrast(this));
-        contrast = Lang.watch(this, on -> { if (view != null) view.setHighContrast(on); });
+        final android.database.ContentObserver contrast = Lang.watch(this, on -> { if (view != null) view.setHighContrast(on); });
+        subs.add("contrast", () -> getContentResolver().unregisterContentObserver(contrast));
         setContentView(view);
         view.requestFocus();
         model = new HubModel(this);
         model.attach(this, pageOf(getIntent()));
+        // (made again after a process death: the page, Help's tab, the focus and the list's place as they were)
+        if (state != null) { model.restoreState(state.getIntArray(STATE_HUB)); view.restoreState(state.getIntArray(STATE_VIEW)); }
+        // a display that comes, goes or changes (a panel off, a TV plugged in): the Screens page read again
+        final DisplayManager dm = getSystemService(DisplayManager.class);
+        final DisplayManager.DisplayListener displays = new DisplayManager.DisplayListener() {
+            @Override public void onDisplayAdded(int id) { reread(); }
+            @Override public void onDisplayRemoved(int id) { reread(); }
+            @Override public void onDisplayChanged(int id) { reread(); }
+        };
+        dm.registerDisplayListener(displays, ui);
+        subs.add("displays", () -> dm.unregisterDisplayListener(displays));
+    }
+
+    private static final String STATE_HUB = "hub", STATE_VIEW = "view";
+    /** what this activity registered (Subs), undone in onDestroy */
+    private final Subs subs = new Subs();
+    private final Runnable reread = () -> { if (model != null && !gone) model.reload(); };
+
+    /** (a display's change comes in bursts: the page read once they settle) */
+    private void reread() { ui.removeCallbacks(reread); ui.postDelayed(reread, 300); }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (model == null) return;
+        out.putIntArray(STATE_HUB, model.saveState());
+        out.putIntArray(STATE_VIEW, view.saveState());
+    }
+
+    /** the font size, the display size, the language, the direction or the colors changed: in place (the manifest's
+     *  configChanges), the page where it was, in the new words */
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        if (view == null) return;
+        Lang.apply(this);
+        view.setHub(HubModel.footer(), HubModel.footerKeys(), HubModel.footerHelp());
+        view.configure(getResources().getDisplayMetrics().density, cfg.fontScale, Palette.read(this));
+        model.reconfigure();
     }
 
     /** the first run's "Show the button guide" (FirstRunActivity.ACTION_GUIDE): the Help page */
@@ -129,7 +167,8 @@ public final class HubActivity extends Activity implements MenuView.Callbacks, H
         super.onDestroy();
         gone = true;
         ui.removeCallbacksAndMessages(null);
-        if (contrast != null) getContentResolver().unregisterContentObserver(contrast);
+        if (model != null) model.stop();
+        subs.close();
     }
 
     @Override

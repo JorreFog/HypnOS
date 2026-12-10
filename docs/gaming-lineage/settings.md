@@ -125,15 +125,37 @@ carry their letter instead). L1 and R1 page through **At Home**, **In a game** a
 are structure.md 3.2's. A button with no job in a place has no label there. The chip under the tabs says what is not
 on the drawing (Power and the lid; that HypnOS never takes Start or Select in a game).
 
-Every label is drawn at the full font scale (round 3 capped them at 1.15). The drawing is made smaller to leave the
-labels their room (`PadArt.guideScale`, down to 120 dp wide); where even that is not enough (in English from font
-scale 1.3, sooner in a longer language) Help lists the labels as rows ("L2: Page back", its second line as the
-value) beside the drawing, the focused row's button lit on it, the same three tabs. `HubModel` asks the view
-(`MenuView.guideFits`) when the page opens and again when the window's size changes. Checked by
-`Robust.helpScale`: at 1.3 and 2.0 each label is drawn at 1.3 and 2 times its size at 1.0 (round 3's cap fails it:
-1.15 / 1.3). Right to left the drawing is not mirrored (its L1 is on its left), its box is.
+Every label is drawn at the full font scale (round 3 capped them at 1.15). `PadArt.guideScale` gives the labels
+their room in steps:
 
-Every word on these pages is a string resource (`thormenu.md`, "Languages, right to left, high contrast text").
+1. Each side's column is as wide as its own labels, and the drawing sits between the two (a wider left column
+   pushes it right). The drawing is made smaller, down to 120 dp wide.
+2. Where that is still too narrow, a second line wider than its title wraps at the space that balances it into two
+   lines (callouts, round 5). A label already narrower than its column stays on its lines.
+3. Each label's slot is as tall as its lines, plus an equal share of what is left.
+4. Where even that is not enough (font scale 2.0), Help lists the labels as rows ("L2: Page back", its second line
+   as the value) beside the drawing. The focused row's button is lit on it, with the same three tabs.
+
+At 1.3 the labels stay round the drawing in English and in each of the 12 translations; round 4 listed them as rows
+from 1.15 up. The layout is worked out into fixed arrays when the labels, the room or the words change, so drawing
+still allocates nothing. `HubModel` asks the view
+(`MenuView.guideFits`) when the page opens and again when the window's size changes. Checked by `Robust.helpScale`:
+
+- At 1.3 and 2.0 each label is drawn at 1.3 and 2 times its size at 1.0. Round 3's cap fails it (1.15 / 1.3).
+- At 1.3 the labels are round the drawing, not rows. Round 4's PadArt fails it. Right to left the drawing is not mirrored (its L1 is on its left), its box is.
+
+Every word on these pages is a string resource (`thormenu.md`, "Languages, right to left, high contrast text"),
+translated into 12 languages (machine-made: a native speaker reviews each before a release). Where a page's tabs
+are too long for the header, as in Help's at 1.3 in a long language, the tab row scrolls and keeps the chosen tab
+whole. A bar label that doesn't fit its pill takes two rows instead of being cut.
+
+**Lifecycle** (`thormenu.md`, "Surviving the lifecycle"):
+
+- HypnOS settings survives a process death: the page, Help's tab, the focus and the list's place come back from
+  three ints each in the Bundle.
+- It takes a font size, display size, language, direction or color change in place, where it was.
+- It reads the Screens page again when a display comes or goes.
+- It unregisters its observer and display listener in `onDestroy`.
 
 The drawing is a diagram: the controls' places are schematic, not measured on a Thor. If the real layout differs
 (which side of the screen the d-pad is on, where Select and Start sit), `PadArt.CX` / `CY` are the only numbers to
@@ -182,6 +204,8 @@ No new SELinux rule. Unverified on a device, as the rest: that the property writ
   their roles, states and actions (`Nodes`; the pane title is the page's name, the pad drawing is an image that says
   what each button does), and every page holds up at font scale 0.85 to 2.0 with long emulator names and folders
   (`Robust`).
+- `Lifecycle` (host) and `Survive` (preview): the hub's state across a process death, each configuration change in
+  place drawn as a fresh hub, and the Screens page over a changing display list (`thormenu.md`).
 - `HUB_OUT=<dir>` renders the pages (`hub-r3-*.png`); `HUB_FILM=<dir>` a walk through it at 60 fps.
 
 ## Not done, and to check on a Thor

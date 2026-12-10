@@ -88,14 +88,20 @@ each tick copies them, so a tick still allocates nothing. Right to left the wind
 are. "High contrast text": each field white over a black outline. Spoken: "battery 82%, charging" from the
 resources too.
 
+The strip's words are translated into the 12 languages ThorMenu has (round 5: de, es, fr, it, pt-BR, ru, pl, tr, ja,
+ko, zh-CN, ar). The translations are machine-made and need a native speaker's review before a release
+(`thormenu.md`, "Languages"). Most keep "FPS"; French writes "IPS" and Arabic "إطار/ث". In each language `HudTest` draws the longest strip (999 FPS, -99°C, 100 % charging, 23:59) in
+that script's host font. It checks that the strip fits the window with its far edge clear, that every field's
+glyphs are in the font, and that Arabic's strip sits at the left, mirrored, with no text drawn backwards.
+
 ## Tests and pictures
 
-`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 62 checks of the model and the view
+`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 146 checks of the model and the view
 (each mode's fields, the frame rate hidden without a source and once stale, every field's text at its edges, a
 change told from none, when the strip is on screen, hwd's `STATS` parsed, the clock, the longest text fitting the
 window, Off drawing nothing, the words a screen reader says, the next tick's time: ten minutes of "Battery and
 time" are 10 wakeups; German, Finnish, Korean and Arabic-Indic forms, en-XA's words, the strip mirrored with no text
-backwards, outlined text); 0 bytes allocated, also right to left in Arabic digits with high contrast on, over 10800 ticks and 6870 redraws (an hour in each mode, every value
+backwards, outlined text; round 5: the 12 translations, above); 0 bytes allocated, also right to left in Arabic digits with high contrast on, over 10800 ticks and 6870 redraws (an hour in each mode, every value
 changing), with a control run; "Battery and time" redrawn 10 times in 10 minutes. With `ANDROID_JAR`, all of ThorMenu
 compiles with every warning an error. `PREVIEW_OUT=<dir>` renders `overlay-r3-*.png`: the strip over a made-up game
 frame at the top screen's size, and its states enlarged. Host renders, not device screenshots.
@@ -113,3 +119,5 @@ For a screen reader the strip is one node whose text is its words ("60 FPS, 47°
 - What the extra layer costs: whether the game keeps the composition path it had, at 60 and 120 Hz.
 - `cpu_c` and `gpu_c` from hypnos-hwd under the Thor's SELinux labels (a missing key hides the field).
 - The strip against the top screen's rounded corners and any cutout (8 dp from the edges).
+- The translated strip in Noto's CJK and Arabic fonts on the panel (the host fonts stand in), and a native
+  speaker's review of its words.

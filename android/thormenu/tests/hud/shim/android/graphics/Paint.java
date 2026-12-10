@@ -10,7 +10,7 @@ public class Paint {
     public static boolean realMetrics = true;
     static final FontRenderContext FRC = new FontRenderContext(null, true, true);
     int color = 0xFF000000; float size = 12, strokeWidth; Typeface tf = Typeface.DEFAULT; Style style = Style.FILL;
-    private Font cached; private float cachedSize;
+    private Font cached; private float cachedSize; private int cachedGen;
     public Paint(int flags) { }
     public void setColor(int c) { color = c; }
     public void setStyle(Style s) { style = s; }
@@ -18,7 +18,10 @@ public class Paint {
     public void setTextSize(float s) { size = s; }
     public float getTextSize() { return size; }
     public void setTypeface(Typeface t) { tf = t; cached = null; }
-    Font font() { if (cached == null || cachedSize != size) { cached = tf.font.deriveFont(size); cachedSize = size; } return cached; }
+    Font font() {
+        if (cached == null || cachedSize != size || cachedGen != Typeface.generation) { cached = tf.font.deriveFont(size); cachedSize = size; cachedGen = Typeface.generation; }
+        return cached;
+    }
     public float measureText(char[] s, int start, int count) {
         if (!realMetrics) return count * size * 0.55f;
         return (float) font().getStringBounds(s, start, start + count, FRC).getWidth();

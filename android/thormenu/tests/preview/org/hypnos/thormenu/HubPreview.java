@@ -26,6 +26,9 @@ public final class HubPreview {
         X = KeyEvent.KEYCODE_BUTTON_X, L1 = KeyEvent.KEYCODE_BUTTON_L1, R1 = KeyEvent.KEYCODE_BUTTON_R1;
 
     /** HubActivity's part: the view's callbacks to the model, the model's screen to the view, keys to the model first */
+    /** the next hosts' density (Survive: a display size change) */
+    static float density = 2f;
+
     static final class Host implements MenuView.Callbacks, HubModel.Screen {
         final FakeHub hub = new FakeHub();
         final HubModel model = new HubModel(hub);
@@ -34,7 +37,7 @@ public final class HubPreview {
         long closedAt;
 
         Host(int first) {
-            v = new MenuView(new Context(2f, Preview.fontScale), this, Preview.theme != null ? Preview.theme : Theme17.fallback());
+            v = new MenuView(new Context(density, Preview.fontScale), this, Preview.theme != null ? Preview.theme : Theme17.fallback());
             v.setHighContrast(Preview.highContrast);
             v.hostLayout(W, H);
             v.setHub(HubModel.footer(), HubModel.footerKeys(), HubModel.footerHelp());

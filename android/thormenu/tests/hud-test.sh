@@ -24,7 +24,7 @@ java "$here/strings/GenR.java" "$here/../res" "$out/gen"
 export THORMENU_RES="$here/../res"
 javac --release 17 -Xlint:all -Werror -d "$out/hud" $(find "$here/hud" -name '*.java') \
 	"$src/HudModel.java" "$src/HudView.java" "$src/Theme17.java" "$src/Str.java" \
-	"$here/strings/HostStr.java" "$out/gen/org/hypnos/thormenu/R.java"
+	"$here/strings/HostStr.java" "$here/strings/Fonts.java" "$out/gen/org/hypnos/thormenu/R.java"
 java -Djava.awt.headless=true -cp "$out/hud" org.hypnos.thormenu.HudTest checks
 java -Xint -Djava.awt.headless=true -cp "$out/hud" org.hypnos.thormenu.HudTest alloc
 # (right to left, Arabic digits, "High contrast text": still nothing allocated)
