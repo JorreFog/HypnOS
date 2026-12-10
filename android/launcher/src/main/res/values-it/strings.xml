@@ -25,4 +25,14 @@
         <item quantity="many">%1$s di app</item>
         <item quantity="other">%1$s app</item>
     </plurals>
+    <!-- a keyboard's keys (keycaps as this language's keyboards print them) -->
+    <string name="key_enter">Invio</string>
+    <string name="key_esc">Esc</string>
+    <string name="key_shift_f10">Maiusc+F10</string>
+    <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_tab">Ctrl+Tab</string>
+    <string name="key_ctrl_shift_tab">Ctrl+Maiusc+Tab</string>
+    <string name="key_menu">Menu</string>
+    <string name="key_page_up">PagSu</string>
+    <string name="key_page_down">PagGiù</string>
 </resources>

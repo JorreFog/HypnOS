@@ -28,6 +28,21 @@
     <string name="button_select" translatable="false">SELECT</string>
     <string name="button_start" translatable="false">START</string>
 
+    <!-- A keyboard's keys, as the hint bars name them while a keyboard is in use (Input): the key printed on the
+         keyboard in the language's layout, short (a keycap, ~10 characters). -->
+    <string name="key_enter">Enter</string>
+    <string name="key_esc">Esc</string>
+    <!-- the keys held together, joined with + as the language's keyboards print them -->
+    <string name="key_shift_f10">Shift+F10</string>
+    <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_tab">Ctrl+Tab</string>
+    <string name="key_ctrl_shift_tab">Ctrl+Shift+Tab</string>
+    <!-- the menu (context menu) key -->
+    <string name="key_menu">Menu</string>
+    <string name="key_page_up">PgUp</string>
+    <string name="key_page_down">PgDn</string>
+    <string name="key_f6" translatable="false">F6</string>
+
     <!-- Hint bar and TalkBack action: what A does on a game or an app that is running (brings it back). One word, ~10 characters. -->
     <string name="action_resume">Resume</string>
     <!-- Hint bar and TalkBack action: what A does on a game that isn't running. One word, ~10 characters. -->

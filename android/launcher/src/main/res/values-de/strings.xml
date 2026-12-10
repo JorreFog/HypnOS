@@ -23,4 +23,14 @@
         <item quantity="one">%1$s App</item>
         <item quantity="other">%1$s Apps</item>
     </plurals>
+    <!-- a keyboard's keys (keycaps as this language's keyboards print them) -->
+    <string name="key_enter">Eingabe</string>
+    <string name="key_esc">Esc</string>
+    <string name="key_shift_f10">Umschalt+F10</string>
+    <string name="key_ctrl_d">Strg+D</string>
+    <string name="key_ctrl_tab">Strg+Tab</string>
+    <string name="key_ctrl_shift_tab">Strg+Umschalt+Tab</string>
+    <string name="key_menu">Menü</string>
+    <string name="key_page_up">Bild↑</string>
+    <string name="key_page_down">Bild↓</string>
 </resources>
