@@ -33,6 +33,8 @@ import java.util.concurrent.TimeUnit;
  * And the one call the launcher makes: open(), the options sheet's "HypnOS settings".
  */
 public class HubBridge extends ContentProvider {
+
+    static final String PERMISSION = "org.hypnos.launcher.permission.HUB";	// (not shown: a permission's name)
     static final String ACTION_OPEN = "org.hypnos.settings.OPEN";
     static final int NONE = 0, MISSING = 1, INSTALLED = 2;
 
@@ -50,7 +52,13 @@ public class HubBridge extends ContentProvider {
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
         final Context c = getContext();
-        if (c == null || method == null) return null;
+        // (the manifest's android:permission guards query/insert/update/delete, not call(): checked here, as the Thor
+        // menu's BackupBridge does, so only apps signed with the platform key can back up, restore or change Home)
+        if (c == null || c.checkCallingPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED) {
+            Log.w(Core.TAG, "HubBridge: " + method + " refused: the caller lacks " + PERMISSION);
+            return null;
+        }
+        if (method == null) return null;
         switch (method) {
             case "state":
                 return state(c);

@@ -420,6 +420,7 @@ def check_app_platform(m):
       that doesn't close, a page that can be left);
     - registerReceiver (Android 14, API 34 and up): without RECEIVER_EXPORTED or RECEIVER_NOT_EXPORTED it throws a
       SecurityException unless every action is a protected broadcast (a warning: which actions are is not checked);
+    - a ContentProvider's call() with no checkCallingPermission (its manifest permission doesn't guard call());
     - a privileged app's privapp-permissions XML is read only from the app's own partition: one installed elsewhere
       leaves the app's privileged permissions unallowed, and with enforce the device does not boot."""
     C = "bp"
@@ -476,6 +477,14 @@ def check_app_platform(m):
         if re.search(r"\bOnBack(Invoked|Pressed)Callback\b", code):
             callback = True
             with_callback.add(cls)
+        # an exported ContentProvider's call(): the manifest's android:permission (read/write) does not guard it, so a
+        # provider answering call() must check its caller itself, or any app can call it
+        if re.search(r"\bextends\s+ContentProvider\b", code):
+            mm = re.search(r"\bBundle\s+call\s*\(\s*String\b", code)
+            if mm and not re.search(r"\b(check|enforce)Calling(OrSelf)?Permission\s*\(", code):
+                error(C, rel(src), code.count("\n", 0, mm.start()) + 1,
+                      "%s answers call() without checkCallingPermission: a provider's android:permission does not "
+                      "guard call(), so any app can call it" % cls)
         for mm in re.finditer(r"(?<![A-Za-z])registerReceiver\s*\(", code):
             args = call_args(code, mm.end() - 1)
             # (registerReceiver(receiver, filter[, permission, handler]) has no flags; the 3 and 5 argument forms do)
