@@ -447,12 +447,15 @@ final class Gestures {
                 show(o);
                 o.view.throwIn(s.heldTile, s.heldIcon, sc, fx);
                 final Screen from = s, to = o;
+                // (the displays read here, on the main thread: the worker never reads top and bottom, which a display
+                // removed meanwhile sets to null: setUp)
+                final int topId = top.display, bottomId = bottom.display;
                 if (r == EdgeGesture.SWAP) {
                     // the other screen's app comes this way too: its card in through this screen's hinge once the
                     // carried one has left (one card a screen), as the pad's swap draws both
                     work.execute(() -> {
                         Tile[] oc = padTiles(Moves.front(app, to.display));
-                        Moves.swap(app, top.display, bottom.display);
+                        Moves.swap(app, topId, bottomId);
                         moved(from, to);
                         if (oc != null) Core.ui.post(() -> whenOut(from, () -> from.view.throwIn(oc[0], oc[1], sc, from.w / 2f), 0));
                     });
@@ -706,10 +709,12 @@ final class Gestures {
      */
     private static void padMove(int to) {
         final boolean toScreen = to >= 0 && to != tv;
+        // (the app's screen worked out here, on the main thread: the worker never reads top and bottom, which a display
+        // removed meanwhile sets to null)
+        if (toScreen && (top == null || bottom == null)) return;
+        final int from = toScreen ? (to == top.display ? bottom.display : top.display) : -1;
         work.execute(() -> {
-            Moves.App a;
-            if (toScreen) a = Moves.front(app, to == top.display ? bottom.display : top.display);
-            else a = Moves.focused(app);
+            Moves.App a = toScreen ? Moves.front(app, from) : Moves.focused(app);
             if (a == null) return;
             Bitmap snap = snapshot(a), icon = icon(a.pkg);
             Core.ui.post(() -> {
