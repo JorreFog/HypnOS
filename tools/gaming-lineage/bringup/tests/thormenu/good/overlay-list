@@ -1,0 +1,5 @@
+org.lineageos.platform
+[x] org.hypnos.thormenu.overlay.lineage
+android
+[x] org.hypnos.thormenu.overlay.framework
+[x] org.hypnos.overlay.frameworks

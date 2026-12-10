@@ -1,0 +1,23 @@
+#!/bin/sh
+# A stand-in for adb that plays output recorded from a device (tests/thormenu-test.sh): FAKE_ADB_DIR holds one file
+# per command (named below). A command with no file fails as adb does on a refused shell command; every call is
+# logged to $FAKE_ADB_DIR/../calls (the test checks nothing changes the device unless --press).
+d=${FAKE_ADB_DIR:?}
+[ "${1:-}" = -s ] && shift 2
+echo "$*" >> "${FAKE_ADB_LOG:-/dev/null}"
+play() { [ -f "$d/$1" ] || { echo "error: closed" >&2; exit 1; }; cat "$d/$1"; }
+case "$*" in
+	"get-state") play get-state ;;
+	"shell getprop "*) [ -f "$d/getprop" ] && sed -n "s/^\[$3\]: \[\(.*\)\]$/\1/p" "$d/getprop" ;;
+	"shell pm path org.hypnos.thormenu") play pm-path ;;
+	"shell dumpsys package org.hypnos.thormenu") play dumpsys-package ;;
+	"shell pidof org.hypnos.thormenu") play pidof ;;
+	"shell ps -A -Z") play ps ;;
+	"shell cmd overlay list") play overlay-list ;;
+	"shell cmd overlay lookup "*) play overlay-lookup ;;
+	"logcat -d -b main,system,crash") play logcat ;;
+	"shell ls -lZ /dev/socket/hypnos-hwd") play socket ;;
+	"shell input keyevent KEYCODE_F24") : ;;
+	"shell dumpsys window windows") play dumpsys-window ;;
+	*) echo "fake adb: no recording for: $*" >&2; exit 1 ;;
+esac

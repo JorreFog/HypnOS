@@ -1,0 +1,5 @@
+12-10 09:00:01.120  1650  1650 I SystemServer: StartPhoneWindowManager
+12-10 09:00:05.200  2210  2210 I ThorMenu: hwd: subscribed
+12-10 09:00:05.310  2210  2240 I ThorMenu: hwd: PROFILE ACTIVE -> ERR unknown
+12-10 09:00:06.002  1650  1690 I ActivityManager: Start proc 2210:org.hypnos.thormenu/1000 for added application org.hypnos.thormenu
+12-10 09:00:07.441   871   871 W hypnos-hwd: fan: no pwm node, fan control off
