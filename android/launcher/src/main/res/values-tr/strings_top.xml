@@ -76,6 +76,7 @@
     <string name="top_options">Seçenekler</string>
     <string name="top_option_rescan">Oyunları yeniden tara</string>
     <string name="top_option_backdrops">Oyun arka planları</string>
+    <string name="top_option_screen_care">Ekran koruma</string>
     <string name="top_option_state">%1$s: %2$s</string>
     <plurals name="top_option_show_hidden">
         <item quantity="one">Gizli oyunları göster (%1$s)</item>

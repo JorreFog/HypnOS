@@ -88,6 +88,7 @@
     <string name="top_options">الخيارات</string>
     <string name="top_option_rescan">إعادة فحص الألعاب</string>
     <string name="top_option_backdrops">خلفيات الألعاب</string>
+    <string name="top_option_screen_care">حماية الشاشة</string>
     <string name="top_option_state">%1$s: %2$s</string>
     <plurals name="top_option_show_hidden">
         <item quantity="zero">عرض الألعاب المخفية (%1$s)</item>

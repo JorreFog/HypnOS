@@ -14,7 +14,9 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
+import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 
@@ -257,6 +259,15 @@ public class HomeActivity extends Activity {
                     focused(v.focusedTile());
                     return true;
                 }
+                if (row == OPTION_CARE) {
+                    // screen care on or off (kept across reboots); off: the chrome back in place, no dim
+                    SharedPreferences p = a.getSharedPreferences("hypnos", MODE_PRIVATE);
+                    p.edit().putBoolean(Care.PREF, !careOn(a)).apply();
+                    setOptions(a, v);
+                    if (!careOn(a)) v.careOff();
+                    else if (a instanceof HomeActivity) ((HomeActivity) a).careStart();
+                    return true;
+                }
                 if (row == OPTION_HUB) { HubBridge.open(a); return false; } // (HypnOS settings: ThorMenu's hub, on the bottom screen)
                 try {
                     a.startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -281,13 +292,13 @@ public class HomeActivity extends Activity {
     static Intent setupWay;
 
     /** the options sheet's rows, by what they are (optionIds) */
-    static final int OPTION_RESCAN = 0, OPTION_BACKDROPS = 1, OPTION_SHOW_HIDDEN = 2, OPTION_HUB = 3, OPTION_ANDROID = 4;
+    static final int OPTION_RESCAN = 0, OPTION_BACKDROPS = 1, OPTION_SHOW_HIDDEN = 2, OPTION_HUB = 3, OPTION_ANDROID = 4, OPTION_CARE = 5;
 
     /** the options sheet's rows (Start on the top screen), what each is: Listener.option reads a row by it */
     static int[] optionIds(Context c) {
         boolean hidden = !GamePage.hidden(c).isEmpty();
-        return hidden ? new int[] { OPTION_RESCAN, OPTION_BACKDROPS, OPTION_SHOW_HIDDEN, OPTION_HUB, OPTION_ANDROID }
-                : new int[] { OPTION_RESCAN, OPTION_BACKDROPS, OPTION_HUB, OPTION_ANDROID };
+        return hidden ? new int[] { OPTION_RESCAN, OPTION_BACKDROPS, OPTION_CARE, OPTION_SHOW_HIDDEN, OPTION_HUB, OPTION_ANDROID }
+                : new int[] { OPTION_RESCAN, OPTION_BACKDROPS, OPTION_CARE, OPTION_HUB, OPTION_ANDROID };
     }
 
     /**
@@ -308,6 +319,8 @@ public class HomeActivity extends Activity {
             case OPTION_RESCAN: return c.getString(R.string.top_option_rescan);
             case OPTION_BACKDROPS: return c.getString(R.string.top_option_state, c.getString(R.string.top_option_backdrops),
                     c.getString(backdropsOn(c) ? R.string.state_on : R.string.state_off));
+            case OPTION_CARE: return c.getString(R.string.top_option_state, c.getString(R.string.top_option_screen_care),
+                    c.getString(careOn(c) ? R.string.state_on : R.string.state_off));
             case OPTION_SHOW_HIDDEN: {
                 int n = GamePage.hidden(c).size();
                 return c.getResources().getQuantityString(R.plurals.top_option_show_hidden, n, Lang.number(c, n));
@@ -322,8 +335,9 @@ public class HomeActivity extends Activity {
         int[] ids = optionIds(c), switches = new int[ids.length];
         String[] names = new String[ids.length];
         for (int i = 0; i < ids.length; i++) {
-            switches[i] = ids[i] == OPTION_BACKDROPS ? (backdropsOn(c) ? 1 : 0) : -1;
+            switches[i] = ids[i] == OPTION_BACKDROPS ? (backdropsOn(c) ? 1 : 0) : ids[i] == OPTION_CARE ? (careOn(c) ? 1 : 0) : -1;
             if (ids[i] == OPTION_BACKDROPS) names[i] = c.getString(R.string.top_option_backdrops);
+            if (ids[i] == OPTION_CARE) names[i] = c.getString(R.string.top_option_screen_care);
         }
         v.setOptions(options(c), switches, names);
     }
@@ -696,6 +710,7 @@ public class HomeActivity extends Activity {
         current = this;
         Status.listen(this, statusChanged);
         getSystemService(DisplayManager.class).registerDisplayListener(displays, Core.ui);
+        careStart();
         // (memory given back while hidden: the covers near the view and the backdrop asked for again)
         if (trimmed) { trimmed = false; view.reportAgain(); }
     }
@@ -726,6 +741,7 @@ public class HomeActivity extends Activity {
         Status.unlisten(this, statusChanged);
         getSystemService(DisplayManager.class).unregisterDisplayListener(displays);
         Core.ui.removeCallbacks(emptyTick);
+        Core.ui.removeCallbacks(careTick);
         view.loaded(false);	// (what was starting is in front now: no indicator when Home comes back)
         Games.launcherLeft(this, HomeActivity::shown);
     }
@@ -759,8 +775,51 @@ public class HomeActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        careInput();
+        // (a keyboard's keys as the pad's, and the kind of input for the foot: TopView.keyboard, Input)
+        e = view.keyboard(e, alphabetic(e));
+        if (Keys.repeat(e) || Keys.key(e)) return true;
+        // (dimmed by screen care: a key only wakes Home; the Thor button above still opens its menu)
+        if (view.wakeBy(e)) return true;
         // (B after the views: they have no use for it today, but one that does, a sheet or a page, comes first)
-        return Keys.repeat(e) || Keys.key(e) || Keys.select(this, e) || super.dispatchKeyEvent(e) || Keys.back(e);
+        return Keys.select(this, e) || super.dispatchKeyEvent(e) || Keys.back(e);
+    }
+
+    /** a key from a full keyboard (a USB or Bluetooth one; not the Thor's gpio keys nor a pad) */
+    private static boolean alphabetic(KeyEvent e) {
+        InputDevice d = e.getDevice();
+        return d != null && d.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC;
+    }
+
+    // (any input counts for screen care's idle time, the keys Keys takes before Activity sees them too)
+    @Override public boolean dispatchTouchEvent(MotionEvent e) { careInput(); return super.dispatchTouchEvent(e); }
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) { careInput(); return super.dispatchGenericMotionEvent(e); }
+
+    // ---- screen care (Care): the chrome's slow orbit while Home sits idle, the dim after two minutes ------------------
+    private long lastInput;
+    private final Runnable careTick = this::careTick;
+
+    private void careInput() { lastInput = SystemClock.uptimeMillis(); }
+
+    /** screen care is on (the options sheet's switch; the preference kept across reboots) */
+    static boolean careOn(Context c) { return c.getSharedPreferences("hypnos", MODE_PRIVATE).getBoolean(Care.PREF, Care.DEFAULT_ON); }
+
+    /** every idle minute: the chrome a step on; after Care.DIM_MS idle, dimmed; then again at the next minute */
+    private void careTick() {
+        Core.ui.removeCallbacks(careTick);
+        if (stopped) return;
+        if (!careOn(this)) { view.careOff(); return; }
+        long idle = SystemClock.uptimeMillis() - lastInput;
+        if (Care.shiftDue(idle)) view.careStep();
+        if (Care.dimDue(idle)) view.dim();
+        Core.ui.postDelayed(careTick, Care.next(idle));
+    }
+
+    private void careStart() {
+        careInput();
+        view.wake();
+        Core.ui.removeCallbacks(careTick);
+        if (careOn(this)) Core.ui.postDelayed(careTick, Care.SHIFT_MS);
     }
 
     // (Back: Activity's own key handling ends here; B is Keys.back's, which takes it before Android makes it a Back)

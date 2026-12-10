@@ -148,6 +148,9 @@
     <string name="top_option_rescan">Rescan games</string>
     <!-- A switch: the focused game's screenshot behind the screen. -->
     <string name="top_option_backdrops">Game backdrops</string>
+    <!-- A switch: screen care for the OLED panels (the bar and the foot move a few pixels while Home sits still,
+         and Home dims after two idle minutes), against burn-in. -->
+    <string name="top_option_screen_care">Screen care</string>
     <!-- A switch and its state ("Game backdrops: On"). -->
     <string name="top_option_state">%1$s: %2$s</string>
     <!-- Shows the games hidden from their pages again (%1$s: how many). -->

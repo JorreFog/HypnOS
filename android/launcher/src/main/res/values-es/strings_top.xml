@@ -79,6 +79,7 @@
     <string name="top_options">Opciones</string>
     <string name="top_option_rescan">Volver a buscar juegos</string>
     <string name="top_option_backdrops">Fondos de juego</string>
+    <string name="top_option_screen_care">Cuidado de la pantalla</string>
     <string name="top_option_state">%1$s: %2$s</string>
     <plurals name="top_option_show_hidden">
         <item quantity="one">Mostrar juegos ocultos (%1$s)</item>

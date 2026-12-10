@@ -90,8 +90,9 @@ public final class TopLang {
         v.setOther(true);
         v.setData(rows(games, longTitle), TopStress.dock(false));
         String[] opts = { s(R.string.top_option_rescan), s(R.string.top_option_state, s(R.string.top_option_backdrops), s(R.string.state_on)),
+            s(R.string.top_option_state, s(R.string.top_option_screen_care), s(R.string.state_on)),
             s(R.string.top_option_hub, s(R.string.product_name)), s(R.string.top_option_android) };
-        v.setOptions(opts, new int[] { -1, 1, -1, -1 }, new String[] { null, s(R.string.top_option_backdrops), null, null });
+        v.setOptions(opts, new int[] { -1, 1, 1, -1, -1 }, new String[] { null, s(R.string.top_option_backdrops), s(R.string.top_option_screen_care), null, null });
         v.setFolder(s(R.string.top_storage_card) + "/roms");
         v.setListener(new TopView.Listener() {
             @Override public void open(Tile t, int row) { }

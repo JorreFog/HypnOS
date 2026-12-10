@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.PointerIcon;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeProvider;
@@ -266,6 +267,8 @@ public class TopView extends View {
      */
     static final class Words {
         final String a, b, x, y, l1, r1, l2, r2, select_, start;
+        // (the same, as a keyboard's keys: the foot shows these while a keyboard is in use, Input.keyFor)
+        final String ka, kb, kx, ky, kl1, kr1, kl2, kr2, kselect, kstart;
         final String play, resume, open, back, select, setUp, favourite, unfavourite, favState, details, detailsTitle, options,
                 system, letter, page, apps, rescan, pinned, badgeApp, tabs, performance, emulator, hide, emptyTitle, emptyBody,
                 emptySpoken, sep, updown, rowGames, rowDock, noWifi, charging;
@@ -274,6 +277,10 @@ public class TopView extends View {
             y = c.getString(R.string.button_y); l1 = c.getString(R.string.button_l1); r1 = c.getString(R.string.button_r1);
             l2 = c.getString(R.string.button_l2); r2 = c.getString(R.string.button_r2);
             select_ = c.getString(R.string.button_select); start = c.getString(R.string.button_start);
+            ka = c.getString(R.string.key_enter); kb = c.getString(R.string.key_esc); kx = c.getString(R.string.key_shift_f10);
+            ky = c.getString(R.string.key_ctrl_d); kl1 = c.getString(R.string.key_ctrl_shift_tab); kr1 = c.getString(R.string.key_ctrl_tab);
+            kl2 = c.getString(R.string.key_page_up); kr2 = c.getString(R.string.key_page_down);
+            kselect = c.getString(R.string.key_f6); kstart = c.getString(R.string.key_menu);
             play = c.getString(R.string.action_play); resume = c.getString(R.string.action_resume); open = c.getString(R.string.action_open);
             back = c.getString(R.string.action_back); select = c.getString(R.string.action_select); page = c.getString(R.string.action_page);
             apps = c.getString(R.string.apps);
@@ -638,6 +645,8 @@ public class TopView extends View {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         removeCallbacks(errorEnd);
+        removeCallbacks(footSwap);
+        removeCallbacks(longPress);
     }
 
     private void clearError() {
@@ -1345,9 +1354,9 @@ public class TopView extends View {
     private float rightFootW(boolean bare) {
         Draw d = dc;
         float dp = d.dp, gap = 28 * dp, sum = 0;
-        if (!overlay() && rows.size() > 1) sum += d.hintWidth(w.l1, "") + 6 * dp + d.hintWidth(w.r1, bare ? "" : w.system) + gap;
-        if (!overlay() && other) sum += d.hintWidth(w.select_, bare ? "" : w.apps) + gap;
-        if (pageHint) sum += d.hintWidth(w.l2, "") + 6 * dp + d.hintWidth(w.r2, bare ? "" : w.page) + gap;
+        if (!overlay() && rows.size() > 1) sum += l1Width() + d.hintWidth(key(w.r1), bare ? "" : w.system) + gap;
+        if (!overlay() && other) sum += d.hintWidth(key(w.select_), bare ? "" : w.apps) + gap;
+        if (pageHint) sum += d.hintWidth(key(w.l2), "") + 6 * dp + d.hintWidth(key(w.r2), bare ? "" : w.page) + gap;
         if (letterHint) sum += d.updownWidth(w.letter) + gap;
         return sum;
     }
@@ -1370,9 +1379,9 @@ public class TopView extends View {
         if (r == null || getWidth() == 0 || r.tiles.size() <= perScreen(r)) return;
         float dp = d.dp, gap = 28 * dp, room = getWidth() - 2 * SIDE * dp;
         for (int i = 0; i < hintCount; i++) room -= d.hintWidth(hintButton[i], hintWord[i]) + gap;
-        if (other) room -= d.hintWidth(w.select_, w.apps) + gap;
-        if (rows.size() > 1) room -= d.hintWidth(w.l1, "") + 6 * dp + d.hintWidth(w.r1, w.system) + gap;
-        float page = d.hintWidth(w.l2, "") + 6 * dp + d.hintWidth(w.r2, w.page) + gap, letters = d.updownWidth(w.letter) + gap;
+        if (other) room -= d.hintWidth(key(w.select_), w.apps) + gap;
+        if (rows.size() > 1) room -= l1Width() + d.hintWidth(key(w.r1), w.system) + gap;
+        float page = d.hintWidth(key(w.l2), "") + 6 * dp + d.hintWidth(key(w.r2), w.page) + gap, letters = d.updownWidth(w.letter) + gap;
         pageHint = room >= page;
         letterHint = pageHint && lettered(r) && room >= page + letters;
     }
@@ -1426,7 +1435,29 @@ public class TopView extends View {
         return true;
     }
 
-    private void hint(String button, String word) { hintButton[hintCount] = button; hintWord[hintCount++] = word; }
+    private void hint(String button, String word) { hintButton[hintCount] = key(button); hintWord[hintCount++] = word; }
+
+    /**
+     * a pad button's name as the foot shows it now: the pad's, or while a keyboard is in use the keyboard's key that
+     * does the same (Input.keyFor; HomeActivity maps the keys: Input.pad)
+     */
+    private String key(String button) {
+        if (footKind != Input.KEYS) return button;
+        if (button == w.a) return w.ka;
+        if (button == w.b) return w.kb;
+        if (button == w.x) return w.kx;
+        if (button == w.y) return w.ky;
+        if (button == w.l1) return w.kl1;
+        if (button == w.r1) return w.kr1;
+        if (button == w.l2) return w.kl2;
+        if (button == w.r2) return w.kr2;
+        if (button == w.select_) return w.kselect;
+        if (button == w.start) return w.kstart;
+        return button;
+    }
+
+    /** the foot's L1 glyph and its gap before R1; none with a keyboard (Ctrl+Tab alone names the pair) */
+    private float l1Width() { return footKind == Input.KEYS ? 0f : dc.hintWidth(w.l1, "") + 6 * dc.dp; }
 
     // ---- the tabs --------------------------------------------------------------------------------------------------
 
@@ -1556,6 +1587,17 @@ public class TopView extends View {
     private float sheetRowsTop() { return sheetDateBase() + 20 * d.dp; }
     private float sheetRowH() { return Math.max(SHEET_ROW * d.dp, 2.4f * d.px(Tokens.TITLE_MEDIUM)); }
 
+    /**
+     * the rows' scroll (px): none while they fit under the heading; more rows than the screen holds (six at a large
+     * font size: Screen care and Show hidden games both there) scroll with the chosen row as it glides, in proportion,
+     * so the chosen one is always whole in view (its top at s * (room - row) / (n - 1) of the room)
+     */
+    private float sheetScroll() {
+        float rh = sheetRowH(), room = getHeight() - (16 + 24) * d.dp - sheetRowsTop(), over = sheetCount * rh - room;
+        if (over <= 0 || sheetCount < 2 || room < rh) return Math.max(0f, Math.min(over, sheetSelY.value * rh));
+        return over * Math.max(0f, Math.min(1f, sheetSelY.value / (sheetCount - 1)));
+    }
+
     // ---- input -------------------------------------------------------------------------------------------------
     /** Start and the menu key (no constant for them in every SDK the sources build against) */
     private static final int KEY_START = 108, KEY_MENU = 82, KEY_L2 = 104, KEY_R2 = 105;
@@ -1588,6 +1630,8 @@ public class TopView extends View {
         if (touchHid) { touchHid = false; ringAlpha.to(1); invalidate(); }
         if (page) {
             switch (code) {
+                case Input.KEYCODE_MOVE_HOME: if (pillCount > 0) pillMove(0); return true;
+                case Input.KEYCODE_MOVE_END: if (pillCount > 0) pillMove(pillCount - 1); return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT: if (pill > 0) pillMove(pill - 1); return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT: if (pill < pillCount - 1) pillMove(pill + 1); return true;
                 case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_DPAD_CENTER: pagePress(); return true;
@@ -1605,6 +1649,8 @@ public class TopView extends View {
         }
         if (sheet != NONE) {
             switch (code) {
+                case Input.KEYCODE_MOVE_HOME: if (sheetCount > 0) sheetMove(0); return true;
+                case Input.KEYCODE_MOVE_END: if (sheetCount > 0) sheetMove(sheetCount - 1); return true;
                 case KeyEvent.KEYCODE_DPAD_UP: if (sheetSel > 0) sheetMove(sheetSel - 1); return true;
                 case KeyEvent.KEYCODE_DPAD_DOWN: if (sheetSel < sheetCount - 1) sheetMove(sheetSel + 1); return true;
                 case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_DPAD_CENTER: sheetPress(); return true;
@@ -1649,7 +1695,13 @@ public class TopView extends View {
             case KeyEvent.KEYCODE_BUTTON_X: openPage(); return true;
             case KeyEvent.KEYCODE_BUTTON_Y: favourite(); return true;
             case KEY_START: case KEY_MENU: openSheet(OPTIONS); return true;
+            // a keyboard's Home and End: the row's first and last
+            case Input.KEYCODE_MOVE_HOME: if (r != null && !r.tiles.isEmpty()) moveTo(0); return true;
+            case Input.KEYCODE_MOVE_END: if (r != null && !r.tiles.isEmpty()) moveTo(r.tiles.size() - 1); return true;
         }
+        // a letter or a digit typed: the next game of the row whose name starts with it
+        char ch = e == null ? 0 : Input.typed(e.getUnicodeChar(), e.getMetaState());
+        if (ch != 0 && r != null) { typeJump(r, ch); return true; }
         return super.onKeyDown(code, e);
     }
 
@@ -1717,13 +1769,38 @@ public class TopView extends View {
         invalidate();
     }
 
-    private float downX, downY;
+    private float downX, downY, downRawX;
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         float dp = d.dp;
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = touchX(e); downY = e.getY(); return true; }
-        if (e.getActionMasked() != MotionEvent.ACTION_UP) return true;
+        int act = e.getActionMasked();
+        if (act == MotionEvent.ACTION_DOWN) {
+            int kind = Input.kindOfMotion(e.getSource(), e.getToolType(0), 0);
+            if (Input.seen(kind)) inputChanged();
+            downX = touchX(e); downRawX = e.getX(); downY = e.getY();
+            // (dimmed: the touch only wakes Home, nothing under it acts)
+            swallowTouch = wake();
+            rightDown = (e.getButtonState() & Input.BUTTON_SECONDARY) != 0;
+            longFired = false;
+            removeCallbacks(longPress);
+            if (!swallowTouch && !rightDown && kind == Input.TOUCH) postDelayed(longPress, LONG_PRESS_MS);
+            return true;
+        }
+        if (act == MotionEvent.ACTION_MOVE) {
+            if (Math.abs(touchX(e) - downX) > 16 * dp || Math.abs(e.getY() - downY) > 16 * dp) removeCallbacks(longPress);
+            return true;
+        }
+        if (act == MotionEvent.ACTION_CANCEL) { removeCallbacks(longPress); swallowTouch = rightDown = longFired = false; return true; }
+        if (act != MotionEvent.ACTION_UP) return true;
+        removeCallbacks(longPress);
+        if (swallowTouch || longFired) { swallowTouch = longFired = rightDown = false; return true; }
+        if (rightDown) {
+            // a right click: what a long press does (the options of what is under it)
+            rightDown = false;
+            context(e.getX(), e.getY());
+            return true;
+        }
         float x = touchX(e), y = e.getY(), dx = x - downX, dy = y - downY;
         // touch: no focus ring until a key comes (kept hidden through reloads and refills: focusChanged asks touchHid)
         touchHid = true;
@@ -1739,9 +1816,9 @@ public class TopView extends View {
         }
         if (sheet != NONE) {
             // the sheet: a row of it, or anywhere beside it to close it
-            float l = getWidth() - (SHEET_W + 16) * dp, top = sheetRowsTop();
+            float l = getWidth() - (SHEET_W + 16) * dp, top = sheetRowsTop() - sheetScroll();
             int i = (int) Math.floor((y - top) / sheetRowH());
-            if (x >= l && i >= 0 && i < sheetCount) { sheetMove(i); sheetPress(); }
+            if (x >= l && y >= sheetRowsTop() && i >= 0 && i < sheetCount) { sheetMove(i); sheetPress(); }
             else if (x < l) closeSheet();
             return true;
         }
@@ -1794,6 +1871,319 @@ public class TopView extends View {
         return true;
     }
 
+    // ---- every other way in: a keyboard, a mouse or trackpad, other pads, a long press (Input) ----------------------
+    // A keyboard's keys reach onKeyDown as the pad's (keyboard: Input.pad, called by Home before anything else takes
+    // them); a mouse hovers (a state layer on what it is over, and the hand pointer: the pad's focus stays where it is
+    // until a click), scrolls the row with its wheel or a trackpad's two fingers (one notch, one tile, on the row's own
+    // spring) and right-clicks for the options of what is under it, as a long press does; another pad's analog
+    // triggers are L2 and R2. The foot names the pad's buttons, a keyboard's keys while one is in use, nothing for a
+    // mouse, and crossfades between them (out, then in: never two sets over each other, nothing else moves).
+
+    /** the kind of input the foot's hints are drawn for (Input.PAD, KEYS or MOUSE), and their opacity */
+    private int footKind = Input.PAD;
+    private final Spring footIn = new Spring(1, Tokens.EFFECTS_FAST);
+    /** the old hints are out by then (the fast effects spring, critically damped, is within 1% in ~110 ms) */
+    static final long FOOT_SWAP_MS = 120;
+    private final Runnable footSwap = this::footSwap;
+
+    /** the foot for a kind of input: a touch keeps the pad's (the Thor's screens are touched by the pad's player) */
+    private static int footFor(int kind) { return kind == Input.KEYS || kind == Input.MOUSE ? kind : Input.PAD; }
+
+    /** Input.kind changed (here or on the other screen): the foot fades out, its words change, it fades back in */
+    void inputChanged() {
+        int want = footFor(Input.kind);
+        removeCallbacks(footSwap);
+        if (want == footKind) { footIn.to(want == Input.MOUSE ? 0 : 1); invalidate(); return; }
+        if (footIn.target == 0 && footIn.value < 0.004f) { footSwap(); return; }
+        footIn.to(0);
+        postDelayed(footSwap, (long) (FOOT_SWAP_MS * Math.max(0f, Spring.durationScale)));
+        invalidate();
+    }
+
+    private void footSwap() {
+        footKind = footFor(Input.kind);
+        hints();
+        a11y();
+        footIn.to(footKind == Input.MOUSE ? 0 : 1);
+        invalidate();
+    }
+
+    /**
+     * A key as the views take it (HomeActivity.dispatchKeyEvent, first): the kind of input noted (alphabetic: from a
+     * full keyboard, InputDevice.KEYBOARD_TYPE_ALPHABETIC), and a keyboard's key made the pad's that does the same
+     * (Input.pad: Space A, Esc B, Tab the next...). In the options sheet, a list, Tab goes down and Shift+Tab up.
+     */
+    KeyEvent keyboard(KeyEvent e, boolean alphabetic) {
+        int code = e.getKeyCode(), kind = Input.kindOfKey(code, e.getSource(), alphabetic);
+        if (e.getAction() == KeyEvent.ACTION_DOWN && Input.seen(kind)) inputChanged();
+        // (a pad that sends L2 and R2 as keys: its trigger axes are not taken as well)
+        if (code == KEY_L2) trigL.keyed(e.getDeviceId());
+        if (code == KEY_R2) trigR.keyed(e.getDeviceId());
+        if (kind != Input.KEYS) return e;
+        int meta = e.getMetaState(), to = Input.pad(code, meta, rtl);
+        if (code == Input.KEYCODE_TAB && sheet != NONE && !page && (meta & Input.META_CTRL_ON) == 0)
+            to = (meta & Input.META_SHIFT_ON) != 0 ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN;
+        if (to == code) return e;
+        return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), to, e.getRepeatCount(), 0, e.getDeviceId(),
+                e.getScanCode(), e.getFlags(), e.getSource());
+    }
+
+    /** the key that woke Home from its dim (its up is taken too), 0: none */
+    private int wokeBy;
+
+    /** a key while dimmed: it only wakes Home (true: taken, the down and its up) */
+    boolean wakeBy(KeyEvent e) {
+        int code = e.getKeyCode();
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (wokeBy != 0 && code == wokeBy) return true;	// (its repeats, held)
+            if (!wake()) return false;
+            wokeBy = code;
+            return true;
+        }
+        if (e.getAction() == KeyEvent.ACTION_UP && code == wokeBy && wokeBy != 0) { wokeBy = 0; return true; }
+        return false;
+    }
+
+    // another pad's analog triggers as L2 and R2 (Input.Trigger: half way in, let go under 0.3)
+    private final Input.Trigger trigL = new Input.Trigger(KEY_L2), trigR = new Input.Trigger(KEY_R2);
+    private final Input.Wheel wheel = new Input.Wheel();
+
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent e) {
+        int src = e.getSource();
+        if (Input.joystick(src)) {
+            float lt = Input.trigger(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
+            float rt = Input.trigger(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+            float travel = Math.max(Math.max(Math.abs(e.getAxisValue(MotionEvent.AXIS_X)), Math.abs(e.getAxisValue(MotionEvent.AXIS_Y))),
+                    Math.max(Math.max(Math.abs(e.getAxisValue(MotionEvent.AXIS_HAT_X)), Math.abs(e.getAxisValue(MotionEvent.AXIS_HAT_Y))), Math.max(lt, rt)));
+            if (Input.seen(Input.kindOfMotion(src, 0, travel))) inputChanged();
+            int l = trigL.update(e.getDeviceId(), lt), r = trigR.update(e.getDeviceId(), rt);
+            if ((l > 0 || r > 0) && wake()) return false;
+            if (l > 0) onKeyDown(KEY_L2, null);
+            if (r > 0) onKeyDown(KEY_R2, null);
+            // (the sticks and the hat: not taken, so Android makes them D-pad keys with repeat)
+            return false;
+        }
+        if (e.getActionMasked() == MotionEvent.ACTION_SCROLL && Input.kindOfMotion(src, e.getToolType(0), 0) == Input.MOUSE) {
+            if (Input.seen(Input.MOUSE)) inputChanged();
+            if (wake()) return true;
+            float h = e.getAxisValue(MotionEvent.AXIS_HSCROLL);
+            int n = wheel.steps(Input.along(e.getAxisValue(MotionEvent.AXIS_VSCROLL), rtl ? -h : h));
+            if (n != 0) scrollBy(n);
+            return true;
+        }
+        return super.onGenericMotionEvent(e);
+    }
+
+    /** the wheel's steps (on: positive): along the row, the page's pills or the sheet's rows */
+    private void scrollBy(int n) {
+        if (page) {
+            int to = Math.max(0, Math.min(pillCount - 1, pill + n));
+            if (pillCount > 0 && to != pill) pillMove(to);
+            return;
+        }
+        if (sheet != NONE) {
+            int to = Math.max(0, Math.min(sheetCount - 1, sheetSel + n));
+            if (sheetCount > 0 && to != sheetSel) sheetMove(to);
+            return;
+        }
+        Row r = row();
+        if (r != null && !r.tiles.isEmpty()) { moveTo(col + n); invalidate(); }
+    }
+
+    // the mouse's hover: the item under the pointer (a node's kind and index, -1: none) and the one it left
+    private int hoverKind = -1, hoverIndex = -1;
+    private final Spring hoverIn = new Spring(0, Tokens.EFFECTS_DEFAULT), hoverOut = new Spring(0, Tokens.EFFECTS_DEFAULT);
+    private final Rect hoverR = new Rect(), hoverPrevR = new Rect();
+    private float hoverRad, hoverPrevRad;
+    private PointerIcon hand;
+
+    /** what a mouse hovering acts on: the tabs, the tiles, the action pill, Rescan, the page's pills, the sheet's rows */
+    private static boolean actionable(int kind) {
+        return kind == N_TAB || kind == N_TILE || kind == N_ACTION || kind == N_RESCAN || kind == N_PILL || kind == N_OPTION;
+    }
+
+    /** the actionable node at x, y (the view's pixels, as seen), or -1 */
+    private int actionableAt(float x, float y) {
+        int id = nodeHost.nodeAt(x, y);
+        return id >= 0 && id < nodeN && actionable(nodeKind[id]) ? id : -1;
+    }
+
+    private boolean hover(MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_HOVER_EXIT) { hoverTo(-1); return true; }
+        if (a != MotionEvent.ACTION_HOVER_ENTER && a != MotionEvent.ACTION_HOVER_MOVE) return false;
+        if (Input.seen(Input.kindOfMotion(e.getSource(), e.getToolType(0), 0))) inputChanged();
+        wake();
+        hoverTo(actionableAt(e.getX(), e.getY()));
+        return true;
+    }
+
+    private void hoverTo(int id) {
+        int kind = id >= 0 ? nodeKind[id] : -1, index = id >= 0 ? nodeIndex[id] : -1;
+        if (kind == hoverKind && index == hoverIndex) return;
+        int old = hoverKind >= 0 ? nodeOf(hoverKind, hoverIndex) : -1;
+        if (old >= 0 && hoverIn.value > 0.004f) {
+            // (the one left fades out where it is, as the new one fades in)
+            hoverPrevRad = hoverRect(old, hoverPrevR);
+            hoverOut.snap(hoverIn.value);
+            hoverOut.to(0);
+        }
+        hoverKind = kind;
+        hoverIndex = index;
+        hoverIn.snap(0);
+        if (kind >= 0) hoverIn.to(1);
+        invalidate();
+    }
+
+    /** the hovered item's shape: node id's drawn rectangle (out, px) and its corner radius (px); allocates nothing */
+    private float hoverRect(int id, Rect out) {
+        nodeBounds(id, out);
+        float dp = d.dp;
+        switch (nodeKind[id]) {
+            case N_TAB: {
+                // (its pill, not its 48 dp touch box)
+                int ix = (int) (TAB_GAP * dp / 2), iy = (int) (4 * dp);
+                out.set(out.left + ix, out.top + iy, out.right - ix, out.bottom - iy);
+                return (out.bottom - out.top) / 2f;
+            }
+            case N_ACTION: {
+                int cy = (out.top + out.bottom) / 2, h = (int) (ACTION_H * dp / 2);
+                out.set(out.left, cy - h, out.right, cy + h);
+                return h;
+            }
+            case N_RESCAN: out.set((int) rescanL, (int) rescanT, (int) Math.ceil(rescanR), (int) Math.ceil(rescanB)); if (rtl) out.set(getWidth() - out.right, out.top, getWidth() - out.left, out.bottom); return (out.bottom - out.top) / 2f;
+            case N_PILL: return (out.bottom - out.top) / 2f;
+            case N_TILE: { Row r = row(); return r != null && r.apps ? (out.bottom - out.top) / 2f : Tokens.CORNER_MEDIUM * dp; }
+            default: return Tokens.CORNER_SMALL * dp;
+        }
+    }
+
+    /** the hover's state layer (8% of the text's colour) and a quiet outline, over what the pointer is on */
+    private void drawHover(Canvas c) {
+        if (hoverOut.value > 0.004f) hoverLayer(c, hoverPrevR, hoverPrevRad, hoverOut.value);
+        if (hoverKind < 0 || hoverIn.value <= 0.004f) return;
+        int id = nodeOf(hoverKind, hoverIndex);
+        if (id < 0) return;
+        hoverRad = hoverRect(id, hoverR);
+        hoverLayer(c, hoverR, hoverRad, hoverIn.value);
+    }
+
+    private void hoverLayer(Canvas c, Rect r, float rad, float a) {
+        Tokens t = d.t;
+        d.fade = 1f;
+        d.round(c, r.left, r.top, r.right, r.bottom, rad, Draw.withAlpha(t.onSurface, HOVER_LAYER * a));
+        d.outline(c, r.left, r.top, r.right, r.bottom, rad, 1.5f * d.dp, Draw.withAlpha(t.onSurface, HOVER_LINE * a));
+    }
+
+    /** M3's hover state layer, and the outline that keeps it seen over bright box art */
+    static final float HOVER_LAYER = 0.08f, HOVER_LINE = 0.38f;
+
+    @Override
+    public PointerIcon onResolvePointerIcon(MotionEvent e, int pointerIndex) {
+        // (the hand over what a click acts on, as the platform's own clickable views show)
+        if (actionableAt(e.getX(), e.getY()) >= 0) {
+            if (hand == null) hand = PointerIcon.getSystemIcon(getContext(), PointerIcon.TYPE_HAND);
+            return hand;
+        }
+        return super.onResolvePointerIcon(e, pointerIndex);
+    }
+
+    // a long press on the touch screen (and a right click): the options of what is under it
+    static final long LONG_PRESS_MS = 400;	// (ViewConfiguration's long press timeout)
+    private boolean swallowTouch, rightDown, longFired;
+    private final Runnable longPress = () -> { longFired = true; context(downRawX, downY); };
+
+    /**
+     * the options of what is at x, y (the view's pixels, as seen): a game's tile, its page (what X opens); an app's
+     * tile, the focus to it; anywhere else on Home, the options sheet (what Start opens)
+     */
+    private void context(float x, float y) {
+        if (page || sheet != NONE) return;
+        int id = nodeHost.nodeAt(x, y);
+        Row r = row();
+        if (id >= 0 && id < nodeN && nodeKind[id] == N_TILE && r != null && nodeIndex[id] < r.tiles.size()) {
+            int k = nodeIndex[id];
+            if (k != col) { col = k; focusChanged(true); }
+            if (!r.apps) openPage();
+            invalidate();
+            return;
+        }
+        if (options.length > 0) openSheet(OPTIONS);
+    }
+
+    /** the next tile of the row (round from the end) whose name starts with ch (a letter or a digit typed) */
+    private void typeJump(Row r, char ch) {
+        int n = r.tiles.size();
+        for (int i = 1; i <= n; i++) {
+            int k = (col + i) % n;
+            String s = r.tiles.get(k).title;
+            if (s != null && !s.isEmpty() && Character.toUpperCase(s.charAt(0)) == ch) {
+                moveTo(k);
+                invalidate();
+                return;
+            }
+        }
+    }
+
+    // ---- screen care (Care: the AMOLED panels): the bar and the foot on a slow orbit, the dim --------------------------
+    private int careN;
+    private final Spring careX = new Spring(0, Tokens.SPATIAL_SLOW).precision(0.02f), careY = new Spring(0, Tokens.SPATIAL_SLOW).precision(0.02f);
+    private final Spring dimIn = new Spring(0, Tokens.EFFECTS_SLOW);
+
+    /** a minute without input: the bar and the foot one step on along their orbit (Care.x, Care.y: px) */
+    void careStep() {
+        careN = Math.floorMod(careN + 1, Care.CYCLE);
+        careX.to(Care.x(careN));
+        careY.to(Care.y(careN));
+        invalidate();
+    }
+
+    /** screen care turned off: back to their places, no dim */
+    void careOff() {
+        careN = 0;
+        careX.to(0);
+        careY.to(0);
+        wake();
+        invalidate();
+    }
+
+    /** idle for Care.DIM_MS: dimmed (black over it, Care.DIM) until the next input */
+    void dim() {
+        if (dimIn.target > 0) return;
+        dimIn.to(1);
+        invalidate();
+    }
+
+    /** undimmed (true: it was dimmed, the input that woke it does nothing else) */
+    boolean wake() {
+        if (dimIn.target == 0) return false;
+        dimIn.to(0);
+        invalidate();
+        return true;
+    }
+
+    // (what the checks ask)
+    int footKind() { return footKind; }
+    float footAlpha() { return footIn.value; }
+    /** the hovered item as "kind:index" (-1:-1 none), and its layer's opacity now */
+    String hovered() { return hoverKind + ":" + hoverIndex; }
+    float hoverAlpha() { return hoverIn.value; }
+    float careDx() { return careX.value; }
+    float careDy() { return careY.value; }
+    boolean dimmed() { return dimIn.target > 0; }
+    float dimAlpha() { return dimIn.value * Care.DIM; }
+    /** node kind:index's rectangle where it is drawn now (px, as seen), or null: not on the screen */
+    Rect nodeRect(int kind, int index) {
+        int id = nodeOf(kind, index);
+        if (id < 0) return null;
+        Rect r = new Rect();
+        nodeBounds(id, r);
+        return r;
+    }
+    /** the node kinds the checks look for */
+    static final int KIND_TAB = 1, KIND_TILE = 8, KIND_PILL = 13, KIND_OPTION = 15;	// (N_TAB, N_TILE, N_PILL, N_OPTION)
+
     // ---- accessibility: what TalkBack, Switch Access and Select to Speak see (Nodes) -------------------------------
     // The screen as virtual nodes, made again (into these arrays, nothing allocated) whenever what it shows changes:
     // the tabs (a tab strip), the status, the hero (a heading, what A does, the facts), the row (a list of the tiles
@@ -1820,7 +2210,7 @@ public class TopView extends View {
 
     @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() { return nodes; }
 
-    @Override public boolean dispatchHoverEvent(MotionEvent e) { return nodes.hover(e) || super.dispatchHoverEvent(e); }
+    @Override public boolean dispatchHoverEvent(MotionEvent e) { return nodes.hover(e) || hover(e) || super.dispatchHoverEvent(e); }
 
     /** the accessibility helper (the checks read the tree through it) */
     Nodes nodes() { return nodes; }
@@ -1975,7 +2365,11 @@ public class TopView extends View {
             case N_SHEET: case N_OPTION: {
                 float pw = SHEET_W * dp, m = 16 * dp, l = W - (pw + m) * sheetSlide.value, top = sheetRowsTop(), rh = sheetRowH();
                 if (nodeKind[id] == N_SHEET) out.set((int) l, (int) m, (int) (l + pw), (int) Math.min(H - m, top + sheetCount * rh + 24 * dp));
-                else out.set((int) (l + 12 * dp), (int) (top + k * rh), (int) (l + pw - 12 * dp), (int) (top + (k + 1) * rh));
+                else {
+                    // (scrolled: a row out of the room is clipped to it, as drawn)
+                    float rt = top - sheetScroll() + k * rh, bottom = H - m - 8 * dp;
+                    out.set((int) (l + 12 * dp), (int) Math.max(top, rt), (int) (l + pw - 12 * dp), (int) Math.max(Math.max(top, rt), Math.min(bottom, rt + rh)));
+                }
                 break;
             }
             default: out.set(0, 0, 0, 0);
@@ -2234,9 +2628,10 @@ public class TopView extends View {
         android.content.res.Resources res = getResources();
         for (int i = 0; i < hintCount; i++) b.append(i > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair, hintButton[i], hintWord[i]));
         if (letterHint) b.append(b.length() > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair, w.updown, w.letter));
-        if (pageHint) b.append(b.length() > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair2, w.l2, w.r2, w.page));
-        if (!overlay() && other) b.append(b.length() > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair, w.select_, w.apps));
-        if (!overlay() && rows.size() > 1) b.append(b.length() > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair2, w.l1, w.r1, w.system));
+        if (pageHint) b.append(b.length() > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair2, key(w.l2), key(w.r2), w.page));
+        if (!overlay() && other) b.append(b.length() > 0 ? w.sep : "").append(res.getString(R.string.top_hint_pair, key(w.select_), w.apps));
+        if (!overlay() && rows.size() > 1) b.append(b.length() > 0 ? w.sep : "").append(footKind == Input.KEYS
+                ? res.getString(R.string.top_hint_pair, key(w.r1), w.system) : res.getString(R.string.top_hint_pair2, w.l1, w.r1, w.system));
         return b.toString();
     }
 
@@ -2287,7 +2682,8 @@ public class TopView extends View {
                 | loadPop.step(dt) | sheetIn.step(dt) | sheetSlide.step(dt) | sheetSelY.step(dt) | pageIn.step(dt)
                 | pageFade.step(dt) | pageRise.step(dt) | pillSel.step(dt) | errorIn.step(dt)
                 | sysLift.step(dt) | actionIn.step(dt) | actionW.step(dt) | stripRoom.step(dt) | statusWidth.step(dt) | r1At.step(dt)
-                | artMorph.step(dt) | artTurn.step(dt) | artSwap.step(dt) | artShow.step(dt) | artPop.step(dt) | stripIn.step(dt);
+                | artMorph.step(dt) | artTurn.step(dt) | artSwap.step(dt) | artShow.step(dt) | artPop.step(dt) | stripIn.step(dt)
+                | footIn.step(dt) | hoverIn.step(dt) | hoverOut.step(dt) | careX.step(dt) | careY.step(dt) | dimIn.step(dt);
         if (!stripOld.isEmpty() && !stripIn.moving()) stripOld.clear();
         // a held key: no repeat for a while is a key let go (its up may never come: the focus gone elsewhere)
         if (held && now - heldAt > HELD_END_MS * 1_000_000L) held = false;
@@ -2361,14 +2757,25 @@ public class TopView extends View {
         }
         drawHero(c);
         drawPage(c);
+        // (screen care: the bar and the foot, which never change place, a few px along their slow orbit: Care)
+        float ox = careX.value, oy = careY.value;
+        int care = c.save();
+        if (ox != 0 || oy != 0) c.translate(rtl ? -ox : ox, oy);
         drawBar(c);
         drawFoot(c);
+        c.restoreToCount(care);
         drawSheet(c);
         c.restoreToCount(mirror);
         d.mirrored = dc.mirrored = false;
+        drawHover(c);
         // TalkBack's focus where the pad's is not (a tab, the hero's words): its own ring, in the text's colour (its
         // bounds are the nodes', on the screen as it is seen)
         nodes.drawRing(c, a11yRing, 2 * dp, 12 * dp);
+        // (screen care: Home idle for a while dims, black over it: Care.DIM)
+        if (dimIn.value > 0.004f) {
+            d.fill.setColor(Draw.withAlpha(0xFF000000, Care.DIM * dimIn.value));
+            c.drawRect(0, 0, W, H, d.fill);
+        }
 
         if (moving) postInvalidateOnAnimation();
         else lastFrame = 0;
@@ -2782,30 +3189,34 @@ public class TopView extends View {
     private void drawFoot(Canvas c) {
         Draw d = dc;
         float dp = d.dp, cy = getHeight() - (HINT_H / 2 + 2) * dp, x = SIDE * dp, right = getWidth() - SIDE * dp;
-        d.fade = in.alpha(ENTER_CHROME);
+        // (its words for the pad, or a keyboard's keys, crossfading when the kind of input changes; none for a mouse)
+        d.fade = in.alpha(ENTER_CHROME) * footIn.value;
+        if (d.fade < 0.004f) { d.fade = 1f; return; }
         for (int i = 0; i < hintShown; i++) x += d.hint(c, hintButton[i], hintWord[i], x, cy, i == 0) + 28 * dp;
         drawnFootLeft = x - 28 * dp;
         if (!overlay() && rows.size() > 1) {
             // (L1 and R1 together: one word for the pair)
-            String word = footBare ? "" : w.system;
-            right -= d.hintWidth(w.r1, word);
-            d.hint(c, w.r1, word, right, cy, false);
-            right -= d.hintWidth(w.l1, "") + 6 * dp;
-            d.hint(c, w.l1, "", right, cy, false);
+            String word = footBare ? "" : w.system, r1 = key(w.r1);
+            right -= d.hintWidth(r1, word);
+            d.hint(c, r1, word, right, cy, false);
+            if (footKind != Input.KEYS) {
+                right -= d.hintWidth(w.l1, "") + 6 * dp;
+                d.hint(c, w.l1, "", right, cy, false);
+            }
             right -= 28 * dp;
         }
         if (!overlay() && other) {
-            String word = footBare ? "" : w.apps;
-            right -= d.hintWidth(w.select_, word);
-            d.hint(c, w.select_, word, right, cy, false);
+            String word = footBare ? "" : w.apps, sel = key(w.select_);
+            right -= d.hintWidth(sel, word);
+            d.hint(c, sel, word, right, cy, false);
             right -= 28 * dp;
         }
         if (pageHint) {
-            String word = footBare ? "" : w.page;
-            right -= d.hintWidth(w.r2, word);
-            d.hint(c, w.r2, word, right, cy, false);
-            right -= d.hintWidth(w.l2, "") + 6 * dp;
-            d.hint(c, w.l2, "", right, cy, false);
+            String word = footBare ? "" : w.page, l2 = key(w.l2), r2 = key(w.r2);
+            right -= d.hintWidth(r2, word);
+            d.hint(c, r2, word, right, cy, false);
+            right -= d.hintWidth(l2, "") + 6 * dp;
+            d.hint(c, l2, "", right, cy, false);
             right -= 28 * dp;
         }
         if (letterHint) {
@@ -2987,13 +3398,17 @@ public class TopView extends View {
         d.round(c, l, m, l + pw, sheetB, Tokens.CONTAINER * dp, t.surfaceContainer);
         d.label(c, w.options, x, sheetHeadBase(), Tokens.HEADLINE_SMALL, d.medium, t.onSurface);
         d.label(c, date, x, sheetDateBase(), Tokens.BODY_MEDIUM, d.regular, t.onSurfaceVariant);
-        float top = sheetRowsTop(), rh = sheetRowH(), sy = top + sheetSelY.value * rh;
+        float scroll = sheetScroll(), top = sheetRowsTop() - scroll, rh = sheetRowH(), sy = top + sheetSelY.value * rh;
+        // (rows scrolled: kept under the date and inside the panel)
+        int clip = c.save();
+        if (scroll > 0) c.clipRect(l, sheetRowsTop(), l + pw, sheetB - 8 * dp);
         d.round(c, l + 12 * dp, sy + 2 * dp, l + pw - 12 * dp, sy + rh - 2 * dp, Tokens.PILL, t.secondaryContainer);
         for (int i = 0; i < sheetCount; i++) {
             float on = Math.max(0f, 1f - Math.abs(sheetSelY.value - i));
             d.label(c, sheetRows[i], l + 32 * dp, top + i * rh + rh / 2 + 0.34f * d.px(Tokens.TITLE_MEDIUM), Tokens.TITLE_MEDIUM, d.medium,
                     Draw.mix(t.onSurface, t.onSecondaryContainer, on));
         }
+        c.restoreToCount(clip);
         d.fade = 1f;
     }
 }

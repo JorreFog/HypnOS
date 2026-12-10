@@ -73,6 +73,7 @@
     <string name="top_options">オプション</string>
     <string name="top_option_rescan">ゲームを再スキャン</string>
     <string name="top_option_backdrops">ゲームの背景</string>
+    <string name="top_option_screen_care">画面の保護</string>
     <string name="top_option_state">%1$s: %2$s</string>
     <plurals name="top_option_show_hidden">
         <item quantity="other">非表示のゲームを表示（%1$s）</item>

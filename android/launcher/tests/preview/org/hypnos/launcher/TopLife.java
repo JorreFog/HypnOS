@@ -82,8 +82,9 @@ public final class TopLife {
 
     static void options(TopView v) {
         String[] opts = { TopLang.s(R.string.top_option_rescan), TopLang.s(R.string.top_option_state, TopLang.s(R.string.top_option_backdrops), TopLang.s(R.string.state_on)),
+            TopLang.s(R.string.top_option_state, TopLang.s(R.string.top_option_screen_care), TopLang.s(R.string.state_on)),
             TopLang.s(R.string.top_option_hub, TopLang.s(R.string.product_name)), TopLang.s(R.string.top_option_android) };
-        v.setOptions(opts, new int[] { -1, 1, -1, -1 }, new String[] { null, TopLang.s(R.string.top_option_backdrops), null, null });
+        v.setOptions(opts, new int[] { -1, 1, 1, -1, -1 }, new String[] { null, TopLang.s(R.string.top_option_backdrops), TopLang.s(R.string.top_option_screen_care), null, null });
     }
 
     /** what the screen is on: tab, game, column, page and pill, sheet row */

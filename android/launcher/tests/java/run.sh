@@ -18,6 +18,9 @@ java -cp "$out" org.hypnos.launcher.GestureTest
 # the shared input table (Input: the keyboard as the pad, the kinds of input for the hint bars, triggers, the wheel)
 javac --release 17 -Xlint:all -Werror -d "$out" "$src/Input.java" "$here/InputTest.java"
 java -cp "$out" org.hypnos.launcher.InputTest
+# screen care for the AMOLED panels (Care: the chrome's orbit, the shift and the dim's idle times)
+javac --release 17 -Xlint:all -Werror -d "$out" "$src/Care.java" "$here/CareTest.java"
+java -cp "$out" org.hypnos.launcher.CareTest
 # what the bottom screen's and the first run's activities register, each with what lets it go (Registrations)
 javac --release 17 -Xlint:all -Werror -d "$out" "$here/Registrations.java"
 java -cp "$out" org.hypnos.launcher.Registrations "$src/BottomActivity.java" "$src/FirstRunActivity.java" "$src/TaskWatch.java" \

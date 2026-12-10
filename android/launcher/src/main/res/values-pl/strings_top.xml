@@ -82,6 +82,7 @@
     <string name="top_options">Opcje</string>
     <string name="top_option_rescan">Skanuj gry ponownie</string>
     <string name="top_option_backdrops">Tła gier</string>
+    <string name="top_option_screen_care">Ochrona ekranu</string>
     <string name="top_option_state">%1$s: %2$s</string>
     <plurals name="top_option_show_hidden">
         <item quantity="one">Pokaż ukryte gry (%1$s)</item>

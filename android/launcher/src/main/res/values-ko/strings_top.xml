@@ -73,6 +73,7 @@
     <string name="top_options">옵션</string>
     <string name="top_option_rescan">게임 다시 검색</string>
     <string name="top_option_backdrops">게임 배경</string>
+    <string name="top_option_screen_care">화면 보호</string>
     <string name="top_option_state">%1$s: %2$s</string>
     <plurals name="top_option_show_hidden">
         <item quantity="other">숨긴 게임 표시(%1$s)</item>

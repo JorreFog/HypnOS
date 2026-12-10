@@ -82,6 +82,7 @@
     <string name="top_options">Параметры</string>
     <string name="top_option_rescan">Найти игры заново</string>
     <string name="top_option_backdrops">Фоны игр</string>
+    <string name="top_option_screen_care">Защита экрана</string>
     <string name="top_option_state">%1$s: %2$s</string>
     <plurals name="top_option_show_hidden">
         <item quantity="one">Показать скрытые игры (%1$s)</item>

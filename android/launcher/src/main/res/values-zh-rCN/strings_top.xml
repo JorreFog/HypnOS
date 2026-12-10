@@ -73,6 +73,7 @@
     <string name="top_options">选项</string>
     <string name="top_option_rescan">重新扫描游戏</string>
     <string name="top_option_backdrops">游戏背景</string>
+    <string name="top_option_screen_care">屏幕保护</string>
     <string name="top_option_state">%1$s：%2$s</string>
     <plurals name="top_option_show_hidden">
         <item quantity="other">显示隐藏的游戏（%1$s）</item>
