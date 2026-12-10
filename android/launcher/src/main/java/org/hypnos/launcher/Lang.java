@@ -1,8 +1,10 @@
 package org.hypnos.launcher;
 
 import android.content.Context;
+import android.text.format.DateFormat;
 import android.view.View;
 import java.text.NumberFormat;
+import java.util.Date;
 import java.util.Locale;
 
 /**
@@ -35,6 +37,20 @@ final class Lang {
 
     /** a percentage the locale's way ("80%", "% 80", "٨٠٪"), from 0 to 100 */
     static String percent(Context c, int pct) { return NumberFormat.getPercentInstance(locale(c)).format(pct / 100.0); }
+
+    /**
+     * a date in the locale's order and words: its best pattern for a skeleton's fields ("EEEMMMd": "Sun, Dec 6",
+     * "12月6日(日)", "الأحد، ٦ ديسمبر"), never a fixed pattern (Status on a device, the checks on the host alike)
+     */
+    /** the date's fields: the long one (the options sheet's: "Sunday, December 6"), the short one beside the clock */
+    static final String DATE_LONG = "EEEEMMMMd", DATE_SHORT = "EEEMMMd";	// (not shown: skeletons, the locale makes the words)
+
+    static String date(Context c, Date d, String skeleton) {
+        return DateFormat.format(DateFormat.getBestDateTimePattern(locale(c), skeleton), d).toString();
+    }
+
+    /** the time in the 12 or 24 hour clock the person chose (DateFormat.getTimeFormat), the locale's digits */
+    static String time(Context c, Date d) { return DateFormat.getTimeFormat(c).format(d); }
 
     /**
      * the system's "High contrast text" (Settings, Accessibility): the framework draws TextViews' text pure black or

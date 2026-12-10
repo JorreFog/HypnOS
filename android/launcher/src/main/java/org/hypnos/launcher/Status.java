@@ -9,7 +9,6 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
-import android.text.format.DateFormat;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -73,12 +72,10 @@ final class Status {
 
     private static boolean read(Context c, Intent battery) {
         Date now = new Date();
-        String t = DateFormat.getTimeFormat(c).format(now);
         // (the dates in the locale's order and words: its best pattern for these fields, never a fixed one; the time in
-        // the 12 or 24 hour clock the person chose, DateFormat.getTimeFormat)
-        java.util.Locale l = Lang.locale(c);
-        String d = DateFormat.format(DateFormat.getBestDateTimePattern(l, "EEEEMMMMd"), now).toString();
-        String dy = DateFormat.format(DateFormat.getBestDateTimePattern(l, "EEEMMMd"), now).toString();
+        // the 12 or 24 hour clock the person chose: Lang, as the host checks make them)
+        String t = Lang.time(c, now);
+        String d = Lang.date(c, now, Lang.DATE_LONG), dy = Lang.date(c, now, Lang.DATE_SHORT);
         boolean ch = !t.equals(time) || !d.equals(date) || !dy.equals(day);
         time = t; date = d; day = dy;
         if (battery != null && Intent.ACTION_BATTERY_CHANGED.equals(battery.getAction())) {

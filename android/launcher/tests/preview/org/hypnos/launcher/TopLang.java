@@ -77,7 +77,8 @@ public final class TopLang {
 
     static TopView.Page facts() {
         TopView.Page p = new TopView.Page();
-        p.last = s(R.string.top_last_played, "3 days ago");	// (DateUtils' words on a device: the system's, in its language)
+        // (DateUtils on a device: over a week ago it is the date, the locale's way, as here; "3 days ago" is ICU's words)
+        p.last = s(R.string.top_last_played, Lang.date(new Context(), LAST, "MMMd"));
         p.perf = s(R.string.top_perf_balanced);
         p.emulator = Preview.EMULATORS[0];
         return p;
@@ -97,9 +98,19 @@ public final class TopLang {
             @Override public void focused(Tile t) { }
             @Override public TopView.Page page(Tile t) { return facts(); }
         });
-        v.setStatus("9:41", "Sun, Dec 6", "Sunday, December 6", 82, false, 3);
+        status(v, 82, false, 3);
         v.hostLayout(W, H);
         return v;
+    }
+
+    /** the moment the renders show (Sunday 6 December, 9:41) and a game's last play (two weeks before) */
+    static final java.util.Date NOW = java.util.Date.from(java.time.LocalDateTime.of(2026, 12, 6, 9, 41).atZone(java.time.ZoneId.systemDefault()).toInstant()),
+            LAST = new java.util.Date(NOW.getTime() - 14 * 86_400_000L);
+
+    /** the status as Status makes it on a device: the time and both dates through the locale (Lang), never fixed words */
+    static void status(TopView v, int battery, boolean charging, int wifi) {
+        Context c = v.getContext();
+        v.setStatus(Lang.time(c, NOW), Lang.date(c, NOW, Lang.DATE_SHORT), Lang.date(c, NOW, Lang.DATE_LONG), battery, charging, wifi);
     }
 
     static void key(TopView v, int code) { v.onKeyDown(code, new KeyEvent(KeyEvent.ACTION_DOWN, code)); Preview.settle(v); }
@@ -208,6 +219,8 @@ public final class TopLang {
                 int flipped = 0;
                 for (Canvas.Logged l : log) if (l.flipped && !l.cover) flipped++;
                 check(flipped == 0, what + ": no word or picture drawn back to front (" + flipped + ")");
+                String cut = ellipsized(log, st.equals("page") || st.equals("long"));
+                check(cut == null, what + ": no word of the tab strip, the foot or the page cut with an ellipsis (" + cut + ")");
                 if (!locale.equals("en-XA")) continue;
                 // (no English word of the strings left: on the screen, or said by TalkBack)
                 String left = null;
@@ -221,6 +234,88 @@ public final class TopLang {
                 check(left == null, what + ": every word from res/values, in the language (" + left + ")");
             }
         }
+    }
+
+    // ---- the real languages (values-<lang>: machine-made, the words of strings.xml and strings_top.xml) ---------------
+    /** the launcher's languages, as the host's locale tags (values-pt-rBR is pt-BR) */
+    static final String[] LANGS = { "de", "es", "fr", "it", "pt-BR", "ru", "pl", "tr", "ja", "ko", "zh-CN", "ar" };
+
+    /**
+     * the English words (4 letters or more) of the top screen's default strings that a language says otherwise: none
+     * of them may be left on the screen or in TalkBack in it (a word its own translations use too is not counted)
+     */
+    static List<String> englishFor(String lang) {
+        File res = resDir();
+        String folder = "values-" + lang.replace("-", "-r");
+        List<String> out = new ArrayList<>();
+        StringBuilder theirs = new StringBuilder();
+        for (String file : new String[] { "strings.xml", "strings_top.xml" }) {
+            HostXml.Table d = HostXml.read(new File(res, "values"), file), t = HostXml.read(new File(res, folder), file);
+            for (String v : t.strings.values()) theirs.append(v).append('\n');
+            for (Map<String, String> q : t.plurals.values()) for (String v : q.values()) theirs.append(v).append('\n');
+            for (Map.Entry<String, String> e : d.strings.entrySet()) {
+                if (d.fixed.contains(e.getKey()) || e.getValue().equals(t.strings.get(e.getKey()))) continue;
+                for (String f : e.getValue().split("%(\\d+\\$)?[sd]|[\\[\\]():·.,]"))
+                    if (f.trim().replaceAll("[^A-Za-z]", "").length() >= 4) out.add(f.trim());
+            }
+        }
+        out.removeIf(e -> containsWord(theirs.toString(), e));
+        return out;
+    }
+
+    /**
+     * a word cut with an ellipsis in the tab strip (the top band) or the foot (the bottom one): there the words get
+     * the room they need, or the foot sheds whole hints; with page, anywhere (the game page's pills: Favourite keeps
+     * its star alone before a value is cut); what is cut, and where (null: nothing)
+     */
+    static String ellipsized(List<Canvas.Logged> log, boolean page) {
+        for (Canvas.Logged l : log)
+            if (l.text != null && l.alpha > 0.3f && l.text.endsWith("…") && (page || l.box.getMaxY() < 64 * Preview.DENSITY || l.box.getMinY() > H - 56 * Preview.DENSITY))
+                return "\"" + l.text + "\" " + Robust.fmt(l.box);
+        return null;
+    }
+
+    /** each language at font scale 1 and 1.3, every state: as the pseudo-locales, and nothing English left */
+    static void real(Tokens tk, String pal, String[] langs) {
+        for (String lang : langs) {
+            Resources.hostLocale(lang);
+            List<String> english = englishFor(lang);
+            for (float fs : new float[] { 1f, 1.3f }) {
+                for (String st : STATES) {
+                    String what = lang + " " + pal + " " + st + " at " + fs;
+                    TopView v = state(st, tk, fs);
+                    List<Canvas.Logged> log = draw(v, new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB));
+                    words(what, log);
+                    int flipped = 0, boxes = 0;
+                    for (Canvas.Logged l : log) {
+                        if (l.flipped && !l.cover) flipped++;
+                        if (l.text != null && !android.graphics.Typeface.hostHasGlyphs(l.text)) boxes++;
+                    }
+                    check(flipped == 0, what + ": no word or picture drawn back to front (" + flipped + ")");
+                    check(boxes == 0, what + ": every word in letters the host's fonts have (" + boxes + " not)");
+                    String cut = ellipsized(log, st.equals("page") || st.equals("long"));
+                    check(cut == null, what + ": no word of the tab strip, the foot or the page cut with an ellipsis (" + cut + ")");
+                    String left = null;
+                    for (Canvas.Logged l : log) if (l.text != null) for (String e : english) if (containsWord(l.text, e)) left = "\"" + l.text + "\" has \"" + e + "\"";
+                    AccessibilityManager.enabled = true;
+                    for (AccessibilityNodeInfo n : NodeCheck.tree(v)) {
+                        String said = NodeCheck.label(n) + " " + (n.getStateDescription() == null ? "" : n.getStateDescription());
+                        for (String e : english) if (containsWord(said, e)) left = "TalkBack's \"" + said + "\" has \"" + e + "\"";
+                    }
+                    AccessibilityManager.enabled = false;
+                    check(left == null, what + ": the words in the language, none left in English (" + left + ")");
+                    if (st.equals("row")) {
+                        // (the date beside the clock through the locale, as Status makes it on a device: not English)
+                        String day = Lang.date(v.getContext(), NOW, Lang.DATE_SHORT);
+                        boolean drawn = false;
+                        for (Canvas.Logged l : log) drawn |= l.text != null && l.text.equals(day);
+                        check(drawn && !day.equals("Sun, Dec 6"), what + ": the date in the language's words and order (\"" + day + "\" drawn: " + drawn + ")");
+                    }
+                    check(Lang.rtl(v.getContext()) == lang.equals("ar"), what + ": " + (lang.equals("ar") ? "right to left" : "left to right"));
+                }
+            }
+        }
+        Resources.hostLocale("en");
     }
 
     /** the frame and the nodes right to left (Force RTL, the same words) against left to right, reflected */
@@ -272,29 +367,31 @@ public final class TopLang {
     }
 
     /** the pad right to left: left and right, L1 and R1 keep the screen's sides */
-    static void pad(Tokens tk) {
-        Resources.hostLocale("ar-XB");
+    static void pad(Tokens tk) { pad(tk, "ar-XB"); }
+
+    static void pad(Tokens tk, String locale) {
+        Resources.hostLocale(locale);
         TopView v = state("system", tk, 1f);
         AccessibilityManager.enabled = true;
         // (the focus keeps its place on the screen and the row moves under it: the card after it is at its left)
         int col = indexOf(v);
         float here = cardX(v, col), next = cardX(v, col + 1), prev = cardX(v, col - 1);
-        check(col > 0 && next < here && prev > here, "ar-XB: the row runs right to left, the card after the focus at its left (" + prev + ", " + here + ", " + next + ")");
+        check(col > 0 && next < here && prev > here, locale + ": the row runs right to left, the card after the focus at its left (" + prev + ", " + here + ", " + next + ")");
         key(v, KeyEvent.KEYCODE_DPAD_LEFT);
-        check(indexOf(v) == col + 1, "ar-XB: left on the pad goes to the card that was on the left, the next one (" + col + " -> " + indexOf(v) + ")");
+        check(indexOf(v) == col + 1, locale + ": left on the pad goes to the card that was on the left, the next one (" + col + " -> " + indexOf(v) + ")");
         key(v, KeyEvent.KEYCODE_DPAD_RIGHT);
-        check(indexOf(v) == col, "ar-XB: right goes back to the card on the right");
+        check(indexOf(v) == col, locale + ": right goes back to the card on the right");
         int tab = v.tab();
         key(v, KeyEvent.KEYCODE_BUTTON_L1);
-        check(v.tab() == (tab + 1) % v.tabCount(), "ar-XB: L1 goes to the tab on the left, the next one");
+        check(v.tab() == (tab + 1) % v.tabCount(), locale + ": L1 goes to the tab on the left, the next one");
         key(v, KeyEvent.KEYCODE_BUTTON_R1);
-        check(v.tab() == tab, "ar-XB: R1 to the one on the right");
+        check(v.tab() == tab, locale + ": R1 to the one on the right");
         // (the hero's words start at the right)
         List<Canvas.Logged> log = draw(v, null);
         String name = v.focusedTile().hero;
         boolean right = false;
         for (Canvas.Logged l : log) if (l.text != null && l.text.equals(name)) right = l.box.getMaxX() > W * 0.75f;
-        check(right, "ar-XB: the hero's name starts at the right");
+        check(right, locale + ": the hero's name starts at the right");
         AccessibilityManager.enabled = false;
         Resources.hostLocale("en");
     }
@@ -348,6 +445,8 @@ public final class TopLang {
         check(Draw.contrast(Draw.highContrastInk(tk.onSurface), 0xFF000000 | ~Draw.highContrastInk(tk.onSurface)) >= 20.9f, pal + ": a word against its outline 21:1");
     }
 
+    static final List<String> LANG_ONLY = java.util.Arrays.asList(LANGS);
+
     static void checks() {
         android.graphics.Paint.realMetrics = true;
         List<String> english = english();
@@ -356,13 +455,14 @@ public final class TopLang {
             Tokens tk = Preview.tokens(pal == 0 ? null : Preview.BLUE);
             String p = pal == 0 ? "violet" : "blue";
             if (only.isEmpty() || only.equals("pseudo")) { pseudo("en-XA", tk, p, english); pseudo("ar-XB", tk, p, english); }
+            if (only.isEmpty() || only.equals("real") || LANG_ONLY.contains(only)) real(tk, p, only.isEmpty() || only.equals("real") ? LANGS : new String[] { only });
             if (only.isEmpty() || only.equals("mirror")) mirror(tk, p);
             if (only.isEmpty() || only.equals("contrast")) contrast(tk, p);
         }
-        if (only.isEmpty() || only.equals("pad")) pad(Preview.tokens(null));
+        if (only.isEmpty() || only.equals("pad")) { pad(Preview.tokens(null)); pad(Preview.tokens(null), "ar"); }
         Resources.hostLocale("en");
         Resources.hostFontScale(1f);
-        System.out.println("top lang: " + passed + " checks passed" + (fails > 0 ? ", " + fails + " failed" : "") + " (en-XA, ar-XB, Force RTL, high contrast text)");
+        System.out.println("top lang: " + passed + " checks passed" + (fails > 0 ? ", " + fails + " failed" : "") + " (en-XA, ar-XB, " + LANGS.length + " languages, Force RTL, high contrast text)");
         if (fails > 0) System.exit(1);
     }
 
@@ -395,6 +495,42 @@ public final class TopLang {
             g.dispose();
             javax.imageio.ImageIO.write(out, "png", new File(dir, "lang-" + sheet + ".png"));
         }
+        Resources.hostLocale("en");
+        langs(dir);
+    }
+
+    /**
+     * the real languages' contact sheets: lang-<tag>.png, every state at font scale 1 (above) and 1.3 (below) in the
+     * violet palette; lang-all.png, each language's row and game page at 1.3, side by side
+     */
+    static void langs(String dir) throws Exception {
+        String[] states = { "row", "system", "dock", "page", "options", "error", "empty" };
+        int cw = 480, ch = 270;
+        Tokens tk = Preview.tokens(null);
+        BufferedImage all = new BufferedImage(cw * 4, ch * ((LANGS.length + 1) / 2), BufferedImage.TYPE_INT_RGB);
+        Graphics2D ga = all.createGraphics();
+        ga.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        for (int k = 0; k < LANGS.length; k++) {
+            String lang = LANGS[k];
+            Resources.hostLocale(lang);
+            BufferedImage out = new BufferedImage(cw * states.length, ch * 2, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = out.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            for (int row = 0; row < 2; row++)
+                for (int i = 0; i < states.length; i++) {
+                    BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+                    draw(state(states[i], tk, row == 0 ? 1f : 1.3f), img);
+                    java.awt.Image small = img.getScaledInstance(cw, ch, java.awt.Image.SCALE_AREA_AVERAGING);
+                    g.drawImage(small, i * cw, row * ch, null);
+                    if (row == 1 && (i == 0 || i == 3)) ga.drawImage(small, (k % 2) * 2 * cw + (i == 0 ? 0 : cw), (k / 2) * ch, null);
+                    if (row == 1 && i == 0) javax.imageio.ImageIO.write(img, "png", new File(dir, "lang-" + lang + "-row-1.3.png"));
+                    if (row == 1 && i == 3) javax.imageio.ImageIO.write(img, "png", new File(dir, "lang-" + lang + "-page-1.3.png"));
+                }
+            g.dispose();
+            javax.imageio.ImageIO.write(out, "png", new File(dir, "lang-" + lang + ".png"));
+        }
+        ga.dispose();
+        javax.imageio.ImageIO.write(all, "png", new File(dir, "lang-all.png"));
         Resources.hostLocale("en");
     }
 

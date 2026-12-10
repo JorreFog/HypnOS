@@ -658,22 +658,23 @@ public class TopView extends View {
             pillLabel[i] = id == PILL_PLAY ? action : id == PILL_FAV ? (f.favourite ? w.unfavourite : w.favourite)
                     : id == PILL_PERF ? getContext().getString(R.string.top_performance_value, p.perf)
                     : id == PILL_EMU ? getContext().getString(R.string.top_emulator_value, Lang.isolate(p.emulator)) : w.hide;
-            pillW[i] = d.width(pillLabel[i], Tokens.TITLE_MEDIUM, d.medium) + 2 * pillPad * dp + (id == PILL_FAV ? 26 * dp : 0);
+            pillW[i] = pillWidth(i);
             pillX[i] = x;
             x += pillW[i] + PAGE_PILL_GAP * dp;
         }
         // the pills stay inside the panel: too long, they are made tighter, then the values lose their names
-        // ("Emulator · " goes first), then the
-        // emulator's value is cut
+        // ("Emulator · " goes first), then Favourite keeps its star alone (an icon chip, its name still said by
+        // TalkBack and in the foot), and only then the emulator's value is cut
         float room = getWidth() - 2 * (SIDE + 24) * dp;
         if (getWidth() > 0 && x - PAGE_PILL_GAP * dp > room) {
-            for (int pass = 0; pass < 4 && x - PAGE_PILL_GAP * dp > room; pass++) {
+            for (int pass = 0; pass < 5 && x - PAGE_PILL_GAP * dp > room; pass++) {
                 for (int i = 0; i < pillCount; i++) {
                     int id = pills[i];
                     if (pass == 0) pillPad = 16;
                     if (pass == 1 && id == PILL_EMU) pillLabel[i] = p.emulator;
                     if (pass == 2 && id == PILL_PERF) pillLabel[i] = p.perf;
-                    if (pass == 3 && id == PILL_EMU) {
+                    if (pass == 3 && id == PILL_FAV) pillLabel[i] = "";
+                    if (pass == 4 && id == PILL_EMU) {
                         d.text.setTypeface(d.medium);
                         d.text.setTextSize(d.px(Tokens.TITLE_MEDIUM));
                         float over = x - PAGE_PILL_GAP * dp - room;
@@ -682,7 +683,7 @@ public class TopView extends View {
                 }
                 x = 0;
                 for (int i = 0; i < pillCount; i++) {
-                    pillW[i] = d.width(pillLabel[i], Tokens.TITLE_MEDIUM, d.medium) + 2 * pillPad * dp + (pills[i] == PILL_FAV ? 26 * dp : 0);
+                    pillW[i] = pillWidth(i);
                     pillX[i] = x;
                     x += pillW[i] + PAGE_PILL_GAP * dp;
                 }
@@ -717,10 +718,17 @@ public class TopView extends View {
         pageFacts1 = f.meta == null ? last : last.isEmpty() ? f.meta : getContext().getString(R.string.top_facts, f.meta, last);
     }
 
-    /** what A does on the chosen pill (the foot) */
+    /** pill i's width: its words and padding, and Favourite's star (18 dp, and 8 dp before words when it has them) */
+    private float pillWidth(int i) {
+        float dp = d.dp, star = pills[i] != PILL_FAV ? 0 : pillLabel[i].isEmpty() ? 18 * dp : 26 * dp;
+        return (pillLabel[i].isEmpty() ? 0 : d.width(pillLabel[i], Tokens.TITLE_MEDIUM, d.medium)) + 2 * pillPad * dp + star;
+    }
+
+    /** what A does on the chosen pill (the foot; Favourite's word even when its pill shows the star alone) */
     private String pillWord() {
         int id = pillCount == 0 ? PILL_PLAY : pills[pill];
-        return id == PILL_PLAY ? action : id == PILL_FAV ? pillLabel[pill] : id == PILL_PERF ? w.performance : id == PILL_EMU ? w.emulator : w.hide;
+        return id == PILL_PLAY ? action : id == PILL_FAV ? (pageTile != null && pageTile.favourite ? w.unfavourite : w.favourite)
+                : id == PILL_PERF ? w.performance : id == PILL_EMU ? w.emulator : w.hide;
     }
 
     private void pillMove(int to) {
@@ -2826,7 +2834,7 @@ public class TopView extends View {
                 d.star(c, lx + 9 * dp, py + ph / 2 + 0.5f * dp, 9 * dp, f.favourite ? ink : Draw.mix(ink, on ? t.primary : t.surfaceContainerHighest, 0.45f));
                 lx += 26 * dp;
             }
-            d.label(c, pillLabel[i], lx, py + ph / 2 + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium, ink);
+            if (!pillLabel[i].isEmpty()) d.label(c, pillLabel[i], lx, py + ph / 2 + 5.5f * dp, Tokens.TITLE_MEDIUM, d.medium, ink);
         }
         // the cover: from the tile in the row to its place at the panel's left (and back), on the spatial spring
         float ch = PAGE_COVER_H * dp, cw = ch * coverAspect(f), cl = (SIDE + 24) * dp, cb = pT + (PAGE_COVER_H - PAGE_COVER_OUT) * dp;
