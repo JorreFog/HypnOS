@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_firstrun.xml (ja): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="firstrun_title_language">言語</string>
+    <string name="firstrun_title_wifi">Wi-Fi</string>
+    <string name="firstrun_title_timezone">タイムゾーン</string>
+    <string name="firstrun_title_storage">ゲームの保存先</string>
+    <string name="firstrun_title_done">準備完了</string>
+    <string name="firstrun_body_language">メニューとアプリの言語を選択してください。</string>
+    <string name="firstrun_body_wifi">接続すると、エミュレータのダウンロードと時計の調整ができます。後で Thor メニューから設定することもできます。</string>
+    <string name="firstrun_body_timezone">時計とプレイ時間が正しくなるよう、現在地を選択してください。</string>
+    <string name="firstrun_body_done">%1$s の準備ができました。下画面の下にある Thor ボタンを押すと、いつでもメニューを開けます。</string>
+    <string name="firstrun_body_card_ready">ゲームは %1$s から読み込まれます。各システムのゲームをそれぞれのフォルダにコピーしてください。</string>
+    <string name="firstrun_body_card_plain">カードが挿入されています。カードにゲームフォルダを作成するか、ゲームを内部ストレージに保存してください。</string>
+    <string name="firstrun_body_card_unreadable">カードを読み取れません。消去すると、この端末と PC で使えるようになります。</string>
+    <string name="firstrun_body_card_formatting">カードをフォーマットしています。最大 1 分かかります。</string>
+    <string name="firstrun_body_card_checking">カードを確認しています。</string>
+    <string name="firstrun_body_card_none">カードが見つかりません。ゲームは内部ストレージの roms フォルダに入れます。後から挿入したカードは自動的に認識されます。</string>
+    <string name="firstrun_skip">スキップ</string>
+    <string name="firstrun_next">次へ</string>
+    <string name="firstrun_finish">完了</string>
+    <string name="firstrun_step">ステップ %1$s/%2$s</string>
+    <string name="firstrun_step_done">完了</string>
+    <string name="firstrun_choose">選択</string>
+    <string name="firstrun_working">処理中</string>
+    <string name="firstrun_signal">電波 %1$s/%2$s</string>
+    <string name="firstrun_state_and_signal">%1$s、%2$s</string>
+    <string name="firstrun_language_settings">言語の設定</string>
+    <string name="firstrun_wifi">Wi-Fi</string>
+    <string name="firstrun_connected">接続済み</string>
+    <string name="firstrun_connecting">接続中</string>
+    <string name="firstrun_couldnt_connect">接続できませんでした</string>
+    <string name="firstrun_open_network">オープン</string>
+    <string name="firstrun_password">パスワード</string>
+    <string name="firstrun_other_network">その他のネットワーク</string>
+    <string name="firstrun_some_network">Wi-Fi ネットワーク</string>
+    <string name="firstrun_date_settings">日付と時刻の設定</string>
+    <string name="firstrun_auto_time">ネットワークから時刻を設定</string>
+    <string name="firstrun_gmt">GMT%1$s</string>
+    <string name="firstrun_size_gb">%1$s GB</string>
+    <string name="firstrun_size_mb">%1$s MB</string>
+    <string name="firstrun_the_card">カード</string>
+    <string name="firstrun_use_card">%1$s をゲームに使用</string>
+    <string name="firstrun_keep_internal">ゲームを内部ストレージに保存</string>
+    <string name="firstrun_erase">%1$s を消去してフォーマット</string>
+    <string name="firstrun_erase_again">もう一度 A を押すと消去します</string>
+    <string name="firstrun_erase_warning">すべてのデータが消去されます</string>
+    <string name="firstrun_erase_elsewhere">設定 > ストレージ</string>
+    <string name="firstrun_formatting">%1$s をフォーマット中</string>
+    <string name="firstrun_checking">カードを確認中</string>
+    <string name="firstrun_continue_waiting">待たずに続行</string>
+    <string name="firstrun_continue_no_card">カードなしで続行</string>
+    <string name="firstrun_continue">続行</string>
+    <string name="firstrun_guide">ボタンガイドを表示</string>
+    <string name="firstrun_start">プレイを開始</string>
+</resources>

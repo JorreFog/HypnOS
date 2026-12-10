@@ -136,7 +136,9 @@ final class Gestures {
     }
 
     /** the screen the tray shows on: the bottom one, or the top when there is no bottom screen */
-    private static Screen trayScreen() { return bottom != null ? bottom : top; }
+    private static Screen trayScreen() { return bottom != null && (top == null || bottomOn) ? bottom : top; }
+    /** the bottom screen's display on (refresh: Screens.trayOnBottom), so the tray never shows on a screen turned off */
+    private static boolean bottomOn = true;
 
     private static Screen other(Screen s) { return s == top ? bottom : s == bottom ? top : null; }
 
@@ -200,7 +202,18 @@ final class Gestures {
     /** whether the other screen is on, and whether a TV is there */
     private static void refresh() {
         tv = Moves.tv(dm);
-        boolean both = top != null && bottom != null && on(top) && on(bottom);
+        Screen trayWas = trayScreen();
+        int topState = state(top), bottomState = state(bottom);
+        bottomOn = Screens.trayOnBottom(bottomState);
+        boolean both = Screens.both(topState, bottomState);
+        // (the bottom screen turned off or on with the tray out: it goes from the screen it was on, its chips to the
+        // one it shows on now, for the next time it comes out)
+        Screen ts = trayScreen();
+        if (trayWas != ts) {
+            if (trayWas != null && trayWas.viewAdded) { trayWas.view.hideTray(); touchable(trayWas, false); }
+            padTray = false;
+            chips();
+        }
         for (Screen s : new Screen[] { top, bottom }) {
             if (s == null) continue;
             s.g.other = both;
@@ -208,9 +221,10 @@ final class Gestures {
         }
     }
 
-    private static boolean on(Screen s) {
-        Display d = dm.getDisplay(s.display);
-        return d != null && d.getState() != Display.STATE_OFF;
+    /** a screen's display state as Screens takes it (GONE: no such screen or display) */
+    private static int state(Screen s) {
+        Display d = s == null ? null : dm.getDisplay(s.display);
+        return d == null ? Screens.GONE : d.getState();
     }
 
     private static final DisplayManager.DisplayListener displays = new DisplayManager.DisplayListener() {

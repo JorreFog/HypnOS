@@ -373,6 +373,41 @@ and plurals each (1008 in all):
   outline of the other (`Draw.say`). `HighText` (preview.sh) checks 600 words in both palettes at font scale 1 and
   1.3: all pure and outlined, 7:1 or more from the surface around them (the lowest 8.1:1).
 
+#### Languages and the lifecycle (round 5)
+
+- **Languages.** `strings_bottom.xml` (45) and `strings_firstrun.xml` (52) are in de, es, fr, it, pt-rBR, ru, pl, tr,
+  ja, ko, zh-rCN and ar (`res/values-<lang>/`, 97 strings each, 1164 in all). They are **machine-made and need a
+  native speaker's review before a release**; each file says so at its head. Platform words as Android's Settings
+  say them (WLAN in German and Chinese, Wi-Fi elsewhere; the dock as the top screen's files name it); product,
+  system, folder (`roms`) and button names are not translated. There are no plurals in these files (the dock's
+  count is fixed at 6, said with a colon or a "most" where a language would need a plural). `Translations`
+  (run.sh) checks them with their own allowlist, `tests/translations-allowed-bottom.txt` (GMT, Wi-Fi, GB/MB, TV,
+  Italian "Password"): every string there, the same placeholders, nothing left word for word English.
+- `Locales languages` (preview.sh) draws every bottom state and the tray (10) in the 12 languages at font scale 1
+  and 1.3 (240 frames) with the host's fonts for CJK, Arabic and Cyrillic (tests only): Robust's word checks, none
+  of the screen's words left in English (a control: the en screen read as Japanese is seen) or cut short with an
+  ellipsis, Arabic's 108 pictures where Force RTL puts them. `PREVIEW_LANGUAGES=<dir>` writes a contact sheet per
+  language. Three first-run titles and five rows were shortened where the check found them cut at 1.3 (the
+  translator comments now give the real room: titles ~16 characters, rows ~30).
+- **The shoulder keys right to left.** The names drawn beside the tabs stay the keys' names: Android never renames
+  or mirrors a pad's keys by language (KeyEvent's codes and the Thor's printed L1 and R1 are the same in every
+  locale), so with the layout mirrored the name drawn on the left is still L1 and L1 brings the tab drawn there
+  (Running, in Arabic). `Locales languages` checks it in de and ar.
+- **Process death.** BottomActivity no longer has `stateNotNeeded`: `BottomView.save` puts the tab, the focus (by
+  title and subtitle, found again when the lists come back), both scrolls, a small card's focus and the search
+  (its words and whether the field was open) in a small Bundle; `restore` takes them back once the lists arrive.
+  `Lifecycle` (preview.sh) saves 7 states, makes a fresh view from the Bundle alone and compares the frames to the
+  pixel, the running order shuffled, a Bundle saved before the lists, a gone item, and a control.
+- **Configuration changes in place** (manifest `configChanges`: locale, layout direction, ui mode, density, ...):
+  the words, direction, night mode and High contrast text are read again in the same view, which draws as a fresh
+  one would (checked for en-XA, de, Force RTL, night mode told twice, High contrast on and off); a new density or
+  font scale remakes the view with its state kept (2.5, 1.75; 1.3, 2.0); the blue palette too.
+- **Displays.** `Screens` says which screens are usable (absent or off: not); Select is offered (hint, foot and key)
+  only while the other screen is there and on, and the tray moves to the screen that is (`Gestures.refresh`).
+  BottomActivity listens to the displays while started. `GestureTest` walks 7 display lists (the top screen off, gone,
+  back, a TV, ...). `Registrations` (run.sh) counts every receiver, callback, listener and timer registered against
+  those let go in the same file (BottomActivity 6/6, FirstRunActivity 5/5, TaskWatch 1/1), with a control.
+
 ## Visual design
 
 The rules the two views follow. The values are in `Tokens.java`; the drawing is in `Draw.java`.

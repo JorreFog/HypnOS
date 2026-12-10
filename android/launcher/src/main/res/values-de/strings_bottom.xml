@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_bottom.xml (de): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="bottom_tab_running">Aktiv</string>
+    <string name="bottom_tabs">Reiter</string>
+    <string name="bottom_running_count">%1$s aktiv</string>
+    <string name="bottom_search_placeholder">Spiele und Apps suchen</string>
+    <string name="bottom_search">Suchen</string>
+    <string name="bottom_found">Gefunden</string>
+    <string name="bottom_apps_loading">Apps werden geladen…</string>
+    <string name="bottom_apps_loading_more">Einen Moment</string>
+    <string name="bottom_search_none">Keine Treffer</string>
+    <string name="bottom_search_none_more">Anderen Namen versuchen oder Suche löschen</string>
+    <string name="bottom_running_none">Nichts aktiv</string>
+    <string name="bottom_running_none_more">Geöffnete Spiele und Apps erscheinen hier, bereit zum Weitermachen</string>
+    <string name="bottom_title_and_more">%1$s. %2$s</string>
+    <string name="bottom_now_playing">Wird gespielt</string>
+    <string name="bottom_last_opened">Zuletzt geöffnet</string>
+    <string name="bottom_now_playing_said">Wird gespielt: %1$s</string>
+    <string name="bottom_last_opened_said">Zuletzt geöffnet: %1$s</string>
+    <string name="bottom_two">%1$s, %2$s</string>
+    <string name="bottom_three">%1$s, %2$s, %3$s</string>
+    <string name="bottom_also_running">Ebenfalls aktiv</string>
+    <string name="bottom_close_all">Alle schließen</string>
+    <string name="bottom_play_on_top">Auf dem oberen Display spielen</string>
+    <string name="bottom_pin_said">Im Dock anpinnen oder lösen</string>
+    <string name="bottom_pin">Anpinnen</string>
+    <string name="bottom_dock_full">Dock ist voll (%1$s Apps): erst eine entfernen</string>
+    <string name="bottom_pinned">%1$s im Dock angepinnt</string>
+    <string name="bottom_unpinned">%1$s aus dem Dock entfernt</string>
+    <string name="bottom_status_battery">Akku %1$s</string>
+    <string name="bottom_status_charging">wird geladen</string>
+    <string name="bottom_status_no_wifi">kein WLAN</string>
+    <string name="bottom_status_wifi">WLAN-Signal %1$s von %2$s</string>
+    <string name="bottom_tray_title">Minimiert</string>
+    <string name="bottom_tray_open_here">Hier öffnen</string>
+    <string name="bottom_tray_open_other">Auf dem anderen Display öffnen</string>
+    <string name="bottom_tray_next">Weiter</string>
+    <string name="bottom_tray_keep">Behalten</string>
+    <string name="bottom_to_tv">Zum Fernseher</string>
+    <string name="bottom_cant_move_other">%1$s kann nicht auf das andere Display</string>
+    <string name="bottom_cant_move_tv">%1$s kann nicht auf den Fernseher</string>
+    <string name="bottom_cant_restore">%1$s lässt sich nicht wiederherstellen</string>
+    <string name="bottom_cant_move">%1$s lässt sich nicht verschieben</string>
+    <string name="bottom_no_tv">Kein Fernseher verbunden</string>
+    <string name="bottom_screen_top">Oberes Display</string>
+    <string name="bottom_screen_bottom">Unteres Display</string>
+    <string name="bottom_screen_tv">Fernseher</string>
+</resources>

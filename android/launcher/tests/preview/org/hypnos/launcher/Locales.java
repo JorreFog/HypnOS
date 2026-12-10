@@ -74,7 +74,7 @@ public final class Locales {
         final List<Rect> nodes = new ArrayList<>();
         /** locale "en-rtl": the en words laid out right to left (Resources.hostForceRtl, Force RTL layout direction) */
         Frame(String locale, String s, float fs, int[] palette, int[] keys) {
-            boolean rtl = !locale.equals("en") && !locale.equals("en-XA");
+            boolean rtl = locale.equals("en-rtl") || locale.startsWith("ar");
             Resources.hostLocale(locale.equals("en-rtl") ? "en" : locale);
             if (locale.equals("en-rtl")) Resources.hostForceRtl(true);
             Robust.rtlKeys = rtl;
@@ -151,7 +151,129 @@ public final class Locales {
                     }
     }
 
+    /** the 12 languages with translations (docs/gaming-lineage/launcher.md, Languages), as locale tags */
+    static final String[] LANGS = { "de", "es", "fr", "it", "pt-BR", "ru", "pl", "tr", "ja", "ko", "zh-CN", "ar" };
+    /** every state of the bottom screen and its tray with words of its own */
+    static final String[] LANG_STATES = { "apps", "long", "search", "nothing", "loading", "running", "running-long", "running-empty", "status-low", "tray" };
+
+    /** the bottom screen's and the shared words (R.string's bottom_*, and what BottomView draws from strings.xml) in the host's language */
+    static java.util.Map<String, String> strings() throws Exception {
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        java.util.Locale l = Resources.HOST.getConfiguration().getLocales().get(0);
+        for (java.lang.reflect.Field f : R.string.class.getFields()) {
+            String n = f.getName();
+            if (!n.startsWith("bottom_") && !n.startsWith("action_") && !n.equals("apps") && !n.equals("games")) continue;
+            String s = Resources.HOST.getString(f.getInt(null));
+            if (s.contains("%")) continue;
+            m.put(n, s);
+            if (n.startsWith("bottom_")) m.put(n + "#caps", s.toUpperCase(l));	// (the badges, drawn in capitals)
+        }
+        return m;
+    }
+
+    /**
+     * Every state of the bottom screen and the tray in the 12 languages at font scale 1 and 1.3: Robust's word checks
+     * (none over another, off the screen, cut mid-character), none of the screen's words cut short with an ellipsis,
+     * none left in English; Arabic mirrored (its pictures where Force RTL puts them, the step from en's) and the
+     * shoulder keys' names on the sides of the keys that have them (the hardware's L1 on the left whatever the language).
+     * dir: a contact sheet per language (lang-<tag>.png: every state at font scale 1 above 1.3).
+     */
+    static void languages(String dir) throws Exception {
+        if (dir != null) new File(dir).mkdirs();
+        Resources.hostLocale("en");
+        java.util.Map<String, String> en = strings();
+        int frames = 0, english = 0, cuts = 0, pics = 0;
+        for (String lang : LANGS) {
+            Resources.hostLocale(lang);
+            java.util.Map<String, String> tr = strings();
+            Resources.hostLocale("en");
+            BufferedImage sheet = dir == null ? null : new BufferedImage(LANG_STATES.length * Preview.BOTTOM_W / 4, 2 * Preview.BOTTOM_H / 4, BufferedImage.TYPE_INT_RGB);
+            for (int si = 0; si < 2; si++) {
+                float fs = si == 0 ? 1f : 1.3f;
+                for (int i = 0; i < LANG_STATES.length; i++) {
+                    String s = LANG_STATES[i];
+                    Frame f = new Frame(lang, s, fs, null, null);
+                    frames++;
+                    String what = lang + " " + s + " at font scale " + fs;
+                    words(what, s, f.v, f.log, fs);
+                    // (no word of the screen's left in English, none cut short)
+                    String left = null, cut = null;
+                    for (Canvas.Logged l : f.log) {
+                        if (l.text == null) continue;
+                        String t = l.text.trim();
+                        for (java.util.Map.Entry<String, String> e : en.entrySet())
+                            if (e.getValue().equals(t) && !t.equals(tr.get(e.getKey())) && left == null) left = t + " (" + e.getKey() + ")";
+                        if (t.endsWith("…") && t.length() > 1 && !tr.containsValue(t)) {
+                            String p = t.substring(0, t.length() - 1).trim();
+                            for (java.util.Map.Entry<String, String> e : tr.entrySet())
+                                if (e.getValue().startsWith(p) && e.getValue().length() > p.length() && cut == null) cut = t + " (" + e.getKey() + ": " + e.getValue() + ")";
+                        }
+                    }
+                    english++;
+                    check(left == null, what + ": no word left in English" + (left == null ? "" : ": " + left));
+                    cuts++;
+                    check(cut == null, what + ": none of the screen's words cut short" + (cut == null ? "" : ": " + cut));
+                    if (lang.equals("ar")) {
+                        // (right to left: each picture where the en words right to left put it, Force RTL)
+                        Frame e = new Frame("en-rtl", s, fs, null, null);
+                        List<Rectangle2D> a = new ArrayList<>(), b = new ArrayList<>();
+                        for (Canvas.Logged l : f.log) if (l.text == null && !l.cover) a.add(l.box);
+                        for (Canvas.Logged l : e.log) if (l.text == null && !l.cover) b.add(l.box);
+                        int off = a.size() == b.size() ? 0 : -1;
+                        for (int k = 0; off >= 0 && k < a.size(); k++)
+                            if (Math.abs(a.get(k).getX() - b.get(k).getX()) > 1 || Math.abs(a.get(k).getMaxX() - b.get(k).getMaxX()) > 1) off++;
+                        pics += a.size();
+                        check(off == 0,
+                                what + ": mirrored, " + a.size() + " pictures where right to left puts them (" + b.size() + " there, " + off + " elsewhere)");
+                    }
+                    if (sheet != null) {
+                        Graphics2D g = sheet.createGraphics();
+                        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                        g.drawImage(f.img, i * Preview.BOTTOM_W / 4, si * Preview.BOTTOM_H / 4, Preview.BOTTOM_W / 4, Preview.BOTTOM_H / 4, null);
+                        g.dispose();
+                    }
+                }
+            }
+            if (sheet != null) javax.imageio.ImageIO.write(sheet, "png", new File(dir, "lang-" + lang + ".png"));
+        }
+        // the control: the en screen read as if it were Japanese has its words left in English (the check sees them)
+        Resources.hostLocale("ja");
+        java.util.Map<String, String> ja = strings();
+        Resources.hostLocale("en");
+        int seen = 0;
+        for (Canvas.Logged l : new Frame("en", "apps", 1f, null, null).log)
+            if (l.text != null) for (java.util.Map.Entry<String, String> e : en.entrySet()) if (e.getValue().equals(l.text.trim()) && !l.text.trim().equals(ja.get(e.getKey()))) seen++;
+        check(seen > 0, "control: the en screen as Japanese has words left in English (" + seen + ")");
+        // the shoulder keys keep their names: the hardware's L1 is on the left in every language (Android names the
+        // keys, never mirrors them), so right to left the name beside the tab drawn on the left is still L1, and the
+        // key of that name brings that tab
+        for (String lang : new String[] { "de", "ar" }) {
+            Frame f = new Frame(lang, "apps", 1f, null, null);
+            Resources.hostLocale(lang);
+            String l1 = Resources.HOST.getString(R.string.button_l1), r1 = Resources.HOST.getString(R.string.button_r1);
+            Resources.hostLocale("en");
+            double lx = -1, rx = -1;
+            for (Canvas.Logged l : f.log) if (l.text != null) { if (l.text.equals(l1)) lx = l.box.getCenterX(); if (l.text.equals(r1)) rx = l.box.getCenterX(); }
+            check(lx >= 0 && rx >= 0 && lx < Preview.BOTTOM_W / 2f && rx > Preview.BOTTOM_W / 2f, lang + ": L1's name drawn on the left (" + Math.round(lx) + "), R1's on the right (" + Math.round(rx) + ")");
+            // (the tab beside L1: Apps left to right, Running right to left; L1 brings it)
+            BottomView v = (BottomView) f.v;
+            Preview.key(v, KeyEvent.KEYCODE_BUTTON_R1);
+            Preview.key(v, KeyEvent.KEYCODE_BUTTON_L1);
+            Preview.settle(v);
+            int want = lang.equals("ar") ? 1 : 0;
+            check(v.tab() == want, lang + ": L1 brings the tab drawn on the left (" + (want == 0 ? "Apps" : "Running") + "): tab " + v.tab());
+        }
+        System.out.println("languages: " + LANGS.length + " languages, " + frames + " frames (bottom and tray, font scale 1 and 1.3): " + Robust.passed
+                + " word checks, " + english + " none in English, " + cuts + " none cut short, " + pics + " Arabic pictures mirrored");
+        passed += Robust.passed; failed += Robust.failed;
+        Robust.passed = Robust.failed = 0;
+        System.out.println("languages: " + passed + " checks passed, " + failed + " failed");
+        if (failed > 0) System.exit(1);
+    }
+
     public static void main(String[] a) throws Exception {
-        if (a.length > 1 && a[0].equals("render")) render(a[1]); else checks();
+        if (a.length > 1 && a[0].equals("render")) render(a[1]);
+        else if (a.length > 0 && a[0].equals("languages")) languages(a.length > 1 ? a[1] : null);
+        else checks();
     }
 }

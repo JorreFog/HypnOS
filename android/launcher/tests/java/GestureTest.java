@@ -44,8 +44,44 @@ public final class GestureTest {
         side();
         insets();
         tray();
+        displays();
         System.out.println("GestureTest: " + run + " checks, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    /**
+     * The display list changing (Screens): the bottom panel turned off, gone, back, a TV docked and undocked. Never a
+     * crash, the tray on a screen that is on, no throw to a screen that is off, Select offered only to one that can take
+     * the pad, and everything back as it was once the screen returns.
+     */
+    static void displays() {
+        final int ON = Screens.STATE_ON, OFF = Screens.STATE_OFF, GONE = Screens.GONE, BOT = 2, TV = 5;
+        // (each step: the displays (ids, flags, states), then what is expected)
+        int[][] ids = { { 0, BOT }, { 0, BOT }, { 0 }, { 0, TV }, { 0, BOT, TV }, { 0, BOT }, { 0, BOT } };
+        int[][] flags = { { 0, 0 }, { 0, 0 }, { 0 }, { 0, Screens.FLAG_PRESENTATION }, { 0, 0, Screens.FLAG_PRESENTATION }, { 0, 0 }, { 0, 0 } };
+        int[][] states = { { ON, ON }, { ON, OFF }, { ON }, { ON, ON }, { ON, ON, ON }, { OFF, ON }, { ON, ON } };
+        String[] what = { "both on", "the bottom panel turned off", "the bottom panel gone", "a TV docked, no bottom panel",
+                "the bottom panel back with the TV", "the top panel off", "both on again" };
+        boolean[] trayBottom = { true, false, false, false, true, true, true }, both = { true, false, false, false, true, false, true },
+                selectFromTop = { true, false, false, false, true, true, true }, selectFromBottom = { true, true, true, true, true, false, true };
+        for (int i = 0; i < ids.length; i++) {
+            int b = Screens.bottom(ids[i], flags[i]);
+            int bs = GONE;
+            for (int k = 0; k < ids[i].length; k++) if (ids[i][k] == b) bs = states[i][k];
+            int ts = states[i][0];
+            check((b == BOT) == (bs != GONE), "displays, " + what[i] + ": the bottom screen found only where it is (a TV is not it)");
+            check(Screens.trayOnBottom(bs) == trayBottom[i], "displays, " + what[i] + ": the tray on the " + (trayBottom[i] ? "bottom" : "top") + " screen");
+            check(Screens.both(ts, bs) == both[i], "displays, " + what[i] + ": a card " + (both[i] ? "can" : "can't") + " be thrown to the other screen");
+            // (the bottom screen's activity is there only while its display is: the system finishes a gone display's home)
+            check(Screens.selectOffered(bs != GONE, bs) == selectFromTop[i], "displays, " + what[i] + ": Select on the top screen " + (selectFromTop[i] ? "offers" : "doesn't offer") + " the bottom one");
+            check(Screens.selectOffered(true, ts) == selectFromBottom[i], "displays, " + what[i] + ": Select on the bottom screen " + (selectFromBottom[i] ? "offers" : "doesn't offer") + " the top one");
+        }
+        check(Screens.bottom(new int[] { 0, 3 }, new int[] { 0, Screens.FLAG_PRIVATE }) == -1, "displays: a private display (a virtual one) is no bottom screen");
+        check(Screens.on(Screens.STATE_UNKNOWN), "displays: a state not said yet counts as on (the screen is shown)");
+        // the recogniser told the other screen is off: a throw to it is never offered (EdgeGesture.other)
+        EdgeGesture g = bottom();
+        g.other = Screens.both(ON, OFF);
+        check(!g.other, "displays: the recogniser told no other screen while the top panel is off");
     }
 
     static void strips() {

@@ -89,7 +89,7 @@ public final class Robust {
         if (s.startsWith("running") && !s.equals("running-empty")) {
             boolean lng = s.equals("running-long");
             Tile t = new Tile(lng ? LONG_GAME : Preview.RUNNING[0], lng ? LONG_SYSTEM : "Pocket Dual", null);
-            t.meta = lng ? "1,234 h played in all, since a very long time ago" : "12 h played";
+            t.meta = lng ? "1,234 h played in all, since a very long time ago" : android.content.res.Resources.HOST.getQuantityString(R.plurals.top_played_hours, 12, java.text.NumberFormat.getIntegerInstance().format(12));	// (the language's words: "12 h played" in en)
             t.image = Preview.art(t.title, 1144, 408);
             run.add(t);
             String[] more = lng ? new String[] { LONG_APP, GERMAN, EMOJI, "Files" } : new String[] { Preview.RUNNING[1], Preview.RUNNING[2], Preview.RUNNING[3] };
@@ -129,7 +129,7 @@ public final class Robust {
         String[] names = { LONG_GAME, LONG_APP, GERMAN, EMOJI, "Files", "Browser", "Mango Kart Turbo" };
         Tile[] chips = new Tile[names.length];
         for (int i = 0; i < names.length; i++) {
-            chips[i] = new Tile(names[i], i % 2 == 0 ? "Top screen" : "Bottom screen", null);
+            chips[i] = new Tile(names[i], android.content.res.Resources.HOST.getString(i % 2 == 0 ? R.string.bottom_screen_top : R.string.bottom_screen_bottom), null);
             chips[i].image = Preview.art(names[i], 96, 96);
         }
         g.chips(chips, chips.length);

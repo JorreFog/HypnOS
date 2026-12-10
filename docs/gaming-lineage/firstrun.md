@@ -103,8 +103,8 @@ Round 3: the pages honour the system's font scale (the rows, the foot and the le
 (switches, choices and actions, their values as state; a time zone list of 489 is the dozen rows in view, not 489
 nodes), Back and Skip; the pad's focus and TalkBack's in step and a ring of its own where they differ.
 `FirstRunPreview a11y` checks the trees at font scale 1 and 2, 48 dp targets, the switch's click, the focus, Skip;
-`PREVIEW_A11Y=<dir>` writes each page's tree and an outlined render. The Wi-Fi and storage pages poll every 1.5 s
-while they are in front (Wi-Fi's networks, the card); the other pages do not poll.
+`PREVIEW_A11Y=<dir>` writes each page's tree and an outlined render. (Round 3 polled the Wi-Fi and storage pages
+every 1.5 s; round 5 replaced it, below.)
 
 Round 4: every word is a string resource (`strings_firstrun.xml`, 52; the model's titles and bodies are ids read
 through `FirstRun.Host.word`, so `FirstRunTest` reads the same XML), sizes and GMT offsets in the locale's digits,
@@ -114,6 +114,23 @@ round. `FirstRunPreview locales` checks every page in en-XA and ar-XB at font sc
 the en words, each page the left-to-right one reflected item by item within 1 px (362 items, 184 TalkBack boxes), with
 a control; `FirstRunPreview hightext` checks High contrast text: 362 words pure white or black, outlined, 7:1 or
 more around them (the lowest 8.1:1). `PREVIEW_LOCALES` and `PREVIEW_HIGHTEXT` write the renders.
+
+Round 5:
+- **Told, not polled.** The pages are told what changed (`FirstRunWatch`): Wi-Fi's state and network broadcasts
+  (not exported) and a `NetworkCallback` for Wi-Fi while the Wi-Fi page is in front, the storage volumes' callback
+  while the storage page is; a scan every 10 s only on the Wi-Fi page with Wi-Fi on (as Settings' picker: the
+  helper's scan asks for one, so its result broadcast would loop); a join's timeout is one timer. Nothing runs while
+  paused or on the other pages. `FirstRunTest` drives 2000 random changes and checks the registrations balance.
+- **Process death.** The page and each page's row (by id and argument) are saved in the Bundle and found again once
+  that page's data is reported; `FirstRunPreview lifecycle` makes every page again from the Bundle alone and compares
+  the frames to the pixel (10 frames), with a control; a new language is told in place, a new density or font scale
+  remakes the view on the same page and row.
+- **Languages.** `strings_firstrun.xml` is in de, es, fr, it, pt-rBR, ru, pl, tr, ja, ko, zh-rCN and ar,
+  **machine-made, needing a native speaker's review** (launcher.md, "Languages and the lifecycle").
+  `FirstRunPreview languages` draws every page and every card state in the 12 at font scale 1 and 1.3 (240 pages,
+  960 checks: the words, none in English, none cut short, the step on the right in Arabic); `PREVIEW_LANGUAGES=<dir>`
+  writes a contact sheet per language. Card names are put into rows with a colon in Russian, Polish and Turkish so no
+  case ending is needed.
 
 ## Not checked on a device
 
@@ -129,3 +146,7 @@ Everything here was compiled against the public SDK and run on a PC; none of it 
 - The 1.5 s after Home's first resume against the boot animation's end: if the pages start under the last frames of
   the animation, only their fade-in is missed.
 - A card's `description` and `size` as vold reports them for the Thor's slot.
+- Round 5: the Wi-Fi broadcasts, the `NetworkCallback` and `StorageManager.registerStorageVolumeCallback` arriving as
+  the stand-ins say (a card put in or taken out while the storage page is up; Wi-Fi joined from the panel).
+- Round 5: the page and row coming back after the launcher's process is killed in the background (`adb shell am
+  kill` while another app is in front, then back).

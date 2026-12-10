@@ -23,4 +23,5 @@ public class Bundle {
     public int size() { return m.size(); }
     /** host only: what a Parcel would carry (its values: no picture, nothing but names and numbers), for the checks */
     public java.util.Collection<Object> hostValues() { return m.values(); }
+    public Object get(String k) { return m.get(k); }
 }

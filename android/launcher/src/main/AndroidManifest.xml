@@ -67,6 +67,8 @@
             </intent-filter>
         </activity>
 
+        <!-- (no stateNotNeeded: the screen's tab, focus, scrolls and search come back after the process was killed in
+             the background: BottomActivity.onSaveInstanceState, a few numbers and words) -->
         <!-- SECONDARY_HOME: MAIN + SECONDARY_HOME + DEFAULT, and not singleTask/singleInstance (the framework starts one
              per display: ActivityTaskManagerService / RootWindowContainer.canStartHomeOnDisplayArea) -->
         <activity
@@ -74,7 +76,6 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity="org.hypnos.launcher.bottom"
-            android:stateNotNeeded="true"
             android:excludeFromRecents="true"
             android:resizeableActivity="true"
             android:windowSoftInputMode="adjustNothing"

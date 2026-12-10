@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_bottom.xml (ar): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="bottom_tab_running">قيد التشغيل</string>
+    <string name="bottom_tabs">علامات التبويب</string>
+    <string name="bottom_running_count">قيد التشغيل: %1$s</string>
+    <string name="bottom_search_placeholder">البحث في الألعاب والتطبيقات</string>
+    <string name="bottom_search">بحث</string>
+    <string name="bottom_found">النتائج</string>
+    <string name="bottom_apps_loading">جارٍ تحميل التطبيقات…</string>
+    <string name="bottom_apps_loading_more">لحظة من فضلك</string>
+    <string name="bottom_search_none">لا توجد نتائج</string>
+    <string name="bottom_search_none_more">جرِّب اسمًا آخر أو امسح البحث</string>
+    <string name="bottom_running_none">لا شيء قيد التشغيل</string>
+    <string name="bottom_running_none_more">تظهر هنا الألعاب والتطبيقات التي تفتحها لتعود إليها بسهولة</string>
+    <string name="bottom_title_and_more">%1$s. %2$s</string>
+    <string name="bottom_now_playing">تلعب الآن</string>
+    <string name="bottom_last_opened">آخر ما فُتح</string>
+    <string name="bottom_now_playing_said">تلعب الآن: %1$s</string>
+    <string name="bottom_last_opened_said">آخر ما فُتح: %1$s</string>
+    <string name="bottom_two">%1$s، %2$s</string>
+    <string name="bottom_three">%1$s، %2$s، %3$s</string>
+    <string name="bottom_also_running">قيد التشغيل أيضًا</string>
+    <string name="bottom_close_all">إغلاق الكل</string>
+    <string name="bottom_play_on_top">اللعب على الشاشة العلوية</string>
+    <string name="bottom_pin_said">التثبيت في شريط الإرساء أو الإزالة منه</string>
+    <string name="bottom_pin">تثبيت</string>
+    <string name="bottom_dock_full">شريط الإرساء ممتلئ (الحد الأقصى: %1$s). أزِل تطبيقًا أولاً</string>
+    <string name="bottom_pinned">تم تثبيت %1$s في شريط الإرساء</string>
+    <string name="bottom_unpinned">تمت إزالة %1$s من شريط الإرساء</string>
+    <string name="bottom_status_battery">البطارية %1$s</string>
+    <string name="bottom_status_charging">جارٍ الشحن</string>
+    <string name="bottom_status_no_wifi">لا يوجد Wi-Fi</string>
+    <string name="bottom_status_wifi">إشارة Wi-Fi ‏%1$s من %2$s</string>
+    <string name="bottom_tray_title">المصغّرة</string>
+    <string name="bottom_tray_open_here">فتح هنا</string>
+    <string name="bottom_tray_open_other">فتح على الشاشة الأخرى</string>
+    <string name="bottom_tray_next">التالي</string>
+    <string name="bottom_tray_keep">إبقاء</string>
+    <string name="bottom_to_tv">إلى التلفزيون</string>
+    <string name="bottom_cant_move_other">يتعذّر نقل %1$s إلى الشاشة الأخرى</string>
+    <string name="bottom_cant_move_tv">يتعذّر نقل %1$s إلى التلفزيون</string>
+    <string name="bottom_cant_restore">يتعذّر إرجاع %1$s</string>
+    <string name="bottom_cant_move">يتعذّر نقل %1$s</string>
+    <string name="bottom_no_tv">لا يوجد تلفزيون متصل</string>
+    <string name="bottom_screen_top">الشاشة العلوية</string>
+    <string name="bottom_screen_bottom">الشاشة السفلية</string>
+    <string name="bottom_screen_tv">التلفزيون</string>
+</resources>

@@ -1,11 +1,15 @@
 package org.hypnos.launcher;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
@@ -50,7 +54,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
     public static final String EXTRA_FROM = "org.hypnos.extra.FROM";	// (not shown: a name for the system, a log or a check)
     private static final Uri HELPER = Uri.parse("content://org.hypnos.firstrun");
     private static final String PREFS = "firstrun", KEY_DONE = "done", KEY_OFFERS = "offers";	// (not shown: a name for the system, a log or a check)
-    private static final long OFFER_DELAY_MS = 1500, POLL_MS = 1500;
+    private static final long OFFER_DELAY_MS = 1500;
 
     // ---- the hook ---------------------------------------------------------------------------------------------------
     private static boolean offered;
@@ -90,10 +94,61 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
     private FirstRun model;
     private FirstRunView view;
     private volatile boolean helper;
-    private int page = -1, polls;
+    private int page = -1;
     private boolean away, resumed;
     private String diskId, cardPath;
-    private final Runnable poll = this::poll;
+
+    // ---- told, not polled (FirstRunWatch): what each page listens to while it is in front ------------------------------
+    private final FirstRunWatch watch = new FirstRunWatch(new FirstRunWatch.Sink() {
+        @Override public void wifi(boolean on) {
+            ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+            if (on) {
+                IntentFilter f = new IntentFilter(WifiManager.WIFI_STATE_CHANGED_ACTION);
+                f.addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION);
+                registerReceiver(wifiChanged, f, null, ui, Context.RECEIVER_NOT_EXPORTED);
+                if (cm != null) cm.registerNetworkCallback(new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), network, ui);
+                work(() -> readWifi(false));
+            } else {
+                unregisterReceiver(wifiChanged);
+                if (cm != null) try { cm.unregisterNetworkCallback(network); } catch (IllegalArgumentException e) { Log.i(TAG, "network callback: " + e); }
+            }
+        }
+        @Override public void storage(boolean on) {
+            StorageManager sm = getSystemService(StorageManager.class);
+            if (on) { sm.registerStorageVolumeCallback(Runnable::run, volumes); work(FirstRunActivity.this::readCard); }
+            else sm.unregisterStorageVolumeCallback(volumes);
+        }
+        @Override public void scans(boolean on) {
+            ui.removeCallbacks(scan);
+            if (on) ui.post(scan);
+        }
+    });
+    private final BroadcastReceiver wifiChanged = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { work(() -> readWifi(false)); }
+    };
+    private final ConnectivityManager.NetworkCallback network = new ConnectivityManager.NetworkCallback() {
+        @Override public void onAvailable(Network n) { work(() -> readWifi(false)); }
+        @Override public void onLost(Network n) { work(() -> readWifi(false)); }
+    };
+    // (the volumes' callback runs where it is called from, the binder's thread: the card read on the worker)
+    private final StorageManager.StorageVolumeCallback volumes = new StorageManager.StorageVolumeCallback() {
+        @Override public void onStateChanged(StorageVolume v) { work(FirstRunActivity.this::readCard); }
+    };
+    private final Runnable scan = new Runnable() {
+        @Override public void run() {
+            work(() -> readWifi(true));
+            ui.postDelayed(this, FirstRunWatch.SCAN_MS);
+        }
+    };
+    /** a join's clock: started as it starts, ticked again when it is due (FirstRun.JOIN_TIMEOUT_MS) */
+    private final Runnable joinTick = () -> {
+        int v = model.version;
+        model.tick(android.os.SystemClock.uptimeMillis());
+        if (model.version != v) view.changed();
+    };
+
+    /** what is heard follows the page, the pages in front and Wi-Fi's switch */
+    private void watchAgain() { if (model != null) watch.set(page, resumed, model.finished(), model.wifiOn()); }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -102,7 +157,8 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         thread.start();
         worker = new Handler(thread.getLooper());
         Core.paletteAgain(this);
-        model = new FirstRun(this, b != null ? b.getInt("page", 0) : 0);
+        model = new FirstRun(this, b != null ? b.getInt(S_PAGE, 0) : 0);
+        if (b != null) model.restoreFocus(b.getIntArray(S_IDS), b.getStringArray(S_ARGS));
         view = new FirstRunView(this, Core.tokens != null ? Core.tokens : Tokens.fallback(), getResources().getDisplayMetrics().density,
                 getResources().getConfiguration().fontScale, model);
         setContentView(view);
@@ -113,7 +169,31 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         work(this::load);
     }
 
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("page", model.page()); }
+    /**
+     * A change taken in place (the manifest's configChanges): a language or a direction is the view's own
+     * (FirstRunView.onConfigurationChanged); a new density (Display size) makes the view again on the same model (the
+     * page, its focus and what the system said are the model's), the old one let go. A new font scale or palette makes
+     * the activity again (onSaveInstanceState).
+     */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (view == null || !FirstRunView.remake(view, getResources().getDisplayMetrics().density, c.fontScale)) return;
+        view = new FirstRunView(this, Core.tokens != null ? Core.tokens : Tokens.fallback(), getResources().getDisplayMetrics().density, c.fontScale, model);
+        setContentView(view);
+        view.requestFocus();
+    }
+
+    /**
+     * The process killed in the background (another app in front, the pages under it) and started again: the page and
+     * each page's focused row come back (FirstRun.focusIds: by what the row is); the rows' contents are read again.
+     */
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putInt(S_PAGE, model.page());
+        b.putIntArray(S_IDS, model.focusIds());
+        b.putStringArray(S_ARGS, model.focusArgs());
+    }
+    private static final String S_PAGE = "page", S_IDS = "firstrun.rows", S_ARGS = "firstrun.args";	// (not shown: a Bundle's keys)
 
     @Override
     protected void onResume() {
@@ -121,11 +201,10 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         resumed = true;
         away = false;
         HomeActivity.immersive(this);
-        ui.removeCallbacks(poll);
-        ui.post(poll);
+        watchAgain();
     }
 
-    @Override protected void onPause() { super.onPause(); resumed = false; ui.removeCallbacks(poll); }
+    @Override protected void onPause() { super.onPause(); resumed = false; watchAgain(); }
 
     @Override
     protected void onStop() {
@@ -138,6 +217,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        watch.stop();
         ui.removeCallbacksAndMessages(null);
         thread.quitSafely();
     }
@@ -169,6 +249,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
             if (isDestroyed()) return;
             r.run();
             view.changed();
+            watchAgain();	// (Wi-Fi switched on or off: the scans with it)
         });
     }
 
@@ -233,23 +314,6 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         final String current = canon != null ? canon : cur;
         final boolean auto = Settings.Global.getInt(getContentResolver(), Settings.Global.AUTO_TIME, 1) != 0;
         tell(() -> { model.zones(i, l, current); model.autoTime(auto); });
-    }
-
-    /** every POLL_MS while a page that waits on something is in front: Wi-Fi's state and networks, the card */
-    private void poll() {
-        ui.removeCallbacks(poll);
-        if (!resumed || model.finished()) return;
-        if (page == FirstRun.WIFI) {
-            // (a join that never ends is taken as failed after FirstRun.JOIN_TIMEOUT_MS: the row becomes retryable)
-            int v = model.version;
-            model.tick(android.os.SystemClock.uptimeMillis());
-            if (model.version != v) view.changed();
-            final boolean scan = polls++ % 3 == 0;
-            work(() -> readWifi(scan));
-        }
-        else if (page == FirstRun.STORAGE) work(this::readCard);
-        else return;
-        ui.postDelayed(poll, POLL_MS);
     }
 
     private void readWifi(boolean scan) {
@@ -345,8 +409,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
 
     @Override public void page(int p) {
         page = p;
-        polls = 0;
-        if (resumed) { ui.removeCallbacks(poll); ui.post(poll); }
+        watchAgain();
     }
 
     @Override public void setLocale(String tag) { work(() -> call("setLocale", tag, null)); }	// (not shown: a name for the system, a log or a check)
@@ -364,7 +427,11 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         Bundle x = new Bundle();
         x.putString("ssid", ssid);
         x.putString("security", "open");
-        // (refused: the row says it could not connect and A tries again; "Other network" is the panel)
+        // (refused: the row says it could not connect and A tries again; "Other network" is the panel; never
+        // answered: the join's clock ends it after FirstRun.JOIN_TIMEOUT_MS, the row retryable)
+        ui.removeCallbacks(joinTick);
+        model.tick(android.os.SystemClock.uptimeMillis());
+        ui.postDelayed(joinTick, FirstRun.JOIN_TIMEOUT_MS);
         work(() -> { if (call("wifiConnect", null, x) == null) tell(() -> model.joinFailed(ssid)); });	// (not shown: a name for the system, a log or a check)
     }
 
@@ -415,7 +482,7 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
     }
 
-    /** one of the system's own screens over the pages (they stay under it and are polled again on return) */
+    /** one of the system's own screens over the pages (they stay under it and are read again on return) */
     private void open(Intent first, Intent second) {
         away = true;
         try {

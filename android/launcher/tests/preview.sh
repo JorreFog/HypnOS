@@ -116,6 +116,16 @@ if [ -n "${PREVIEW_LOCALES:-}" ]; then
 	java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 		-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Locales render "$PREVIEW_LOCALES"
 fi
+# the 12 languages on the bottom screen and its tray, font scale 1 and 1.3: their words checked, none left in English or
+# cut short, Arabic mirrored, the shoulder keys' names where the keys are (Locales languages; PREVIEW_LANGUAGES=<dir>:
+# a contact sheet per language; the host's fonts draw CJK, Arabic and Cyrillic, tests only)
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Locales languages ${PREVIEW_LANGUAGES:-}
+# the bottom screen and its tray through what Android does to an app (Lifecycle): the process killed and the screen made
+# again from its saved Bundle alone (the same frame), a language, direction, night mode or High contrast text in place
+# (a fresh view's frame), a new density, font scale or palette made again with the state kept
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out" org.hypnos.launcher.Lifecycle
 # broken and huge picture files, real ones, through the covers' decode (Decode) and drawn by the bottom screen (Pictures)
 java -Djava.awt.headless=true -cp "$out" org.hypnos.launcher.Pictures
 # the bottom screen lean (Lean): the drawer's icons held for its window only, the pictures at their drawn sizes, a

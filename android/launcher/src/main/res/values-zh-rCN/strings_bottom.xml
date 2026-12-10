@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_bottom.xml (zh-rCN): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="bottom_tab_running">运行中</string>
+    <string name="bottom_tabs">标签页</string>
+    <string name="bottom_running_count">%1$s 个正在运行</string>
+    <string name="bottom_search_placeholder">搜索游戏和应用</string>
+    <string name="bottom_search">搜索</string>
+    <string name="bottom_found">搜索结果</string>
+    <string name="bottom_apps_loading">正在加载应用…</string>
+    <string name="bottom_apps_loading_more">请稍候</string>
+    <string name="bottom_search_none">无匹配结果</string>
+    <string name="bottom_search_none_more">试试其他名称，或清除搜索内容</string>
+    <string name="bottom_running_none">没有正在运行的内容</string>
+    <string name="bottom_running_none_more">你打开的游戏和应用会显示在这里，方便随时返回</string>
+    <string name="bottom_title_and_more">%1$s。%2$s</string>
+    <string name="bottom_now_playing">正在玩</string>
+    <string name="bottom_last_opened">最近打开</string>
+    <string name="bottom_now_playing_said">正在玩：%1$s</string>
+    <string name="bottom_last_opened_said">最近打开：%1$s</string>
+    <string name="bottom_two">%1$s，%2$s</string>
+    <string name="bottom_three">%1$s，%2$s，%3$s</string>
+    <string name="bottom_also_running">其他正在运行</string>
+    <string name="bottom_close_all">全部关闭</string>
+    <string name="bottom_play_on_top">在上屏玩</string>
+    <string name="bottom_pin_said">固定到程序坞，或取消固定</string>
+    <string name="bottom_pin">固定到程序坞</string>
+    <string name="bottom_dock_full">程序坞已满（最多 %1$s 个应用）：请先移除一个</string>
+    <string name="bottom_pinned">已将%1$s固定到程序坞</string>
+    <string name="bottom_unpinned">已将%1$s从程序坞移除</string>
+    <string name="bottom_status_battery">电量 %1$s</string>
+    <string name="bottom_status_charging">正在充电</string>
+    <string name="bottom_status_no_wifi">无 WLAN</string>
+    <string name="bottom_status_wifi">WLAN 信号 %1$s/%2$s 格</string>
+    <string name="bottom_tray_title">已最小化</string>
+    <string name="bottom_tray_open_here">在此处打开</string>
+    <string name="bottom_tray_open_other">在另一块屏幕上打开</string>
+    <string name="bottom_tray_next">下一个</string>
+    <string name="bottom_tray_keep">保留</string>
+    <string name="bottom_to_tv">投到电视</string>
+    <string name="bottom_cant_move_other">无法将%1$s移到另一块屏幕</string>
+    <string name="bottom_cant_move_tv">无法将%1$s移到电视</string>
+    <string name="bottom_cant_restore">无法恢复%1$s</string>
+    <string name="bottom_cant_move">无法移动%1$s</string>
+    <string name="bottom_no_tv">未连接电视</string>
+    <string name="bottom_screen_top">上屏</string>
+    <string name="bottom_screen_bottom">下屏</string>
+    <string name="bottom_screen_tv">电视</string>
+</resources>

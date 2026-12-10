@@ -76,6 +76,9 @@ final class Keys {
         if (to == null || to == from) return true;
         // (the bottom screen turned off or gone: nothing to go to; its hint isn't shown either)
         if (from instanceof HomeActivity && !HomeActivity.otherOn(from)) return true;
+        // (the other screen turned off: nothing to hand the pad to, it would go dark with it)
+        android.view.Display od = to.getDisplay();
+        if (!Screens.selectOffered(true, od == null ? Screens.GONE : od.getState())) return true;
         try {
             from.getSystemService(ActivityManager.class).moveTaskToFront(to.getTaskId(), 0);
         } catch (RuntimeException x) {

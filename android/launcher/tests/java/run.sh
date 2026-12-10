@@ -13,8 +13,12 @@ trap 'exit 130' INT TERM
 javac --release 17 -Xlint:all -Werror -d "$out" "$src/Lru.java" "$src/TaskRules.java" "$src/PlayClock.java" "$here/SwitcherRulesTest.java"
 java -cp "$out" org.hypnos.launcher.SwitcherRulesTest
 # the window gestures' recogniser and the tray (docs/gaming-lineage/gestures.md)
-javac --release 17 -Xlint:all -Werror -d "$out" "$src/EdgeGesture.java" "$src/Tray.java" "$here/GestureTest.java"
+javac --release 17 -Xlint:all -Werror -d "$out" "$src/EdgeGesture.java" "$src/Tray.java" "$src/Screens.java" "$here/GestureTest.java"
 java -cp "$out" org.hypnos.launcher.GestureTest
+# what the bottom screen's and the first run's activities register, each with what lets it go (Registrations)
+javac --release 17 -Xlint:all -Werror -d "$out" "$here/Registrations.java"
+java -cp "$out" org.hypnos.launcher.Registrations "$src/BottomActivity.java" "$src/FirstRunActivity.java" "$src/TaskWatch.java" \
+	"$src/BottomView.java" "$src/FirstRunView.java" "$src/GestureView.java"
 if [ -n "$ANDROID_JAR" ]; then
 	mkdir -p "$out/android"
 	javac --release 17 -Xlint:all -Xlint:-options -Werror -cp "$ANDROID_JAR" -d "$out/android" \

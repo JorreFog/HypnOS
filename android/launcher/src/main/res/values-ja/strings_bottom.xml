@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_bottom.xml (ja): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="bottom_tab_running">実行中</string>
+    <string name="bottom_tabs">タブ</string>
+    <string name="bottom_running_count">%1$s 件実行中</string>
+    <string name="bottom_search_placeholder">ゲームとアプリを検索</string>
+    <string name="bottom_search">検索</string>
+    <string name="bottom_found">検索結果</string>
+    <string name="bottom_apps_loading">アプリを読み込み中…</string>
+    <string name="bottom_apps_loading_more">しばらくお待ちください</string>
+    <string name="bottom_search_none">一致する項目なし</string>
+    <string name="bottom_search_none_more">別の名前を試すか、検索をクリアしてください</string>
+    <string name="bottom_running_none">実行中のものはありません</string>
+    <string name="bottom_running_none_more">開いたゲームやアプリがここに表示され、すぐに戻れます</string>
+    <string name="bottom_title_and_more">%1$s。%2$s</string>
+    <string name="bottom_now_playing">プレイ中</string>
+    <string name="bottom_last_opened">最後に開いた</string>
+    <string name="bottom_now_playing_said">プレイ中: %1$s</string>
+    <string name="bottom_last_opened_said">最後に開いた: %1$s</string>
+    <string name="bottom_two">%1$s、%2$s</string>
+    <string name="bottom_three">%1$s、%2$s、%3$s</string>
+    <string name="bottom_also_running">その他の実行中</string>
+    <string name="bottom_close_all">すべて閉じる</string>
+    <string name="bottom_play_on_top">上画面でプレイ</string>
+    <string name="bottom_pin_said">ドックに固定、または固定を解除</string>
+    <string name="bottom_pin">ドックに固定</string>
+    <string name="bottom_dock_full">ドックがいっぱいです（最大 %1$s 個）。先に 1 つ外してください</string>
+    <string name="bottom_pinned">%1$s をドックに固定しました</string>
+    <string name="bottom_unpinned">%1$s をドックから外しました</string>
+    <string name="bottom_status_battery">電池 %1$s</string>
+    <string name="bottom_status_charging">充電中</string>
+    <string name="bottom_status_no_wifi">Wi-Fi なし</string>
+    <string name="bottom_status_wifi">Wi-Fi 電波 %1$s/%2$s</string>
+    <string name="bottom_tray_title">最小化</string>
+    <string name="bottom_tray_open_here">ここで開く</string>
+    <string name="bottom_tray_open_other">もう一方の画面で開く</string>
+    <string name="bottom_tray_next">次へ</string>
+    <string name="bottom_tray_keep">そのまま</string>
+    <string name="bottom_to_tv">テレビへ</string>
+    <string name="bottom_cant_move_other">%1$s をもう一方の画面に移動できません</string>
+    <string name="bottom_cant_move_tv">%1$s をテレビに移動できません</string>
+    <string name="bottom_cant_restore">%1$s を元に戻せません</string>
+    <string name="bottom_cant_move">%1$s を移動できません</string>
+    <string name="bottom_no_tv">テレビが接続されていません</string>
+    <string name="bottom_screen_top">上画面</string>
+    <string name="bottom_screen_bottom">下画面</string>
+    <string name="bottom_screen_tv">テレビ</string>
+</resources>

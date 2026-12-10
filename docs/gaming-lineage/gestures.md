@@ -210,6 +210,7 @@ frameworks/base `core/res/AndroidManifest.xml` at the pinned revision. No SELinu
 | Whether a status bar exists on the bottom display in Android 17 (system decorations on a secondary display) | its pull-down and our strip would meet at the hinge edge | the strip is placed under the status-bar inset, so the bar keeps its edge |
 | The key handler sees the controller's HOME in `interceptKeyBeforeQueueing` and can drop its repeats and release after a chord (read in PhoneWindowManager: `dispatchKeyToKeyHandlers` before the special-key switch; `DisplayHomeButtonHandler` only acts on the release) | a Home chord would also go home on release | Thor chords, which do not depend on it |
 | Task snapshots for the lifting card | no picture | the card is the app's icon on a surface-container plate |
+| Round 5: the display states the Thor reports when the top screen is turned off by its own switch or the lid (`Display.STATE_OFF` assumed; `Screens`) | Select may still offer the dark screen | the move fails as before, with its toast |
 | That a hidden (`GONE`) overlay window made visible draws its first frame sooner than a window added then (it skips addWindow, the input channel and the renderer's set-up; it still needs a relayout for its surface) | the first frame or two of the lift without the card | none needed; the overlay is also made visible at touch-down, 24dp of pull before the lift, and the other screen's when the card lifts |
 
 ## Tests and renders

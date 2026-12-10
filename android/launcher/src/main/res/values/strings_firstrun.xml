@@ -5,15 +5,15 @@
   the words beside the list in a column ~380 dp wide, the rows ~520 dp wide with a value at their right.
 -->
 <resources>
-    <!-- A page's title: the language of menus and apps. ~24 characters (cut with an ellipsis past the column). -->
+    <!-- A page's title: the language of menus and apps. ~16 characters: the title is large, and grows with the font (cut with an ellipsis past the column). -->
     <string name="firstrun_title_language">Language</string>
-    <!-- A page's title: joining a Wi-Fi network. ~24 characters. -->
+    <!-- A page's title: joining a Wi-Fi network. ~16 characters: the title is large, and grows with the font. -->
     <string name="firstrun_title_wifi">Wi-Fi</string>
-    <!-- A page's title: where the player is, for the clock. ~24 characters. -->
+    <!-- A page's title: where the player is, for the clock. ~16 characters: the title is large, and grows with the font. -->
     <string name="firstrun_title_timezone">Time zone</string>
-    <!-- A page's title: where the games are kept (the internal storage or a card). ~24 characters. -->
+    <!-- A page's title: where the games are kept (the internal storage or a card). ~16 characters: the title is large, and grows with the font. -->
     <string name="firstrun_title_storage">Games storage</string>
-    <!-- The last page's title: everything is ready. ~24 characters. -->
+    <!-- The last page's title: everything is ready. ~16 characters: the title is large, and grows with the font. -->
     <string name="firstrun_title_done">You\'re set</string>
 
     <!-- The language page's words under its title. Wraps in the ~380 dp column, up to ~6 lines. -->
@@ -56,7 +56,7 @@
     <!-- TalkBack: a row's state and its network's signal said together ("Password, signal 3 of 4"). -->
     <string name="firstrun_state_and_signal">%1$s, %2$s</string>
 
-    <!-- A row (the language page, when the languages could not be listed): opens the system's language settings. ~40 characters. -->
+    <!-- A row (the language page, when the languages could not be listed): opens the system's language settings. ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_language_settings">Language settings</string>
     <!-- The Wi-Fi page's first row: Wi-Fi on or off (its value is On or Off). ~30 characters. -->
     <string name="firstrun_wifi">Wi-Fi</string>
@@ -74,7 +74,7 @@
     <string name="firstrun_other_network">Other network</string>
     <!-- The name of the network joined, when the launcher may not read it. ~30 characters. -->
     <string name="firstrun_some_network">Wi-Fi network</string>
-    <!-- A row (the time zone page, when the zones could not be listed): opens the system's date and time settings. ~40 characters. -->
+    <!-- A row (the time zone page, when the zones could not be listed): opens the system's date and time settings. ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_date_settings">Date and time settings</string>
     <!-- The time zone page's first row: the clock set from the network (its value is On or Off). ~40 characters. -->
     <string name="firstrun_auto_time">Set the time from the network</string>
@@ -87,11 +87,11 @@
     <!-- What a card is called when it has no name of its own ("Use the card for games"). -->
     <string name="firstrun_the_card">the card</string>
 
-    <!-- A row: the games folder made on the card. %1$s: the card's name ("SanDisk SD card"). ~40 characters. -->
+    <!-- A row: the games folder made on the card. %1$s: the card's name ("SanDisk SD card"). ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_use_card">Use %1$s for games</string>
-    <!-- A row: the card's games stay on the internal storage instead. ~40 characters. -->
+    <!-- A row: the card's games stay on the internal storage instead. ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_keep_internal">Keep games on the internal storage</string>
-    <!-- A row on an unreadable card: erase it. %1$s: the card's name. ~40 characters. -->
+    <!-- A row on an unreadable card: erase it. %1$s: the card's name. ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_erase">Erase and format %1$s</string>
     <!-- The same row after A was pressed once: A again erases. ~40 characters. -->
     <string name="firstrun_erase_again">Press A again to erase it</string>
@@ -99,18 +99,18 @@
     <string name="firstrun_erase_warning">Everything on it is lost</string>
     <!-- The erase row's value when the launcher can't erase cards: where to do it instead. ~24 characters. -->
     <string name="firstrun_erase_elsewhere">In Settings > Storage</string>
-    <!-- A row while the card is erased. %1$s: the card's name. ~40 characters. -->
+    <!-- A row while the card is erased. %1$s: the card's name. ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_formatting">Formatting %1$s</string>
-    <!-- A row while the card is looked at. ~40 characters. -->
+    <!-- A row while the card is looked at. ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_checking">Checking the card</string>
-    <!-- A row: the next page without waiting for the card. ~40 characters. -->
+    <!-- A row: the next page without waiting for the card. ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_continue_waiting">Continue without waiting</string>
-    <!-- A row: the next page with no card in. ~40 characters. -->
+    <!-- A row: the next page with no card in. ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_continue_no_card">Continue without a card</string>
-    <!-- A row: the next page (the card is ready). ~40 characters. -->
+    <!-- A row: the next page (the card is ready). ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_continue">Continue</string>
-    <!-- A row on the last page: the Thor menu's button guide. ~40 characters. -->
+    <!-- A row on the last page: the Thor menu's button guide. ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_guide">Show the button guide</string>
-    <!-- A row on the last page: the first run ends and the launcher shows. ~40 characters. -->
+    <!-- A row on the last page: the first run ends and the launcher shows. ~30 characters (at font scale 1.3 a row holds no more). -->
     <string name="firstrun_start">Start playing</string>
 </resources>
