@@ -64,9 +64,6 @@ final class Profiles {
         return new Event(a, kv);
     }
 
-    /** fps=N as a refresh rate in Hz within the protocol's 30-144, or -1 */
-    static int fps(Map<String, String> keys) { return GameProfile.fps(keys); }
-
     /** what one of ThorMenu's keys does at an event: the game's value held, the owner's given back, or nothing */
     static final int KEEP = 0, HOLD = 1, GIVE_BACK = 2;
     static int step(boolean gameSets, boolean ownRecorded) { return gameSets ? HOLD : ownRecorded ? GIVE_BACK : KEEP; }
@@ -181,7 +178,7 @@ final class Profiles {
         activeKeys = e.keys;
         final Map<String, String> menu = menuKeys(e.pkg);
         activeMenu = menu;
-        rate(e.pkg == null ? -1 : fps(e.keys));
+        rate(e.pkg == null ? -1 : GameProfile.fps(e.keys));
         if (dnd != null) dnd.profile(e.pkg, "on".equals(e.keys.get("dnd")));
         // ThorMenu's own half (each on its own: one that fails leaves the others applied)
         try { dim(GameProfile.dim(menu)); } catch (RuntimeException x) { Log.w(TAG, "profile: Extra dim", x); }
@@ -272,27 +269,24 @@ final class Profiles {
     // ---- the refresh rate (fps) ----------------------------------------------------------------------------------------
     private void rate(int hz) {
         if (hz > 0) {
-            if (!prefs.contains(OWN_PEAK) && !prefs.contains(LEGACY_PEAK)) {
+            if (!prefs.contains(OWN_PEAK)) {
                 prefs.edit().putString(OWN_PEAK, recorded(Settings.System.getString(cr, PEAK)))
                     .putString(OWN_MIN, recorded(Settings.System.getString(cr, MIN))).commit();
             }
             Settings.System.putFloat(cr, PEAK, hz);
             Settings.System.putFloat(cr, MIN, hz);
-        } else if (prefs.contains(OWN_PEAK) || prefs.contains(LEGACY_PEAK)) {
-            String peak, min;
-            if (prefs.contains(OWN_PEAK)) { peak = Prefs.getString(prefs, OWN_PEAK, UNSET); min = Prefs.getString(prefs, OWN_MIN, UNSET); }
-            else { peak = legacy(Prefs.getFloat(prefs, LEGACY_PEAK, 0f)); min = legacy(Prefs.getFloat(prefs, LEGACY_MIN, 0f)); }
-            putBack(PEAK, restored(peak));
-            putBack(MIN, restored(min));
-            prefs.edit().remove(OWN_PEAK).remove(OWN_MIN).remove(LEGACY_PEAK).remove(LEGACY_MIN).commit();
+        } else if (prefs.contains(OWN_PEAK)) {
+            putBack(PEAK, restored(Prefs.getString(prefs, OWN_PEAK, UNSET)));
+            putBack(MIN, restored(Prefs.getString(prefs, OWN_MIN, UNSET)));
+            prefs.edit().remove(OWN_PEAK).remove(OWN_MIN).commit();
         }
     }
 
     /** the owner chose a refresh rate in the menu: it is their own one now, whatever a profile holds */
     void ownRate(int hz) {
-        if (prefs.contains(OWN_PEAK) || prefs.contains(LEGACY_PEAK)) {
+        if (prefs.contains(OWN_PEAK)) {
             String v = Float.toString(hz);
-            prefs.edit().putString(OWN_PEAK, v).putString(OWN_MIN, v).remove(LEGACY_PEAK).remove(LEGACY_MIN).commit();
+            prefs.edit().putString(OWN_PEAK, v).putString(OWN_MIN, v).commit();
         }
     }
 
@@ -302,8 +296,6 @@ final class Profiles {
     // value DisplayModeDirector reads, not "no setting".
     static final String PEAK = "peak_refresh_rate", MIN = "min_refresh_rate";
     static final String OWN_PEAK = "own_peak_rate", OWN_MIN = "own_min_rate";
-    /** (an older ThorMenu's record: floats, 0 for unset as well as for a real 0) */
-    static final String LEGACY_PEAK = "own_peak", LEGACY_MIN = "own_min";
     static final String UNSET = "unset";
 
     /** a setting's value as recorded: UNSET when it isn't set */
@@ -312,8 +304,6 @@ final class Profiles {
     /** a recorded value as it goes back: null, delete the setting */
     static String restored(String rec) { return rec == null || UNSET.equals(rec) ? null : rec; }
 
-    /** an older record: its 0 (what it wrote for unset) as UNSET */
-    static String legacy(float f) { return f <= 0f ? UNSET : Float.toString(f); }
 
     /** a setting put back: its value, or (null) the setting deleted, so the system's default rules again */
     private void putBack(String name, String value) {

@@ -327,7 +327,7 @@ public final class HostTests {
         Profiles.Event e = Profiles.parse("EVENT profile com.retroarch.aarch64 perf=performance fps=60 dnd=on");
         check(e != null, "profile event parsed");
         eq("com.retroarch.aarch64", e.pkg, "its package");
-        eq(60, Profiles.fps(e.keys), "fps");
+        eq(60, GameProfile.fps(e.keys), "fps");
         eq("on", e.keys.get("dnd"), "dnd");
         Profiles.Event n = Profiles.parse("EVENT profile none");
         check(n != null && n.pkg == null && n.keys.isEmpty(), "none");
@@ -339,14 +339,12 @@ public final class HostTests {
         eq(null, Profiles.restored(Profiles.recorded(null)), "unset goes back as a cleared setting");
         eq("90.0", Profiles.restored(Profiles.recorded("90.0")), "a set rate goes back as it was");
         eq("0", Profiles.restored(Profiles.recorded("0")), "a real 0 that was set goes back as 0");
-        eq(Profiles.UNSET, Profiles.legacy(0f), "an older record's 0 is taken as unset");
-        eq("120.0", Profiles.legacy(120f), "an older record's rate is kept");
         Map<String, String> bad = new HashMap<>();
         bad.put("fps", "500");
-        eq(-1, Profiles.fps(bad), "fps out of range");
+        eq(-1, GameProfile.fps(bad), "fps out of range");
         bad.put("fps", "x");
-        eq(-1, Profiles.fps(bad), "fps not a number");
-        eq(-1, Profiles.fps(new HashMap<>()), "no fps");
+        eq(-1, GameProfile.fps(bad), "fps not a number");
+        eq(-1, GameProfile.fps(new HashMap<>()), "no fps");
 
         eq("PROFILE FOREGROUND", Foreground.line(new ArrayList<>()), "nothing resumed");
         eq("PROFILE FOREGROUND org.dolphinemu.dolphinemu com.example.launcher",
@@ -760,7 +758,7 @@ public final class HostTests {
         // ---- hwd says which profile holds
         Profiles.Event a = Profiles.active("active=com.x perf=balanced fps=60");
         eq("com.x", a.pkg, "PROFILE ACTIVE: the package");
-        eq(60, Profiles.fps(a.keys), "its fps");
+        eq(60, GameProfile.fps(a.keys), "its fps");
         check(!a.keys.containsKey("active"), "the active word isn't a key");
         eq(null, Profiles.active("active=none").pkg, "none active");
         eq(null, Profiles.active(null), "no answer");

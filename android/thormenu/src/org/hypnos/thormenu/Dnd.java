@@ -25,7 +25,6 @@ import android.util.Log;
  * them change what it lets through. Needs Do Not Disturb access, which the ROM grants at first boot
  * (config_defaultDndAccessPackages, overlay/framework); without it the row is dimmed and says so.
  *
- * An older ThorMenu set the interruption filter itself and kept the owner's ("own_filter"): put back once, at start.
  * Not in safe mode (Menu: the rule is only turned off there).
  */
 final class Dnd {
@@ -33,7 +32,7 @@ final class Dnd {
     static final int OFF = 0, ON = 1, AUTO = 2;
     /** the row's choices: Off, On, Auto (the same words as Extra dim's) */
     static final int[] LABELS = ExtraDim.LABELS;
-    static final String PREF_MODE = "dnd_mode", PREF_RULE = "dnd_rule", LEGACY_FILTER = "own_filter";
+    static final String PREF_MODE = "dnd_mode", PREF_RULE = "dnd_rule";
     /** the rule's condition (a string: Uri.parse is the platform's, kept out of class set-up so want() tests on a host) */
     static final String CONDITION = "condition://org.hypnos.thormenu/playing";
 
@@ -99,13 +98,8 @@ final class Dnd {
     /** (worker) hwd's profile event: the package whose profile holds (null: none), and whether it asks (Profiles) */
     void profile(String pkg, boolean asks) { if (wants.profile(pkg, asks)) update(); }
 
-    /** (worker, at start) an older ThorMenu's filter put back, the rule set as the mode says (safe: off) */
+    /** (worker, at start) the rule set as the mode says (safe: off) */
     void start(boolean safe) {
-        if (prefs.contains(LEGACY_FILTER)) {
-            final int own = Prefs.getInt(prefs, LEGACY_FILTER, NotificationManager.INTERRUPTION_FILTER_ALL);
-            prefs.edit().remove(LEGACY_FILTER).apply();
-            try { nm.setInterruptionFilter(own); } catch (RuntimeException e) { Log.w(TAG, "DND: the older filter", e); }
-        }
         if (safe) { on = null; set(false); return; }
         update();
     }
