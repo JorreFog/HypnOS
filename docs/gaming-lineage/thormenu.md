@@ -181,9 +181,28 @@ foot line and the pad buttons' badges take the scale (`sp`); a text longer than 
 place (`Fit.safeEnd`: never inside an emoji's surrogate pair or before an accent mark, at the last space when that
 keeps most of it, no separator left hanging; a German word with no space is cut at a letter). A button's label and
 the foot's sentence first shrink a little (to 85 %), then are cut. A row's value takes up to half the row; its label
-never runs under the value, the switch, the track or the question. The tabs share what is left between L1 and R1.
-Help's labels take the full scale: the drawing is made smaller to give them room (down to 120 dp), and where
-they still don't fit (1.3 and above in English) Help lists them as rows beside the drawing (see `settings.md`). The cuts are kept in
+never runs under the value, the switch, the track or the question.
+
+The tabs and the bar's buttons never cut their words (round 5; M3's own ways of giving a label room):
+
+- **Tabs.** Each tab is as wide as the widest label needs (96 dp at least). Where that is too wide for the header,
+  each tab is as wide as its own label. Where even that is too wide (a long language at a large font), the row
+  scrolls inside its outline, as M3's scrollable tabs do. The selected tab is kept whole and centred, springing with
+  the selection. A label partly out of the row's room is not drawn rather than cut at the edge; its segment and
+  divider show there is more.
+- **Bar.** The bar is one row, unless a label any button can show doesn't fit its pill whole (Resume's "Close
+  menu" with no game, Close game's question). Then it takes two rows of two, and the foot grows. Up and down move
+  between the bar's rows; left and right go along it in order.
+
+Both are worked out when the words, the bar or the width change, never in `onDraw` (`MenuView.layTabs`, `layBar`).
+Only a single label wider than half the screen (font scale 2.0) still shrinks to 85 % and is then cut, the last
+resort.
+
+Help's labels take the full scale. Each side's column is as wide as its own labels, and the drawing sits between
+them, made smaller down to 120 dp. Where that is still too narrow, a second line wider than its title wraps at a
+space into two lines (callouts), and each label's slot is as tall as its lines. At 1.3 the labels stay round the
+drawing in English and in all 12 translations. At 2.0 Help lists them as rows beside the drawing (see
+`settings.md`). The cuts are kept in
 a table of 128 (text, paint, size, room), so `onDraw` measures nothing it measured before and still allocates
 nothing.
 
@@ -191,7 +210,12 @@ nothing.
 sixty apps, at font scales 0.85, 1, 1.3 and 2.0, with everyday names and with long ones (a German label, a help
 sentence with no space, a long game and app name, a long emulator name and folder): every text inside the view and
 inside the card, pill or chip it starts on, none overlapping another, none cut inside a character; and the same in
-en-XA and ar-XB (below). 128016 checks, 0 failed (the code before the font-scale fixes: 565 failed in English alone). `ROBUST_OUT=<dir>` writes a contact sheet per scale. Battery 0 to 100 %,
+en-XA and ar-XB (below), and in the 12 translations at 1 and 1.3. 307095 checks, 0 failed (the code before the
+font-scale fixes: 565 failed in English alone). Round 5 adds two checks:
+
+- No tab or bar pill holds an ellipsis, on every screen in en, en-XA and ar-XB at 1 and 1.3 and in each
+  translation (600 screens). Round 4's view fails it: 102 failures, 228 pills cut.
+- The two-row bar's pad navigation, and Help's scrolled tabs showing each chosen label whole. `ROBUST_OUT=<dir>` writes a contact sheet per scale. Battery 0 to 100 %,
 charging, low, and the 12- and 24-hour clock are `HudTest`'s.
 
 ## Languages, right to left, high contrast text
@@ -244,8 +268,118 @@ own text views do; a text read at two thirds of its opacity or more is drawn opa
 - `LOCALES_OUT=<dir>`: contact sheets of en-XA and ar-XB at font scales 1 and 1.3 in both palettes, and of high
   contrast. The host's Roboto has no Arabic-Indic digits: where ar-XB's locale writes them the renders show boxes.
 
-Not checked: a real translation (none is shipped yet: only the pseudo-locales), Arabic shaping on the panel, the
-framework's own high-contrast outline next to ours.
+**Translations (round 5).** `res/values-<lang>/strings.xml` exists for de, es, fr, it, pt-rBR, ru, pl, tr, ja,
+ko, zh-rCN and ar. Each holds 350 strings and 5 plurals: every translatable entry, 4260 in all.
+
+**They are machine-made.** Each file says so in its header. Before a release a native speaker must review each
+language: its terms, its tone, and the room each string has. Until then they are a first draft to review, not
+finished words.
+
+How they were written:
+
+- Android's and the platform's own terms are used where they exist (Einstellungen, Paramètres, 設定, الإعدادات).
+- Names stay as they are: HypnOS, Thor, Android, the pad's buttons, app and emulator names, Wi-Fi.
+- Placeholders are identical to the English, and `formatted="false"` is kept where the English has it.
+- Each plural has every CLDR category its language uses: one/other in de and tr; one/many/other in es, fr, it and
+  pt-BR; one/few/many/other in ru and pl; zero/one/two/few/many/other in ar; other alone in ja, ko and zh.
+- Where a language ran long, the wording was made shorter. For example "Pomiń baterię" in Polish, "Retomar" in
+  Portuguese, "Продолжить" in Russian.
+
+**Checked** (host): `Words.translations`:
+
+- every language file is there, with every translatable name and nothing that isn't;
+- placeholders and the formatted attribute match the English;
+- plural categories equal CLDR's for the language;
+- nothing is left identical to English unless it is only names, or is on a per-language allowlist with its
+  reason. 42 entries are the same on purpose, for example "Apps" in German and "Sticks" in French. A stale
+  allowlist entry fails.
+
+`Words.translationsInUse` checks the plurals as Android picks them: Russian 1, 3, 5, 21 and 12; Polish 22 and 25;
+Arabic's few and many with Arabic-Indic digits; one form in Japanese; French 0 and a million; German "1.234 MB
+frei".
+
+Each script is drawn in a real host font (`tests/strings/Fonts`):
+
+| Languages | Host font |
+| --- | --- |
+| Latin and Cyrillic | Roboto |
+| Japanese | IPAGothic |
+| Korean and Chinese | WenQuanYi Zen Hei |
+| Arabic | DejaVu Sans |
+
+With those fonts:
+
+- `Robust` runs every screen in every language at font scales 1 and 1.3 with its full text checks: inside the
+  view and the card, no overlap, nothing cut mid-character, every pill whole. It also checks that each drawn
+  string's glyphs are in its font. That is 480 screens.
+- `Locales` checks Arabic against its own words laid out left to right (the host mode `ar-ltr`), reflected item by
+  item within 1 px. That is 1625 texts and cards on every screen at 1 and 1.3, and none is drawn backwards.
+- `HudTest` checks the strip in every language: the longest strip fits, its glyphs are in the font, and Arabic's
+  strip is mirrored.
+
+`LOCALES_OUT=<dir>` also writes a contact sheet per language, palette and font scale (`lang-<lang>-<palette>-<scale>.png`).
+
+Not checked: the translations' quality (that needs a native speaker per language, as above), Arabic shaping and
+Noto's metrics on the panel (the host fonts stand in), the framework's own high-contrast outline next to ours.
+
+## Surviving the lifecycle
+
+Round 5 makes the menu, HypnOS settings and the dock panel survive what Android does to a process and its
+activities.
+
+**Process death.** `MenuView.saveState` saves the tab, the focused item and the list's place in dp.
+`HubModel.saveState` saves the page, the list of pages' focus to come back to, and Help's tab. Each is three ints in
+`onSaveInstanceState`'s Bundle, with no bitmaps. A view made again restores them before its first frame, at once,
+with the focused row in view. A controller remap half done is put back (`HubModel.stop`), never restored halfway.
+
+**Configuration changes, in place.** MenuActivity, HubActivity and DockActivity declare `locale`, `fontScale` and
+`layoutDirection` as well as `density` and `uiMode` (night mode and the palette). On a change:
+
+1. `Lang.apply` sets the new words and direction.
+2. `MenuView.configure(density, fontScale, theme)` works out every size again and takes the words and the colors.
+   It keeps the tab and the focus, keeps the focused row in view, and drops the old pad drawing and the text-fit
+   cache.
+3. The hub makes its page again where it was (`HubModel.reconfigure`). The menu's overlay gets the same from
+   Menu's component callbacks, after the rows are made again in the new language (`Menu.relang`).
+
+High contrast text has its own observer.
+
+**Displays turning off or going missing.**
+
+- The menu shown on a display that leaves the list or goes dark closes, as when the screen goes off
+  (`Options.menuLost`, from Menu's display listener).
+- The next open finds a lit display (`Options.menuDisplay`): the top panel when the bottom is gone, the default
+  display when the list is empty mid-change. When the display returns it is used again.
+- HypnOS settings reads its Screens page again when a display comes, goes or changes.
+
+**Every registration undone.** A `Subs` ledger holds each receiver, display listener, content observer, component
+callback, task-stack listener, device-state callback and thread, each with its undo. `Menu.stop` closes it, the
+last first; ThorMenu is persistent, so otherwise the process's end drops them. `HubActivity.onDestroy` closes its
+own ledger. Round 4 never unregistered Menu's four receivers, its display listener, its high contrast observer, its
+configuration callbacks, the worker thread, hwd's event thread, the task-stack listener or the device-state
+callback.
+
+**Checked** (host):
+
+- `tests/host/Lifecycle.java` (58 checks):
+  - Each register call in the sources has its undo: 14, plus 2 kept for their process's life with their reasons
+    (system_server's key-handler thread, and `Lang.watch` itself). On round 4's sources: 8 failures.
+  - `Subs` undoes in reverse, once, past one that throws.
+  - The menu's display follows a changing list: the bottom panel dark, then gone, then back; the TV unplugged and
+    plugged in again; no display at all.
+  - The Screens page follows 2, 1, 0 and 2 displays.
+  - The hub's state brings the same page, rows and Help tab back on a new model.
+- `tests/preview/Survive.java` (79 checks, 1648 drawn items compared):
+  - A view made again from the saved state is drawn the same as the one saved, item by item. This holds for the
+    menu scrolled on its Device tab, the Controller page, Help's third tab, the list of pages and About.
+  - Each configuration change done in place is drawn as a fresh view made in the new configuration, within 1 px,
+    for the menu and the hub's Controller and Help pages. The changes are font scale 1 to 1.3, English to German,
+    English to Arabic (the direction too), density 2 to 2.5, high contrast and the palette. A control shows that a
+    view not configured is drawn differently.
+  - The old pad drawing is collected after a change, and the heap is flat over 180 changes.
+
+Not checked here: the system's own recreation on a real Thor (`am kill` in the background, then back; a font size,
+display size and language change with the menu and the hub open), and a panel powering off under an open menu.
 
 ## Memory, CPU and wakeups
 
@@ -511,9 +645,9 @@ Checked without a Thor:
   offering, recording sizes) and 93 `ChordsTest` checks; runs the no-allocation and motion checks of `onDraw`
   (above, and "Motion"; 950 frames, including a row asking and dimmed rows with their reasons, and text measured at
   most once a frame; 43 motion checks, with X asking then closing on an app's row, its 3 s window, and a held
-  button's repeats); 559 `HubTests` checks; 1170 `Words` checks; the accessibility tree (4664 checks, and 0 bytes per
-  frame with a screen reader on), the font scales and pseudo-locales (128016 checks) and `Locales` (2969 checks),
-  above; packages a real APK with aapt2, d8, zipalign and apksigner
+  button's repeats); 559 `HubTests` checks; 27267 `Words` checks (the 12 translations' among them); 58 `Lifecycle` and
+  79 `Survive` checks; the accessibility tree (4664 checks, and 0 bytes per frame with a screen reader on), the font
+  scales, pseudo-locales and translations (307095 checks) and `Locales` (4873 checks), above; packages a real APK with aapt2, d8, zipalign and apksigner
   (build-tools 37); links both overlays.
 - Every framework call, permission and protection level was read in frameworks/base lineage-24.0; the device
   states, keylayout and AynParts in device/ayn and hardware/ayn; hwd's commands in agent 5's and agent 9's code.
@@ -532,8 +666,11 @@ Not checked (needs the ROM build and a Thor):
 - The menu's look on the panel itself (host previews only, above), and the system palette's real colors.
 - The time from the key press to the menu's first frame, on either path (the binder calls `Front` keeps off it are
   measured on the host only).
-- A language change while the menu is open, and `ACTION_LOCALE_CHANGED` reaching the strip; real translations;
-  high contrast text's look on the panel.
+- A language change while the menu is open, and `ACTION_LOCALE_CHANGED` reaching the strip; a native speaker's
+  review of each translation (they are machine-made); high contrast text's look on the panel.
+- The lifecycle on the device: a process killed in the background and the hub coming back where it was; a font
+  size, display size, language or night mode change with the menu or the hub open, handled in place; a panel
+  turned off, or a TV unplugged, under an open menu.
 - TalkBack and Switch Access on the Thor (above), and the system font size's effect on the real panel.
 - The icon cache's real saving (`dumpsys meminfo` with the Apps tab open, before and after) and onDraw's time on
   the Thor (`gfxinfo`).
