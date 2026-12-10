@@ -788,6 +788,9 @@ public final class HostTests {
         eq("", BatteryLeft.words(-1), "unknown");
         eq("Battery 82% · 45 min left", Menu.statsLine(Options.kv("battery=82 left_min=45")), "stats line: the time left after the battery");
         eq("Battery 82%", Menu.statsLine(Options.kv("battery=82 left_min=-1")), "stats line: unknown left out");
+        eq("Battery 82% · 3 h 5 min left · Fan 40% · -6.8 W", Menu.statsLine(Options.kv("fan_pct=40 power_mw=-6800 battery=82 left_min=185")), "known, the battery and the time left lead the line");
+        eq("Fan 40% · -6.8 W · Battery 82%", Menu.statsLine(Options.kv("fan_pct=40 power_mw=-6800 battery=82 left_min=-1")), "not known: the line as it was");
+        eq("45 min left · Fan 40%", Menu.statsLine(Options.kv("fan_pct=40 left_min=45")), "no charge read: the time left alone");
 
         // ---- Do not disturb
         check(!Dnd.want(Dnd.OFF, true, false), "Off: never, a game in front or not");

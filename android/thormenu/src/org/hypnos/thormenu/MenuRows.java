@@ -233,9 +233,13 @@ final class MenuRows {
         if (!Double.isNaN(v = num(m.get("fan_pct")))) line = join(line, Str.f(R.string.stats_fan, Str.num(v, 0, 1)));
         if (!Double.isNaN(mw)) line = join(line, Str.f(R.string.stats_power, signed(mw / 1000.0)));
         // (a charge outside 0-100 is no charge: Android's "not there" is Integer.MIN_VALUE)
-        if (!Double.isNaN(v = num(m.get("battery"))) && v >= 0 && v <= 100) line = join(line, Str.f(R.string.stats_battery, Str.num(v, 0, 1)));
-        // (round 10: how long the battery lasts at the current draw, BatteryLeft; Menu puts it in as left_min)
-        if (!Double.isNaN(v = num(m.get("left_min"))) && v >= 0) line = join(line, BatteryLeft.words((int) v));
+        final String battery = !Double.isNaN(v = num(m.get("battery"))) && v >= 0 && v <= 100 ? Str.f(R.string.stats_battery, Str.num(v, 0, 1)) : "";
+        // (round 10: how long the battery lasts at the current draw, BatteryLeft; Menu puts it in as left_min. Known,
+        // the battery and it lead the line: how long the game can go on is what a player looks for, and a long line
+        // is cut at its end)
+        final double left = num(m.get("left_min"));
+        if (!Double.isNaN(left) && left >= 0) return join(join(battery, BatteryLeft.words((int) left)), line);
+        line = join(line, battery);
         return line;
     }
 
@@ -248,7 +252,7 @@ final class MenuRows {
         return f.format(w);
     }
 
-    private static String join(String line, String part) { return line.isEmpty() ? part : Str.f(R.string.list_dot, line, part); }
+    private static String join(String line, String part) { return part.isEmpty() ? line : line.isEmpty() ? part : Str.f(R.string.list_dot, line, part); }
 
     /** a number from the daemon, or NaN (missing or not a number: left out, never a crash) */
     private static double num(String s) {
