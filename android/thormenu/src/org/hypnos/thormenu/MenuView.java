@@ -271,6 +271,40 @@ final class MenuView extends View {
         Shapes.outline(shape, Shapes.CIRCLE, Shapes.CIRCLE, 0, 0, 0, 1, 0); // (sizes the morph path's storage now)
     }
 
+    /** (the warm-up's view acts on nothing) */
+    private static final Callbacks NONE = new Callbacks() {
+        @Override public void changed(Row r) { }
+        @Override public void action(Row r) { }
+        @Override public void footer(int i) { }
+        @Override public void tab(int i) { }
+        @Override public void close() { }
+    };
+
+    /**
+     * ThorMenu's start (Menu.warm: once, a few seconds after the process starts, on the main thread, never while the
+     * menu is up): a menu made and drawn off screen into a recording nobody shows (canvas), every tab, a focus move,
+     * then dropped. Without it, the first Thor key press after a boot pays for MenuView's classes being loaded and
+     * initialised and its drawing run for the first time (tests/perf.sh "cold": about 190 ms between the key and the
+     * first frame on the host's JVM, against 0.2 ms for any later press; on the device ART's interpreter until the JIT
+     * has seen the code). With it, the first press costs about what any other does. Nothing is kept: rows are the
+     * caller's throwaway copy, and the view, its paths and its words are garbage when this returns.
+     */
+    static void warm(Context c, String[] tabs, List<Row>[] rows, Theme17 t, Canvas canvas, int w, int h) {
+        final MenuView v = new MenuView(c, NONE, t);
+        v.layout(0, 0, w, h);
+        v.setModel(tabs, rows);
+        v.setTitle(" ");
+        v.setGame(true);
+        for (int i = 0; i < tabs.length; i++) {
+            v.setTab(i);
+            v.setStats(i == 0 ? "" : " "); // (the chip's loading indicator, then the chip)
+            v.draw(canvas);
+            v.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN));
+            v.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN));
+            v.draw(canvas);
+        }
+    }
+
     /**
      * Every size from the density and the font scale (at its start, and again on a configuration change: Settings'
      * display size or font size changed while the view is up).

@@ -252,6 +252,40 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             Controls.Snapshot s = controls.load();
             ui.post(() -> bind(s));
         });
+        // the menu's drawing run once off screen, a while after the start, so the first press after a boot doesn't
+        // pay for it (MenuView.warm); once, never again
+        ui.postDelayed(warm, WARM_MS);
+        subs.add("warm-up", () -> ui.removeCallbacks(warm));
+    }
+
+    /** how long after ThorMenu's start the menu's drawing is warmed up (the boot's own work mostly done) */
+    static final long WARM_MS = 5000;
+    private boolean warmed;
+    private final Runnable warm = this::warm;
+
+    /**
+     * (main, once) MenuView.warm into a recording nobody shows, with throwaway rows: the classes loaded, the drawing
+     * run once, before the Thor key is first pressed. Skipped when the menu has been opened already (that did it).
+     */
+    private void warm() {
+        if (warmed || shown) return;
+        warmed = true;
+        final android.util.DisplayMetrics m = app.getResources().getDisplayMetrics();
+        final int w = Math.max(1, m.widthPixels), h = Math.max(1, m.heightPixels);
+        final android.graphics.RenderNode node = new android.graphics.RenderNode("ThorMenuWarm");
+        node.setPosition(0, 0, w, h);
+        final android.graphics.RecordingCanvas c = node.beginRecording(w, h);
+        try {
+            final List<Row>[] copy = MenuRows.build(deepSleep.enabled(), hud.mode());
+            copy[TAB_TASK].add(MenuRows.task(" ", MenuRows.where(-1), true, true));
+            copy[TAB_TASK].add(MenuRows.cleanAll(true, true));
+            MenuView.warm(app, tabs, copy, Palette.read(app), c, w, h);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "warm-up", e); // (only time lost: the first press pays as before)
+        } finally {
+            node.endRecording();
+            node.discardDisplayList();
+        }
     }
 
     /** a receiver registered, and its undo kept */
@@ -305,6 +339,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         if (shown) return;
         if (closing != null) closing.run(); // (still springing out: gone now)
         shown = true;
+        warmed = true; // (a real open has warmed it up)
         // (both as the worker last looked them up: no binder call here unless something changed a moment ago: Front)
         game = front.now();
         Display target = screen.now();
