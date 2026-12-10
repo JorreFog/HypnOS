@@ -1,0 +1,28 @@
+#!/bin/sh
+# A stand-in for adb that answers from recorded output (tests only): FAKE_ADB_DIR names a recording, a folder with one
+# file per command, its name the command's words with every other character as "_" (key below), e.g.
+# "pm_path_org.hypnos.launcher". "get-state" answers get-state (absent: no device). A command not recorded prints
+# nothing, fails, and is noted in $FAKE_ADB_MISSING if set (the test shows them).
+while [ $# -gt 0 ]; do
+	case $1 in
+		-s) shift 2 ;;
+		*) break ;;
+	esac
+done
+key() { printf '%s' "$*" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-120; }
+case $1 in
+	get-state)
+		[ -f "$FAKE_ADB_DIR/get-state" ] || { echo "error: no devices/emulators found" >&2; exit 1; }
+		cat "$FAKE_ADB_DIR/get-state" ;;
+	shell)
+		shift
+		k=$(key "$@")
+		if [ -f "$FAKE_ADB_DIR/$k" ]; then
+			# (as adb from a device: CRLF line ends on some, which the kit drops)
+			sed 's/$/\r/' "$FAKE_ADB_DIR/$k"
+		else
+			echo "$k" >> "${FAKE_ADB_MISSING:-/dev/null}"
+			exit 1
+		fi ;;
+	*) echo "fake-adb: $1 is not recorded" >&2; exit 1 ;;
+esac
