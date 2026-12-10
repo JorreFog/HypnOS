@@ -273,6 +273,12 @@ public class BottomActivity extends Activity {
                 android.util.Log.w(Core.TAG, "app info " + e.pkg, x);
             }
         }
+        @Override public void typed(char c) {
+            // a keyboard's letter with no field open: the search opens with it, the field has the keys from here
+            search();
+            search.append(String.valueOf(c));
+            search.setSelection(search.length());
+        }
         @Override public void tabChanged(int tab) { if (tab == BottomView.RUNNING) { quiet = 0; tasksChanged(); pollTasks(); } }
         @Override public void appsShown(int first, int count) { Core.ui.post(() -> icons(first, count)); }
     };
@@ -533,12 +539,25 @@ public class BottomActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         // (Keys answers most keys before Activity.dispatchKeyEvent, which would call onUserInteraction)
-        if (e.getAction() == KeyEvent.ACTION_DOWN) input();
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            input();
+            // the kind of input in use (a pad's, a full keyboard's), for the hints (Input; the view reads it as it takes the key)
+            android.view.InputDevice dev = e.getDevice();
+            Input.seen(Input.kindOfKey(e.getKeyCode(), e.getSource(), dev != null && dev.getKeyboardType() == android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC));
+            if (view != null) view.kindCheck();
+        }
         // (B while the app or game chosen to open at startup is about to: Home stays, AutoLaunch)
         if (AutoLaunch.key(e) || Keys.repeat(e)) return true;
         if (search != null && search.getVisibility() == View.VISIBLE && e.getAction() == KeyEvent.ACTION_DOWN
-                && (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_B || e.getKeyCode() == KeyEvent.KEYCODE_BACK)) {
+                && (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_B || e.getKeyCode() == KeyEvent.KEYCODE_BACK || e.getKeyCode() == KeyEvent.KEYCODE_ESCAPE)) {
             closeSearch(true);
+            return true;
+        }
+        // (down from the field, a keyboard's or the pad's: to what it found, the words kept; the field's other keys are its own)
+        if (search != null && search.getVisibility() == View.VISIBLE && e.getAction() == KeyEvent.ACTION_DOWN
+                && e.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN && view != null && view.shownCount() > 0) {
+            closeSearch(false);
+            view.toResults();
             return true;
         }
         // (Select: over to the top screen's games; not on a TV, which is the only screen then)

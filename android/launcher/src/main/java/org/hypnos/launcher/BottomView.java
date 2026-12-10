@@ -51,6 +51,8 @@ public class BottomView extends View {
         default void startAtBoot(Tile t) { }
         /** an app's options: Android's page about it */
         default void info(Tile t) { }
+        /** a keyboard typed a letter or a digit with no field open: the search opens with it in it */
+        default void typed(char c) { }
     }
 
     public static final int APPS = 0, RUNNING = 1;
@@ -374,6 +376,7 @@ public class BottomView extends View {
         tabSlide.snap(back > 0f ? backSlide : t > tabBefore ? 1 : -1);
         tabSlide.to(0);
         endReflow();	// (a reflow belongs to the tab it was in)
+        hovArea = pvArea = -1;	// (the pointer's layer was the tab before's)
         if (onTabs) { area = TABS; index = t; } else { area = ITEMS; index = 0; }
         focusChanged(true);
         if (listener != null) listener.tabChanged(t);
@@ -686,8 +689,8 @@ public class BottomView extends View {
     private String footWords() {
         String s = null;
         for (int i = 0; i < hintCount; i++) s = two(s, hintButton[i] + ' ' + hintWord[i]);
-        if (pageHint) s = two(s, bL2 + ' ' + bR2 + ' ' + wPage);
-        return other ? two(s, bSelect + ' ' + wGames) : s == null ? "" : s;
+        if (pageHint) s = two(s, nL2 + ' ' + nR2 + ' ' + wPage);
+        return selOn() ? two(s, nSel + ' ' + wGames) : s == null ? "" : s;
     }
 
     /** the options' nodes: the sheet (0, its title; dismissed by TalkBack's gesture) and its rows (1..) */
@@ -1039,6 +1042,12 @@ public class BottomView extends View {
         wChoose = r.getString(R.string.action_select);
         wBack = r.getString(R.string.action_back);
         bB = r.getString(R.string.button_b);
+        keyName[Input.K_ENTER] = r.getString(R.string.key_enter); keyName[Input.K_ESC] = r.getString(R.string.key_esc);
+        keyName[Input.K_SHIFT_F10] = r.getString(R.string.key_shift_f10); keyName[Input.K_CTRL_D] = r.getString(R.string.key_ctrl_d);
+        keyName[Input.K_MENU] = r.getString(R.string.key_menu); keyName[Input.K_CTRL_TAB] = r.getString(R.string.key_ctrl_tab);
+        keyName[Input.K_CTRL_SHIFT_TAB] = r.getString(R.string.key_ctrl_shift_tab); keyName[Input.K_PAGE_UP] = r.getString(R.string.key_page_up);
+        keyName[Input.K_PAGE_DOWN] = r.getString(R.string.key_page_down); keyName[Input.K_F6] = r.getString(R.string.key_f6);
+        modeNames();
         if (sheetItem != null) sheetRows();
         // (what was made from the old words is made again: the counts, the status, the cuts)
         if (running != null) runCount = running.isEmpty() ? null : Lang.number(getContext(), running.size());
@@ -1188,26 +1197,26 @@ public class BottomView extends View {
     private void hints() {
         hintCount = 0;
         pageHint = false;
-        if (sheet) { hint(bA, wChoose); hint(bB, wBack); }
+        if (sheet) { hint(nA, wChoose); hint(nB, wBack); }
         else if (tab == APPS) {
             Tile f = focusedItem();
-            if (f != null && f.game) hint(bA, wPlay);
-            else if (area == ITEMS && !shown.isEmpty()) { hint(bA, wOpen); hint(bX, wPin); }
+            if (f != null && f.game) hint(nA, wPlay);
+            else if (area == ITEMS && !shown.isEmpty()) { hint(nA, wOpen); hint(nX, wPin); }
             // (on an item: START opens its options; Y's search is on the pill's own disc over the grid already)
-            if (f != null) hint(bStart, wOptions);
-            else if (area == SEARCH) hint(bA, wSearch);
+            if (f != null) hint(nStart, wOptions);
+            else if (area == SEARCH) hint(nA, wSearch);
             // (on the search pill A already says it: one hint per action)
-            if (area != SEARCH && f == null) hint(bY, wSearch);
+            if (area != SEARCH && f == null) hint(nY, wSearch);
             // a grid longer than the screen: L2 and R2 page through it, when the foot has room for it
-            if (area == ITEMS && !sheet && getWidth() > 0 && rowsPerScreen() < (shown.size() + cols() - 1) / cols()) {
+            if (area == ITEMS && !sheet && nL2 != null && getWidth() > 0 && rowsPerScreen() < (shown.size() + cols() - 1) / cols()) {
                 float dp = d.dp, room = getWidth() - 2 * SIDE * dp - selectW() - 28 * dp;
                 for (int i = 0; i < hintCount; i++) room -= d.hintWidth(hintButton[i], hintWord[i]) + 28 * dp;
-                pageHint = room >= d.hintWidth(bL2, "") + 6 * dp + d.hintWidth(bR2, wPage);
+                pageHint = room >= d.hintWidth(nL2, "") + 6 * dp + d.hintWidth(nR2, wPage);
             }
         } else if (!running.isEmpty()) {
-            if (area == ITEMS) { hint(bA, wResume); hint(bX, wClose); }
-            else if (area == CLEAR) hint(bA, wCloseAll);
-            if (area != CLEAR) hint(bStart, wCloseAll);
+            if (area == ITEMS) { hint(nA, wResume); hint(nX, wClose); }
+            else if (area == CLEAR) hint(nA, wCloseAll);
+            if (area != CLEAR) hint(nStart, wCloseAll);
         }
         // (a large font: the hints that do not fit before Select's go, the last first; A's is kept, it says what
         // the focus does; never two drawn over each other)
@@ -1218,7 +1227,72 @@ public class BottomView extends View {
         }
     }
 
-    private void hint(String button, String word) { hintButton[hintCount] = button; hintWord[hintCount++] = word; }
+    /** a hint, unless the kind of input in use has no key for it (null: a mouse, a keyboard without the key) */
+    private void hint(String button, String word) { if (button != null) { hintButton[hintCount] = button; hintWord[hintCount++] = word; } }
+
+    // ---- every kind of input (Input: docs/gaming-lineage/launcher.md, Input) -----------------------------------------
+    // The hints name the keys of what is in use: the pad's buttons (the pad, touch), a keyboard's keys (Input.keyFor:
+    // Enter, Esc, Menu, PgUp...; none where the keyboard has nothing), or nothing while a mouse is used (Android's and
+    // Steam's way). A change of kind crossfades the foot (the line before fades out where it was while the new one fades
+    // in; no line moves) and fades the pad's glyphs elsewhere (L1 and R1 by the tabs, Y on the search pill, A on Resume).
+    static final int MODE_PAD = 0, MODE_KEYS = 1, MODE_NONE = 2;
+    private int hintMode = MODE_PAD, kindSeen = -1;
+    /** the names the hints use now (null: none in this mode) */
+    private String nA, nB, nX, nY, nStart, nL2, nR2, nSel;
+    // the foot as it was before the kind changed, fading out (footIn: 0 to 1, the new one's share)
+    private final String[] prevButton = new String[4], prevWord = new String[4];
+    private int prevCount;
+    private boolean prevPage, prevSelOn;
+    private String prevL2, prevR2, prevPageWord, prevSel, prevPrimary;
+    private final Spring footIn = new Spring(1, Tokens.EFFECTS_DEFAULT), padGlyphs = new Spring(1, Tokens.EFFECTS_DEFAULT);
+    /** the keyboard's keys' names (strings.xml key_*), by Input.K_* */
+    private final String[] keyName = new String[12];
+
+    /** the kind of input in use now, as the hints follow it (MODE_*; the checks ask) */
+    int hintMode() { return hintMode; }
+    /** how far the foot has crossfaded to the new kind's hints, and how strong the pad's glyphs are (0..1; the checks ask) */
+    float footShown() { return footIn.value; }
+    float padGlyphsShown() { return padGlyphs.value; }
+
+    private static int modeOf(int kind) { return kind == Input.KEYS ? MODE_KEYS : kind == Input.MOUSE ? MODE_NONE : MODE_PAD; }
+
+    /** the names for the mode (words(), and when the kind changes) */
+    private void modeNames() {
+        if (hintMode == MODE_PAD) { nA = bA; nB = bB; nX = bX; nY = bY; nStart = bStart; nL2 = bL2; nR2 = bR2; nSel = bSelect; return; }
+        if (hintMode == MODE_NONE) { nA = nB = nX = nY = nStart = nL2 = nR2 = nSel = null; return; }
+        nA = keyOf(Input.KEYCODE_BUTTON_A); nB = keyOf(Input.KEYCODE_BUTTON_B); nX = keyOf(Input.KEYCODE_BUTTON_X);
+        nY = keyOf(Input.KEYCODE_BUTTON_Y); nStart = keyOf(Input.KEYCODE_BUTTON_START); nL2 = keyOf(Input.KEYCODE_BUTTON_L2);
+        nR2 = keyOf(Input.KEYCODE_BUTTON_R2); nSel = keyOf(Input.KEYCODE_BUTTON_SELECT);
+        if (nL2 == null || nR2 == null) nL2 = nR2 = null;
+    }
+    private String keyOf(int padCode) { int k = Input.keyFor(padCode); return k == Input.K_NONE ? null : keyName[k]; }
+
+    /**
+     * Input.kind may have changed (a key, a touch, the pointer, the wheel; on any screen of the launcher): the hints
+     * follow it, crossfading. Called from the input handlers, never while drawing.
+     */
+    void kindCheck() {
+        if (kindSeen == Input.changes) return;
+        kindSeen = Input.changes;
+        int m = modeOf(Input.kind);
+        if (m == hintMode) return;
+        // (the line as drawn now goes on fading out from where it is: a second change mid-fade starts from it)
+        System.arraycopy(hintButton, 0, prevButton, 0, hintCount);
+        System.arraycopy(hintWord, 0, prevWord, 0, hintCount);
+        prevCount = hintCount; prevPage = pageHint; prevL2 = nL2; prevR2 = nR2; prevPageWord = wPage;
+        prevSelOn = selOn(); prevSel = nSel; prevPrimary = nA;
+        hintMode = m;
+        modeNames();
+        footIn.snap(0);
+        footIn.to(1);
+        padGlyphs.to(m == MODE_PAD ? 1f : 0f);
+        hints();
+        nodes.changed();
+        invalidate();
+    }
+
+    /** Select's hint is shown (offered, and the mode has a key for it) */
+    private boolean selOn() { return other && nSel != null; }
 
     /** the grid's height that is fully in view: under the search pill, above the foot's fade (a cell is kept in it) */
     private float gridView() { return getHeight() - (GRID_TOP + FOOT + FADE) * d.dp; }
@@ -1253,9 +1327,9 @@ public class BottomView extends View {
     String hintLine() {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < hintCount; i++) b.append(hintButton[i]).append(' ').append(hintWord[i]).append(", ");
-        if (pageHint) b.append(bL2).append(' ').append(bR2).append(' ').append(wPage).append(", ");
-        if (!other) { if (b.length() > 1) b.setLength(b.length() - 2); return b.toString(); }
-        return b.append(bSelect).append(' ').append(wGames).toString();
+        if (pageHint) b.append(nL2).append(' ').append(nR2).append(' ').append(wPage).append(", ");
+        if (!selOn()) { if (b.length() > 1) b.setLength(b.length() - 2); return b.toString(); }
+        return b.append(nSel).append(' ').append(wGames).toString();
     }
     /** the shown items' titles, in order (the search's results) */
     String shownLine() {
@@ -1458,6 +1532,15 @@ public class BottomView extends View {
         float pl = l + 12 * dp, pr = l + sw - 12 * dp, rad = Tokens.CORNER_LARGE * dp;
         d.round(c, pl, pt + 2 * dp, pr, pt + ph - 2 * dp, rad, t.secondaryContainer);
         if (!touchHid) d.focusRing(c, pl, pt + 2 * dp, pr, pt + ph - 2 * dp, rad, a);
+        for (int hk = 0; hk < 2; hk++) {
+            int ar = hk == 0 ? hovArea : pvArea, i = hk == 0 ? hovIndex : pvIndex;
+            float al = hk == 0 ? hoverIn.value : hoverOut.value;
+            if (ar != -2 || i >= sheetCount || al <= 0.004f) continue;
+            float rt = sheetRowTop(top, i);
+            d.fade = a * al;
+            d.round(c, pl, rt + 2 * dp, pr, rt + sheetRowH(i) - 2 * dp, rad, Draw.withAlpha(t.onSurface, HOVER));
+        }
+        d.fade = a;
         for (int i = 0; i < sheetCount; i++) {
             float rt = sheetRowTop(top, i), rh = sheetRowH(i), on = Math.max(0f, 1f - Math.abs(sheetSelY.value - i));
             int ink = Draw.mix(t.onSurface, t.onSecondaryContainer, on);
@@ -1483,10 +1566,29 @@ public class BottomView extends View {
 
     // ---- input -------------------------------------------------------------------------------------------------
     /** Start and the menu key (no constant for them in every SDK the sources build against) */
-    private static final int KEY_START = 108, KEY_MENU = 82, KEY_L2 = 104, KEY_R2 = 105, KEY_SPACE = 62, KEY_NUMPAD_ENTER = 160;
+    private static final int KEY_START = 108, KEY_MENU = 82, KEY_L2 = 104, KEY_R2 = 105, KEY_SPACE = 62, KEY_NUMPAD_ENTER = 160, KEY_F = 34;
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
+        int meta = e == null ? 0 : e.getMetaState(), mods = meta & (Input.META_CTRL_ON | Input.META_ALT_ON | Input.META_META_ON);
+        kindCheck();
+        // a keyboard: a letter or a digit opens the search with it (the field then has the keys); Ctrl+F opens it too
+        if (e != null && !sheet && (e.getSource() & Input.SOURCE_GAMEPAD) != Input.SOURCE_GAMEPAD && Input.typed(e.getUnicodeChar(), meta) != 0) {
+            if (tab != APPS) setTab(APPS);
+            if (listener != null) listener.typed((char) e.getUnicodeChar());
+            return true;
+        }
+        if (code == KEY_F && mods == Input.META_CTRL_ON) code = KeyEvent.KEYCODE_BUTTON_Y;
+        // Tab and Shift+Tab: the next and the one before in reading order (through the rows); Home and End: the first
+        // and the last; the rest of a keyboard's keys as the pad's (Input.pad: Space A, Esc B, PgUp/PgDn L2/R2, ...)
+        if (code == Input.KEYCODE_TAB && mods == 0 && !sheet) { step((meta & Input.META_SHIFT_ON) != 0 ? -1 : 1); return true; }
+        if ((code == Input.KEYCODE_MOVE_HOME || code == Input.KEYCODE_MOVE_END) && (mods & ~Input.META_CTRL_ON) == 0 && !sheet) {
+            ends(code == Input.KEYCODE_MOVE_END);
+            return true;
+        }
+        if (e != null) code = Input.pad(code, meta, rtl);
+        // (an analog trigger's controller that sends L2 and R2 as keys too: its axis left alone from now on)
+        if (e != null && (code == KEY_L2 || code == KEY_R2)) (code == KEY_L2 ? trigL : trigR).keyed(e.getDeviceId());
         code = side(code);
         if (sheet) return sheetKey(code);
         touchHid = false;
@@ -1550,6 +1652,44 @@ public class BottomView extends View {
                 return true;
         }
         return super.onKeyDown(code, e);
+    }
+
+    /** the focus on the search's first result (down from the open field: BottomActivity) */
+    void toResults() {
+        if (tab != APPS || shown.isEmpty()) return;
+        touchHid = false;
+        area = ITEMS;
+        index = 0;
+        focusChanged(true);
+    }
+
+    /** Tab (dir 1) and Shift+Tab (-1): the next thing in reading order, through the grid's rows and the cards */
+    private void step(int dir) {
+        touchHid = false;
+        ringRides = false;
+        ringOffNext = true;
+        int n = tab == APPS ? shown.size() : running.size();
+        if (area == ITEMS) {
+            int to = index + dir;
+            if (to >= 0 && to < n) index = to;
+            else if (to < 0) { area = tab == APPS ? SEARCH : TABS; index = 0; }
+            else if (tab == RUNNING) area = CLEAR;
+        } else if (area == TABS) {
+            if (dir > 0) { if (tab == APPS) area = SEARCH; else if (n > 0) { area = ITEMS; index = 0; } }
+        } else if (area == SEARCH) {
+            if (dir > 0 && n > 0) { area = ITEMS; index = 0; } else if (dir < 0) area = TABS;
+        } else if (area == CLEAR && dir < 0) { area = ITEMS; index = n - 1; }
+        focusChanged(true);
+    }
+
+    /** Home and End: the first and the last item of the tab */
+    private void ends(boolean last) {
+        touchHid = false;
+        int n = tab == APPS ? shown.size() : running.size();
+        if (n == 0) return;
+        area = ITEMS;
+        index = last ? n - 1 : 0;
+        focusChanged(true);
     }
 
     private void press() {
@@ -1627,11 +1767,189 @@ public class BottomView extends View {
         return true;
     }
 
+    private boolean rightHeld;
+
+    /** a right click at x, y (layout px): an app's or a game's options; on the open sheet, outside it closes it */
+    private void secondary(float x, float y) {
+        touchHid = true;
+        if (sheet) { if (sheetAt(x, y) == -2) closeSheet(); return; }
+        int i = itemAt(x, y);
+        if (i >= 0) openSheet(i);
+    }
+
+    // ---- a mouse's or a trackpad's pointer: hover, its shape, the wheel; a controller's analog triggers ---------------
+    // The thing under the pointer gets a state layer (onSurface at 8%, M3's hover), fading in on it as the one it left
+    // fades out (effects springs); it is not the pad's focus, which a click moves no more than a tap does.
+    private int hovArea = -1, hovIndex, pvArea = -1, pvIndex;
+    private final Spring hoverIn = new Spring(0, Tokens.EFFECTS_FAST), hoverOut = new Spring(0, Tokens.EFFECTS_FAST);
+    private int hitArea, hitIndex;
+    /** a wheel's notch scrolls this far (dp: Android's scaled scroll factor), a trackpad's fraction of one as much less */
+    static final float WHEEL_DP = 64;
+    private final Input.Trigger trigL = new Input.Trigger(KEY_L2), trigR = new Input.Trigger(KEY_R2);
+    private final Input.Wheel sheetWheel = new Input.Wheel();
+
+    /** what is at x, y (layout px) for the pointer: hitArea (TABS, SEARCH, ITEMS, CLEAR; -1 nothing, -2 a sheet's row) */
+    private void hit(float x, float y) {
+        float dp = d.dp;
+        hitArea = -1;
+        if (sheet) { int r = sheetAt(x, y); if (r >= 0) { hitArea = -2; hitIndex = r; } return; }
+        float tabPad = Math.max(0f, (48 - TABS_H) / 2) * dp;
+        if (y >= TABS_TOP * dp - tabPad && y <= (TABS_TOP + TABS_H) * dp + tabPad) {
+            for (int k = 0; k < 2; k++) if (x >= tabX(k) && x < tabX(k) + tabW(k)) { hitArea = TABS; hitIndex = k; }
+            return;
+        }
+        if (tab == APPS) {
+            if (y >= SEARCH_TOP * dp && y <= (SEARCH_TOP + SEARCH_H) * dp && x >= SIDE * dp && x <= getWidth() - SIDE * dp) { hitArea = SEARCH; hitIndex = 0; return; }
+            int i = y <= gridBottom() ? itemAt(x, y) : -1;
+            if (i >= 0) { hitArea = ITEMS; hitIndex = i; }
+            return;
+        }
+        if (running.isEmpty()) return;
+        if (y >= NOW_TOP * dp && y <= (NOW_TOP + NOW_H) * dp && x >= SIDE * dp && x <= getWidth() - SIDE * dp) { hitArea = ITEMS; hitIndex = 0; return; }
+        if (y >= RUN_TOP * dp && y <= (RUN_TOP + RUN_H) * dp) {
+            int i = 1 + (int) Math.floor((x - SIDE * dp + runScroll.value) / ((RUN_W + 16) * dp));
+            float cardX = smallX(i);
+            if (i >= 1 && i < running.size() && x >= cardX && x <= cardX + RUN_W * dp) { hitArea = ITEMS; hitIndex = i; }
+            return;
+        }
+        float cw = clearW(), cx = getWidth() - SIDE * dp - cw, cy = clearTop();
+        if (x >= cx && x <= cx + cw && y >= cy && y <= cy + CLEAR_H * dp) { hitArea = CLEAR; hitIndex = 0; }
+    }
+
+    /** the pointer at x, y (layout px), or gone (x NaN): the state layer follows */
+    private void hoverTo(float x, float y) {
+        if (Float.isNaN(x)) hitArea = -1; else hit(x, y);
+        if (hitArea == hovArea && (hitArea == -1 || hitIndex == hovIndex)) return;
+        if (hovArea != -1) { pvArea = hovArea; pvIndex = hovIndex; hoverOut.snap(hoverIn.value); hoverOut.to(0); }
+        hovArea = hitArea; hovIndex = hitIndex;
+        hoverIn.snap(0);
+        if (hovArea != -1) hoverIn.to(1);
+        invalidate();
+    }
+
+    /** what the pointer is over (the checks ask): "tabs 1", "search 0", "items 3", "clear 0", "row 2", or "none" */
+    String hovered() {
+        return hovArea == -1 ? "none" : (hovArea == -2 ? "row " : hovArea == TABS ? "tabs " : hovArea == SEARCH ? "search " : hovArea == CLEAR ? "clear " : "items ") + hovIndex;	// (not shown: the checks')
+    }
+
+    @Override
+    public boolean onHoverEvent(MotionEvent e) {
+        if (!Input.pointer(e.getSource())) return super.onHoverEvent(e);
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_HOVER_EXIT) { hoverTo(Float.NaN, 0); return true; }
+        if (a == MotionEvent.ACTION_HOVER_ENTER || a == MotionEvent.ACTION_HOVER_MOVE) {
+            if (Input.seen(Input.kindOfMotion(e.getSource(), e.getToolType(0), 0f))) kindCheck();
+            hoverTo(ex(e), e.getY());
+            return true;
+        }
+        return super.onHoverEvent(e);
+    }
+
+    /** a hand over what a click acts on (Android's own pointer elsewhere) */
+    @Override
+    public android.view.PointerIcon onResolvePointerIcon(MotionEvent e, int pointer) {
+        hit(ex(e), e.getY());
+        if (hitArea != -1) return android.view.PointerIcon.getSystemIcon(getContext(), android.view.PointerIcon.TYPE_HAND);
+        return super.onResolvePointerIcon(e, pointer);
+    }
+
+    /**
+     * The wheel and a trackpad's two fingers (ACTION_SCROLL): the grid, or the Running cards, on their spring by
+     * WHEEL_DP a notch (a trackpad's fractions as much less), the ring hidden as a drag hides it; on the sheet, the
+     * chosen row. A right button's press (ACTION_BUTTON_PRESS) is taken: its options came with its down. A controller's
+     * triggers: L2 and R2 past half way (Input.Trigger), never twice from a controller that sends the keys too; the
+     * sticks are left to Android, which makes them D-pad keys with repeat (not taken here).
+     */
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent e) {
+        int src = e.getSource();
+        if (Input.joystick(src)) {
+            float l = Input.trigger(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)),
+                    r = Input.trigger(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+            int dl = trigL.update(e.getDeviceId(), l), dr = trigR.update(e.getDeviceId(), r);
+            if (dl != 0 || dr != 0) { Input.seen(Input.PAD); kindCheck(); }
+            if (dl == 1) onKeyDown(KEY_L2, null);
+            if (dr == 1) onKeyDown(KEY_R2, null);
+            return false;	// (the same event's sticks: Android's to make into D-pad keys)
+        }
+        if (!Input.pointer(src)) return super.onGenericMotionEvent(e);
+        int a = e.getActionMasked();
+        if (a == ACTION_BUTTON_PRESS) return (e.getButtonState() & Input.BUTTON_SECONDARY) != 0;
+        if (a != Input.ACTION_SCROLL) return super.onGenericMotionEvent(e);
+        if (Input.seen(Input.kindOfMotion(src, e.getToolType(0), 0f))) kindCheck();
+        float v = e.getAxisValue(MotionEvent.AXIS_VSCROLL), h = e.getAxisValue(MotionEvent.AXIS_HSCROLL), dp = d.dp;
+        if (sheet) {
+            int n = sheetWheel.steps(-v);
+            if (n != 0) { sheetSel = Math.max(0, Math.min(sheetCount - 1, sheetSel + n)); sheetSelY.to(sheetSel); a11y(); invalidate(); }
+            return true;
+        }
+        // (a wheel down: the list on; a trackpad's sideways move on Running, as the person's eye reads it)
+        if (tab == APPS) {
+            scroll.set(Tokens.SPATIAL_DEFAULT);
+            scroll.to(Math.max(0, Math.min(maxScroll(), scroll.target - v * WHEEL_DP * dp)));
+        } else {
+            runScroll.set(Tokens.SPATIAL_DEFAULT);
+            runScroll.to(Math.max(0, Math.min(maxRunScroll(), runScroll.target + ((rtl ? -h : h) - v) * WHEEL_DP * dp)));
+        }
+        ringAlpha.to(0);
+        touchHid = true;
+        post(a11yLater);
+        invalidate();
+        return true;
+    }
+
+    private final float[] hr = new float[5];
+
+    /** the state layer's rectangle for what the pointer is over (as drawn now: the scrolls' values), into hr */
+    private boolean hoverRect(int a, int i) {
+        float dp = d.dp, W = getWidth();
+        if (a == TABS && i >= 0 && i < 2) { float x = tabX(i); hr[0] = x; hr[1] = TABS_TOP * dp; hr[2] = x + tabW(i); hr[3] = (TABS_TOP + TABS_H) * dp; hr[4] = TABS_H * dp / 2; return true; }
+        if (a == SEARCH) { hr[0] = SIDE * dp; hr[1] = SEARCH_TOP * dp; hr[2] = W - SIDE * dp; hr[3] = (SEARCH_TOP + SEARCH_H) * dp; hr[4] = SEARCH_H * dp / 2; return true; }
+        if (a == CLEAR) { float w = clearW(), x = W - SIDE * dp - w, y = clearTop(); hr[0] = x; hr[1] = y; hr[2] = x + w; hr[3] = y + CLEAR_H * dp; hr[4] = CLEAR_H * dp / 2; return true; }
+        if (a != ITEMS) return false;
+        if (tab == APPS) {
+            if (i >= shown.size()) return false;
+            int cols = cols();
+            float cw = cellW(), cx = SIDE * dp + (i % cols) * cw + cw / 2, y = GRID_TOP * dp + (i / cols) * CELL_H * dp - scroll.value;
+            hr[0] = cx - cw / 2 + 4 * dp; hr[1] = y - PLATE_TOP * dp; hr[2] = cx + cw / 2 - 4 * dp; hr[3] = y + (CELL_H - PLATE_TOP) * dp; hr[4] = Tokens.CONTAINER * dp;
+            return true;
+        }
+        if (i >= running.size()) return false;
+        if (i == 0) { hr[0] = SIDE * dp; hr[1] = NOW_TOP * dp; hr[2] = W - SIDE * dp; hr[3] = (NOW_TOP + NOW_H) * dp; hr[4] = Tokens.CARD_FOCUSED * dp; return true; }
+        float x = smallX(i);
+        hr[0] = x; hr[1] = RUN_TOP * dp; hr[2] = x + RUN_W * dp; hr[3] = (RUN_TOP + RUN_H) * dp; hr[4] = Tokens.CORNER_LARGE * dp;
+        return true;
+    }
+
+    /** M3's hover state layer: onSurface at 8% */
+    static final float HOVER = 0.08f;
+
+    /** the pointer's state layers, the one it is on and the one it left (grid: under the icons, from drawApps) */
+    private void drawHover(Canvas c, boolean grid) {
+        float base = d.fade;
+        for (int k = 0; k < 2; k++) {
+            int a = k == 0 ? hovArea : pvArea, i = k == 0 ? hovIndex : pvIndex;
+            float al = k == 0 ? hoverIn.value : hoverOut.value;
+            if (a < 0 || al <= 0.004f || (a == ITEMS && tab == APPS) != grid || !hoverRect(a, i)) continue;
+            d.fade = base * al;
+            d.round(c, hr[0], hr[1], hr[2], hr[3], hr[4], Draw.withAlpha(d.t.onSurface, HOVER));
+        }
+        d.fade = base;
+    }
+
+    /** MotionEvent.ACTION_BUTTON_PRESS (a mouse's button, delivered to onGenericMotionEvent) */
+    private static final int ACTION_BUTTON_PRESS = 11;
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         float dp = d.dp;
         int action = e.getActionMasked();
         long now = SystemClock.elapsedRealtimeNanos();
+        if (action == MotionEvent.ACTION_DOWN) { Input.seen(Input.kindOfMotion(e.getSource(), e.getToolType(0), 0f)); kindCheck(); }
+        // a mouse's right button: the options of what it is on (Android's secondary click as a long press), on its down;
+        // its up and moves are nothing more
+        if (action == MotionEvent.ACTION_DOWN && (e.getButtonState() & Input.BUTTON_SECONDARY) != 0) { secondary(ex(e), e.getY()); rightHeld = true; return true; }
+        if (rightHeld) { if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) rightHeld = false; return true; }
         if (sheet || action == MotionEvent.ACTION_DOWN && sheetIn.value > 0.5f) return sheetTouch(e, action);
         if (action == MotionEvent.ACTION_DOWN) {
             downX = ex(e); downY = e.getY(); downAt = now;
@@ -1810,7 +2128,7 @@ public class BottomView extends View {
                 | ringW.step(dt) | ringH.step(dt) | ringR.step(dt) | grow.step(dt) | growOut.step(dt) | ringAlpha.step(dt)
                 | tabIn.step(dt) | tabSlide.step(dt) | reflow.step(dt) | kick.step(dt) | reflowIn.step(dt) | reflowEnter.step(dt) | ringDim.step(dt)
                 | ringOffX.step(dt) | ringOffY.step(dt) | ringHand.step(dt) | sheetIn.step(dt) | sheetUp.step(dt) | sheetSelY.step(dt)
-                | autoPos.step(dt);
+                | autoPos.step(dt) | footIn.step(dt) | padGlyphs.step(dt) | hoverIn.step(dt) | hoverOut.step(dt);
         if (handStage != 0 && flowPhase == 0) {
             // the reflow over (or never on this tab) with the hand-over not done: it finishes on the focus's own place
             if (handStage == 1) { handStage = 2; ringHand.to(1); ringX.snap(ringX.target); ringY.snap(ringY.target); }
@@ -1855,6 +2173,7 @@ public class BottomView extends View {
         drawTabs(c);
         c.restoreToCount(save);
         d.fade = 1f;
+        if (!sheet) drawHover(c, false);
 
         // the focus ring, gliding between things
         if (ringPlaced && ringAlpha.value > 0.01f) {
@@ -1923,8 +2242,14 @@ public class BottomView extends View {
             }
         }
         // the shoulder buttons that switch the tabs, beside them
-        d.button(c, bL1, tabX(0) - 14 * dp - d.hintWidth(bL1, ""), cy, 24 * d.sp, t.surfaceContainerHigh, t.onSurfaceVariant);
-        d.button(c, bR1, tabX(1) + tabW(1) + 14 * dp, cy, 24 * d.sp, t.surfaceContainerHigh, t.onSurfaceVariant);
+        // (the pad's: they fade while a keyboard or a mouse is in use)
+        float f0 = d.fade;
+        d.fade = f0 * padGlyphs.value;
+        if (d.fade > 0.004f) {
+            d.button(c, bL1, tabX(0) - 14 * dp - d.hintWidth(bL1, ""), cy, 24 * d.sp, t.surfaceContainerHigh, t.onSurfaceVariant);
+            d.button(c, bR1, tabX(1) + tabW(1) + 14 * dp, cy, 24 * d.sp, t.surfaceContainerHigh, t.onSurfaceVariant);
+        }
+        d.fade = f0;
     }
 
     // the pill's words as last cut (the query or its placeholder, for a width): cut again only when either changes
@@ -1957,7 +2282,10 @@ public class BottomView extends View {
         if (!editing) {
             d.label(c, queryShown(), SIDE * dp + 56 * dp, y + h / 2 + 6 * d.sp, Tokens.BODY_LARGE, d.regular, query.isEmpty() ? t.onSurfaceVariant : t.onSurface);
         }
-        d.button(c, bY, W - SIDE * dp - 16 * dp - 24 * d.sp, y + h / 2, 24 * d.sp, t.surfaceContainerHighest, t.onSurfaceVariant);
+        float f0 = d.fade;
+        d.fade = f0 * padGlyphs.value;
+        if (d.fade > 0.004f) d.button(c, bY, W - SIDE * dp - 16 * dp - 24 * d.sp, y + h / 2, 24 * d.sp, t.surfaceContainerHighest, t.onSurfaceVariant);
+        d.fade = f0;
     }
 
     /**
@@ -2038,6 +2366,7 @@ public class BottomView extends View {
                 d.round(c, cx - cw / 2 + 4 * dp, y - PLATE_TOP * dp, cx + cw / 2 - 4 * dp, y + (CELL_H - PLATE_TOP) * dp, Tokens.CONTAINER * dp,
                         Draw.withAlpha(t.surfaceContainerHigh, ringAlpha.value * ringFlow));
             }
+            if (current) drawHover(c, true);
             boolean leftHere = prevTab == APPS && prevArea == ITEMS && growOut.value > 0.001f;
             // (while the grid reflows an app may come from a row out of view: every app is placed, those out of view skipped)
             for (int i = flowing ? 0 : first; i < shown.size(); i++) {
@@ -2090,11 +2419,25 @@ public class BottomView extends View {
 
     /** the foot: what the buttons do where the focus is, at the left; Select, which leaves this screen, at the right */
     private void drawFoot(Canvas c) {
+        float base = d.fade, k = Math.max(0f, Math.min(1f, footIn.value));
+        // (the kind of input changed: the line before fades out where it was as the new one fades in)
+        if (k < 1f) {
+            d.fade = base * (1f - k);
+            drawHints(c, prevButton, prevWord, prevCount, prevPrimary, prevPage, prevL2, prevR2, prevPageWord, prevSelOn, prevSel);
+        }
+        d.fade = base * k;
+        drawHints(c, hintButton, hintWord, hintCount, nA, pageHint, nL2, nR2, wPage, selOn(), nSel);
+        d.fade = base;
+    }
+
+    private void drawHints(Canvas c, String[] button, String[] word, int count, String primary, boolean page, String l2, String r2,
+            String pageWord, boolean selOn, String sel) {
+        if (d.fade <= 0.004f) return;
         float dp = d.dp, cy = getHeight() - FOOT * dp / 2, x = SIDE * dp;
-        for (int i = 0; i < hintCount; i++) x += d.hint(c, hintButton[i], hintWord[i], x, cy, i == 0 && hintButton[i] == bA) + 28 * dp;
+        for (int i = 0; i < count; i++) x += d.hint(c, button[i], word[i], x, cy, i == 0 && button[i] == primary) + 28 * dp;
         // (L2 and R2 page the grid, when the foot has room: hints())
-        if (pageHint && tab == APPS) { x += d.hint(c, bL2, "", x, cy, false) + 6 * dp; d.hint(c, bR2, wPage, x, cy, false); }
-        if (other) d.hint(c, bSelect, wGames, getWidth() - SIDE * dp - d.hintWidth(bSelect, wGames), cy, false);
+        if (page && tab == APPS) { x += d.hint(c, l2, "", x, cy, false) + 6 * dp; d.hint(c, r2, pageWord, x, cy, false); }
+        if (selOn) d.hint(c, sel, wGames, getWidth() - SIDE * dp - d.hintWidth(sel, wGames), cy, false);
     }
 
     /**
@@ -2110,7 +2453,7 @@ public class BottomView extends View {
     }
     private boolean other = true;
     /** Select's hint's room at the foot's right (none while it isn't offered) */
-    private float selectW() { return other ? d.hintWidth(bSelect, wGames) : 0f; }
+    private float selectW() { return selOn() ? d.hintWidth(nSel, wGames) : 0f; }
 
     /**
      * The Running tab: the task used last as one large card (its last picture under a scrim, what it is, its name,
@@ -2259,7 +2602,10 @@ public class BottomView extends View {
         if (!actions) return;
         float ax = rt - 20 * dp - aw, ay = b - 20 * dp - ah;
         d.round(c, ax, ay, ax + aw, ay + ah, Tokens.PILL, t.primary);
-        d.button(c, bA, ax + 8 * dp, ay + ah / 2, 24 * sp, t.onPrimary, t.primary);
+        float f0 = d.fade;
+        d.fade = f0 * padGlyphs.value;
+        if (d.fade > 0.004f) d.button(c, bA, ax + 8 * dp, ay + ah / 2, 24 * sp, t.onPrimary, t.primary);
+        d.fade = f0;
         d.label(c, wResume, ax + 16 * dp + 24 * sp, ay + ah / 2 + 5.5f * sp, Tokens.TITLE_MEDIUM, d.medium, t.onPrimary);
     }
 

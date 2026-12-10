@@ -1215,6 +1215,17 @@ public final class Preview {
             R1, CLOSE_ONE, RUN_ALL, A, D, R, A, R, D, U, L, U, U, L1 }, control);
         // an app's options: the sheet rising, its plate gliding, Open at startup's switch sliding on and off, B
         ok &= measure("BottomView (options)", bottom(t, true, true), new int[] { R, START, D, D, A, A, U, D, B, START, D, D, A, B, SEARCH_GAMES, START, D, A, B }, control);
+        // a keyboard, a mouse and a controller's triggers: the hints crossfading to the keys' names and to none, the
+        // pointer's hover moving over the grid and a row of the options, the wheel's scroll, the right button's options
+        ok &= measure("BottomView (keyboard, mouse)", bottom(t, true, true), new int[] {
+            act(v -> BottomInput.kb((BottomView) v, 61)), act(v -> BottomInput.kb((BottomView) v, 61, 1, 0)),
+            act(v -> BottomInput.hover((BottomView) v, BottomInput.ix((BottomView) v, 3), BottomInput.iy((BottomView) v, 3))),
+            act(v -> BottomInput.hover((BottomView) v, BottomInput.ix((BottomView) v, 4), BottomInput.iy((BottomView) v, 4))),
+            act(v -> BottomInput.wheel((BottomView) v, 100, 400, -1)), act(v -> BottomInput.wheel((BottomView) v, 100, 400, 1)),
+            act(v -> BottomInput.rightClick((BottomView) v, BottomInput.ix((BottomView) v, 2), BottomInput.iy((BottomView) v, 2))),
+            act(v -> BottomInput.hover((BottomView) v, v.getWidth() / 2f, ((BottomView) v).sheetRowCentre(1))),
+            act(v -> BottomInput.kb((BottomView) v, 111)), act(v -> BottomInput.trigger((BottomView) v, 18, 0.8f)),
+            act(v -> BottomInput.trigger((BottomView) v, 18, 0f)), act(v -> BottomInput.pad((BottomView) v, D)) }, control);
         // the game page (X: its cover flying out of the row and back, its pills, a value changed, B), a failed start's
         // error chip coming and going, and the empty panel's Rescan pressed
         ok &= measure("TopView (game page, error)", top(t, true, true), new int[] { R, X, R, A, R, A, R, A, L, L, L, B, FAIL, R, FAIL, L, X, B, L }, control);
