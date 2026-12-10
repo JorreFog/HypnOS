@@ -164,6 +164,7 @@ public class BottomView extends View {
         Tile was = tab == APPS ? focusedItem() : null;
         apps.clear();
         apps.addAll(list);
+        appsCame |= !list.isEmpty();
         filter(was, false);
     }
 
@@ -194,6 +195,7 @@ public class BottomView extends View {
         before.addAll(running);
         running.clear();
         running.addAll(list);
+        runningCame = true;
         boolean changed = before.size() != running.size();
         for (int i = 0; i < running.size(); i++) {
             Tile t = running.get(i);
@@ -215,6 +217,8 @@ public class BottomView extends View {
         before.clear();
         runCount = running.isEmpty() ? null : Lang.number(getContext(), running.size());
         if (tab == RUNNING) refocus(was);
+        // (the focus on the tabs: the Running tab's count changed its width, and the ring goes with it)
+        else if (area == TABS && ringPlaced && restoreArea < 0) focusChanged(true);
         hints();
         invalidate();
     }
@@ -243,6 +247,9 @@ public class BottomView extends View {
         flowPhase = 0;
         for (int i = 0; i < goneCount; i++) gone[i] = null;
         goneCount = 0;
+        // (the ring aimed while it rode the reflow, at the scroll of then: aimed again at the item as it rests now, so
+        // a scroll during the reflow leaves it no pixel beside its item)
+        if (ringPlaced && area == ITEMS && focusRect()) { ringX.to((fr[0] + fr[2]) / 2); ringY.to((fr[1] + fr[3]) / 2); }
     }
 
     /** the reflow's steps: the next starts once the one before is nearly done (onDraw); true: one started */
@@ -457,11 +464,112 @@ public class BottomView extends View {
      */
     private void refocus(Tile was) {
         List<Tile> l = tab == APPS ? shown : running;
+        if (restoreArea >= 0) {
+            if (!restoreFrom(l)) { clampFocusKeep(); return; }
+            focusChanged(false);
+            scroll.snap(scroll.target); runScroll.snap(runScroll.target);
+            return;
+        }
         if (was != null && area == ITEMS && (index >= l.size() || !Tile.same(l.get(index), was)))
             for (int i = 0; i < l.size(); i++) if (Tile.same(l.get(i), was)) { index = i; break; }
         if (!ringPlaced) { clampFocus(); invalidate(); return; }
         focusChanged(true);
         if (touchHid) ringAlpha.to(0);	// (a list made again does not bring back a ring a touch hid)
+    }
+
+    // ---- the state kept when the system takes the process down and starts it again, and across a remake (a new
+    // density or font scale, a new palette): BottomActivity's onSaveInstanceState. A few numbers and words, no pictures
+    // (the lists themselves come back from the system as at any start). The focused item is kept by what it is (its
+    // title and subtitle), as refocus keeps it: the lists come later, and may come in another order.
+    private static final String S_TAB = "bottom.tab", S_AREA = "bottom.area", S_INDEX = "bottom.index", S_TITLE = "bottom.title",	// (not shown: a Bundle's keys)
+            S_SUB = "bottom.sub", S_SCROLL = "bottom.scroll", S_RUN_SCROLL = "bottom.runScroll", S_SMALL = "bottom.small",	// (not shown: a Bundle's keys)
+            S_QUERY = "bottom.query", S_EDITING = "bottom.editing";	// (not shown: a Bundle's keys)
+    /** a restored focus waiting for its tab's list (-1: none): the area, the item by what it is, where it was */
+    private int restoreArea = -1, restoreIndex;
+    private String restoreTitle, restoreSub;
+    private float restoreScroll, restoreRunScroll;
+    /** the lists as the system has given them since the view was made (a restored item not found in them is gone) */
+    private boolean appsCame, runningCame;
+
+    /** the tab, the focus (on what), the scrolls and the search's words, into b */
+    public void save(android.os.Bundle b) {
+        Tile f = focusedItem();
+        boolean waiting = restoreArea >= 0;
+        b.putInt(S_TAB, tab);
+        b.putInt(S_AREA, waiting ? restoreArea : area);
+        b.putInt(S_INDEX, waiting ? restoreIndex : index);
+        b.putString(S_TITLE, waiting ? restoreTitle : f != null ? f.title : null);
+        b.putString(S_SUB, waiting ? restoreSub : f != null ? f.subtitle : null);
+        b.putFloat(S_SCROLL, waiting ? restoreScroll : scroll.target);
+        b.putFloat(S_RUN_SCROLL, waiting ? restoreRunScroll : runScroll.target);
+        b.putInt(S_SMALL, lastSmall);
+        b.putString(S_QUERY, query);
+        b.putBoolean(S_EDITING, editing);
+    }
+
+    /**
+     * What save() kept, on a view just made (before its lists): the tab at once, the focus and the scrolls once the
+     * tab's list has come (the ring placed there, not gliding from elsewhere). The search's words are the activity's
+     * to put back in its field (query()), which tells the view as typing does.
+     */
+    public void restore(android.os.Bundle b) {
+        if (b == null || !b.containsKey(S_TAB)) return;
+        tab = b.getInt(S_TAB) == RUNNING ? RUNNING : APPS;
+        tabPos.snap(tab);
+        tabIn.snap(1); tabSlide.snap(0); tabBefore = -1;
+        restoreArea = Math.max(TABS, Math.min(CLEAR, b.getInt(S_AREA)));
+        restoreIndex = Math.max(0, b.getInt(S_INDEX));
+        restoreTitle = b.getString(S_TITLE);
+        restoreSub = b.getString(S_SUB);
+        restoreScroll = Math.max(0f, b.getFloat(S_SCROLL));
+        restoreRunScroll = Math.max(0f, b.getFloat(S_RUN_SCROLL));
+        lastSmall = Math.max(1, b.getInt(S_SMALL));
+        String q = b.getString(S_QUERY);
+        query = q == null ? "" : q;
+        editing = b.getBoolean(S_EDITING);
+        filter(null, false);
+    }
+
+    /**
+     * Whether a configuration change needs the view made again (its sizes are worked out from the density and the font
+     * scale when it is made): a new density (Display size) or font scale; a language, a direction, night mode do not.
+     */
+    public static boolean remake(BottomView v, float density, float fontScale) {
+        return Math.abs(v.d.dp - density) > 1e-3f || Math.abs(v.fs - Math.max(0.5f, fontScale)) > 1e-3f;
+    }
+
+    /** the search's words as kept (the activity puts them back in its field), and whether the field was open */
+    public String query() { return query; }
+    public boolean searchWasOpen() { return editing; }
+
+    /**
+     * The restored focus put back on l (its tab's list as it is now): on the item it was on, found by what it is, once
+     * it is there; where it was if the list came without it. False: still waiting (that list has not come yet).
+     */
+    private boolean restoreFrom(List<Tile> l) {
+        boolean came = tab == APPS ? appsCame : runningCame;
+        int found = -1;
+        if (restoreArea == ITEMS && restoreTitle != null)
+            for (int i = 0; i < l.size(); i++)
+                if (restoreTitle.equals(l.get(i).title) && java.util.Objects.equals(restoreSub, l.get(i).subtitle)) { found = i; break; }
+        if (found < 0 && !came && restoreArea == ITEMS) return false;
+        area = restoreArea;
+        index = found >= 0 ? found : restoreIndex;
+        boolean laid = getWidth() > 0 && getHeight() > 0;
+        scroll.snap(laid ? Math.min(restoreScroll, maxScroll()) : restoreScroll);
+        runScroll.snap(laid ? Math.min(restoreRunScroll, maxRunScroll()) : restoreRunScroll);
+        restoreArea = -1;
+        restoreTitle = restoreSub = null;
+        ringPlaced = false;	// (placed where it is: no glide from where the view started)
+        return true;
+    }
+
+    /** waiting for a restored focus: the ring kept off the items' place it will go to (on the tabs meanwhile) */
+    private void clampFocusKeep() {
+        area = TABS;
+        index = tab;
+        hints();
+        invalidate();
     }
 
     // ---- geometry (dp) -------------------------------------------------------------------------------------------
@@ -555,7 +663,7 @@ public class BottomView extends View {
         String s = null;
         for (int i = 0; i < hintCount; i++) s = two(s, hintButton[i] + ' ' + hintWord[i]);
         if (pageHint) s = two(s, bL2 + ' ' + bR2 + ' ' + wPage);
-        return two(s, bSelect + ' ' + wGames);
+        return other ? two(s, bSelect + ' ' + wGames) : s == null ? "" : s;
     }
 
     private void nodeBounds(int id, Rect r) {
@@ -1019,7 +1127,7 @@ public class BottomView extends View {
             if (area != SEARCH) hint(bY, wSearch);
             // a grid longer than the screen: L2 and R2 page through it, when the foot has room for it
             if (area == ITEMS && getWidth() > 0 && rowsPerScreen() < (shown.size() + cols() - 1) / cols()) {
-                float dp = d.dp, room = getWidth() - 2 * SIDE * dp - d.hintWidth(bSelect, wGames) - 28 * dp;
+                float dp = d.dp, room = getWidth() - 2 * SIDE * dp - selectW() - 28 * dp;
                 for (int i = 0; i < hintCount; i++) room -= d.hintWidth(hintButton[i], hintWord[i]) + 28 * dp;
                 pageHint = room >= d.hintWidth(bL2, "") + 6 * dp + d.hintWidth(bR2, wPage);
             }
@@ -1031,7 +1139,7 @@ public class BottomView extends View {
         // (a large font: the hints that do not fit before Select's go, the last first; A's is kept, it says what
         // the focus does; never two drawn over each other)
         if (getWidth() > 0) {
-            float dp = d.dp, room = getWidth() - 2 * SIDE * dp - d.hintWidth(bSelect, wGames) - 16 * dp;
+            float dp = d.dp, room = getWidth() - 2 * SIDE * dp - selectW() - 16 * dp;
             for (int i = 0; i < hintCount; i++) room -= d.hintWidth(hintButton[i], hintWord[i]) + 28 * dp;
             while (hintCount > 1 && room < 0) { hintCount--; room += d.hintWidth(hintButton[hintCount], hintWord[hintCount]) + 28 * dp; }
         }
@@ -1073,6 +1181,7 @@ public class BottomView extends View {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < hintCount; i++) b.append(hintButton[i]).append(' ').append(hintWord[i]).append(", ");
         if (pageHint) b.append(bL2).append(' ').append(bR2).append(' ').append(wPage).append(", ");
+        if (!other) { if (b.length() > 1) b.setLength(b.length() - 2); return b.toString(); }
         return b.append(bSelect).append(' ').append(wGames).toString();
     }
     /** the shown items' titles, in order (the search's results) */
@@ -1665,8 +1774,23 @@ public class BottomView extends View {
         for (int i = 0; i < hintCount; i++) x += d.hint(c, hintButton[i], hintWord[i], x, cy, i == 0 && hintButton[i] == bA) + 28 * dp;
         // (L2 and R2 page the grid, when the foot has room: hints())
         if (pageHint && tab == APPS) { x += d.hint(c, bL2, "", x, cy, false) + 6 * dp; d.hint(c, bR2, wPage, x, cy, false); }
-        d.hint(c, bSelect, wGames, getWidth() - SIDE * dp - d.hintWidth(bSelect, wGames), cy, false);
+        if (other) d.hint(c, bSelect, wGames, getWidth() - SIDE * dp - d.hintWidth(bSelect, wGames), cy, false);
     }
+
+    /**
+     * Whether Select can hand the pad to the top screen (Screens.selectOffered: its Home there, its display on): the foot
+     * offers it only then, and its room goes to the other hints meanwhile. Told by BottomActivity as displays change.
+     */
+    public void setOther(boolean on) {
+        if (on == other) return;
+        other = on;
+        hints();
+        nodes.changed();
+        invalidate();
+    }
+    private boolean other = true;
+    /** Select's hint's room at the foot's right (none while it isn't offered) */
+    private float selectW() { return other ? d.hintWidth(bSelect, wGames) : 0f; }
 
     /**
      * The Running tab: the task used last as one large card (its last picture under a scrim, what it is, its name,

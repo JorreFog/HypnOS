@@ -65,11 +65,7 @@ public class BottomActivity extends Activity {
             return;
         }
         current = this;
-        // (the system's font scale: the words grow with it and the rows that hold them; a change starts this again)
-        view = new BottomView(this, Core.tokens, dp, getResources().getConfiguration().fontScale);
-        view.setListener(listener);
-        FrameLayout root = new FrameLayout(this);
-        root.addView(view);
+        root = new FrameLayout(this);
         search = new EditText(this);
         search.setSingleLine(true);
         search.setHint(getString(R.string.bottom_search_placeholder));
@@ -86,15 +82,7 @@ public class BottomActivity extends Activity {
         search.setIncludeFontPadding(false);
         search.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         search.setVisibility(View.GONE);
-        // over the drawn search pill's words (BottomView.searchTop and the rest: at font scale 1 the pill at 112dp,
-        // 52dp tall, the words from SIDE + 56 = 80dp, the Y button's disc from 64dp before the right edge; taller and
-        // its disc wider with a larger font). While it is open the pill draws no words of its own
-        // (BottomView.searchField): one source for the query and its placeholder, never two drawn over each other
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) view.searchHeight(), Gravity.TOP);
-        lp.topMargin = (int) view.searchTop();
-        lp.leftMargin = (int) view.searchLeft();
-        lp.rightMargin = (int) view.searchRightMargin();
-        root.addView(search, lp);
+        makeView(b);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b2, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b2, int c) { view.setQuery(s.toString()); covers(); }
@@ -103,6 +91,7 @@ public class BottomActivity extends Activity {
         search.setOnEditorActionListener((v, id, ev) -> { closeSearch(false); return true; });
         setContentView(root);
         view.requestFocus();
+        searchBack();
         // the first appearance after the process starts: the entrance, with the top screen's (the same wait)
         HomeActivity.motionScale();
         if (HomeActivity.firstAppearance(this)) { view.enterWait(); HomeActivity.afterBootAnimation(view::enterPlay); }
@@ -112,6 +101,63 @@ public class BottomActivity extends Activity {
     }
 
     private void libraryChanged() { fillTv(); games(); }
+
+    private FrameLayout root;
+
+    /**
+     * The bottom screen's view, made (onCreate) or made again (a new density: onConfigurationChanged), with what state
+     * kept (the focus, the tab, the scrolls, the search: BottomView.save), and the search field laid over its pill.
+     */
+    private void makeView(Bundle state) {
+        float dp = getResources().getDisplayMetrics().density;
+        // (the system's font scale: the words grow with it and the rows that hold them; a change starts this again)
+        view = new BottomView(this, Core.tokens, dp, getResources().getConfiguration().fontScale);
+        view.setListener(listener);
+        view.restore(state);
+        view.setOther(otherOffered());
+        root.addView(view, 0);
+        // over the drawn search pill's words (BottomView.searchTop and the rest: at font scale 1 the pill at 112dp,
+        // 52dp tall, the words from SIDE + 56 = 80dp, the Y button's disc from 64dp before the right edge; taller and
+        // its disc wider with a larger font). While it is open the pill draws no words of its own
+        // (BottomView.searchField): one source for the query and its placeholder, never two drawn over each other
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) view.searchHeight(), Gravity.TOP);
+        lp.topMargin = (int) view.searchTop();
+        lp.leftMargin = (int) view.searchLeft();
+        lp.rightMargin = (int) view.searchRightMargin();
+        if (search.getParent() == null) root.addView(search, lp); else search.setLayoutParams(lp);
+    }
+
+    /** the search's words back in the field as they were kept (the view told as typing does), the field open if it was */
+    private void searchBack() {
+        String q = view.query();
+        if (!q.isEmpty() && !q.equals(search.getText().toString())) search.setText(q);
+        if (view.searchWasOpen()) view.post(listener::search);
+    }
+
+    /**
+     * The process killed in the background and started again, or the activity made again (a new font scale or palette):
+     * what the screen showed comes back (BottomView.save: a few numbers and words, no pictures; the lists come from the
+     * system again as at any start). The manifest keeps this activity's state (no stateNotNeeded).
+     */
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        if (view != null) view.save(b);
+    }
+
+    /** whether Select can hand the pad to the top screen now: Home is there and its display is on (Screens) */
+    private boolean otherOffered() {
+        android.hardware.display.DisplayManager dm = getSystemService(android.hardware.display.DisplayManager.class);
+        Display d = dm == null ? null : dm.getDisplay(Display.DEFAULT_DISPLAY);
+        return Screens.selectOffered(HomeActivity.current != null, d == null ? Screens.GONE : d.getState());
+    }
+
+    /** the displays changed (the top panel turned off or on): Select's hint follows; registered while started */
+    private final android.hardware.display.DisplayManager.DisplayListener displays = new android.hardware.display.DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { otherAgain(); }
+        @Override public void onDisplayRemoved(int id) { otherAgain(); }
+        @Override public void onDisplayChanged(int id) { otherAgain(); }
+    };
+    private void otherAgain() { if (view != null) view.setOther(otherOffered()); }
 
     /**
      * The library's games for the search (one search for the whole device: games first, then apps), without the
@@ -274,6 +320,7 @@ public class BottomActivity extends Activity {
     // the cards shown now, by task id: a list made again keeps each card's picture until its new one comes, so the
     // Running tab never flashes back to the plates; listing: a list on its way (another ask waits for it, once)
     private final Map<Integer, Tile> taskTiles = new HashMap<>();
+    private List<Tile> runTiles = new ArrayList<>();
     private boolean listing, again, againPictures;
 
     /**
@@ -287,6 +334,8 @@ public class BottomActivity extends Activity {
         new Thread(() -> {
             List<Switcher.Task> tasks = Switcher.list(12);
             Core.ui.post(() -> {
+                // (the activity gone meanwhile: nothing to show it on)
+                if (isDestroyed()) { listing = again = false; return; }
                 Map<Integer, Tile> before = new HashMap<>(taskTiles);
                 taskTiles.clear();
                 List<Tile> tiles = new ArrayList<>();
@@ -316,6 +365,7 @@ public class BottomActivity extends Activity {
                 }
                 // (a task gone or come: the poll's back to its quickest)
                 if (!before.keySet().equals(taskTiles.keySet()) && quiet > 0) { quiet = 0; pollTasks(); }
+                runTiles = tiles;
                 view.setRunning(tiles);
                 listing = false;
                 if (again) { boolean p = againPictures; again = againPictures = false; tasksChanged(p); }
@@ -371,17 +421,39 @@ public class BottomActivity extends Activity {
         if (tv != null) tv.setStatus(Status.time, Status.day, Status.date, Status.battery, Status.charging, Status.wifi);
     }
 
-    /** a new language: the field's placeholder (the view takes its own words again itself) */
+    /**
+     * A change this activity takes in place (the manifest's configChanges): a new language or direction, the field's
+     * placeholder (the view takes its own words again itself); a new density (Display size), the view made again at it
+     * with its state kept, its lists given back (the old view, its springs and caches let go; nothing registered twice:
+     * the listeners are the activity's). A new font scale or palette makes the activity again (onSaveInstanceState).
+     */
     @Override public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
         if (search != null) search.setHint(getString(R.string.bottom_search_placeholder));
+        if (view != null && BottomView.remake(view, getResources().getDisplayMetrics().density, c.fontScale)) {
+            Bundle state = new Bundle();
+            view.save(state);
+            boolean focused = view.hasFocus();
+            root.removeView(view);
+            makeView(state);
+            view.setApps(appTiles);
+            view.setRunning(runTiles);
+            games();
+            status();
+            if (focused || search.getVisibility() != View.VISIBLE) view.requestFocus();
+        }
     }
 
     @Override protected void onStart() {
         super.onStart();
         started = true;
         Status.listen(this, statusChanged);
-        if (tv == null) watch.start();
+        if (tv == null) {
+            watch.start();
+            // (Select's hint follows the top panel turned off or on while this screen shows)
+            getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(displays, Core.ui);
+            otherAgain();
+        }
         // docked, the TV shown again: the covers near its focus (and the backdrop) asked for again at once, as the top
         // screen's Home does, not only once the focus moves (memory given back while it was hidden took them; one
         // still held isn't decoded again)
@@ -407,6 +479,7 @@ public class BottomActivity extends Activity {
         started = false;
         Status.unlisten(this, statusChanged);
         watch.stop();
+        if (tv == null) getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(displays);
         if (tv != null) { tv.loaded(false); Games.launcherLeft(this, BottomActivity::tvShown); }
     }
 
@@ -433,6 +506,7 @@ public class BottomActivity extends Activity {
     @Override
     protected void onDestroy() {
         Core.unlisten(libraryChanged);
+        Core.ui.removeCallbacks(poll);
         if (current == this) current = null;
         if (onTv == this) onTv = null;
         super.onDestroy();
