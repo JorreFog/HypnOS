@@ -65,6 +65,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
     final Hud hud;                  // the in-game strip (docs/gaming-lineage/hud.md)
     final ThorKey key;
     final ThorKey appSwitch;        // the pad's APP_SWITCH (cocoon mode): tap the switcher, hold the last app
+    final ThorKey guide;            // another controller's Guide (Home, PS) button: a tap is the Thor key's tap
 
     private List<Row>[] rows;
     /** what open() needs at once, kept fresh on the worker (Front): the game in front, the display the menu goes on */
@@ -133,6 +134,13 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
             @Override public void onTap() { if (shown) dismiss(true); else open(TAB_TASK); }
             @Override public void onHold() { if (shown) dismiss(false); worker.post(tasks::lastApp); }
         }, APP_SWITCH_HOLD_MS);
+        guide = new ThorKey(new ThorKey.Scheduler() {
+            @Override public void schedule(Runnable r, long ms) { ui.postDelayed(r, ms); }
+            @Override public void cancel(Runnable r) { ui.removeCallbacks(r); }
+        }, new ThorKey.Listener() {
+            @Override public void onTap() { Menu.this.onTap(); }
+            @Override public void onHold() { } // (the Thor key's hold turns a screen off: not another controller's)
+        }, HOLD_MS);
         buildRows();
     }
 
@@ -149,6 +157,7 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
                 boolean down = i.getBooleanExtra(KeyHandler.EXTRA_DOWN, false);
                 if (KeyHandler.KEY_THOR_CANCEL.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) { key.cancel(); return; } // (a window chord: gestures.md)
                 if (KeyHandler.KEY_APP_SWITCH.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) appSwitch.edge(down, ThorKey.KEY_HANDLER);
+                else if (KeyHandler.KEY_GUIDE.equals(i.getStringExtra(KeyHandler.EXTRA_KEY))) guide.edge(down, ThorKey.KEY_HANDLER);
                 else key.edge(down, ThorKey.KEY_HANDLER);
             }
         }, f, KeyHandler.SENDER_PERMISSION, ui, Context.RECEIVER_EXPORTED);
@@ -215,6 +224,9 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         subs.add("tasks", foreground::stop);
         hud.start();
         subs.add("hud", () -> ui.post(hud::close));
+        // Extra dim's Auto: the panels' brightness watched while it is chosen (Controls.extraDimWatch), from boot on
+        worker.post(() -> controls.extraDimWatch(worker::post));
+        subs.add("extra-dim", () -> controls.extraDimWatch(null));
         // a theme or wallpaper color change arrives as a configuration change: the open menu takes the new colors
         // and the system short of memory with the menu hidden: the icons go (read again at the next open)
         final android.content.ComponentCallbacks2 config = new android.content.ComponentCallbacks2() {
@@ -486,6 +498,8 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         apply(TAB_MODE, "volume", r -> { controls.setVolume(r.value); return true; });
         apply(TAB_MODE, "screen", r -> applyScreen(r.index < 3 ? r.index : snap.dock));
         apply(TAB_MODE, "hud", r -> hud.setMode(r.index));
+        apply(TAB_MODE, "extradim", r -> controls.setExtraDim(r.index));
+        apply(TAB_MODE, "dimlevel", r -> controls.setExtraDimLevel(r.value));
         apply(TAB_SETTINGS, "pad", r -> controls.setPadLayout(r.index));
         apply(TAB_SETTINGS, "triggers", r -> controls.setTriggers(r.index));
         apply(TAB_SETTINGS, "autolock", r -> controls.setAutoLock(r.index));
@@ -524,6 +538,8 @@ final class Menu implements MenuView.Callbacks, ThorKey.Listener {
         set(find(TAB_MODE, "bottom"), s.bottom);
         set(find(TAB_MODE, "volume"), s.volume);
         find(TAB_MODE, "volume").step = controls.volumeStep();
+        choose(find(TAB_MODE, "extradim"), s.extraDim, s.extraDim >= 0);
+        set(find(TAB_MODE, "dimlevel"), s.extraDimLevel);
         choose(find(TAB_MODE, "perf"), s.perf, true);
         r = find(TAB_MODE, "fan"); choose(r, s.fan, true);
         if (s.fan < 0 && s.fanRaw != null) r.valueText = s.fanRaw;

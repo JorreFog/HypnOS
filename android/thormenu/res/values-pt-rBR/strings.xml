@@ -379,4 +379,11 @@
     <string name="rec_title">Gravando a tela</string>
     <string name="rec_text">Salvo em Movies/ThorMenu ao parar</string>
     <string name="rec_stop">Parar</string>
+    <string name="menu_extra_dim">Escurecimento extra</string>
+    <string name="menu_extra_dim_help">Mais escuro que o brilho mínimo, com menos cintilação. Automático: ativado abaixo de %1$s de brilho</string>
+    <string name="menu_extra_dim_level">Intensidade do escurecimento extra</string>
+    <string name="menu_extra_dim_level_help">Quanto o escurecimento extra escurece as duas telas</string>
+    <string name="extra_dim_auto">Automático</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

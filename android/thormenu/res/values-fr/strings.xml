@@ -379,4 +379,11 @@
     <string name="rec_title">Enregistrement de l\'écran</string>
     <string name="rec_text">Enregistré dans Movies/ThorMenu à l\'arrêt</string>
     <string name="rec_stop">Arrêter</string>
+    <string name="menu_extra_dim">Luminosité ultra-réduite</string>
+    <string name="menu_extra_dim_help">Plus sombre que la luminosité minimale, avec moins de scintillement. Auto : activée sous %1$s de luminosité</string>
+    <string name="menu_extra_dim_level">Intensité de la luminosité ultra-réduite</string>
+    <string name="menu_extra_dim_level_help">À quel point la luminosité ultra-réduite assombrit les deux écrans</string>
+    <string name="extra_dim_auto">Automatique</string>
+    <string name="key_enter">Entrée</string>
+    <string name="key_del">Suppr</string>
 </resources>

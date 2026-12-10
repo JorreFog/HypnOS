@@ -86,6 +86,8 @@ public final class Preview {
         set(q, "volume", 0.5f);
         find(q, "volume").step = 1f / 15;
         choose(q, "screen", 0);
+        choose(q, "extradim", 2);
+        set(q, "dimlevel", 0.4f);
         final Object[][] ts = tasks();
         for (int i = 0; i < ts.length; i++) {
             final boolean playing = (Boolean) ts[i][2];

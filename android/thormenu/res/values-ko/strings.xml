@@ -369,4 +369,11 @@
     <string name="rec_title">화면 녹화 중</string>
     <string name="rec_text">중지하면 Movies/ThorMenu에 저장됩니다</string>
     <string name="rec_stop">중지</string>
+    <string name="menu_extra_dim">더 어둡게</string>
+    <string name="menu_extra_dim_help">최저 밝기보다 더 어둡게, 깜빡임은 더 적게. 자동: 밝기 %1$s 미만에서 사용</string>
+    <string name="menu_extra_dim_level">더 어둡게 강도</string>
+    <string name="menu_extra_dim_level_help">두 화면을 얼마나 더 어둡게 할지</string>
+    <string name="extra_dim_auto">자동</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

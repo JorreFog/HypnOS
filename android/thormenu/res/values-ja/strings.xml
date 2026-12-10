@@ -369,4 +369,11 @@
     <string name="rec_title">画面を録画しています</string>
     <string name="rec_text">停止すると Movies/ThorMenu に保存されます</string>
     <string name="rec_stop">停止</string>
+    <string name="menu_extra_dim">さらに輝度を下げる</string>
+    <string name="menu_extra_dim_help">最低の明るさよりさらに暗く、ちらつきも抑えます。自動: 明るさ %1$s 未満でオン</string>
+    <string name="menu_extra_dim_level">輝度を下げる強さ</string>
+    <string name="menu_extra_dim_level_help">両方の画面をどれだけ暗くするか</string>
+    <string name="extra_dim_auto">自動</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

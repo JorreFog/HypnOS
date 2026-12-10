@@ -384,4 +384,11 @@
     <string name="rec_title">Идёт запись экрана</string>
     <string name="rec_text">Сохраняется в Movies/ThorMenu после остановки</string>
     <string name="rec_stop">Стоп</string>
+    <string name="menu_extra_dim">Дополнительное затемнение</string>
+    <string name="menu_extra_dim_help">Темнее минимальной яркости и с меньшим мерцанием. Авто: включается при яркости ниже %1$s</string>
+    <string name="menu_extra_dim_level">Сила затемнения</string>
+    <string name="menu_extra_dim_level_help">Насколько дополнительное затемнение делает оба экрана темнее</string>
+    <string name="extra_dim_auto">Авто</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

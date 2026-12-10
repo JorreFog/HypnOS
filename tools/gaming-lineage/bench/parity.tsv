@@ -60,7 +60,7 @@ add.deadzones	addition	input	Stick deadzones and sensitivity	manual
 add.mouse_mode	addition	input	Mouse emulation on a button combination	manual
 add.immersive	addition	display	Bars hidden by default, an edge swipe shows them	manual
 add.dock	addition	display	Docked to a TV: the internal panels off, the system on the TV	manual
-add.dc_dimming	addition	display	Low-brightness flicker reduction (DC dimming emulation)	manual
+add.dc_dimming	addition	display	Low-brightness flicker reduction: Extra dim from the Thor menu (true DC dimming is the panel driver's)	both	settings get secure reduce_bright_colors_activated	equals:1	first set Thor menu > Quick > Extra dim to On; then the lowest brightness: a phone camera at 1/1000 s shows less banding than Off at the same light, and Auto turns it on below 20 % of the slider
 add.qs_tiles	addition	menu	Quick Settings tiles for profiles and toggles	manual
 add.retroarch_hotkeys	addition	apps	RetroArch preconfigured: Home tap = its menu, long press = save state and quit	manual
 add.deep_sleep_off	addition	power	Background-app freezing is opt-in and off by default	manual

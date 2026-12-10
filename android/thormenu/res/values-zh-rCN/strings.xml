@@ -369,4 +369,11 @@
     <string name="rec_title">正在录制屏幕</string>
     <string name="rec_text">停止后保存到 Movies/ThorMenu</string>
     <string name="rec_stop">停止</string>
+    <string name="menu_extra_dim">极暗</string>
+    <string name="menu_extra_dim_help">比最低亮度更暗，闪烁更少。自动：亮度低于 %1$s 时开启</string>
+    <string name="menu_extra_dim_level">极暗强度</string>
+    <string name="menu_extra_dim_level_help">极暗让两个屏幕变暗的程度</string>
+    <string name="extra_dim_auto">自动</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>

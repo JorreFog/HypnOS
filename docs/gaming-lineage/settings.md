@@ -46,6 +46,14 @@ Apps grid: not done, the launcher's views are being reworked by someone else.
 | X, Y | nothing here (in the Thor menu they are Close game and Screenshot, which have no meaning in settings) |
 | Home, Thor | as everywhere: Home goes Home, Thor opens its menu |
 
+Round 6: the hub is the same view as the Thor menu, so a keyboard, a mouse or touchpad and another controller
+drive it the same way (`thormenu.md`, "Input"): arrows, Tab and Shift-Tab, Page Up/Down, Home/End, Enter or Space =
+A, Esc = B (back one level); hover lights a row, the wheel and a two-finger swipe scroll, a click = A, a right click =
+a row's options; another controller's buttons, stick, hat and triggers as the pad's. While a button is being
+remapped (Controller > Remap) the flow takes controller buttons only: keyboard keys and the mouse do nothing there, except Esc, which
+cancels like B. After a keyboard key the foot line shows keyboard keys; after the mouse, no hints; the next pad press
+brings the pad's glyphs back (a crossfade; nothing moves).
+
 The foot line says what the focused row is and what the pad does to it, as in the Thor menu. A row that only shows
 a fact (a version, a folder) offers nothing at the foot and does nothing on A.
 
@@ -219,4 +227,5 @@ No new SELinux rule. Unverified on a device, as the rest: that the property writ
 | `persist.hypnos.navbar` set from the app; the launcher's provider reached from ThorMenu | policy and permission are there, never run |
 | The tile in the Apps grid; choosing an emulator; hidden systems; tab order; "Calibrate sticks" (the device's wizard has no activity name known here) | no backend yet, or the launcher's views are in another change |
 | Emulators still installing at first boot | `org.hypnos.gamesetup`'s status is not read; the row says "not installed" until the package is there |
+| A keyboard, a mouse and another controller on the hub | host-checked in the menu's view (`InputChecks`); not run on a Thor |
 | The screen reader on the Thor | each item is a virtual node (`MenuNodes`), checked on the host; TalkBack itself not run |

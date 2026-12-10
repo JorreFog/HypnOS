@@ -85,6 +85,7 @@ Stock's menu has three tabs, **Mode**, **Task** and **Settings** (S1, S7; S5 als
 | USB: charging only / file transfer | no | | Settings: USB (ours) | `UsbManager.setCurrentFunctions` |
 | Dock mode (the game on the TV, panels dark) | no (stock has DP output when docked: S4) | | Mode: a fourth Screens choice, while the ROM has a device state named `DOCKED` (agent 5) and a TV is connected | device state 3 + dark top panel + SECONDARY_HOME on the TV; below |
 | Deep sleep (forced Doze with the screen off) | no | | Settings: Deep sleep (ours), **off by default, marked risky** | `deviceidle force-idle deep` / `unforce`; below |
+| Flicker at low brightness (DC dimming) | no (confirm) | | Quick: **Extra dim** (Off / On / Auto) and **Extra dim strength** (ours, round 6) | Android's Extra dim: `Settings.Secure` `reduce_bright_colors_activated`, `_level`, `_persist_across_reboots`; Auto follows DisplayManager's brightness events. Below, "Extra dim" |
 
 **FPS meter: in the in-game strip, not in the menu's header** (`hud.md`: the Quick tab's "In-game display" row; the
 system's own per-task count, `WindowManager.registerTaskFpsCallback`; unverified on a Thor, hidden where it gives
@@ -98,7 +99,8 @@ app's rate (not checked).
 
 - **Pad**: up/down through the rows and on to the bar of four buttons (Return to game, Home, Screenshot, Close
   game); left/right change a row; A changes a choice/switch or runs an action; B closes (back to the game); L1/R1
-  change tab. The sticks and the hat arrive as d-pad keys (ViewRootImpl's joystick-to-d-pad synthesis). X is Close
+  change tab; L2/R2 move a page. The left stick and the hat move as the d-pad does, repeating while held (below,
+  "Input"). X is Close
   game from anywhere, except on an app's row of the Apps tab, where it closes that app (`Menu.closeRow`, as the
   bottom screen's Running tab; the game's own row stays Close game). Both ask once (`Confirm`, one question at a
   time): Close game's button says "Press again"; an app's row says "Press X again" in the error color for 3 s and
@@ -109,7 +111,9 @@ app's rate (not checked).
   menu says "Needs a game running" there. A held button's repeats act only for
   the d-pad (rows, a slider): A, B, X, Y, L1 and R1 act once per press, so a held X never answers Close game's
   question by itself. Unverified on device.
-- **Touch**: tap a tab, a row, a button; drag a slider.
+- **Touch**: tap a tab, a row, a button; drag a slider; drag the list (past a 12 dp slop: what the finger went down
+  on is not pressed then). Every target is 48 dp at least (`Nodes` checks it).
+- **Keyboard, mouse, touchpad, other controllers**: below, "Input".
 - **Light**: no libraries. The menu is one canvas-drawn view (`MenuView`): nothing is inflated or laid out when it
   opens; every string is made when its value changes, never in `onDraw`. The process is persistent (always warm).
   Backend reads and writes run on a worker thread; a dragged slider's writes are coalesced (only the last is
@@ -135,6 +139,112 @@ app's rate (not checked).
 - **The game keeps running**: on another screen, Android resumes the top activity of every display (multi-resume),
   so the game is neither paused nor stopped while the menu is up. On the same screen, the menu is an overlay window:
   the game's activity keeps running; only its window loses key focus (an app that pauses itself on focus loss will).
+
+## Input: a keyboard, a mouse or touchpad, other controllers (round 6)
+
+The Thor menu and HypnOS settings are one view (`MenuView`), so everything here holds for both. The rules that don't
+need Android (which kind of input an event came from, a stick held as a repeating d-pad, a trigger's thresholds, the
+Guide button) are `Inputs.java`; the numbers it copies from Android (sources, tool types, key codes) are compared with
+`android.jar`'s by `tests/host`.
+
+| Action | Thor pad / any controller | Keyboard | Mouse / touchpad | Touch |
+|---|---|---|---|---|
+| Move the focus | d-pad, left stick, hat (repeat while held: 400 ms, then every 50 ms, Android's key repeat) | arrows; Tab and Shift+Tab through every row and bar button in reading order, and round | (hover lights, the focus stays: below) | tap |
+| Change a row | left, right; A | left, right; Enter, Space | click | tap; drag a slider |
+| Run an action, press a button | A | Enter, Space, numpad Enter | click | tap |
+| Back (close the menu, or back one page in the hub) | B | Esc | (the system's Back, a mouse's back button) | the system's Back |
+| A page of rows | L2, R2 (analog: past 0.5, let go under 0.3; or digital) | Page Up, Page Down | wheel (64 dp a notch), two fingers | drag the list |
+| First, last row | | Home, End | | |
+| The tabs | L1, R1 | Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+Page Up/Down | click a tab | tap a tab |
+| X on an app's row (close that app, asked once) | X | Delete | right click | |
+| Close game, Screenshot | X, Y | (none: no keyboard convention; the bar's buttons) | click the button | tap the button |
+| Open, close the menu | the Thor key; another controller's Guide/Home/PS button (below) | | | |
+
+- **A keyboard**: the keys above act; every other key (a letter, the volume keys) is left to the window and the system
+  (`dispatchKeyEvent` returns false for it), so nothing the system or a text field needs is taken. There is no text
+  field and no search in the menu or the hub, so typing starts nothing. A held key repeats only where a list wants it
+  (arrows, Tab, Page Up/Down); Enter, Space, Delete act once per press, as A does.
+- **A mouse or touchpad**: the item under the pointer (a row, a bar button, a tab) gets Material 3's hover state
+  layer (onSurface at 8%, fading in and out on effects fast) without taking the focus; a click moves the focus there
+  and acts, as a tap. A dimmed row is not lit. The pointer is Android's hand over anything that acts
+  (`onResolvePointerIcon`, `PointerIcon.TYPE_HAND`), the arrow elsewhere. The wheel (`ACTION_SCROLL`, `AXIS_VSCROLL`)
+  scrolls the list 64 dp a notch (ViewConfiguration's own factor) on the list's spring, stopping at its ends; the
+  focus stays where it is (the next key brings it back into view). A touchpad's two-finger scroll (Android 14+ gives
+  it as one moving pointer classified `CLASSIFICATION_TWO_FINGER_SWIPE`) moves the list with the fingers and presses
+  nothing. A right click is the focused thing's second action, as X: on an app's row of the Apps tab it asks to close
+  that app; elsewhere it does nothing (it is consumed, so it is never turned into Back).
+- **Other controllers** (Xbox, PlayStation, Switch layouts, by USB or Bluetooth): Android gives every one the same
+  `KEYCODE_BUTTON_*` codes by position (A is the bottom face button, B the right one) and the same axes. The left
+  stick and the hat (`AXIS_X/Y`, `AXIS_HAT_X/Y`) are read in `onGenericMotionEvent`: past half way on the stronger
+  axis is that direction pressed once, then Android's key repeat while held; under 0.35 it lets go (no chatter at the
+  edge); a turn to another direction takes a full push. ThorMenu reads them itself rather than leaving them to
+  ViewRootImpl's joystick-to-d-pad synthesis, so the host checks drive the real path. The analog triggers
+  (`AXIS_LTRIGGER`/`AXIS_BRAKE`, `AXIS_RTRIGGER`/`AXIS_GAS`, whichever is further) are L2 and R2 past 0.5, let go
+  under 0.3; a digital trigger's `KEYCODE_BUTTON_L2/R2` does the same.
+- **The A/B swap**: HypnOS's face-button settings (the Face buttons row: `PAD LAYOUT xbox|nintendo`, and the remap
+  layer's `abxy=1`) act in the Thor pad's driver and in hypnos-hwd, below Android, so the menu sees the swapped codes
+  and follows them with no setting of its own. Another controller has no HypnOS swap: Android's positional codes
+  apply (on a Switch-layout controller the bottom button, labelled B, confirms).
+- **The Guide (Home, PS) button of another controller** opens and closes the menu, as a tap of the Thor key:
+  `KeyHandler`, loaded into system_server, sees every key before any window; it takes `KEYCODE_BUTTON_MODE` (what
+  Android's generic and vendor key layouts give the Guide, PS and Home buttons) from a gamepad that is external and
+  is not the Thor's own pad (its input descriptor), consumes it and tells ThorMenu (`Inputs.isGuide`). A hold does
+  nothing (the Thor key's hold turns a screen off). With the screen off the key is passed on. A controller whose key
+  layout gives its Home button `KEYCODE_HOME` instead goes Home, as Android does everywhere; where the key handler
+  isn't loaded (hwd's route), the Guide button reaches only the focused app and opens nothing.
+- **The hints follow the last input**, as Android's and Steam's do: after a pad press the foot shows the pad's
+  buttons (A, the d-pad's sides, X) and the bar's and the tabs' badges (B, Y, X, L1, R1) are drawn; after a keyboard
+  key the foot shows the keys (Enter, the arrow keys, Delete as "Del"/"Entf"/"Suppr"..., in outlined keys) and the
+  badges fade out; after a mouse move or click, the foot shows the sentence alone. The next pad press brings the
+  pad's back. A finger changes nothing (the Thor is held with the pad), nor does a key no device pressed (the back
+  gesture's). The change crossfades (the foot's old hints out on effects fast, the new in on effects default; the
+  badges on effects default from where they are) and nothing moves: each badge's room is kept.
+- **Touch** on both screens is as before, plus dragging the list; every target 48 dp at least.
+
+Checked on the host with real events (`tests/preview` `InputChecks`, 79 checks, in `tests/build.sh`): the same
+action by the pad, the arrows and Enter, Tab and Space, a mouse click, a tap and another controller's stick ends in
+the same state (the focus, every row's value, what the menu asked its host); the next tab by R1, Ctrl+Tab,
+Ctrl+Page Down, a click and a tap; B, Esc and Back close it. Each key above; keys it doesn't use left to the system;
+the hover (not the focus), a dimmed row unlit, the hand and the arrow, the wheel's spring with no jump and its ends,
+two fingers, right click; a finger's drag; the stick's and hat's repeat, the triggers' thresholds and a closed menu
+letting go of a held stick; the hints for each kind and their crossfade frame by frame with the bar and the tabs
+where they were; and `onDraw` allocating 0 bytes over 320 frames of hover layers, crossfades and the wheel's scroll
+(`-Xint`, with a control run that sees Java2D's allocations). The Inputs rules and `isGuide` in `tests/host`.
+
+Only a device can show: that a USB or Bluetooth keyboard's, mouse's and controller's events reach the menu's window
+on the bottom screen (the focused display); the wheel's and a real touchpad's feel; the hand pointer's look; that
+each controller's Guide button arrives as `KEYCODE_BUTTON_MODE` from an external device (its key layout file).
+
+## Extra dim (flicker at low brightness, round 6)
+
+The Thor's AMOLED panels dim their backlight by pulse width at low brightness, which some people see as flicker.
+Stock AYN firmware has no DC dimming (to confirm). HypnOS offers what Android has, in the Quick tab:
+
+- **Extra dim** (Off / On / Auto) and **Extra dim strength** (a slider): Android's "Extra dim" (Settings >
+  Accessibility > Extra dim, the system's Quick Settings tile), the same setting: `Settings.Secure`
+  `reduce_bright_colors_activated` and `reduce_bright_colors_level`, which ColorDisplayService watches and applies at
+  once as a color matrix over the whole picture (both panels: SurfaceFlinger's matrix is global). The slider covers
+  the framework's own range (`config_reduceBrightColorsStrengthMin`/`Max`); the row is dimmed where the framework
+  has none (`config_reduceBrightColorsAvailable`). So a player can keep the brightness higher (shorter dark pulses)
+  and get the same darkness from Extra dim.
+- **Auto** (HypnOS's): Extra dim on while the screen the game is on (the top panel; the bottom one when the top is
+  off) is under 20% brightness, off again from 25% (a gap, so a slider dragged across it doesn't flicker it on and
+  off). It follows DisplayManager's brightness events (`EVENT_TYPE_DISPLAY_BRIGHTNESS`), so it works whoever changes
+  the brightness (this menu, the system's slider, adaptive brightness), and is watched only while Auto is chosen.
+  Auto is kept in ThorMenu's device-protected settings and taken up again at ThorMenu's start.
+- **Kept through a reboot**: On and Auto set `reduce_bright_colors_persist_across_reboots` to 1 (Android turns Extra
+  dim off at boot otherwise); Off sets it back to 0. A change made in Android's own Settings or tile shows in the
+  menu the next time it opens; while Auto is chosen, the next brightness change applies Auto's rule again.
+- **Not DC dimming**: true DC dimming lowers the panel's drive current instead of its pulse width; that is the panel
+  driver's (and its firmware's), not something Android or an app can do. Not attempted (`parity.md`, `add.dc_dimming`).
+
+Checked on the host (`tests/host` `HostTests`): the slider's fraction and Android's level both ways within a range,
+the row's three choices, Auto's thresholds and that it doesn't chatter as the brightness jitters across them, which
+brightness it follows, what each choice writes, the rows in the Quick tab, the settings' names. The words in the 12
+languages (machine-made, marked for native review) and every screen at every font scale by the existing checks.
+Only a device can show: the dimming itself on each panel, the strength's direction (higher darker) and range, that
+the matrix covers both panels, that Auto follows the system's own slider, and whether the flicker is gone to a camera
+at 1/1000 s.
 
 ## Screen reader (TalkBack, Switch Access)
 
@@ -638,15 +748,15 @@ Checked without a Thor:
 
 - `tests/build.sh`: compiles every source with `javac -Xlint:all -Werror` against the API 37 SDK `android.jar`
   (platform-37.0_r02) plus compile-only stand-ins (`tests/stubs`, copied signatures) for the hidden classes; runs
-  298 host checks (`tests/host`: the motion tokens and shapes, the text cut (`Fit`), the icon cache, the tap/hold machine with both key sources, their
+  504 host checks (`tests/host`: round 6's input rules and Extra dim, Inputs' numbers against `android.jar`'s, the motion tokens and shapes, the text cut (`Fit`), the icon cache, the tap/hold machine with both key sources, their
   echoes and hwd's restart mid-press, the backend name tables, hwd replies, rows, a dimmed row's reason and its short
   form, the asked-once question, profile events and the owner's rates recorded "unset", the PROFILE FOREGROUND
   line, the stats line, the open path (`Front`), touch per screen state, the menu's display per state, the panels by address, dock
   offering, recording sizes) and 93 `ChordsTest` checks; runs the no-allocation and motion checks of `onDraw`
   (above, and "Motion"; 950 frames, including a row asking and dimmed rows with their reasons, and text measured at
   most once a frame; 43 motion checks, with X asking then closing on an app's row, its 3 s window, and a held
-  button's repeats); 559 `HubTests` checks; 27267 `Words` checks (the 12 translations' among them); 58 `Lifecycle` and
-  79 `Survive` checks; the accessibility tree (4664 checks, and 0 bytes per frame with a screen reader on), the font
+  button's repeats); 559 `HubTests` checks; 27792 `Words` checks (the 12 translations' among them); 59 `Lifecycle` and
+  79 `Survive` checks; every kind of input (`InputChecks`, 79 checks and 0 bytes a frame: "Input"); the accessibility tree (4672 checks, and 0 bytes per frame with a screen reader on), the font
   scales, pseudo-locales and translations (307095 checks) and `Locales` (4873 checks), above; packages a real APK with aapt2, d8, zipalign and apksigner
   (build-tools 37); links both overlays.
 - Every framework call, permission and protection level was read in frameworks/base lineage-24.0; the device
@@ -680,3 +790,6 @@ Not checked (needs the ROM build and a Thor):
   panel's sizes; the file in Movies/ThorMenu.
 - Deep sleep: the SELinux rule above, and Doze's effect on the Thor's sleep.
 - Stock details only reviews give: "Standard layout" = `nintendo`; per-screen volume; the long-press time.
+- Round 6: a USB or Bluetooth keyboard, mouse, touchpad and controller on the menu's screen; each controller's Guide
+  button as `KEYCODE_BUTTON_MODE` from an external device; the hand pointer; Extra dim's look on each panel, its
+  strength's direction, Auto following the system's slider, and the flicker to a camera ("Input", "Extra dim").

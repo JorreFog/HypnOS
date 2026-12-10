@@ -394,4 +394,11 @@
     <string name="rec_title">جارٍ تسجيل الشاشة</string>
     <string name="rec_text">يُحفظ في Movies/ThorMenu عند الإيقاف</string>
     <string name="rec_stop">إيقاف</string>
+    <string name="menu_extra_dim">تعتيم إضافي</string>
+    <string name="menu_extra_dim_help">أغمق من أدنى سطوع مع وميض أقل. تلقائي: يعمل عندما يقل السطوع عن %1$s</string>
+    <string name="menu_extra_dim_level">قوة التعتيم الإضافي</string>
+    <string name="menu_extra_dim_level_help">مقدار ما يُعتِّمه التعتيم الإضافي في الشاشتين</string>
+    <string name="extra_dim_auto">تلقائي</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_del">Del</string>
 </resources>
