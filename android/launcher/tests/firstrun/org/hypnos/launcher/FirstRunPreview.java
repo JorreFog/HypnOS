@@ -86,9 +86,12 @@ public final class FirstRunPreview {
         Scene(Tokens tk) { this(tk, 0); }
         Scene(Tokens tk, int page) { this(tk, page, 1f); }
         /** fs: the system's font scale the view lays out for */
-        Scene(Tokens tk, int page, float fs) {
+        Scene(Tokens tk, int page, float fs) { this(tk, page, fs, null, null); }
+        /** made from a saved state (FirstRunActivity after the process's death): the page and each page's row kept */
+        Scene(Tokens tk, int page, float fs, int[] rowIds, String[] rowArgs) {
             m = new FirstRun(host, page);
             host.m = m;
+            if (rowIds != null) m.restoreFocus(rowIds, rowArgs);
             String[] tags = { "ca-ES", "cs-CZ", "da-DK", "de-DE", "en-AU", "en-GB", "en-US", "es-ES", "es-US", "fr-CA", "fr-FR", "it-IT",
                 "nl-NL", "nb-NO", "pl-PL", "pt-BR", "pt-PT", "fi-FI", "sv-SE", "tr-TR", "el-GR", "ru-RU", "uk-UA", "ja-JP", "ko-KR", "zh-CN" };
             String[] names = new String[tags.length];
@@ -815,8 +818,93 @@ public final class FirstRunPreview {
         System.out.println("first run a11y: " + (failed == before ? "all passed" : (failed - before) + " failed"));
     }
 
+    // ---- the lifecycle (docs/gaming-lineage/firstrun.md, "Lifecycle") --------------------------------------------------
+    static int[] pixels(Scene s) {
+        BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        s.frame(new Canvas(g, W, H));
+        g.dispose();
+        return img.getRGB(0, 0, W, H, null, 0, W);
+    }
+
+    static int differ(int[] a, int[] b) {
+        int n = 0;
+        for (int i = 0; i < a.length; i++) {
+            int x = a[i], y = b[i];
+            if (Math.abs((x >> 16 & 255) - (y >> 16 & 255)) > 2 || Math.abs((x >> 8 & 255) - (y >> 8 & 255)) > 2 || Math.abs((x & 255) - (y & 255)) > 2) n++;
+        }
+        return n;
+    }
+
+    /** a page as the system reports it: the Wi-Fi page with Wi-Fi on and its networks scanned */
+    static void reported(Scene s, int page) {
+        if (page == FirstRun.WIFI) { s.host.wifiOn = true; s.m.wifi(true, ""); s.host.nets(); }
+        s.v.changed();
+    }
+
+    /** a page with the focus moved down some rows, settled */
+    static Scene moved(int page, String locale) {
+        android.content.res.Resources.hostLocale(locale);
+        Scene s = new Scene(tokens(null), page, 1f);
+        reported(s, page);
+        s.settle();
+        for (int i = 0; i < (page == FirstRun.LANGUAGE || page == FirstRun.TIMEZONE ? 9 : 3); i++) s.key(KeyEvent.KEYCODE_DPAD_DOWN);
+        s.settle();
+        return s;
+    }
+
+    /**
+     * Process death: each page with its focus moved (deep in a long list where it has one), its state saved as the
+     * activity saves it (the page, each page's row by what it is) and a fresh model and view made from that alone, its
+     * lists reported again by the system: the same page, row and scroll, the same frame to the pixel; a control (not
+     * restored) differs. In place: a new language told to the view (configChanges) keeps the page and row, and draws what a
+     * view made fresh in that language with that state draws. Remade: a new density or font scale (FirstRunView.remake).
+     */
+    static void lifecycle() {
+        int before = failed, frames = 0;
+        for (int p = 0; p <= FirstRun.DONE; p++) {
+            Scene a = moved(p, "en");
+            int[] ids = a.m.focusIds();
+            String[] args = a.m.focusArgs();
+            Scene b = new Scene(tokens(null), a.m.page(), 1f, ids, args);
+            reported(b, p);
+            b.settle();
+            String ra = a.m.row(a.m.focus()).label, rb = b.m.row(b.m.focus()).label;
+            check(a.m.page() == b.m.page() && ra.equals(rb), "first run, process death, page " + p + ": the row " + ra + " came back as " + rb);
+            int d = differ(pixels(a), pixels(b));
+            frames++;
+            check(d == 0, "first run, process death, page " + p + ": the restored frame is the one saved (" + d + " pixels differ)");
+            if (p == FirstRun.LANGUAGE) {
+                Scene c = new Scene(tokens(null), a.m.page(), 1f);
+                reported(c, p);
+                c.settle();
+                check(differ(pixels(a), pixels(c)) > 0, "control: a first run not restored differs");
+            }
+            // a new language in place: the same page and row, the frame a fresh one's in that language
+            android.content.res.Resources.hostLocale("en-XA");
+            a.v.hostConfigurationChanged();
+            a.v.hostConfigurationChanged();	// (told twice: nothing doubles)
+            a.settle();
+            Scene r = new Scene(tokens(null), a.m.page(), 1f, ids, args);
+            reported(r, p);
+            r.settle();
+            String la = a.m.row(a.m.focus()).arg == null ? a.m.row(a.m.focus()).label : a.m.row(a.m.focus()).arg;
+            String lr = r.m.row(r.m.focus()).arg == null ? r.m.row(r.m.focus()).label : r.m.row(r.m.focus()).arg;
+            check(la.equals(lr) && a.m.row(a.m.focus()).label.equals(r.m.row(r.m.focus()).label), "first run, a new language in place, page " + p + ": the row kept (" + a.m.row(a.m.focus()).label + ")");
+            d = differ(pixels(a), pixels(r));
+            frames++;
+            check(d == 0, "first run, a new language in place, page " + p + ": the frame a fresh view's in it (" + d + " pixels differ: nothing stale)");
+            android.content.res.Resources.hostLocale("en");
+            check(!FirstRunView.remake(a.v, DP, 1f) && FirstRunView.remake(a.v, 2.5f, 1f) && FirstRunView.remake(a.v, DP, 1.3f),
+                    "first run, page " + p + ": made again for a new density or font scale only");
+        }
+        System.out.println("first run lifecycle: " + frames + " frames compared to the pixel; " + (failed - before) + " failed");
+        if (failed > before) System.exit(1);
+    }
+
     public static void main(String[] a) throws Exception {
         String mode = a.length > 0 ? a[0] : "checks";
+        if (mode.equals("lifecycle")) { lifecycle(); return; }
         if (mode.equals("checks")) checks();
         else if (mode.equals("contrast")) contrast();
         else if (mode.equals("render")) render(a[1]);

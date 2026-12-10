@@ -134,6 +134,15 @@ public final class FirstRunView extends View {
 
     public FirstRunView(Context c, Tokens t, float density, FirstRun model) { this(c, t, density, 1f, model); }
 
+    /**
+     * Whether a configuration change needs the view made again (its sizes are worked out from the density and the font
+     * scale when it is made): a new density (Display size) or font scale; a language, a direction, night mode do not.
+     * The model keeps every state: the new view shows the same page, row and scroll.
+     */
+    public static boolean remake(FirstRunView v, float density, float fontScale) {
+        return Math.abs(v.d.dp - density) > 1e-3f || Math.abs(v.fs - Math.max(0.5f, fontScale)) > 1e-3f;
+    }
+
     /** fontScale: the system's (Configuration.fontScale) */
     public FirstRunView(Context c, Tokens t, float density, float fontScale, FirstRun model) {
         super(c);

@@ -52,7 +52,7 @@ public final class FirstRun {
         void guide();
         /** the first run is over (finished or skipped to the end): persist it, close the pages */
         void finish();
-        /** a page came to the front (what to poll) */
+        /** a page came to the front (what to listen to: FirstRunWatch) */
         void page(int page);
         /** a word of the pages (an R.string of strings_firstrun.xml or strings.xml), its placeholders filled */
         String word(int id, Object... args);
@@ -170,6 +170,7 @@ public final class FirstRun {
         if (confirmErase) { confirmErase = false; build(); }
         focus[page] = n;
         focusSet[page] = true;
+        pendingId[page] = 0;
         return true;
     }
 
@@ -179,6 +180,7 @@ public final class FirstRun {
         if (i != focus() && confirmErase) { confirmErase = false; build(); }
         focus[page] = i;
         focusSet[page] = true;
+        pendingId[page] = 0;
         return press();
     }
 
@@ -271,9 +273,13 @@ public final class FirstRun {
     /** the languages the system offers (tags and their own names, in the order to show) and the current one */
     public void locales(String[] tags, String[] names, String current) {
         localeTags = tags; localeNames = names; locale = current == null ? "" : current;
+        localesKnown = true;
         focusSet[LANGUAGE] = false;
         if (page == LANGUAGE) build();
     }
+
+    /** Wi-Fi on, as the Host last said (what is listened to follows it: FirstRunWatch) */
+    public boolean wifiOn() { return wifiOn; }
 
     public void wifi(boolean on, String connected) {
         String c = connected == null ? "" : connected;
@@ -299,7 +305,7 @@ public final class FirstRun {
     /** the network being joined, "" when none */
     public String connecting() { return connecting; }
 
-    /** the Host's clock (ms, any origin), given as it polls: a join that takes JOIN_TIMEOUT_MS has failed */
+    /** the Host's clock (ms, any origin), given as a join starts and once more when it is due: a join that takes JOIN_TIMEOUT_MS has failed */
     public void tick(long nowMs) {
         if (connecting.isEmpty()) return;
         if (connectingSince < 0) connectingSince = nowMs;
@@ -316,6 +322,7 @@ public final class FirstRun {
 
     public void zones(String[] ids, String[] labels, String current) {
         zoneIds = ids; zoneLabels = labels; zone = current == null ? "" : current;
+        zonesKnown = true;
         focusSet[TIMEZONE] = false;
         if (page == TIMEZONE) build();
     }
@@ -329,6 +336,7 @@ public final class FirstRun {
     public void card(int state, String name, String size, String games, boolean formatPossible) {
         if (state == card && name.equals(cardName) && size.equals(cardSize) && games.equals(gamesPath) && formatPossible == canFormat) return;
         card = state; cardName = name; cardSize = size; gamesPath = games; canFormat = formatPossible;
+        cardKnown = true;
         if (state != CARD_UNREADABLE) confirmErase = false;
         focusSet[STORAGE] = false;
         if (page == STORAGE) build();
@@ -345,6 +353,50 @@ public final class FirstRun {
     private String netSecurityOf(String s) {
         for (int i = 0; i < netSsid.length; i++) if (netSsid[i].equals(s)) return netSecurity[i];
         return "psk";	// (not shown: a security kind)
+    }
+
+    // ---- the state kept when the system kills the process in the background (FirstRunActivity.onSaveInstanceState) ----
+    // The page, and each page's focused row by what it is (its kind and its argument: a language's tag, a network's
+    // name, a zone's id), as the rows are found again after a scan. Only that: the rows' contents are asked of the
+    // system again, and the erase question is never brought back (erasing stays two presses away).
+    private final int[] pendingId = new int[PAGES];
+    private final String[] pendingArg = new String[PAGES];
+    /** what the Host has reported since the model was made: a restored row is looked for once its page's rows are real */
+    private boolean localesKnown, zonesKnown, cardKnown;
+
+    private boolean reported(int p) {
+        switch (p) {
+            case LANGUAGE: return localesKnown;
+            case WIFI: return wifiKnown;
+            case TIMEZONE: return zonesKnown;
+            case STORAGE: return cardKnown;
+            default: return true;
+        }
+    }
+
+    /** each page's focused row by what it is: its id (0: none yet) and its argument */
+    public int[] focusIds() {
+        remember();
+        int[] out = new int[PAGES];
+        for (int p = 0; p < PAGES; p++) out[p] = pendingId[p] > 0 ? pendingId[p] : focusId[p];
+        return out;
+    }
+    public String[] focusArgs() {
+        remember();
+        String[] out = new String[PAGES];
+        for (int p = 0; p < PAGES; p++) out[p] = pendingId[p] > 0 ? pendingArg[p] : focusArg[p];
+        return out;
+    }
+
+    /**
+     * A saved state's rows (focusIds, focusArgs), on a model just made with its page: each page's focus goes to the row
+     * it was on once that row is there (the languages, the networks and the zones come from the Host later).
+     */
+    public void restoreFocus(int[] ids, String[] args) {
+        if (ids == null || args == null) return;
+        for (int p = 0; p < PAGES && p < ids.length && p < args.length; p++)
+            if (ids[p] > 0) { pendingId[p] = ids[p]; pendingArg[p] = args[p]; }
+        build();
     }
 
     // ---- the rows -----------------------------------------------------------------------------------------------------
@@ -466,9 +518,15 @@ public final class FirstRun {
                 first = count - 1;	// (the focus on Start playing: A ends the first run, the guide is one step up)
                 break;
         }
-        // the focus: where it was by what the row is (a scan reorders the networks), else the page's first choice
+        // the focus: where it was by what the row is (a scan reorders the networks), else the page's first choice; a
+        // restored one first, once its row is there
         int f = -1;
-        if (focusSet[page] && was >= 0) {
+        if (pendingId[page] > 0 && reported(page)) {
+            for (int i = 0; i < count && f < 0; i++)
+                if (rows[i].id == pendingId[page] && java.util.Objects.equals(pendingArg[page], rows[i].arg)) f = i;
+            if (f >= 0) { pendingId[page] = 0; focusSet[page] = true; }
+        }
+        if (f < 0 && focusSet[page] && was >= 0) {
             for (int i = 0; i < count && f < 0; i++)
                 if (rows[i].id == was && (wasArg == null ? rows[i].arg == null : wasArg.equals(rows[i].arg))) f = i;
             if (f < 0) f = Math.min(at, count - 1);

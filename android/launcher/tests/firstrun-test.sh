@@ -25,7 +25,7 @@ mkdir -p "$out/model" "$out/view"
 res=$here/preview/shim/android/content/res
 javac --release 17 -nowarn -d "$out/model" "$res/HostXml.java" "$res/Resources.java" "$res/Configuration.java" "$here/preview/shim/android/os/LocaleList.java"
 java -cp "$out/model" android.content.res.HostXml "$here/../src/main/res" "$out/gen" "$out/model"
-javac --release 17 -Xlint:all -Werror -cp "$out/model" -d "$out/model" "$out/gen/org/hypnos/launcher/R.java" "$src/FirstRun.java" "$here/java/FirstRunTest.java"
+javac --release 17 -Xlint:all -Werror -cp "$out/model" -d "$out/model" "$out/gen/org/hypnos/launcher/R.java" "$src/FirstRun.java" "$src/FirstRunWatch.java" "$here/java/FirstRunTest.java"
 java -cp "$out/model" org.hypnos.launcher.FirstRunTest
 # (the stand-ins and FirstRunPreview only: nothing of tests/preview's own previews, so the two change apart)
 javac --release 17 -nowarn -d "$out/view" "$here/preview/shim/android/content/res/HostXml.java"
@@ -52,6 +52,10 @@ java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/
 # the pseudo-locales en-XA and ar-XB (their words checked), right to left mirrored item by item (PREVIEW_LOCALES=<dir>: PNGs)
 java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
 	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview locales ${PREVIEW_LOCALES:-}
+# the lifecycle: each page saved and made again from the saved state alone (the process killed in the background), a
+# new language told in place, a new density or font scale made again: the same page, row and frame
+java -Djava.awt.headless=true -Dfont.regular="${FONT_REGULAR:-${roboto:+$roboto/Roboto-Regular.ttf}}" \
+	-Dfont.medium="${FONT_MEDIUM:-${roboto:+$roboto/Roboto-Medium.ttf}}" -cp "$out/view" org.hypnos.launcher.FirstRunPreview lifecycle
 if [ -n "${ANDROID_JAR:-}" ]; then
 	# (R.java: HostXml's, made above from src/main/res)
 	mkdir -p "$out/app"

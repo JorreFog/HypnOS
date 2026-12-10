@@ -57,6 +57,8 @@ public final class FirstRunTest {
         storage();
         done();
         helpers();
+        restored();
+        watched();
         System.out.println("FirstRun: " + run + " checks, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
     }
@@ -179,6 +181,89 @@ public final class FirstRunTest {
         m.tap(0);
         check(h.last().startsWith("page") || h.has("wifi false"), "the switch turns Wi-Fi off");
         check(m.rows() == 1 && !m.done(), "off again: the list goes, and so does Next");
+    }
+
+    /**
+     * The process killed in the background and started again (FirstRunActivity.onSaveInstanceState): the page and each
+     * page's focused row come back by what the row is, even when its rows come later and in another order; the erase
+     * question does not come back.
+     */
+    static void restored() {
+        Log h = new Log();
+        FirstRun m = filled(h);
+        m.move(2);	// (the language page: Français)
+        m.skip();
+        m.wifi(true, "");
+        m.networks(new String[] { "Banana", "Cafe", "Office" }, new String[] { "psk", "open", "eap" }, new int[] { 4, 3, 1 });
+        m.move(2 - m.focus());	// (Cafe: the switch, Banana, Cafe)
+        check(m.row(m.focus()).label.equals("Cafe"), "restore: the focus on Cafe before");
+        int page = m.page();
+        int[] ids = m.focusIds();
+        String[] args = m.focusArgs();
+        // a fresh model from the bundle, its rows not come yet
+        Log h2 = new Log();
+        FirstRun r = new FirstRun(h2, page);
+        r.restoreFocus(ids, args);
+        check(r.page() == FirstRun.WIFI && h2.has("page " + FirstRun.WIFI), "restore: the Wi-Fi page again, the Host told");
+        r.wifi(true, "");
+        // the scan comes back in another order: the focus finds Cafe by its name
+        r.networks(new String[] { "Office", "Banana", "Cafe" }, new String[] { "eap", "psk", "open" }, new int[] { 3, 3, 2 });
+        check(r.row(r.focus()).label.equals("Cafe"), "restore: the focus back on Cafe after a scan in another order");
+        r.locales(new String[] { "de-DE", "en-US", "fr-FR" }, new String[] { "Deutsch (Deutschland)", "English (United States)", "Français (France)" }, "en-US");
+        r.back();
+        check(r.page() == FirstRun.LANGUAGE && r.row(r.focus()).label.startsWith("Fran"), "restore: the language page's focus kept too (Français)");
+        // the storage page with the erase asked: the question is not brought back
+        Log h3 = new Log();
+        FirstRun s = filled(h3);
+        s.skip(); s.skip(); s.skip();
+        s.card(FirstRun.CARD_UNREADABLE, "Card", "64 GB", "", true);
+        for (int i = 0; i < s.rows(); i++) if (s.row(i).kind == FirstRun.DANGER) { s.tap(i); break; }
+        check(s.asking(), "restore: the erase asked before");
+        FirstRun s2 = new FirstRun(new Log(), s.page());
+        s2.restoreFocus(s.focusIds(), s.focusArgs());
+        s2.card(FirstRun.CARD_UNREADABLE, "Card", "64 GB", "", true);
+        check(s2.page() == FirstRun.STORAGE && !s2.asking(), "restore: the storage page, the erase not asked (two presses away again)");
+        check(s2.row(s2.focus()).kind == FirstRun.DANGER, "restore: the focus back on the erase row itself");
+        // a saved state's size: a few numbers and words
+        check(ids.length == args.length && ids.length <= 8, "restore: the saved rows are one per page");
+    }
+
+    /** what the pages listen to (FirstRunWatch): only their page's, only while in front, all let go at the end */
+    static void watched() {
+        final int[] held = new int[3];
+        final int[] turns = new int[1];
+        final boolean[] twice = new boolean[1];
+        FirstRunWatch w = new FirstRunWatch(new FirstRunWatch.Sink() {
+            void one(int i, boolean on) { turns[0]++; if ((held[i] == 1) == on) twice[0] = true; held[i] = on ? 1 : 0; }
+            @Override public void wifi(boolean on) { one(0, on); }
+            @Override public void storage(boolean on) { one(1, on); }
+            @Override public void scans(boolean on) { one(2, on); }
+        });
+        w.set(FirstRun.LANGUAGE, true, false, false);
+        check(w.held() == 0 && turns[0] == 0, "watch: the language page listens to nothing");
+        w.set(FirstRun.WIFI, true, false, false);
+        check(held[0] == 1 && held[2] == 0, "watch: the Wi-Fi page hears Wi-Fi; off: no scans");
+        w.set(FirstRun.WIFI, true, false, true);
+        check(held[2] == 1, "watch: Wi-Fi on: the networks asked for every " + FirstRunWatch.SCAN_MS + " ms");
+        w.set(FirstRun.WIFI, false, false, true);
+        check(w.held() == 0 && held[0] + held[1] + held[2] == 0, "watch: paused (another screen in front): everything let go");
+        w.set(FirstRun.WIFI, true, false, true);
+        w.set(FirstRun.STORAGE, true, false, true);
+        check(held[0] == 0 && held[2] == 0 && held[1] == 1, "watch: the storage page hears the volumes only (no timer at all)");
+        w.set(FirstRun.TIMEZONE, true, false, true);
+        check(w.held() == 0, "watch: the time zone page listens to nothing");
+        w.set(FirstRun.STORAGE, true, false, false);
+        w.set(FirstRun.STORAGE, true, true, false);
+        check(w.held() == 0, "watch: finished: everything let go");
+        w.set(FirstRun.WIFI, true, false, true);
+        w.stop();
+        check(w.held() == 0 && held[0] + held[1] + held[2] == 0, "watch: destroyed: nothing left registered");
+        check(!twice[0], "watch: nothing registered twice or let go twice");
+        // a long walk back and forth, paused and resumed: always balanced
+        java.util.Random rnd = new java.util.Random(5);
+        for (int i = 0; i < 2000; i++) w.set(rnd.nextInt(5), rnd.nextBoolean(), rnd.nextInt(8) == 0, rnd.nextBoolean());
+        w.stop();
+        check(!twice[0] && held[0] + held[1] + held[2] == 0, "watch: 2000 random changes, then destroyed: balanced, nothing left (" + turns[0] + " turns)");
     }
 
     static void zone() {
