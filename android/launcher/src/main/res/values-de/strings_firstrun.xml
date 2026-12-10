@@ -54,4 +54,7 @@
     <string name="firstrun_continue">Weiter</string>
     <string name="firstrun_guide">Tastenübersicht zeigen</string>
     <string name="firstrun_start">Los geht\'s</string>
+    <string name="firstrun_autostart">Beim Start öffnen</string>
+    <string name="firstrun_autostart_body">Öffnet sich nach jedem Neustart von selbst. B halten, um auf Home zu bleiben.</string>
+    <string name="firstrun_autostart_none">Nichts: Home bleibt offen</string>
 </resources>

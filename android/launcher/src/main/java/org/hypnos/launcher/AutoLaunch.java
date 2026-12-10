@@ -47,6 +47,13 @@ final class AutoLaunch {
         return now != null;
     }
 
+    /** the choice set as it is (the first run's list: an app's choice, or null: none) */
+    static void set(Context c, String choice) {
+        SharedPreferences.Editor e = prefs(c).edit();
+        if (AutoRules.target(choice) == null) e.remove(KEY); else e.putString(KEY, choice);
+        e.apply();
+    }
+
     /** an app's or a game's choice string, from the tile the bottom screen shows (null: neither) */
     static String of(Tile t) {
         if (t == null) return null;
@@ -171,7 +178,7 @@ final class AutoLaunch {
     }
 
     /** the choice's name for the notice: the app's label or the game's title as known now, else what it is kept as */
-    private static String nameOf(String choice) {
+    static String nameOf(String choice) {
         String t = AutoRules.target(choice);
         if (AutoRules.isGame(choice)) { Library.Game g = game(t); if (g != null) return g.title; }
         else {

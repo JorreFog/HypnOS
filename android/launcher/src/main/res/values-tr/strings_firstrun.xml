@@ -54,4 +54,7 @@
     <string name="firstrun_continue">Devam</string>
     <string name="firstrun_guide">Düğme kılavuzunu göster</string>
     <string name="firstrun_start">Oynamaya başla</string>
+    <string name="firstrun_autostart">Açılışta aç</string>
+    <string name="firstrun_autostart_body">Her yeniden başlatmadan sonra kendiliğinden açılır. Ana ekranda kalmak için B\'yi basılı tutun.</string>
+    <string name="firstrun_autostart_none">Hiçbiri: ana ekranda kal</string>
 </resources>

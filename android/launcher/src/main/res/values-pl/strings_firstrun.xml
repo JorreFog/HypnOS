@@ -54,4 +54,7 @@
     <string name="firstrun_continue">Dalej</string>
     <string name="firstrun_guide">Pokaż przewodnik po przyciskach</string>
     <string name="firstrun_start">Zacznij grać</string>
+    <string name="firstrun_autostart">Otwieraj przy starcie</string>
+    <string name="firstrun_autostart_body">Otwiera się sama po każdym restarcie. Przytrzymaj B, aby zostać na ekranie głównym.</string>
+    <string name="firstrun_autostart_none">Nic: zostań na ekranie głównym</string>
 </resources>

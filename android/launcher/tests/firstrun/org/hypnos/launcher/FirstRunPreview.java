@@ -72,6 +72,7 @@ public final class FirstRunPreview {
         @Override public void guide() { calls.add("guide"); }
         @Override public void finish() { calls.add("finish"); }
         @Override public void page(int page) { }
+        @Override public void autoLaunch(String choice) { calls.add("autostart " + choice); }
         @Override public String word(int id, Object... args) { return android.content.res.Resources.HOST.getString(id, args); }
         void nets() {
             m.networks(new String[] { "Bananenrepublik", "Canopy 5G", "Cafe Mango (guests)", "Peel-Net", "Starfruit", "printer-setup" },
@@ -115,6 +116,8 @@ public final class FirstRunPreview {
             m.wifi(false, "");
             m.card(FirstRun.CARD_PLAIN, "SD card", "128 GB", "", true);
             m.guideAvailable(true);
+            m.startups(new String[] { "app:org.example.player/.Main", "app:org.example.emu/.Main", "app:org.example.music/.Main" },
+                new String[] { "Banana Player", "Emu Station", "Peel Music" }, null);
             v = new FirstRunView(new Context(), tk, DP, fs, m);
             v.hostLayout(W, H);
             v.changed();
@@ -457,6 +460,15 @@ public final class FirstRunPreview {
         save(s, dir, "4-storage-ready");
         s.key(KeyEvent.KEYCODE_BUTTON_Y);
         save(s, dir, "5-done");
+        // Open at startup: its list, then the row saying the app chosen
+        s.key(KeyEvent.KEYCODE_DPAD_UP);
+        s.key(KeyEvent.KEYCODE_DPAD_UP);
+        s.key(KeyEvent.KEYCODE_BUTTON_A);
+        save(s, dir, "5-done-autostart-list");
+        s.key(KeyEvent.KEYCODE_DPAD_DOWN);
+        s.key(KeyEvent.KEYCODE_DPAD_DOWN);
+        s.key(KeyEvent.KEYCODE_BUTTON_A);
+        save(s, dir, "5-done-autostart-chosen");
         // the other card states
         Scene c = new Scene(tk, FirstRun.STORAGE);
         c.m.card(FirstRun.CARD_NONE, "the card", "", "", false);

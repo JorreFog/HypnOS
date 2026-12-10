@@ -54,4 +54,7 @@
     <string name="firstrun_continue">Continuer</string>
     <string name="firstrun_guide">Afficher le guide des boutons</string>
     <string name="firstrun_start">Commencer à jouer</string>
+    <string name="firstrun_autostart">Ouvrir au démarrage</string>
+    <string name="firstrun_autostart_body">S\'ouvre seule après chaque redémarrage. Maintenez B pour rester sur l\'accueil.</string>
+    <string name="firstrun_autostart_none">Rien : rester sur l\'accueil</string>
 </resources>

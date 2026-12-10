@@ -54,4 +54,7 @@
     <string name="firstrun_continue">Продолжить</string>
     <string name="firstrun_guide">Подсказки по кнопкам</string>
     <string name="firstrun_start">Начать игру</string>
+    <string name="firstrun_autostart">Открывать при запуске</string>
+    <string name="firstrun_autostart_body">Открывается сама после каждой перезагрузки. Удерживайте B, чтобы остаться на главном экране.</string>
+    <string name="firstrun_autostart_none">Ничего: остаться на главном экране</string>
 </resources>

@@ -294,6 +294,29 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         // (the last page's guide row: a package manager call, off the first frame's path; that page is pages away)
         final boolean guide = getPackageManager().resolveActivity(new Intent(ACTION_GUIDE), 0) != null;
         tell(() -> model.guideAvailable(guide));
+        loadStartups();
+    }
+
+    /**
+     * Open at startup's list on the last page (optional; none by default): the apps as the drawer lists them, by name,
+     * and the choice now (one made before from an app's or a game's options listed first, by its name)
+     */
+    private void loadStartups() {
+        final String current = AutoLaunch.choice(this);
+        List<Apps.Entry> apps = Apps.list();
+        List<String> c = new ArrayList<>(), n = new ArrayList<>();
+        for (Apps.Entry e : apps) { c.add(AutoRules.app(e.pkg, e.activity)); n.add(e.label); }
+        final boolean listed = current == null || c.contains(current);
+        final String[] choices = c.toArray(new String[0]), names = n.toArray(new String[0]);
+        tell(() -> {
+            if (listed) { model.startups(choices, names, current); return; }
+            // (a game's, named on the main thread where the library is)
+            String[] cc = new String[choices.length + 1], nn = new String[names.length + 1];
+            cc[0] = current; nn[0] = AutoLaunch.nameOf(current);
+            System.arraycopy(choices, 0, cc, 1, choices.length);
+            System.arraycopy(names, 0, nn, 1, names.length);
+            model.startups(cc, nn, current);
+        });
     }
 
     private void loadLocales() {
@@ -432,6 +455,8 @@ public final class FirstRunActivity extends Activity implements FirstRun.Host {
         page = p;
         watchAgain();
     }
+
+    @Override public void autoLaunch(String choice) { AutoLaunch.set(this, choice); }
 
     @Override public void setLocale(String tag) { work(() -> call("setLocale", tag, null)); }	// (not shown: a name for the system, a log or a check)
 
