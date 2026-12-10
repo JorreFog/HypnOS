@@ -17,7 +17,7 @@ The sources (`android/thormenu/src/org/hypnos/thormenu/`):
 | `Controls`, `Sys`, `Hwd` | every control's backend; the hidden framework calls; hypnos-hwd's client |
 | `KeyHandler`, `ThorKey` | the key in system_server; its presses as tap and hold |
 | `Tasks`, `Foreground` | the game, the switcher, Home, close and clean; the foreground packages for hwd's profiles |
-| `Profiles`, `GameProfile`, `PerfTile` | per-game profiles (round 10: Save for this game, both halves, applied and given back); the Quick Settings performance tile |
+| `Profiles`, `GameProfile`, `PerfTile` | per-game profiles (Save for this game, both halves, applied and given back); the Quick Settings performance tile |
 | `Dnd`, `BatteryLeft` | Do not disturb while playing (an automatic zen rule); the battery's time left at the current draw |
 | `BackupBridge`, `ThorBackup`, `Json`, `BackupFormat` | the Thor menu's area of HypnOS's backup ([backup.md](backup.md)) |
 | `Dock`, `DockActivity` | dock mode; its dark top panel |
@@ -87,7 +87,7 @@ Stock's menu has three tabs, **Mode**, **Task** and **Settings** (S1, S7; S5 als
 | USB: charging only / file transfer | no | | Settings: USB (ours) | `UsbManager.setCurrentFunctions` |
 | Dock mode (the game on the TV, panels dark) | no (stock has DP output when docked: S4) | | Mode: a fourth Screens choice, while the ROM has a device state named `DOCKED` (agent 5) and a TV is connected | device state 3 + dark top panel + SECONDARY_HOME on the TV; below |
 | Deep sleep (forced Doze with the screen off) | no | | Settings: Deep sleep (ours), **off by default, marked risky** | `deviceidle force-idle deep` / `unforce`; below |
-| Flicker at low brightness (DC dimming) | no (confirm) | | Quick: **Extra dim** (Off / On / Auto) and **Extra dim strength** (ours, round 6) | Android's Extra dim: `Settings.Secure` `reduce_bright_colors_activated`, `_level`, `_persist_across_reboots`; Auto follows DisplayManager's brightness events. Below, "Extra dim" |
+| Flicker at low brightness (DC dimming) | no (confirm) | | Quick: **Extra dim** (Off / On / Auto) and **Extra dim strength** (ours) | Android's Extra dim: `Settings.Secure` `reduce_bright_colors_activated`, `_level`, `_persist_across_reboots`; Auto follows DisplayManager's brightness events. Below, "Extra dim" |
 
 **FPS meter: in the in-game strip, not in the menu's header** (`hud.md`: the Quick tab's "In-game display" row; the
 system's own per-task count, `WindowManager.registerTaskFpsCallback`; unverified on a Thor, hidden where it gives
@@ -115,7 +115,7 @@ app's rate (not checked).
   question by itself. Unverified on device.
 - **Touch**: tap a tab, a row, a button; drag a slider; drag the list (past a 12 dp slop: what the finger went down
   on is not pressed then). A bar button (Resume, Home, Screenshot, Close game) is pressed as the finger goes down and
-  acts as it lifts on the same button; slid off, it is let go and does nothing (round 8). Every target is 48 dp at
+  acts as it lifts on the same button; slid off, it is let go and does nothing. Every target is 48 dp at
   least (`Nodes` checks it).
 - **Keyboard, mouse, touchpad, other controllers**: below, "Input".
 - **Light**: no libraries. The menu is one canvas-drawn view (`MenuView`): nothing is inflated or laid out when it
@@ -144,7 +144,7 @@ app's rate (not checked).
   so the game is neither paused nor stopped while the menu is up. On the same screen, the menu is an overlay window:
   the game's activity keeps running; only its window loses key focus (an app that pauses itself on focus loss will).
 
-## Input: a keyboard, a mouse or touchpad, other controllers (round 6)
+## Input: a keyboard, a mouse or touchpad, other controllers
 
 The Thor menu and HypnOS settings are one view (`MenuView`), so everything here holds for both. The rules that don't
 need Android (which kind of input an event came from, a stick held as a repeating d-pad, a trigger's thresholds, the
@@ -219,7 +219,7 @@ Only a device can show: that a USB or Bluetooth keyboard's, mouse's and controll
 on the bottom screen (the focused display); the wheel's and a real touchpad's feel; the hand pointer's look; that
 each controller's Guide button arrives as `KEYCODE_BUTTON_MODE` from an external device (its key layout file).
 
-## Extra dim (flicker at low brightness, round 6)
+## Extra dim (flicker at low brightness)
 
 The Thor's AMOLED panels dim their backlight by pulse width at low brightness, which some people see as flicker.
 Stock AYN firmware has no DC dimming (to confirm). HypnOS offers what Android has, in the Quick tab:
@@ -236,7 +236,7 @@ Stock AYN firmware has no DC dimming (to confirm). HypnOS offers what Android ha
   off). It follows DisplayManager's brightness events (`EVENT_TYPE_DISPLAY_BRIGHTNESS`), so it works whoever changes
   the brightness (this menu, the system's slider, adaptive brightness), and is watched only while Auto is chosen.
   When the panel it follows changes (the top one turned off or back, a device state swap), Auto's rule is applied
-  again at once against the new panel's brightness (`Menu.refreshScreen`, round 8).
+  again at once against the new panel's brightness (`Menu.refreshScreen`).
   Auto is kept in ThorMenu's device-protected settings and taken up again at ThorMenu's start.
 - **Kept through a reboot**: On and Auto set `reduce_bright_colors_persist_across_reboots` to 1 (Android turns Extra
   dim off at boot otherwise); Off sets it back to 0. A change made in Android's own Settings or tile shows in the
@@ -299,7 +299,7 @@ keeps most of it, no separator left hanging; a German word with no space is cut 
 the foot's sentence first shrink a little (to 85 %), then are cut. A row's value takes up to half the row; its label
 never runs under the value, the switch, the track or the question.
 
-The tabs and the bar's buttons never cut their words (round 5; M3's own ways of giving a label room):
+The tabs and the bar's buttons never cut their words (M3's own ways of giving a label room):
 
 - **Tabs.** Each tab is as wide as the widest label needs (96 dp at least). Where that is too wide for the header,
   each tab is as wide as its own label. Where even that is too wide (a long language at a large font), the row
@@ -326,11 +326,10 @@ nothing.
 sixty apps, at font scales 0.85, 1, 1.3 and 2.0, with everyday names and with long ones (a German label, a help
 sentence with no space, a long game and app name, a long emulator name and folder): every text inside the view and
 inside the card, pill or chip it starts on, none overlapping another, none cut inside a character; and the same in
-en-XA and ar-XB (below), and in the 12 translations at 1 and 1.3. 307095 checks, 0 failed (the code before the
-font-scale fixes: 565 failed in English alone). Round 5 adds two checks:
+en-XA and ar-XB (below), and in the 12 translations at 1 and 1.3. Two more checks:
 
 - No tab or bar pill holds an ellipsis, on every screen in en, en-XA and ar-XB at 1 and 1.3 and in each
-  translation (600 screens). Round 4's view fails it: 102 failures, 228 pills cut.
+  translation (600 screens).
 - The two-row bar's pad navigation, and Help's scrolled tabs showing each chosen label whole. `ROBUST_OUT=<dir>` writes a contact sheet per scale. Battery 0 to 100 %,
 charging, low, and the 12- and 24-hour clock are `HudTest`'s.
 
@@ -352,7 +351,7 @@ the host builds; the ROM's come from aapt2). Words are resolved when rows are ma
 `HubModel` for HypnOS settings, `Guide` for Help) and kept until the configuration changes: Menu's
 `onConfigurationChanged` applies the new language and makes the rows again with their values (`Menu.relang`), the
 views take their own words once per change (`MenuView.words`, checked against `Str.generation()`), never per frame.
-Only a new language or direction is a change of words (`Str.change`, round 8): a font, density, night mode, orientation
+Only a new language or direction is a change of words (`Str.change`): a font, density, night mode, orientation
 or window change (the strip appearing is one) keeps the words and their generation, so nothing is looked up again.
 The accessibility pane title follows the language too.
 
@@ -372,7 +371,7 @@ own text views do; a text read at two thirds of its opacity or more is drawn opa
 **Checked** (host):
 
 - `tests/host/Words.java`: no shown or spoken literal left in the Java (a scan of every string literal, an
-  allowlist of names with their reasons: 375 found in round 3's sources, 0 now, a control proves the scan sees a
+  allowlist of names with their reasons, a control proves the scan sees a
   sentence, a label, a count and a unit); every string has its comment, numbered placeholders, `%%` for a percent
   sign, plurals with one and other, and is used; German and Arabic numbers; en-XA about 40% longer and accented,
   ar-XB right to left.
@@ -387,7 +386,7 @@ own text views do; a text read at two thirds of its opacity or more is drawn opa
 - `LOCALES_OUT=<dir>`: contact sheets of en-XA and ar-XB at font scales 1 and 1.3 in both palettes, and of high
   contrast. The host's Roboto has no Arabic-Indic digits: where ar-XB's locale writes them the renders show boxes.
 
-**Translations (round 5).** `res/values-<lang>/strings.xml` exists for de, es, fr, it, pt-rBR, ru, pl, tr, ja,
+**Translations.** `res/values-<lang>/strings.xml` exists for de, es, fr, it, pt-rBR, ru, pl, tr, ja,
 ko, zh-rCN and ar. Each holds 350 strings and 5 plurals: every translatable entry, 4260 in all.
 
 **They are machine-made.** Each file says so in its header. Before a release a native speaker must review each
@@ -443,8 +442,7 @@ Noto's metrics on the panel (the host fonts stand in), the framework's own high-
 
 ## Surviving the lifecycle
 
-Round 5 makes the menu, HypnOS settings and the dock panel survive what Android does to a process and its
-activities.
+The menu, HypnOS settings and the dock panel survive what Android does to a process and its activities.
 
 **Process death.** `MenuView.saveState` saves the tab, the focused item and the list's place in dp.
 `HubModel.saveState` saves the page, the list of pages' focus to come back to, and Help's tab. Each is three ints in
@@ -464,9 +462,8 @@ with the focused row in view. A controller remap half done is put back (`HubMode
 High contrast text has its own observer; it restyles the in-game strip too, as a new palette does (`Hud.restyle`).
 
 **Closed by Android.** When MenuActivity stops under the menu (Home, another app brought over it, its task
-removed) the menu ends as B does (`Menu.closed`, round 8): Close game's question is disarmed, the stats tick
-stops, the icon cache is emptied. Before round 8 the question stayed armed, the tick ran and the icons were kept
-until the next open.
+removed) the menu ends as B does (`Menu.closed`): Close game's question is disarmed, the stats tick stops, the
+icon cache is emptied.
 
 **Displays turning off or going missing.**
 
@@ -479,15 +476,13 @@ until the next open.
 **Every registration undone.** A `Subs` ledger holds each receiver, display listener, content observer, component
 callback, task-stack listener, device-state callback and thread, each with its undo. `Menu.stop` closes it, the
 last first; ThorMenu is persistent, so otherwise the process's end drops them. `HubActivity.onDestroy` closes its
-own ledger. Round 4 never unregistered Menu's four receivers, its display listener, its high contrast observer, its
-configuration callbacks, the worker thread, hwd's event thread, the task-stack listener or the device-state
-callback.
+own ledger.
 
 **Checked** (host):
 
-- `tests/host/Lifecycle.java` (75 checks; round 8's source checks among them):
+- `tests/host/Lifecycle.java` (75 checks):
   - Each register call in the sources has its undo: 14, plus 2 kept for their process's life with their reasons
-    (system_server's key-handler thread, and `Lang.watch` itself). On round 4's sources: 8 failures.
+    (system_server's key-handler thread, and `Lang.watch` itself).
   - `Subs` undoes in reverse, once, past one that throws.
   - The menu's display follows a changing list: the bottom panel dark, then gone, then back; the TV unplugged and
     plugged in again; no display at all.
@@ -502,18 +497,14 @@ callback.
     view not configured is drawn differently.
   - The old pad drawing is collected after a change, and the heap is flat over 180 changes.
 
-Not checked here: the system's own recreation on a real Thor (`am kill` in the background, then back; a font size,
-display size and language change with the menu and the hub open), and a panel powering off under an open menu.
+On a Thor (`am kill` in the background, a change with the menu open, a panel powering off): the list at the end.
 
 ## Memory, CPU and wakeups
 
 - **Icons**: the Apps tab's icons are drawn once into a bitmap the size they are drawn at (36 dp: 72 px, 20 KB) and
   kept in a cache bounded at 0.5 MB (`ByteCache`, least recently used out first) while the menu is open; the menu
-  closing empties it (round 7: nothing of the Apps tab is kept between opens), and so do the system's memory call
+  closing empties it (nothing of the Apps tab is kept between opens), and so do the system's memory call
   (`onTrimMemory` at any level while closed, from `UI_HIDDEN` while open; `onLowMemory`) and a package change.
-  Before round 7 it was kept closed and emptied only from `UI_HIDDEN`, a level a persistent process is never sent.
-  Before round 4: up to 24 whole app icons (an adaptive icon's layers, 216 px a side at density 2), drawn through
-  their layers each frame.
 - **onDraw**: no text is measured twice: 25 `measureText` calls a frame before, 0.1 now (the fit table above). On
   the host (`Preview timing`, the 950-frame scenario, Java2D's measuring, five interleaved runs of 38000 frames):
   median 14.4 to 11.3 µs, 99th percentile 44 to 36 µs. Host numbers, to compare changes, not the device's. The
@@ -527,12 +518,12 @@ display size and language change with the menu and the hub open), and a panel po
   running tasks) and the display the menu goes on (the display manager's displays) are kept by `Front`: marked
   stale by the task stack callbacks (moved to front, removed, stack changed, display changed), a display added,
   removed or changed and the device state, and looked up again on the worker; `open()` takes them as they are. Only
-  a tap within a moment of a change (before the worker has looked) looks up on the main thread, as before, so a
-  stale game is never used. On the host (`HostTests.front`, a stand-in costing 3 ms a call): round 3 made 80
-  lookups on the main thread for 40 opens, 6.6 ms an open; now 0, 0.002 ms an open. The first frame waits on
+  a tap within a moment of a change (before the worker has looked) looks up on the main thread, so a stale game
+  is never used. On the host (`HostTests.front`, a stand-in costing 3 ms a call): 0 lookups on the main thread for
+  40 opens, 0.002 ms an open. The first frame waits on
   nothing new: the values are there before the key is pressed.
 
-## Performance (round 7)
+## Performance
 
 The menu opens over a game that wants every core and the GPU, so what it costs was measured at a pessimistic scale
 on the host (no ART here): **`tests/perf.sh`** runs everything pinned to one core (`taskset -c 0`) shared with a busy
@@ -549,7 +540,7 @@ is not ART's: the first run (classes loading, the JIT compiling) is reported apa
 each run's p99 is printed to show the spread. Budget: a 120 Hz frame (8.33 ms) / 4 = 2.08 ms; a scenario's CPU p99
 over it fails the run.
 
-Host numbers (one run, 20 runs a scenario, 120 Hz frame clock; before = round 6, after = this round):
+Host numbers (one run, 20 runs a scenario, 120 Hz frame clock):
 
 | Scenario | samples | CPU p50 | CPU p99 | worst | wall p99 | p99 spread over runs |
 |---|---|---|---|---|---|---|
@@ -563,16 +554,15 @@ Host numbers (one run, 20 runs a scenario, 120 Hz frame clock; before = round 6,
 | a key's handling | 760 | 0.003 | 0.16 | 0.35 | 0.22 | 0.02-0.35 |
 | a touch move's handling | 1220 | 0.001 | 0.18 | 0.42 | 0.39 | 0.09-0.42 |
 
-Every frame's CPU p99 is about 1/80 of the budget, before and after alike (round 6's: 0.026 to 0.038 ms): nothing in
-`onDraw` needed changing. The wall p99 of the first frame (7 ms) is the sibling's time slice landing in a 0.1 ms
+Every frame's CPU p99 is about 1/80 of the budget. The wall p99 of the first frame (7 ms) is the sibling's time slice landing in a 0.1 ms
 piece of work, not the menu's. A dragged slider's handle is under the finger on the very next frame (no spring after a
 finger: checked every frame), and a drag writes once per step crossed (18 writes for 17 steps: the touch down's and
 one a step), not once per move.
 
-**The first press after a start** (each a fresh JVM from a fresh copy of the classes, 7 runs, interleaved): the key
-to the first frame took **242 ms** (median) before, nearly all of it `MenuView`'s classes loading and its drawing run
-for the first time; ART pays the same kind of cost (class loading and initialisation, the interpreter until the JIT has
-seen the code: the APK has no AOT profile). Now ThorMenu warms it up once, 5 s after its process starts
+**The first press after a start** (each a fresh JVM from a fresh copy of the classes, 7 runs, interleaved): unwarmed,
+the key to the first frame takes about 240 ms (median), nearly all of it `MenuView`'s classes loading and its drawing
+run for the first time; ART pays the same kind of cost (class loading and initialisation, the interpreter until the
+JIT has seen the code: the APK has no AOT profile). So ThorMenu warms it up once, 5 s after its process starts
 (`Menu.warm`, `MenuView.warm`: a menu made with throwaway rows and drawn, every tab and a focus move, into a
 `RenderNode` recording that is discarded; skipped if the menu was opened first): **3.3 ms**. The warm-up itself takes
 about 260 ms on this host, once, on the main thread, with no window and nothing kept. Any later press: 0.1 ms
@@ -581,26 +571,21 @@ is over 40 ms.
 
 **Memory while closed** (`Perf memory`): an open menu's view holds about 7 KB; the rows kept between opens (three
 tabs, their words) about 8 KB; the view goes with the window. The Apps tab's icons (20 KB each: 10 apps 207 KB, up to
-512 KB) were kept between opens: now they go when the menu closes and come back, drawn on the worker with the list,
-when the Apps tab is opened again. `onTrimMemory`: a persistent process is only ever sent `RUNNING_MODERATE`, `LOW`
-and `CRITICAL`, which kept the icons for good before; now every level empties the cache while the menu is closed, and
-`UI_HIDDEN` and up while it is open (the view holds the icons it draws, so the next frame after a trim draws the same).
+512 KB) go when the menu closes and come back, drawn on the worker with the list, when the Apps tab is opened again.
+`onTrimMemory`: a persistent process is only ever sent `RUNNING_MODERATE`, `LOW` and `CRITICAL`, so every level
+empties the cache while the menu is closed, and `UI_HIDDEN` and up while it is open (the view holds the icons it draws, so the next frame after a trim draws the same).
 `HostTests` checks each level, open and closed.
 
-**hypnos-hwd and the worker while the menu is open**: the statistics are asked for once a second by the tick only.
-Before, every backend read (the open's, each tab change's) asked for `STATS` too, so the menu opened with two `STATS`
-a few milliseconds apart, and the chip showed the CPU load of those few milliseconds (`STATS`'s `cpu` is since the
-last call). Tab changes in a row queue one backend read at most (each is seven hwd round trips and a dozen binder
+**hypnos-hwd and the worker while the menu is open**: the statistics are asked for once a second by the tick only
+(a backend read asks for none: `STATS`'s `cpu` is since the last call, so two close together would show the load of
+a few milliseconds). Tab changes in a row queue one backend read at most (each is seven hwd round trips and a dozen binder
 calls), and the Apps tab's list one read at most, so a slider's write never waits behind a queue of reads. Extra
 dim's framework limits are read once, not four resource-name lookups per strength step.
 
 **The in-game strip** (`tests/hud` `HudPerf`): a frame's CPU p50 0.002 ms, p99 0.008 ms; a tick (`HudModel.format`)
 p99 0.001 ms; an hour shown: Full 3600 ticks and 1200 `STATS`, Battery and time 61 ticks and none. Hidden (no game on
-the top screen, Off) nothing runs; new this round, with the screen off the battery's broadcasts and the frame-rate
-callback are let go too (`HudModel.listening`, checked in `HudTest`), so it costs no wakeup while dark.
-
-**Checked on the old code too**: the round's checks fail on round 6's sources (`Lifecycle`'s eight performance rules,
-`HostTests`' trim levels, `HudTest`'s listening, `perf.sh`'s first press: 242 ms against 40).
+the top screen, Off) nothing runs; with the screen off the battery's broadcasts and the frame-rate callback are let
+go too (`HudModel.listening`, checked in `HudTest`), so it costs no wakeup while dark.
 
 **Only a Thor can say** (the commands to take the device's numbers, the menu on the bottom screen over a game):
 
@@ -776,13 +761,13 @@ Agent 9's per-game profiles: ThorMenu sends `PROFILE FOREGROUND <pkg> [<pkg>...]
 first) on every task change (a `TaskStackListener`, no polling), and on each reconnection to hwd; reads
 `PROFILE ACTIVE`; while a profiled game is active the performance row sends `PROFILE SET <pkg> perf=.. gpuboost=..`
 instead of `PERF SET`. It applies the events `EVENT profile <pkg> fps=N dnd=on|off` / `EVENT profile none`: the top
-screen's refresh held at N Hz, Do not disturb on (round 10: through `Dnd`'s rule, below), both put back to the owner's
+screen's refresh held at N Hz, Do not disturb on (through `Dnd`'s rule, below), both put back to the owner's
 own values after (DND access is granted at first boot by `ThorMenuFrameworkOverlay`,
-`config_defaultDndAccessPackages`). Round 10 adds `PROFILE SET` from Save for this game and the Game profiles page,
+`config_defaultDndAccessPackages`). It also sends `PROFILE SET` from Save for this game and the Game profiles page,
 `PROFILE GET`, `PROFILE LIST`, `PROFILE CLEAR`, `PAD REMAP SET remap=.. abxy=.. dpad=..` (a game's buttons and the
 owner's back), `CHARGE` and `CHARGE LIMIT <50-100>|off`. The owner's
 refresh rates are recorded as they were, a setting never set as "unset", which is put back by deleting the setting
-(not by writing 0, a value the display-mode code reads); an older record's 0 is taken as unset. Other rows (fan, lights) stay global during a game: hwd keeps such a change when the game's profile leaves that key unset, and undoes it when the game leaves if the profile sets it (gaming.md, "Per-game profiles"); no menu change is needed for that.
+(not by writing 0, a value the display-mode code reads). Other rows (fan, lights) stay global during a game: hwd keeps such a change when the game's profile leaves that key unset, and undoes it when the game leaves if the profile sets it (gaming.md, "Per-game profiles"); no menu change is needed for that.
 
 The game is never a launcher: the packages answering HOME and SECONDARY_HOME are looked up when first wanted and
 again after any package is installed, updated, changed or removed (`Tasks.forgetHomes`).
@@ -849,29 +834,7 @@ vendor/lineage's overlay sets `config_enableAutoPowerModes` true. **Unchecked**:
 ThorMenu's pipe (`fd use`, `fifo_file write` on `platform_app`); if not, the command fails and is logged, nothing
 else changes.
 
-## Round 8: the audit
-
-A fresh read of the whole app. Each fix has a host check that fails on the code before it.
-
-| Found | Fix | Check |
-|---|---|---|
-| The menu closed by Android (MenuActivity stopped) left Close game's question armed, the stats tick running, the icons cached | `Menu.closed`, shared with `dismiss` | `Lifecycle` |
-| Every configuration change (even the strip's window appearing) made the rows again and looked every word up | `Str.change`: words change only with the language or direction; `relang` only then | `HostTests`, `Lifecycle` |
-| The pane title a screen reader announces stayed in the old language | `MenuView.words` sets it | `Survive` |
-| The strip kept the palette and high contrast it was shown with | `Hud.restyle` from the palette and contrast watchers; `HudView.setTheme` redraws | `HudTest`, `Lifecycle` |
-| The strip did not look again when displays or the device state changed, or the game moved display | `Hud.displaysChanged`, `onTaskDisplayChanged` | `Lifecycle` |
-| Extra dim's Auto did not apply its rule again when the panel it follows changed | `Menu.refreshScreen` | `Lifecycle` |
-| The stats line could say "Battery -2147483648%" (no battery reading) | the battery shown only within 0 to 100 | `HostTests` |
-| A bar button acted as the finger went down | it acts on lift over the same button | `InputChecks` |
-| Clean-up: a duplicate import, two schedulers and two preference objects where one does, backends loaded twice at boot, `setPadStyle` and `short_no_game` unused, stale comments | removed | the build |
-
-Films (`tests/build.sh` with `PREVIEW_FILMS=<dir>`, `PREVIEW_FILM_SCRIPT`, `PREVIEW_FILM_PALETTE=blue`): round 8 adds
-`menu-extradim` (On, the strength, Auto following the brightness, drawn with Android's Extra dim matrix),
-`menu-input` (Guide, the pad, a keyboard, a mouse with its pointer, a finger, the stick), `menu-rtl` (Arabic at font
-scale 1.3) and `menu-hud-modes` (the In-game display row; `hud-test.sh` with `HUD_FILM_MODES=<dir>` draws the strip at
-the same moments, to put over it). Host renders, not device recordings.
-
-## Fail soft and tell (round 9)
+## Fail soft and tell
 
 ThorMenu is persistent: if it crashes at start, Android starts it again at once, and a crash that comes back every
 time is a loop that takes the Thor key with it. So every way in fails soft, and says so.
@@ -952,7 +915,7 @@ later), and each has a visible fallback:
 `FailSoft`'s scanner reads every source for a stand-in class (`tests/stubs`) or reflection and fails on one outside
 such a try (with a control snippet that must give four findings).
 
-## Platform integration (round 9 review)
+## Platform integration
 
 Read against lineage-24.0's frameworks/base and the API 37 SDK, and checked by the validator where a rule can:
 
@@ -965,7 +928,7 @@ Read against lineage-24.0's frameworks/base and the API 37 SDK, and checked by t
   the manifest.
 - **Permissions**: each `uses-permission`'s protection level read in `core/res/AndroidManifest.xml`; the
   privileged ones in `privapp-permissions-org.hypnos.thormenu.xml` (the validator fails a missing one). The two
-  runtime ones, `POST_NOTIFICATIONS` and (round 9) `BLUETOOTH_CONNECT`, in `default-permissions-...xml`: a
+  runtime ones, `POST_NOTIFICATIONS` and `BLUETOOTH_CONNECT`, in `default-permissions-...xml`: a
   persistent app has no screen to ask on, and without the second the Bluetooth switch did nothing.
 - **Android.bp**: `certificate: "platform"`, `privileged: true`, `system_ext_specific: true`, so it installs at
   `/system_ext/priv-app/ThorMenu/ThorMenu.apk`, the path `overlay/lineage` gives system_server; `proguard.flags`
@@ -989,31 +952,7 @@ FATAL EXCEPTION, not in safe mode, no start-up part failed, no SELinux denial fo
 a logcat excerpt and the overlay list. Exit 0 all passed, 1 something failed, 2 no device or bad options.
 `tests/thormenu-test.sh` plays recorded adb output of a good and a broken Thor through `tests/thormenu/fake-adb`.
 
-## Round 9: findings
-
-Each fix has a host check that fails on the code before it (run against 37de40a's sources: `FailSoft` 3 failures
-plus the classes it needs missing; the validator's rules on the fixtures).
-
-| Found | Fix | Check |
-|---|---|---|
-| A crash at start looped (persistent: restarted at once), taking the Thor key with it | crash record, safe mode after two in a minute, said in the menu | `FailSoft` crash record and handler |
-| One failing start-up step (a service, a hidden method) ended the whole menu, silently | `Menu.part` per step; the notice names what didn't start | `FailSoft` notices, `Nodes`/`Robust`/`Locales` screens |
-| A job posted to the main thread or the worker that threw killed the process | both catch, log and go on | `FailSoft` |
-| The key handler could let an `Error` out into system_server | `catch (Throwable)` around all of it | `FailSoft` key handler |
-| `TaskFpsCallback`, `TaskStackListener`, `DeviceStateCallback` made in field initializers or outside the try; `SystemProperties` called bare in the hub; reflection in `Lang` caught `Exception` only | each inside a `catch (Throwable)` where it runs | `FailSoft` hidden-API scan |
-| A preference of the wrong type threw `ClassCastException` at start | `Prefs` resets it | `FailSoft` prefs |
-| HypnOS settings' read throwing closed the hub | `HubModel.safeLoad`: pages open, each missing thing says why | `FailSoft` hub |
-| A malformed intent to the exported hub crashed the persistent process | `Extras` | `FailSoft` intent |
-| Recording started with the disk full or before the first unlock, and failed silently | checked first, the row says why; a failed start notifies | `FailSoft` recording |
-| The Bluetooth switch did nothing: `BLUETOOTH_CONNECT` is a runtime permission nobody granted | `default-permissions` | validator (persistent app's runtime permissions) |
-| The key handler's path, class and R8 keep were checked by nobody | validator rules | `validate-test.sh` |
-
-Before and after: `before-after-sheet.png` (host renders, violet and blue, Arabic, German, Japanese) with the round's
-outputs, not in the repository.
-
-## Round 10: per-game profiles, Do not disturb while playing, the battery
-
-### Per-game profiles
+## Per-game profiles
 
 **Save for this game** (Quick tab, last row; dimmed with "No game running" when the menu was opened from Home) keeps
 what the game in front runs with now, in two halves:
@@ -1023,63 +962,108 @@ what the game in front runs with now, in two halves:
 | hwd's | performance mode (with its GPU boost), fan, top screen's frame rate (`fps`) | hypnos-hwd, `PROFILE SET <pkg> perf=.. gpuboost=.. fan=.. fps=..` (android/gaming/profiles) |
 | ThorMenu's | Extra dim (`dim`), the in-game strip's mode (`hud`), the button remaps (`remap`, `abxy`, `dpad`, as `PAD REMAP` has them) | ThorMenu's device-protected preferences, `profile.<pkg>` (`GameProfile.format`: sorted `k=v` words) |
 
-hwd decides which profile holds (`PROFILE FOREGROUND`, as before) and says so (`EVENT profile <pkg> ...`); ThorMenu
-then applies its half for the same package: Extra dim's mode, the strip's mode (held: the row edits the profile
-while it holds, and the owner's own mode is untouched), the remaps (`PAD REMAP SET`). At `EVENT profile none` each
-key the game set is given back to what the owner had (recorded once, `own_dim` / `own_buttons`, removed when given
-back: `Profiles.step`). A ThorMenu that restarts mid-game reads `PROFILE ACTIVE` when hwd's connection opens again.
+hwd decides which profile holds (`PROFILE FOREGROUND`) and says so (`EVENT profile <pkg> ...`); ThorMenu then applies
+its half for the same package (`Profiles.apply`, on the worker, one event after the other): Extra dim's mode, the
+strip's mode (held: the owner's own mode is untouched), the remaps (`PAD REMAP SET`), the top screen's refresh rate
+held at the profile's `fps`. Before its first change to a key, the owner's own value is recorded (`own_dim`,
+`own_buttons`, `own_peak_rate`/`own_min_rate`; a refresh rate never set is recorded as "unset" and put back by
+deleting the setting, not by writing 0, a value the display-mode code reads), written at once (`commit`). At
+`EVENT profile none`, or at the next game's event that doesn't set that key, it is given back and the record removed
+(`Profiles.step`: hold, give back, or nothing); a give-back that fails (hwd down) keeps the record for the next
+event. So the owner's own setting comes back however the games change:
+
+- **Games switched quickly**: each event is applied in order; a key both games set stays recorded once (the
+  owner's, never the first game's).
+- **ThorMenu killed mid-game**: the records are on disk; when hwd's connection opens again ThorMenu reads
+  `PROFILE ACTIVE` and applies it (`resync`): the same game holds again, or the owner's values come back if it left
+  meanwhile. The Thor losing power mid-game does the same at the next boot.
+- **A restore while a profile holds**: the backup never carries the records (below); the restore is followed by
+  `resync`, so the game in front's restored half applies at once and the owner's records stay.
+
 While a profile holds, a **Game profile** tag sits beside the statistics (a virtual node for a screen reader) and
-the performance, fan, strip and Extra dim rows say "Profile" and change the profile, not the owner's setting.
+the performance, fan, strip and Extra dim rows say "Profile" and change the profile, not the owner's setting; the
+frame rate row's choice becomes the owner's own (`ownRate`). The Controller page's remaps changed while a game's own
+hold become that game's (`buttonsEdited`).
 
 **HypnOS settings > Game profiles** lists every saved game by name (hwd's `PROFILE LIST` and ThorMenu's store):
 Performance, Fan, Frame rate, Extra dim, In-game display, each "Not set" (the owner's own is used) or the game's;
 Button remaps ("Not set", or "Use current": the pad's remaps now); **Delete profile**, asked once (both halves; if
 the game is in front, the owner's settings come back at once). Without hwd the page says why.
 
-### Do not disturb while playing
+## Do not disturb while playing
 
-Quick tab, **Do not disturb**: Off, On, Auto (on whenever a game is in front: `Tasks.isGame`, the app's
-`CATEGORY_GAME`, or a game with a profile). It is an `AutomaticZenRule` of ThorMenu's (`Dnd`; "Playing games" in
-Android's Settings > Modes, configured from HypnOS settings) with a `ZenPolicy` that silences notification sounds,
-calls and messages, heads-up, the lights and the ambient screen, and lets media and alarms through: the game's own
-sound plays on. ThorMenu sets the rule's condition true or false (`setAutomaticZenRuleState`), so Android itself
-puts the owner's own Do Not Disturb back. A profile's `dnd=on` asks for it too. **No new permission or privapp
-entry**: `ACCESS_NOTIFICATION_POLICY` was in the manifest and DND access is granted at first boot by the overlay's
-`config_defaultDndAccessPackages` (round 3); without the access the row is dimmed and says so. An older ThorMenu's
-recorded filter (`own_filter`) is put back once. Off in safe mode (the rule set off).
+Quick tab, **Do not disturb**: Off, On, Auto (on whenever a game is in front: an app of `CATEGORY_GAME` resumed
+(`Tasks.isGame`), or a package whose profile holds). A profile's `dnd=on` asks for it whatever the row says. It is an
+`AutomaticZenRule` of ThorMenu's (`Dnd`; "Playing games" in Android's Settings > Modes, configured from HypnOS
+settings) with a `ZenPolicy` that silences notification sounds, calls and messages, heads-up, the lights and the
+ambient screen, and lets media and alarms through: the game's own sound plays on. ThorMenu sets the rule's condition
+true or false (`setAutomaticZenRuleState`) and never writes the owner's own Do Not Disturb: when the rule goes false,
+what they had holds. What is in front comes in two parts, in this order: the resumed packages (`Foreground`, which
+then tells hwd) and hwd's profile event for them; `Dnd.Wants` keeps each part apart, so leaving a profiled emulator
+that isn't a `CATEGORY_GAME` app turns Auto off at Home. The rule's id is kept (`dnd_rule`); if it is lost, ThorMenu's
+own rule is found again by its condition (`Dnd.ours`), never made twice. **No new permission or privapp entry**:
+`ACCESS_NOTIFICATION_POLICY` is in the manifest and DND access is granted at first boot by the overlay's
+`config_defaultDndAccessPackages`; without the access the row is dimmed and says so. Off in safe mode (the rule set
+off).
 
-### The battery: time left, charge limit
+**With the bottom screen's Quiet while playing** (launcher.md, `ShadeLink`): the launcher asks for priority-only
+Do Not Disturb through its notification listener (`requestInterruptionFilter`) and gives back only its own. The two
+never write each other's: ThorMenu's is a rule, the launcher's the listener's filter. The launcher asks only when
+the filter is "all" (so with ThorMenu's rule already on it asks nothing) and gives back only while it is still
+priority. One case is the platform's to decide: on an Android that treats a listener's "all" as turning Do Not
+Disturb off everywhere (older releases snoozed every active rule then; Android 15 and later give an app targeting
+them a rule of its own instead), the launcher's give-back as a game leaves would also end ThorMenu's rule while the
+row is **On**, until it is next set. Listed below, to check on a Thor.
 
-**Time left** at the current draw: `BatteryManager`'s `CHARGE_COUNTER` (µAh) over `CURRENT_NOW` (µA), smoothed
-(`BatteryLeft`: a quarter of each new reading, reset when the charger is plugged or the screen goes off). The
-direction comes from the battery's status, never the current's sign (kernels differ), and numbers too small to be
-µAh / µA are read as mAh / mA. Shown at the head of the statistics line ("Battery 82% · 3 h 5 min left"), and in the
-strip's Full mode (`3:05 left`, hud.md). Nothing while charging or when either number is missing.
+## The battery: time left, charge limit
+
+**Time left** at the current draw (`BatteryLeft`): `BatteryManager`'s `CHARGE_COUNTER` over `CURRENT_NOW`, the draw
+smoothed (a quarter of each new reading; started again when the power state changes or the screen goes off). Kernels
+differ in units and sign, so it guesses only where a wrong guess shows nothing:
+
+- On power, whatever the current says: charging, full, or "not charging" (plugged but held by the charge limit or
+  Charge bypass): no estimate (`BatteryLeft.onPower`).
+- The units come from the charge counter, the one number whose size can't be mistaken: under 100 000 it is mAh,
+  and the current is then read as mA too; otherwise µAh and µA. A few mA reported in µA (on power) gives over 99 h:
+  nothing shown.
+- The first reading's sign is the device's "draining"; a reading of the other sign is power coming in after all:
+  nothing, and the smoothing starts again.
+
+Shown at the head of the statistics line ("Battery 82% · 3 h 5 min left"), and in the strip's Full mode (`3:05 left`,
+hud.md). Nothing while on power, when either number is missing, or outside 1 min to 99 h.
 
 **Charge limit** (Device tab, Power): Off, 80, 85, 90 %. hypnos-hwd's `CHARGE LIMIT` (PROTOCOL.md) stops charging at
-the limit and lets it start again 3 % under it, through the same node as Charge bypass,
+the limit and lets it start again 3 points under it, through the same node as Charge bypass,
 `/sys/class/qcom-battery/charging_enabled` (kernel/ayn `qti_battery_charger.c`; LineageOS's Charging control uses
-it too). **Not confirmed on a Thor**: the row is there only where hwd's `CAPS` says `charge_limit`, which it does
-only when the node exists; anywhere else it is left out, not dimmed.
+it too). With both on, either one holding keeps charging off, and Charge bypass's floor (charging again under 15 %,
+or while the level can't be read) still holds. The row is there only where hwd's `CAPS` says `charge_limit`, which
+it does only when the node exists; anywhere else it is left out, not dimmed.
 
-### Backup
+## Backup
 
 The Thor menu's area of HypnOS's backup file (`backup.md`): `BackupBridge` answers the launcher on
-`content://org.hypnos.thormenu.backup` (`call()` only; `org.hypnos.permission.BACKUP` checked in `call()` itself).
-The area holds the strip's mode, Do not disturb's mode, each game's half kept here, hwd's profiles (`PROFILE GET`) and
-the charge limit; a restore puts them back (merge or replace) and sends only lines built from whole words
-(`ThorBackup.lines`: an edited file can't add a command). Never in the file: the owner's values recorded mid-game,
-the zen rule's id. HypnOS settings > Updates has **Back up HypnOS** and **Restore HypnOS** (asked once), because the
-launcher's options sheet is on the top screen: they ask the launcher's hub bridge (`backup`, `restore merge`) and
-say "Didn't work", with where else to do it, if it doesn't answer. The launcher's `HubBridge` runs the same backup or
-restore as Home's options and answers once it is done (at most 30 s; restoring is off in safe mode).
+`content://org.hypnos.thormenu.backup` (`call()` only, on a binder thread; `org.hypnos.permission.BACKUP` checked in
+`call()` itself). The area holds the strip's mode, Do not disturb's mode, each game's half kept here, hwd's profiles
+(`PROFILE GET`) and the charge limit; a restore puts them back (merge or replace) and sends only lines built from
+whole words (`ThorBackup.lines`: an edited file can't add a command), then asks the menu to apply them
+(`Menu.restored`: the strip, Do not disturb, `resync`). Never in the file: the owner's values recorded mid-game, the
+zen rule's id. Refused in safe mode.
 
-### Presses, before and after
+HypnOS settings > Updates has **Back up HypnOS** and **Restore HypnOS** (merge; asked once), because the launcher's
+options sheet is on the top screen: they ask the launcher's `HubBridge` (`backup`, `restore merge`), which runs the
+same backup or restore as Home's options and answers once it is done (at most 30 s; restoring is off in safe mode),
+calling back into `BackupBridge` meanwhile. The hub waits for that answer on a thread of its own (`App.slow`), never
+on the worker the menu's profile events, keys and strip run on. The row then says "Done", or "Didn't work" with
+where else to do it; after a restore the hub's pages are read again (restored profiles and the charge limit show at
+once) and the row keeps saying how it went.
+
+## Presses, before and after
 
 Counted on the host model (rows in `MenuRows.build`'s order; a press is one button); "each time" is every play
-session of that game.
+session of that game. Before: without per-game profiles, Do not disturb, the time left, the charge limit and the
+hub's backup rows.
 
-| Task | Before | After |
+| Task | Before | Now |
 |---|---|---|
 | A game always on Max performance, Max fan, strip Full | 15 presses each time (Thor, 2 right, 3 down, 2 right, 4 down, 2 right, B), and 15 again to undo after | 20 once (the same, then 4 down and A on Save for this game); 0 each time, 0 to undo |
 | Change one key of a saved profile | not possible in the UI (`PROFILE SET` by adb) | from the hub's Game profiles page: down to the row, left or right (3 to 8) |
@@ -1088,84 +1072,76 @@ session of that game.
 | Stop charging at 80 % | not possible from the menu (Android's Settings by touch, where LineageOS offers it) | about 17 once (Thor, R1 twice, about 12 down, right, B) |
 | Back up HypnOS from the menu | not possible (the launcher's sheet, START on the top screen) | the hub's Updates page: down to the row, A |
 
-### Tests and pictures
-
-`tests/build.sh`: HostTests (616: the Save line, hwd's words back to rows, the store's text read back, PROFILE
-ACTIVE, the hold/give-back step, BatteryLeft's units, smoothing and charging, the statistics line, `Dnd.want`, the
-charge limit's choices, the new rows, the backup area and a hostile file), HubTests (626: the Game profiles page's
-lines, Not set, Use current, delete asked once, no profiles, no hwd; the backup rows), and every earlier suite;
-`hud-test.sh` (163: the time-left field). hwd: `tests/hwd-test.sh` (the charge limit's ~30 checks). Renders:
-`tests/preview` `Round10 <dir> [violet|blue]` (`-Dstr.mode=ar` right to left): the Quick tab with a profile holding,
-the Device tab's Charge limit, the Game profiles page and a delete asking, the Updates page's backup rows; made-up
-games and art only.
-
-### Not checked on a Thor (round 10)
-
-- `CHARGE_COUNTER` and `CURRENT_NOW`'s units and sign on the Thor's fuel gauge (`dumpsys battery`).
-- The charge limit's node stopping and restarting the charger (and that it doesn't fight Charge bypass: hwd holds
-  charging off if either asks).
-- The zen rule in Android 17's Settings > Modes, its policy letting the game's own sound through, and Android putting
-  the owner's DND back when the rule goes false.
-- `CATEGORY_GAME` on the emulators HypnOS installs (a profile counts as a game too).
-- A profile's remaps applied as the game comes to front with the pad held (hwd's remap layer swaps mid-press).
-- The launcher answering Back up / Restore from the hub, and a restore's lines reaching hwd.
-
 ## Checked here, and not
 
 Checked without a Thor:
 
 - `tests/build.sh`: compiles every source with `javac -Xlint:all -Werror` against the API 37 SDK `android.jar`
-  (platform-37.0_r02) plus compile-only stand-ins (`tests/stubs`, copied signatures) for the hidden classes; runs
-  534 host checks (`tests/host`: round 6's input rules and Extra dim, Inputs' numbers against `android.jar`'s, the motion tokens and shapes, the text cut (`Fit`), the icon cache, the tap/hold machine with both key sources, their
-  echoes and hwd's restart mid-press, the backend name tables, hwd replies, rows, a dimmed row's reason and its short
-  form, the asked-once question, profile events and the owner's rates recorded "unset", the PROFILE FOREGROUND
-  line, the stats line, the open path (`Front`), touch per screen state, the menu's display per state, the panels by address, dock
-  offering, recording sizes), 160 `FailSoft` checks ("Fail soft and tell") and 93 `ChordsTest` checks; runs the no-allocation and motion checks of `onDraw`
-  (above, and "Motion"; 950 frames, including a row asking and dimmed rows with their reasons, and text measured at
-  most once a frame; 43 motion checks, with X asking then closing on an app's row, its 3 s window, and a held
-  button's repeats); 559 `HubTests` checks; 29067 `Words` checks (the 12 translations' among them); 75 `Lifecycle` and
-  85 `Survive` checks; every kind of input (`InputChecks`, 82 checks and 0 bytes a frame: "Input"); the accessibility tree (5434 checks, and 0 bytes per frame with a screen reader on), the font
-  scales, pseudo-locales and translations (343018 checks) and `Locales` (5425 checks), above; packages a real APK with aapt2, d8, zipalign and apksigner
-  (build-tools 37); links both overlays.
-- `tools/gaming-lineage/bringup/tests/thormenu-test.sh`: the bring-up script against recorded adb output (51
-  checks); the validator's new rules against their fixtures (`validate-test.sh`).
+  (platform-37.0_r02) plus compile-only stand-ins (`tests/stubs`, copied signatures) for the hidden classes, then:
+  - `HostTests` (636): the input rules and Extra dim, Inputs' numbers against `android.jar`'s, the motion tokens and
+    shapes, the text cut (`Fit`), the icon cache, the tap/hold machine with both key sources, their echoes and hwd's
+    restart mid-press, the backend name tables, hwd replies, rows, a dimmed row's reason, the asked-once question,
+    profile events and their order (`Dnd.Wants`), the owner's rates recorded "unset", the Save line and the store's
+    text, `BatteryLeft`'s units, sign and on-power states, the statistics line, the zen rule found again, the charge
+    limit's choices, the backup area and a hostile file, the open path (`Front`), touch per screen state, the menu's
+    display per state, the panels by address, dock offering, recording sizes;
+  - `FailSoft` (160, "Fail soft and tell"), `ChordsTest` (93), `HubTests` (630: the pages, the Controller and remap
+    flow, Game profiles, the backup rows on their own thread and read again after a restore), `Words` (32217, the 12
+    translations' among them), `Lifecycle` (75);
+  - `onDraw`'s no-allocation check under `-Xint` with a control, and the motion checks (43); `Nodes` (5630, the
+    accessibility tree), `Survive` (85), `Robust` (343018: font scales, pseudo-locales, translations), `Locales`
+    (5425), `InputChecks` (82, 0 bytes a frame), `perf.sh`'s short run; with `BUILD_TOOLS`, a real APK (aapt2, d8,
+    zipalign, apksigner) and both overlays linked.
+- `tests/hud-test.sh` (163, hud.md) and `android/system/hwd/tests/hwd-test.sh` (347: the protocol, parity.c's pad,
+  touch, Charge bypass and charge limit, fuzzed lines and state files under ASan and UBSan).
+- Renders and films: `tests/preview` (`Preview render`, `HubPreview render`, `Round10 <dir> [violet|blue]`,
+  `-Dstr.mode=ar` right to left) and `tests/build.sh` with `PREVIEW_FILMS=<dir>` (`PREVIEW_FILM_SCRIPT`,
+  `PREVIEW_FILM_PALETTE=blue`); made-up games and art only. Host renders, not device recordings.
+- `tools/gaming-lineage/bringup/tests/thormenu-test.sh`: the bring-up script against recorded adb output; the
+  validator's rules against their fixtures (`validate-test.sh`).
 - Every framework call, permission and protection level was read in frameworks/base lineage-24.0; the device
-  states, keylayout and AynParts in device/ayn and hardware/ayn; hwd's commands in agent 5's and agent 9's code.
+  states, keylayout and AynParts in device/ayn and hardware/ayn; hwd's commands in its own code.
 
-Not checked (needs the ROM build and a Thor):
+Not checked on a Thor (needs the ROM build and the device):
 
-- That Soong builds it (`platform_apis: true`, R8 with `proguard.flags`), and that system_server loads the key
-  handler from the APK (log: "Could not instantiate device key handler" if not): `bringup/thormenu.sh` reports it.
-- Round 9: safe mode after two real crashes (the record in `/data/user_de/0/org.hypnos.thormenu/files`), each
+- The build: that Soong builds it (`platform_apis: true`, R8 with `proguard.flags`), and that system_server loads the
+  key handler from the APK (log: "Could not instantiate device key handler" if not): `bringup/thormenu.sh` reports
+  it.
+- The key and the windows: that the menu activity on the bottom display leaves the top game resumed and "Return to
+  game" moves key focus back; the time from the key press to the menu's first frame on either path; the menu's look
+  on the panel and the system palette's real colors.
+- The screens: `requestBaseStateOverride` turning a panel off (the device-state layouts are LineageOS's own), and
+  whether a disabled display's digitiser is already ignored without hwd's grab; per-display brightness really
+  independent per panel; Force landscape's rotation choice (the top panel is portrait-native: `ROTATION_90` unless
+  already landscape).
+- Input: a USB or Bluetooth keyboard, mouse, touchpad and controller on the menu's screen; each controller's Guide
+  button as `KEYCODE_BUTTON_MODE`; the hand pointer.
+- Extra dim: its look on each panel, its strength's direction, Auto following the system's slider and applied again
+  when the top panel is turned off, and the flicker to a camera.
+- Languages and accessibility: a language change while the menu is open and `ACTION_LOCALE_CHANGED` reaching the
+  strip; a native speaker's review of each translation (machine-made); high contrast text, TalkBack, Switch Access
+  and the system font size on the real panel.
+- The lifecycle: a process killed in the background and the hub coming back where it was; a font size, display
+  size, language or night mode change with the menu or the hub open, handled in place; a panel turned off, or a TV
+  unplugged, under an open menu; MenuActivity stopped by Home with the menu open; the strip restyled on a real
+  wallpaper colour change, following a device state swap and a game moved between panels.
+- Cost: the icon cache's real saving (`dumpsys meminfo`), onDraw's time (`gfxinfo`), wakeups with the screen off
+  (above, "Performance").
+- Fail soft: safe mode after two real crashes (the record in `/data/user_de/0/org.hypnos.thormenu/files`), each
   hidden API's fallback on the real build, a malformed intent from another app, the storage check before recording,
   the Bluetooth switch with `BLUETOOTH_CONNECT` granted at first boot.
-- That the menu activity on the bottom display leaves the top game resumed, and that "Return to game" moves key
-  focus back (multi-resume and `moveTaskToFront` behave so in AOSP; not seen on this hardware).
-- `requestBaseStateOverride` turning a panel off on the Thor (the device-state layouts are LineageOS's own), and
-  whether a disabled display's digitiser is already ignored without hwd's grab.
-- Per-display brightness really being independent per panel (S5's project needed a module to decouple them on an
-  older LineageOS).
-- Force landscape's rotation choice (the top panel is portrait-native: `ROTATION_90` unless already landscape).
-- The menu's look on the panel itself (host previews only, above), and the system palette's real colors.
-- The time from the key press to the menu's first frame, on either path (the binder calls `Front` keeps off it are
-  measured on the host only).
-- A language change while the menu is open, and `ACTION_LOCALE_CHANGED` reaching the strip; a native speaker's
-  review of each translation (they are machine-made); high contrast text's look on the panel.
-- The lifecycle on the device: a process killed in the background and the hub coming back where it was; a font
-  size, display size, language or night mode change with the menu or the hub open, handled in place; a panel
-  turned off, or a TV unplugged, under an open menu.
-- TalkBack and Switch Access on the Thor (above), and the system font size's effect on the real panel.
-- The icon cache's real saving (`dumpsys meminfo` with the Apps tab open, before and after) and onDraw's time on
-  the Thor (`gfxinfo`).
-- Dock mode end to end (needs agent 5's state, a TV, and SECONDARY_HOME from the launcher); that
-  `startActivityFromRecents` with a launch display moves the task to the TV.
-- Recording: that the auto-mirror display mirrors the game's display (the hidden setter) and the encoder takes the
-  panel's sizes; the file in Movies/ThorMenu.
-- Deep sleep: the SELinux rule above, and Doze's effect on the Thor's sleep.
+- Dock mode end to end (a TV, SECONDARY_HOME from the launcher; `startActivityFromRecents` moving the task to the
+  TV); recording (the auto-mirror display mirroring the game's display, the encoder taking the panel's sizes, the
+  file in Movies/ThorMenu); Deep sleep (the SELinux rule above, Doze's effect on the Thor's sleep).
 - Stock details only reviews give: "Standard layout" = `nintendo`; per-screen volume; the long-press time.
-- Round 6: a USB or Bluetooth keyboard, mouse, touchpad and controller on the menu's screen; each controller's Guide
-  button as `KEYCODE_BUTTON_MODE` from an external device; the hand pointer; Extra dim's look on each panel, its
-  strength's direction, Auto following the system's slider, and the flicker to a camera ("Input", "Extra dim").
-- Round 8: the strip restyled on a real wallpaper colour change; the strip following a device state swap and a game
-  moved between panels; Auto applied again when the top panel is turned off; MenuActivity stopped by Home with the
-  menu open (the menu then closed, its question disarmed).
+- Per-game profiles: `CATEGORY_GAME` on the emulators HypnOS installs (a profiled package counts as a game too); a
+  profile's remaps applied as the game comes to the front with the pad held (hwd's remap layer swaps mid-press).
+- Do not disturb: the zen rule in Android 17's Settings > Modes, its policy letting the game's own sound through,
+  Android putting the owner's own back when the rule goes false; and with the bottom screen's Quiet while playing on
+  and the row **On**, that the launcher giving back its filter as a game leaves doesn't end ThorMenu's rule
+  (`adb shell dumpsys notification` after leaving a game: "Playing games" still active).
+- The battery: `CHARGE_COUNTER` and `CURRENT_NOW`'s units and sign on the Thor's fuel gauge (`adb shell dumpsys
+  battery`, /sys/class/power_supply/battery/{charge_counter,current_now,status}), and the status with the charge
+  limit or Charge bypass holding ("Not charging" expected).
+- The charge limit's node stopping and restarting the charger, and not fighting Charge bypass.
+- Backup: the launcher answering Back up and Restore from the hub, and a restore's lines reaching hwd.

@@ -12,8 +12,9 @@ construction, `hud.start()` and the row.
 It lives in ThorMenu because everything it needs is already there: a persistent process, which task is the game
 (`Tasks.game()`), which display is the top panel (`Controls.topDisplay()`), hypnos-hwd's client, the palette.
 
-Round 10: Full also shows **how long the battery lasts** at the current draw (`3:05 left`, after the battery; not
-while charging; hours capped at 99), from `BatteryLeft` (thormenu.md, "The battery"), read with the temperature
+Full also shows **how long the battery lasts** at the current draw (`3:05 left`, after the battery; not
+on power, charge limit and Charge bypass included; nothing rather than a guess when the units or the sign don't add
+up; hours capped at 99), from `BatteryLeft` (thormenu.md, "The battery"), read with the temperature
 every third second. A game's profile can set the strip's mode (`hud=`): it holds while that game is in front, the
 row then changes the profile, and the owner's own mode comes back after.
 
@@ -41,15 +42,15 @@ own header reads the CPU load of a shorter interval. Nothing else changes.
 The strip shows when: the mode is not Off, `Tasks.game()` is a task on the top panel's display, and that display is
 on. It goes when Home comes forward, the game is closed, the screen turns off (the tick stops; it starts again when
 the screen is on), or the mode becomes Off. With the screen off it also lets the battery's broadcasts and the
-frame-rate callback go (round 7, `HudModel.listening`): only the screen's own broadcast is left, to know when to come
+frame-rate callback go (`HudModel.listening`): only the screen's own broadcast is left, to know when to come
 back, so a dark Thor costs it no wakeup; the battery is read again (sticky) when the screen comes on. Its cost on the
 host under a CPU throttle: `thormenu.md`, "Performance". A game on the bottom screen gets no strip.
 
-Round 8: it looks again when a display is added, removed or changed, when the device state changes, and when the
+It looks again when a display is added, removed or changed, when the device state changes, and when the
 game's task moves to another display (`Hud.displaysChanged`, `onTaskDisplayChanged`). A new palette or high contrast
 text restyles the strip already shown (`Hud.restyle`; before, it kept the colours it was shown with).
 
-Round 6, input: the strip takes none, by any device. With no input channel a keyboard, a mouse or touchpad and any
+Input: the strip takes none, by any device. With no input channel a keyboard, a mouse or touchpad and any
 controller go to the game under it, and the pointer passes over it as if it were not there (no hover, no hand
 icon). Nothing to drive, so nothing changed here; the menu's input is in `thormenu.md`, "Input". Extra dim (Quick
 tab) dims the strip with everything else: it is applied in the display's colour matrix, after composition. The
@@ -106,7 +107,7 @@ each tick copies them, so a tick still allocates nothing. Right to left the wind
 are. "High contrast text": each field white over a black outline. Spoken: "battery 82%, charging" from the
 resources too.
 
-The strip's words are translated into the 12 languages ThorMenu has (round 5: de, es, fr, it, pt-BR, ru, pl, tr, ja,
+The strip's words are translated into the 12 languages ThorMenu has (de, es, fr, it, pt-BR, ru, pl, tr, ja,
 ko, zh-CN, ar). The translations are machine-made and need a native speaker's review before a release
 (`thormenu.md`, "Languages"). Most keep "FPS"; French writes "IPS" and Arabic "إطار/ث". In each language `HudTest` draws the longest strip (999 FPS, -99°C, 100 % charging, 23:59) in
 that script's host font. It checks that the strip fits the window with its far edge clear, that every field's
@@ -114,12 +115,12 @@ glyphs are in the font, and that Arabic's strip sits at the left, mirrored, with
 
 ## Tests and pictures
 
-`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 163 checks (round 10: the time-left field) of the model and the view
+`sh android/thormenu/tests/hud-test.sh` (found by the validator's host tests): 163 checks of the model and the view
 (each mode's fields, the frame rate hidden without a source and once stale, every field's text at its edges, a
 change told from none, when the strip is on screen, hwd's `STATS` parsed, the clock, the longest text fitting the
 window, Off drawing nothing, the words a screen reader says, the next tick's time: ten minutes of "Battery and
 time" are 10 wakeups; German, Finnish, Korean and Arabic-Indic forms, en-XA's words, the strip mirrored with no text
-backwards, outlined text; round 5: the 12 translations, above); 0 bytes allocated, also right to left in Arabic digits with high contrast on, over 10800 ticks and 6870 redraws (an hour in each mode, every value
+backwards, outlined text; the 12 translations, above); 0 bytes allocated, also right to left in Arabic digits with high contrast on, over 10800 ticks and 6870 redraws (an hour in each mode, every value
 changing), with a control run; "Battery and time" redrawn 10 times in 10 minutes. With `ANDROID_JAR`, all of ThorMenu
 compiles with every warning an error. `PREVIEW_OUT=<dir>` renders `overlay-r3-*.png`: the strip over a made-up game
 frame at the top screen's size, and its states enlarged. `HUD_FILM=<dir>` films the strip; `HUD_FILM_MODES=<dir>`
@@ -140,7 +141,7 @@ For a screen reader the strip is one node whose text is its words ("60 FPS, 47°
 - `cpu_c` and `gpu_c` from hypnos-hwd under the Thor's SELinux labels (a missing key hides the field).
 - The strip against the top screen's rounded corners and any cutout (8 dp from the edges).
 - The strip restyled on a real wallpaper colour change, and following a device state swap or a game moved between
-  panels (round 8).
+  panels.
 - The strip's text with Extra dim at its strongest at the lowest brightness (readable in a dark room?).
 - The translated strip in Noto's CJK and Arabic fonts on the panel (the host fonts stand in), and a native
   speaker's review of its words.

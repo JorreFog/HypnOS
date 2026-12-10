@@ -46,7 +46,7 @@ Apps grid: not done, the launcher's views are being reworked by someone else.
 | X, Y | nothing here (in the Thor menu they are Close game and Screenshot, which have no meaning in settings) |
 | Home, Thor | as everywhere: Home goes Home, Thor opens its menu |
 
-Round 6: the hub is the same view as the Thor menu, so a keyboard, a mouse or touchpad and another controller
+The hub is the same view as the Thor menu, so a keyboard, a mouse or touchpad and another controller
 drive it the same way (`thormenu.md`, "Input"): arrows, Tab and Shift-Tab, Page Up/Down, Home/End, Enter or Space =
 A, Esc = B (back one level); hover lights a row, the wheel and a two-finger swipe scroll, a click = A, a right click =
 a row's options; another controller's buttons, stick, hat and triggers as the pad's. While a button is being
@@ -68,9 +68,9 @@ emulator from the screen, a stick calibration entry.
 | **Library** | Games folder (shown); Rescan games, with the count; Game backdrops; Box art: how many games have none | the launcher: `HubBridge` `state`, `rescan`, `backdrop on\|off` (`Core.roms`, `Core.reload`, the `backdrop` preference) |
 | **Emulators** | one row per system that has games: the app that starts it, and "not installed" or "No emulator set" | the launcher's launch table and settings.conf (`launch.<id>`, `core.<id>`), and the package manager. Shown, not changed |
 | **Controller** | below | hypnos-hwd |
-| **Game profiles** (round 10) | per saved game, under its name: Performance, Fan, Frame rate, Extra dim, In-game display, Button remaps (each Not set or the game's), Delete profile (asked once) | hypnos-hwd `PROFILE LIST/GET/SET/CLEAR`; ThorMenu's own store (thormenu.md, "Per-game profiles") |
+| **Game profiles** | per saved game, under its name: Performance, Fan, Frame rate, Extra dim, In-game display, Button remaps (each Not set or the game's), Delete profile (asked once) | hypnos-hwd `PROFILE LIST/GET/SET/CLEAR`; ThorMenu's own store (thormenu.md, "Per-game profiles") |
 | **Screens and dock** | Navigation bar on the top screen (after a restart); the screens now: size, refresh rate, off | `persist.hypnos.navbar` (settable by `platform_app`: `android/homeboot/sepolicy`); `DisplayManager` |
-| **Updates** | Round 10: Back up HypnOS, Restore HypnOS (asked once), asked of the launcher's bridge (`backup`, `restore merge`; [backup.md](backup.md)). This build. With an OTA feed in the build (`lineage.updater.uri` set and the Updater installed): Check for updates. Without: how to update, in four steps (RELEASE.md, "Updating") | the build's properties |
+| **Updates** | Back up HypnOS, Restore HypnOS (merge, asked once), asked of the launcher's bridge (`backup`, `restore merge`; [backup.md](backup.md)) and waited for on a thread of its own, never the menu's worker; after a restore every page is read again. This build. With an OTA feed in the build (`lineage.updater.uri` set and the Updater installed): Check for updates. Without: how to update, in four steps (RELEASE.md, "Updating") | the build's properties |
 | **Help** | the button guide, below | none |
 | **About** | HypnOS version, edition, Android, device, controller firmware, memory, internal storage, SD card | `ro.lineage.version` (else the build's display id), `ro.hypnos.edition`, `Build`, hypnos-hwd `PAD`, `StatFs` |
 
@@ -134,24 +134,23 @@ carry their letter instead). L1 and R1 page through **At Home**, **In a game** a
 are structure.md 3.2's. A button with no job in a place has no label there. The chip under the tabs says what is not
 on the drawing (Power and the lid; that HypnOS never takes Start or Select in a game).
 
-Every label is drawn at the full font scale (round 3 capped them at 1.15). `PadArt.guideScale` gives the labels
+Every label is drawn at the full font scale. `PadArt.guideScale` gives the labels
 their room in steps:
 
 1. Each side's column is as wide as its own labels, and the drawing sits between the two (a wider left column
    pushes it right). The drawing is made smaller, down to 120 dp wide.
 2. Where that is still too narrow, a second line wider than its title wraps at the space that balances it into two
-   lines (callouts, round 5). A label already narrower than its column stays on its lines.
+   lines (callouts). A label already narrower than its column stays on its lines.
 3. Each label's slot is as tall as its lines, plus an equal share of what is left.
 4. Where even that is not enough (font scale 2.0), Help lists the labels as rows ("L2: Page back", its second line
    as the value) beside the drawing. The focused row's button is lit on it, with the same three tabs.
 
-At 1.3 the labels stay round the drawing in English and in each of the 12 translations; round 4 listed them as rows
-from 1.15 up. The layout is worked out into fixed arrays when the labels, the room or the words change, so drawing
+At 1.3 the labels stay round the drawing in English and in each of the 12 translations. The layout is worked out into fixed arrays when the labels, the room or the words change, so drawing
 still allocates nothing. `HubModel` asks the view
 (`MenuView.guideFits`) when the page opens and again when the window's size changes. Checked by `Robust.helpScale`:
 
-- At 1.3 and 2.0 each label is drawn at 1.3 and 2 times its size at 1.0. Round 3's cap fails it (1.15 / 1.3).
-- At 1.3 the labels are round the drawing, not rows. Round 4's PadArt fails it. Right to left the drawing is not mirrored (its L1 is on its left), its box is.
+- At 1.3 and 2.0 each label is drawn at 1.3 and 2 times its size at 1.0.
+- At 1.3 the labels are round the drawing, not rows. Right to left the drawing is not mirrored (its L1 is on its left), its box is.
 
 Every word on these pages is a string resource (`thormenu.md`, "Languages, right to left, high contrast text"),
 translated into 12 languages (machine-made: a native speaker reviews each before a release). Where a page's tabs
@@ -202,12 +201,14 @@ No new SELinux rule. Unverified on a device, as the rest: that the property writ
 
 `ANDROID_JAR=.../android.jar sh android/thormenu/tests/build.sh`
 
-- `HubTests` (626 checks; round 10: the Game profiles page and the backup rows): `Remap`'s list rules; the hub's navigation (every page opens and comes back to its row,
+- `HubTests` (630 checks): `Remap`'s list rules; the hub's navigation (every page opens and comes back to its row,
   no page has a third level, the bar, a page named by the intent, Help's tabs); every Controller row's exact line,
   checked against the protocol's grammar; a held slider sent once; a refused line read back; the values read from the
   daemon; the remap flow (each state, the list lifted and put back, the timeout, Back, the page going away, B taken
   as a button, Home and Thor refused); Reset asking once; the other pages' rows; a device without the daemon, the
-  layer, the back buttons or the launcher; the guide's labels; contrast.
+  layer, the back buttons or the launcher; the guide's labels; contrast; the Game profiles page (Not set, Use
+  current, delete asked once, no hwd); Back up and Restore on their own thread, their answer kept over the
+  read-again after a restore.
 - `HubPreview alloc | control`: 0 bytes per frame, above.
 - The screen reader and the font size, as the Thor menu's (`thormenu.md`): every page's items are virtual nodes with
   their roles, states and actions (`Nodes`; the pane title is the page's name, the pad drawing is an image that says

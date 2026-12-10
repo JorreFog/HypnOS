@@ -107,7 +107,7 @@ Replies: `OK`, `ERR badarg <what>`, `ERR unsupported <what>` (no such node on th
 | `TOUCH RESTORE` | `OK` | both digitisers given back |
 | `BYPASS` | `OK on\|off held=0\|1 charging_enabled=1 battery=80 floor=15` | |
 | `BYPASS ON\|OFF` | `OK` | stock's "direct power supply": with a charger in, the battery is not charged (`/sys/class/qcom-battery/charging_enabled` 0) and the charger runs the handheld. Under `bypass_floor_pct` (15), or while the level can't be read, the battery charges again until `bypass_resume_pct` (20). Kept. LineageOS's charging control (Settings > Battery > Charging control) writes the same node: use one or the other |
-| `CHARGE` (or `CHARGE GET`) | `OK limit=80 held=1 charging_enabled=0 battery=80` | the charge limit (round 10); `limit=0`: none |
+| `CHARGE` (or `CHARGE GET`) | `OK limit=80 held=1 charging_enabled=0 battery=80` | the charge limit; `limit=0`: none |
 | `CHARGE LIMIT <50-100>\|off` | `OK` | charging stops when the battery reaches the limit and starts again 3 points under it (`charging_enabled`, the node `BYPASS` uses: checked at each change and every 30 s); 100 and `off`: no limit. A level that can't be read charges. With `BYPASS ON` as well, either one holding keeps charging off. Kept (`charge_limit=` in the parity state). CAPS says `charge_limit` where the node is there. LineageOS's Charging control writes the same node: use this or that |
 
 Panels off, dock mode and per-screen brightness are not commands here: the framework does them (device states and
