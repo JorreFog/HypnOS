@@ -1,0 +1,65 @@
+Activity Resolver Table:
+  Non-Data Actions:
+      org.hypnos.settings.OPEN:
+        6a1f3c2 org.hypnos.thormenu/.HubActivity filter 9b0e4d1
+
+Packages:
+  Package [org.hypnos.thormenu] (3c9d2a7):
+    appId=1000
+    pkg=Package{5e8f0b1 org.hypnos.thormenu}
+    codePath=/system_ext/priv-app/ThorMenu
+    resourcePath=/system_ext/priv-app/ThorMenu
+    legacyNativeLibraryDir=/system_ext/priv-app/ThorMenu/lib
+    extractNativeLibs=false
+    primaryCpuAbi=null
+    secondaryCpuAbi=null
+    cpuAbiOverride=null
+    versionCode=1 minSdk=36 targetSdk=37
+    minExtensionVersions=[]
+    versionName=1.0
+    hiddenApiEnforcementPolicy=0
+    usesNonSdkApi=true
+    splits=[base]
+    apkSigningVersion=3
+    flags=[ SYSTEM HAS_CODE PERSISTENT ALLOW_CLEAR_USER_DATA ]
+    privateFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION ALLOW_AUDIO_PLAYBACK_CAPTURE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING PRIVILEGED SYSTEM_EXT ]
+    forceQueryable=false
+    dataDir=/data/user/0/org.hypnos.thormenu
+    supportsScreens=[small, medium, large, xlarge, resizeable, anyDensity]
+    timeStamp=2026-12-10 09:00:00
+    pkgFlags=[ SYSTEM HAS_CODE PERSISTENT ALLOW_CLEAR_USER_DATA ]
+    declared permissions:
+    install permissions:
+      android.permission.SYSTEM_ALERT_WINDOW: granted=true
+      android.permission.START_ACTIVITIES_FROM_BACKGROUND: granted=true
+      android.permission.REAL_GET_TASKS: granted=true
+      android.permission.REORDER_TASKS: granted=true
+      android.permission.MANAGE_ACTIVITY_TASKS: granted=true
+      android.permission.START_TASKS_FROM_RECENTS: granted=true
+      android.permission.REMOVE_TASKS: granted=true
+      android.permission.KILL_BACKGROUND_PROCESSES: granted=true
+      android.permission.QUERY_ALL_PACKAGES: granted=true
+      android.permission.CONTROL_DEVICE_STATE: granted=false
+      android.permission.CONTROL_DISPLAY_BRIGHTNESS: granted=true
+      android.permission.WRITE_SETTINGS: granted=true
+      android.permission.WRITE_SECURE_SETTINGS: granted=true
+      android.permission.ASSOCIATE_INPUT_DEVICE_TO_DISPLAY: granted=true
+      android.permission.SET_ORIENTATION: granted=true
+      android.permission.INJECT_EVENTS: granted=false
+      android.permission.MODIFY_AUDIO_SETTINGS: granted=true
+      android.permission.ACCESS_WIFI_STATE: granted=true
+      android.permission.CHANGE_WIFI_STATE: granted=true
+      android.permission.NETWORK_SETTINGS: granted=true
+      android.permission.BLUETOOTH_CONNECT: granted=true
+      android.permission.BLUETOOTH_PRIVILEGED: granted=true
+      android.permission.MANAGE_USB: granted=true
+      android.permission.ACCESS_NOTIFICATION_POLICY: granted=true
+      lineageos.permission.WRITE_SETTINGS: granted=true
+      android.permission.CAPTURE_VIDEO_OUTPUT: granted=true
+      android.permission.ACCESS_FPS_COUNTER: granted=true
+      android.permission.INTERNAL_SYSTEM_WINDOW: granted=true
+      android.permission.DEVICE_POWER: granted=true
+      org.hypnos.launcher.permission.HUB: granted=true
+    User 0: ceDataInode=0 deDataInode=0 installed=true hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 instant=false virtual=false quarantined=false
+      runtime permissions:
+        android.permission.POST_NOTIFICATIONS: granted=false, flags=[ SYSTEM_FIXED|GRANTED_BY_DEFAULT|USER_SENSITIVE_WHEN_GRANTED ]

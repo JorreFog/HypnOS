@@ -1,0 +1,3 @@
+WINDOW MANAGER WINDOWS (dumpsys window windows)
+  Window #9 Window{7c8d9e0 u0 org.hypnos.launcher/org.hypnos.launcher.HomeActivity}:
+    mDisplayId=0

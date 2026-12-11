@@ -1,0 +1,19 @@
+// fixture: an app whose key handler overlay, manifest and code are wrong (validate-test.sh checks each is reported)
+android_app {
+    name: "FixtureKeys",
+    srcs: ["src/**/*.java"],
+    manifest: "AndroidManifest.xml",
+    certificate: "platform",
+    privileged: true,
+    system_ext_specific: true,
+    optimize: {
+        proguard_flags_files: ["proguard.flags"],
+    },
+}
+
+runtime_resource_overlay {
+    name: "FixtureKeysOverlay",
+    manifest: "overlay/AndroidManifest.xml",
+    resource_dirs: ["overlay/res"],
+    product_specific: true,
+}

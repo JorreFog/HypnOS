@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (tr): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">Ana ekran</string>
+    <string name="action_resume">Devam et</string>
+    <string name="action_play">Oyna</string>
+    <string name="action_open">Aç</string>
+    <string name="action_back">Geri</string>
+    <string name="action_select">Seç</string>
+    <string name="action_close">Kapat</string>
+    <string name="action_cancel">İptal</string>
+    <string name="action_page">Sayfa</string>
+    <string name="state_on">Açık</string>
+    <string name="state_off">Kapalı</string>
+    <string name="games">Oyunlar</string>
+    <string name="apps">Uygulamalar</string>
+    <plurals name="count_games">
+        <item quantity="one">%1$s oyun</item>
+        <item quantity="other">%1$s oyun</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="one">%1$s uygulama</item>
+        <item quantity="other">%1$s uygulama</item>
+    </plurals>
+    <!-- a keyboard's keys (keycaps as this language's keyboards print them) -->
+    <string name="key_enter">Enter</string>
+    <string name="key_esc">Esc</string>
+    <string name="key_shift_f10">Shift+F10</string>
+    <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_s">Ctrl+S</string>
+    <string name="key_ctrl_r">Ctrl+R</string>
+    <string name="key_ctrl_tab">Ctrl+Tab</string>
+    <string name="key_ctrl_shift_tab">Ctrl+Shift+Tab</string>
+    <string name="key_menu">Menü</string>
+    <string name="key_page_up">PgUp</string>
+    <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">Güvenli mod</string>
+    <string name="safe_mode_body">Bir sorundan sonra yeniden başlatıldı: bazı ekstralar kapalı</string>
+    <string name="safe_mode_restart">Normal şekilde yeniden başlat</string>
+</resources>

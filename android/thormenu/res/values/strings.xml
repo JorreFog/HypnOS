@@ -1,0 +1,964 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ThorMenu's words (docs/gaming-lineage/thormenu.md, "Languages"): every word the Thor menu, HypnOS settings, the
+     in-game strip and the recording notification show or say. Each string's comment says where it shows and how much
+     room it has there ("room" in characters at the default font size; a longer translation is cut with an ellipsis
+     or shrunk a little, never run past its card). Product names (HypnOS, Thor), the pad's button names (A, B, L1,
+     Select...) and system names are translatable="false". Placeholders: %1$s a word or a number already formatted
+     for the locale, %1$d a whole number; names from outside (a game, an app, a folder) come in isolated (Str.iso). -->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- the app's name in Android's Settings > Apps -->
+    <string name="app_name">Thor menu</string>
+
+    <!-- ==== names that are not translated ==== -->
+    <!-- the product -->
+    <string name="hypnos" translatable="false">HypnOS</string>
+    <!-- the pad's buttons, as printed on them (badges, the button guide, the remap flow) -->
+    <string name="btn_a" translatable="false">A</string>
+    <!-- the button B -->
+    <string name="btn_b" translatable="false">B</string>
+    <!-- the button X -->
+    <string name="btn_x" translatable="false">X</string>
+    <!-- the button Y -->
+    <string name="btn_y" translatable="false">Y</string>
+    <!-- the button L1, the left shoulder -->
+    <string name="btn_l1" translatable="false">L1</string>
+    <!-- the button R1, the right shoulder -->
+    <string name="btn_r1" translatable="false">R1</string>
+    <!-- the button L2, the left trigger -->
+    <string name="btn_l2" translatable="false">L2</string>
+    <!-- the button R2, the right trigger -->
+    <string name="btn_r2" translatable="false">R2</string>
+    <!-- the button L3, the left stick pressed -->
+    <string name="btn_l3" translatable="false">L3</string>
+    <!-- the button R3, the right stick pressed -->
+    <string name="btn_r3" translatable="false">R3</string>
+    <!-- the button Start -->
+    <string name="btn_start" translatable="false">Start</string>
+    <!-- the button Select -->
+    <string name="btn_select" translatable="false">Select</string>
+    <!-- the button Home (the pad's button, not the launcher) -->
+    <string name="btn_home" translatable="false">Home</string>
+    <!-- the button the Thor button -->
+    <string name="btn_thor" translatable="false">Thor</string>
+    <!-- the button the D-pad -->
+    <string name="btn_dpad" translatable="false">D-pad</string>
+    <!-- the button the left stick -->
+    <string name="btn_lstick" translatable="false">L</string>
+    <!-- the button the right stick -->
+    <string name="btn_rstick" translatable="false">R</string>
+
+    <!-- ==== the Thor menu's choices (a row's value at its right: room about 16) ==== -->
+    <!-- Performance row: the lowest of four power profiles -->
+    <string name="perf_powersave">Power saving</string>
+    <!-- Performance row: the everyday profile -->
+    <string name="perf_balanced">Balanced</string>
+    <!-- Performance row: faster, more battery -->
+    <string name="perf_high">High</string>
+    <!-- Performance row: the fastest, with the GPU boost -->
+    <string name="perf_max">Max</string>
+    <!-- Fan row: the quietest curve -->
+    <string name="fan_quiet">Quiet</string>
+    <!-- Fan row: the kernel's own curve -->
+    <string name="fan_auto">Auto</string>
+    <!-- Fan row: a louder curve -->
+    <string name="fan_strong">Strong</string>
+    <!-- Fan row: full speed -->
+    <string name="fan_max">Max</string>
+    <!-- Stick lights row: off -->
+    <string name="leds_off">Off</string>
+    <!-- Stick lights row: one fixed colour -->
+    <string name="leds_color">One colour</string>
+    <!-- Stick lights row: the colour shows the battery's charge -->
+    <string name="leds_battery">Battery level</string>
+    <!-- Stick lights row: the colour of the game's console -->
+    <string name="leds_system">Game system</string>
+    <!-- Stick lights row: the colour of what is on screen -->
+    <string name="leds_screen">Follow the screen</string>
+    <!-- Face buttons row: the Xbox layout (A is the lowest of the four) -->
+    <string name="pad_xbox">A at the bottom</string>
+    <!-- Face buttons row: the Nintendo layout (A is the rightmost) -->
+    <string name="pad_nintendo">A on the right</string>
+    <!-- the controller's state when every button is ignored -->
+    <string name="pad_locked">Locked</string>
+    <!-- Triggers row: L2 and R2 send how far they are pulled -->
+    <string name="triggers_analog">Analog</string>
+    <!-- Triggers row: L2 and R2 are on or off -->
+    <string name="triggers_digital">Digital</string>
+    <!-- Triggers row: both at once -->
+    <string name="triggers_both">Both</string>
+    <!-- Controller plays on row: whichever screen was touched last -->
+    <string name="autolock_free">Last touched screen</string>
+    <!-- Controller plays on row; also a screen's name in the Apps tab and HypnOS settings -->
+    <string name="autolock_top">Top screen</string>
+    <!-- Controller plays on row; also a screen's name -->
+    <string name="autolock_bottom">Bottom screen</string>
+    <!-- Screens row: both screens on -->
+    <string name="screens_both">Both screens</string>
+    <!-- Screens row: the bottom screen off -->
+    <string name="screens_top">Top screen only</string>
+    <!-- Screens row: the top screen off -->
+    <string name="screens_bottom">Bottom screen only</string>
+    <!-- Screens row: both built-in screens off, the picture on a TV -->
+    <string name="screens_docked">TV only (docked)</string>
+
+    <!-- ==== why a row is dimmed: the whole sentence at the foot of the menu (room about 60, shrinks then cuts) ==== -->
+    <!-- why a row is dimmed: the hardware service is down -->
+    <string name="off_hwd">Needs the hardware service (hypnos-hwd), which isn\'t answering</string>
+    <!-- why a row is dimmed: the Thor has no such hardware -->
+    <string name="off_device">This device doesn\'t offer it</string>
+    <!-- why a row is dimmed: its screen is off -->
+    <string name="off_screen">That screen is off or not found</string>
+    <!-- why the refresh rate row is dimmed: nothing to choose -->
+    <string name="off_rate">This screen has only one refresh rate</string>
+    <!-- why a row is dimmed: Android gave no value -->
+    <string name="off_system">Android didn\'t report this setting</string>
+    <!-- why the refresh rate row is dimmed in Bottom screen only -->
+    <string name="off_top_off">The top screen is off: its refresh rate can\'t be read or set</string>
+    <!-- why Close game is dimmed -->
+    <string name="off_no_game">Needs a game running: nothing is behind this menu to close</string>
+    <!-- ==== the same, short: a second line under the dimmed row's label (room about 28) ==== -->
+    <!-- short form of off_hwd -->
+    <string name="short_hwd">Hardware service not answering</string>
+    <!-- short form of off_device -->
+    <string name="short_device">Not on this device</string>
+    <!-- short form of off_screen -->
+    <string name="short_screen">Screen is off</string>
+    <!-- short form of off_rate -->
+    <string name="short_rate">Only one refresh rate</string>
+    <!-- short form of off_system -->
+    <string name="short_system">Not reported by Android</string>
+    <!-- short form of off_top_off -->
+    <string name="short_top_off">Top screen is off</string>
+
+    <!-- ==== values in a row (its right side, room about 16) ==== -->
+    <!-- a value that isn't known (a dash) -->
+    <string name="value_unknown" translatable="false">—</string>
+    <!-- a switch row's value for TalkBack and the dimmed row: on -->
+    <string name="value_on">On</string>
+    <!-- a switch row's value: off -->
+    <string name="value_off">Off</string>
+    <!-- a slider's value in percent; %1$s: the number (12) -->
+    <string name="value_percent">%1$s%%</string>
+    <!-- a slider's value: the mouse pointer's speed in pixels per second; %1$s: the number (1200) -->
+    <string name="value_speed">%1$s px/s</string>
+    <!-- an action row that opens a screen: its value at the right (room about 10) -->
+    <string name="value_open">Open</string>
+    <!-- two items of a list in one line ("A is B, L1 is R1"); %1$s the items so far, %2$s the next one -->
+    <string name="list_join">%1$s, %2$s</string>
+    <!-- between the parts of a line (the statistics chip, the Apps tab's "Playing · Top screen") -->
+    <string name="list_dot">%1$s · %2$s</string>
+
+    <!-- ==== remapping a button (HypnOS settings > Controller > Remap a button) ==== -->
+    <!-- the question on the Remap row, on a pill at its right (room about 30) -->
+    <string name="remap_ask_from">Press the button to change</string>
+    <!-- the second question on the same pill; %1$s: the button chosen (A, L1, Start) -->
+    <string name="remap_ask_to">Now press what %1$s should be</string>
+    <!-- the foot of the screen while the first question is asked (room about 60); %1$s: the seconds (8) -->
+    <string name="remap_help_from">Any button but Home and Thor. Wait %1$s seconds to cancel</string>
+    <!-- the foot while the second question is asked (room about 60); %1$s: the seconds (8) -->
+    <string name="remap_help_to">Press the same button to give it back its own job. Wait %1$s seconds to cancel</string>
+    <!-- a button that does nothing, in a remapping's words -->
+    <string name="remap_nothing">nothing</string>
+    <!-- a key with no name, by its number; %1$s: the number -->
+    <string name="remap_key">key %1$s</string>
+    <!-- the Remap row's value when no button is remapped (room about 16) -->
+    <string name="remap_none">None</string>
+    <!-- one remapping in the Remap row's value; %1$s the button, %2$s what it now is ("A is B") -->
+    <string name="remap_is">%1$s is %2$s</string>
+    <!-- a button that now does nothing, in the Remap row's value; %1$s the button -->
+    <string name="remap_is_off">%1$s is off</string>
+
+    <!-- ==== HypnOS settings (the hub: a list of pages, each a list of rows) ==== -->
+    <!-- the hub's title at the top left (room about 30) -->
+    <string name="hub_title">HypnOS settings</string>
+    <!-- a page's name: in the hub's list (room about 24) and as the page's title -->
+    <string name="hub_library">Library</string>
+    <!-- a page's name: the emulators each system starts with -->
+    <string name="hub_emulators">Emulators</string>
+    <!-- a page's name: the built-in pad's settings -->
+    <string name="hub_controller">Controller</string>
+    <!-- a page's name: the screens and the TV dock -->
+    <string name="hub_screens">Screens and dock</string>
+    <!-- a page's name: this build and how to update it -->
+    <string name="hub_updates">Updates</string>
+    <!-- a page's name: the button guide -->
+    <string name="hub_help">Help</string>
+    <!-- a page's name: version, edition, storage -->
+    <string name="hub_about">About</string>
+    <!-- the foot of the hub while Library has the focus (room about 60) -->
+    <string name="hub_library_help">The games folder, rescan, backdrops</string>
+    <!-- the foot while Emulators has the focus (room about 60) -->
+    <string name="hub_emulators_help">Which app starts each system, and whether it is installed</string>
+    <!-- the foot while Controller has the focus (room about 60) -->
+    <string name="hub_controller_help">Back buttons, swaps, sticks, triggers, mouse mode, remap a button</string>
+    <!-- the foot while Screens and dock has the focus (room about 60) -->
+    <string name="hub_screens_help">The top screen\'s navigation bar; the screens now</string>
+    <!-- the foot while Updates has the focus (room about 60) -->
+    <string name="hub_updates_help">This build\'s version, and how to update it</string>
+    <!-- the foot while Help has the focus (room about 60) -->
+    <string name="hub_help_help">What every button does: at Home, in a game, in the Thor menu</string>
+    <!-- the foot while About has the focus (room about 60) -->
+    <string name="hub_about_help">Version, edition, storage</string>
+    <!-- the chip under the Library page's title (room about 70) -->
+    <string name="hub_library_chip">Games are read from the folder below, a folder per system</string>
+    <!-- the chip under the Emulators page's title (room about 70); launch.conf and settings.conf are file names -->
+    <string name="hub_emulators_chip">Chosen by the launch table (launch.conf); settings.conf on the card overrides it</string>
+    <!-- the chip under the Controller page's title (room about 70) -->
+    <string name="hub_controller_chip">Kept by the hardware service: the same in every game</string>
+    <!-- the chip under the Screens page's title (room about 70) -->
+    <string name="hub_screens_chip">Screen modes and the refresh rate are in the Thor menu</string>
+    <!-- the hub's chip: the product and its version; %1$s the version (24.0.3) -->
+    <string name="hub_chip_version">HypnOS %1$s</string>
+    <!-- the hub's chip with the edition; %1$s "HypnOS 24.0.3", %2$s the edition (lite, full) -->
+    <string name="hub_chip_edition">%1$s · %2$s edition</string>
+    <!-- the About row's value in the hub; %1$s the edition (lite, full) -->
+    <string name="hub_edition">%1$s edition</string>
+    <!-- the bar's first button: back one level (room about 14, beside the B badge) -->
+    <string name="hub_back">Back</string>
+    <!-- the bar's second button: Android's own Settings (room about 18) -->
+    <string name="hub_android_settings">Android settings</string>
+    <!-- the foot while the Back button has the focus (room about 60) -->
+    <string name="hub_back_help">Back one level; from the list of pages, close</string>
+    <!-- the foot while Android settings has the focus (room about 60) -->
+    <string name="hub_android_settings_help">Network, sound, storage, apps: Android\'s Settings</string>
+    <!-- why Library and Emulators are dimmed: the foot (room about 60) -->
+    <string name="hub_off_launcher">The launcher isn\'t answering: open Home once, then come back</string>
+    <!-- the same, short: under the dimmed row's label (room about 28) -->
+    <string name="hub_short_launcher">Launcher not answering</string>
+    <!-- Reset controller settings asks once: on a pill at the row's right (room about 16) -->
+    <string name="hub_ask_reset">Press A again</string>
+    <!-- the foot while it asks (room about 60) -->
+    <string name="hub_ask_reset_help">Dead zone, response, invert, swaps, mouse mode and remaps go back to normal</string>
+    <!-- the hub's Controller value: the remap layer is on but nothing is remapped (room about 16) -->
+    <string name="hub_changed">Changed</string>
+    <!-- the hub's Controller value: as the pad came (room about 16) -->
+    <string name="hub_standard">Standard</string>
+    <!-- the hub's Screens value (room about 22) -->
+    <string name="hub_navbar_shown">Navigation bar shown</string>
+    <!-- the hub's Screens value (room about 22) -->
+    <string name="hub_navbar_hidden">Navigation bar hidden</string>
+    <!-- the hub's Updates value when the over-the-air updater is in the build (room about 16) -->
+    <string name="hub_updater">Updater</string>
+    <!-- the hub's Help value (room about 16) -->
+    <string name="hub_button_guide">Button guide</string>
+    <!-- a count of games: the hub's Library value, the Rescan row's value (room about 16) -->
+    <plurals name="games">
+        <item quantity="one">%1$s game</item>
+        <item quantity="other">%1$s games</item>
+    </plurals>
+    <!-- a count of game systems, in the Rescan row's value -->
+    <plurals name="systems">
+        <item quantity="one">%1$s system</item>
+        <item quantity="other">%1$s systems</item>
+    </plurals>
+    <!-- the hub's Emulators value; %1$s how many are installed, %2$s how many there are; the count chooses the form -->
+    <plurals name="hub_installed">
+        <item quantity="one">%1$s of %2$s installed</item>
+        <item quantity="other">%1$s of %2$s installed</item>
+    </plurals>
+    <!-- the hub's Controller value: how many buttons are remapped (room about 20) -->
+    <plurals name="hub_remapped">
+        <item quantity="one">%1$s button remapped</item>
+        <item quantity="other">%1$s buttons remapped</item>
+    </plurals>
+
+    <!-- ==== HypnOS settings > Library ==== -->
+    <!-- a row's label: the folder the games are read from (room about 24) -->
+    <string name="lib_folder">Games folder</string>
+    <!-- its foot line (room about 60); snes and psx are folder names -->
+    <string name="lib_folder_help">A folder per system inside it (snes, psx, ...). Copy games there, then rescan</string>
+    <!-- a row's label: read the games folder again -->
+    <string name="lib_rescan">Rescan games</string>
+    <!-- the Rescan row's value; %1$s "12 games", %2$s "3 systems" -->
+    <string name="lib_games_in_systems">%1$s in %2$s</string>
+    <!-- its foot line (room about 60) -->
+    <string name="lib_rescan_help">Reads the games folder again, after copying games over</string>
+    <!-- the Rescan row's value while it reads (room about 16) -->
+    <string name="lib_reading">Reading…</string>
+    <!-- a switch's label: the focused game's screenshot behind the launcher -->
+    <string name="lib_backdrops">Game backdrops</string>
+    <!-- its foot line (room about 60) -->
+    <string name="lib_backdrops_help">The focused game\'s screenshot behind the top screen. Off saves memory</string>
+    <!-- a row's label: the games' cover pictures -->
+    <string name="lib_box_art">Box art</string>
+    <!-- the Box art row's value when nothing is missing (room about 24) -->
+    <string name="lib_every_cover">Every game has a cover</string>
+    <!-- the Box art row's value: how many games have no cover (room about 24) -->
+    <plurals name="lib_no_cover">
+        <item quantity="one">%1$s game has none</item>
+        <item quantity="other">%1$s games have none</item>
+    </plurals>
+    <!-- its foot line (room about 60): where a cover goes; the parts in angle brackets are names of folders and files -->
+    <string name="lib_box_art_help">A cover is &lt;system folder&gt;/media/box/&lt;the game\'s name&gt;.png or .jpg</string>
+
+    <!-- ==== HypnOS settings > Emulators (a row per system: the system's name, its emulator at the right) ==== -->
+    <!-- a system's value: no emulator in the launch table (room about 24) -->
+    <string name="emu_none">No emulator set</string>
+    <!-- a system's value: its emulator isn't installed; %1$s the emulator's name -->
+    <string name="emu_not_installed">%1$s · not installed</string>
+    <!-- the foot line for a system with no emulator (room about 60) -->
+    <string name="emu_none_help">The launch table has no app for this system</string>
+    <!-- the foot line for a system whose emulator is installed (room about 60) -->
+    <string name="emu_installed_help">Installed. Starts this system\'s games</string>
+    <!-- the foot line for a system whose emulator is missing (room about 60) -->
+    <string name="emu_missing_help">Not installed: games of this system won\'t start until it is</string>
+
+    <!-- ==== HypnOS settings > Controller (rows beside a drawing of the pad: labels room about 22) ==== -->
+    <!-- a group heading over the first row of the group (room about 30) -->
+    <string name="pad_sec_back">Back buttons</string>
+    <!-- a choice's label: the button on the left of the back -->
+    <string name="pad_m1">Back button left</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_m1_help">What the left button on the back does</string>
+    <!-- a choice's label: the button on the right of the back -->
+    <string name="pad_m2">Back button right</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_m2_help">What the right button on the back does</string>
+    <!-- a group heading (room about 30) -->
+    <string name="pad_sec_buttons">Buttons</string>
+    <!-- a switch's label: A and B swap, X and Y swap -->
+    <string name="pad_abxy">Swap A/B and X/Y</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_abxy_help">A acts as B and X as Y, and the other way round</string>
+    <!-- a choice's label -->
+    <string name="pad_dpad">D-pad and left stick</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_dpad_help">Swapped: each does the other\'s job</string>
+    <!-- an action's label: starts the remap flow -->
+    <string name="pad_remap">Remap a button</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_remap_help">Give one button another\'s job. Home and Thor can\'t be changed</string>
+    <!-- a group heading (room about 30) -->
+    <string name="pad_sec_sticks">Sticks</string>
+    <!-- a slider's label -->
+    <string name="pad_deadzone">Stick dead zone</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_deadzone_help">How far a stick moves before it counts. Raise it if a stick drifts</string>
+    <!-- a slider's label -->
+    <string name="pad_curve">Stick response</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_curve_help" formatted="false">100% is even. Higher is finer near the middle, lower is quicker</string>
+    <!-- a switch's label -->
+    <string name="pad_invert_lx">Invert left stick, sideways</string>
+    <!-- a switch's label -->
+    <string name="pad_invert_ly">Invert left stick, up and down</string>
+    <!-- a switch's label -->
+    <string name="pad_invert_rx">Invert right stick, sideways</string>
+    <!-- a switch's label -->
+    <string name="pad_invert_ry">Invert right stick, up and down</string>
+    <!-- a group heading (room about 30) -->
+    <string name="pad_sec_triggers">Triggers</string>
+    <!-- a choice's label: how far L2/R2 go before they count -->
+    <string name="pad_threshold">Trigger point</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_threshold_help">How far L2 and R2 are pulled before they count as pressed</string>
+    <!-- a group heading (room about 30) -->
+    <string name="pad_sec_home_mouse">Home and mouse</string>
+    <!-- a switch's label -->
+    <string name="pad_home_guard">Hold Home to go Home</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_home_guard_help">A short press of Home does nothing: no leaving a game by accident</string>
+    <!-- a switch's label: the right stick moves a mouse pointer -->
+    <string name="pad_mouse">Mouse mode</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_mouse_help">The right stick moves a pointer, R1 and L1 click. The shortcut turns it on and off</string>
+    <!-- a choice's label: the buttons that turn mouse mode on and off -->
+    <string name="pad_combo">Mouse mode shortcut</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_combo_help">Held together, these turn the pointer on and off</string>
+    <!-- a slider's label -->
+    <string name="pad_speed">Pointer speed</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_speed_help">How fast the pointer crosses the screen with the stick pushed all the way</string>
+    <!-- a group heading (room about 30) -->
+    <string name="pad_sec_reset">Start again</string>
+    <!-- an action's label -->
+    <string name="pad_reset">Reset controller settings</string>
+    <!-- its foot line (room about 50) -->
+    <string name="pad_reset_help">Buttons, sticks, Home and mouse mode as they came. Asks once</string>
+    <!-- a back button's job: nothing (room about 16) -->
+    <string name="back_nothing">Nothing</string>
+    <!-- a back button's job: take a screenshot -->
+    <string name="back_screenshot">Screenshot</string>
+    <!-- a back button's job -->
+    <string name="back_volume_up">Volume up</string>
+    <!-- a back button's job -->
+    <string name="back_volume_down">Volume down</string>
+    <!-- a back button's job -->
+    <string name="back_brightness_up">Brightness up</string>
+    <!-- a back button's job -->
+    <string name="back_brightness_down">Brightness down</string>
+    <!-- the D-pad and left stick row: as they came (room about 16) -->
+    <string name="dpad_normal">Normal</string>
+    <!-- the D-pad and left stick row: each does the other's job -->
+    <string name="dpad_swapped">Swapped</string>
+    <!-- the D-pad and left stick row: both act as the stick -->
+    <string name="dpad_to_stick">D-pad is the stick</string>
+    <!-- the D-pad and left stick row: both act as the D-pad -->
+    <string name="dpad_from_stick">Stick is the D-pad</string>
+    <!-- the Trigger point row: a quarter of the way -->
+    <string name="threshold_quarter">Quarter</string>
+    <!-- the Trigger point row: half way -->
+    <string name="threshold_half">Half</string>
+    <!-- the Trigger point row: three quarters of the way -->
+    <string name="threshold_three_quarters">Three quarters</string>
+    <!-- the Trigger point row: all the way -->
+    <string name="threshold_full">Full</string>
+    <!-- the mouse mode shortcut: two buttons held together (button names stay as printed) -->
+    <string name="combo_select_r3" translatable="false">Select + R3</string>
+    <!-- the mouse mode shortcut -->
+    <string name="combo_l3_r3" translatable="false">L3 + R3</string>
+    <!-- the mouse mode shortcut -->
+    <string name="combo_select_l3" translatable="false">Select + L3</string>
+
+    <!-- ==== HypnOS settings > Screens and dock ==== -->
+    <!-- a switch's label -->
+    <string name="scr_navbar">Navigation bar on the top screen</string>
+    <!-- its foot line (room about 60) -->
+    <string name="scr_navbar_help">Back, Home and Recents on screen. Takes effect after a restart</string>
+    <!-- a group heading over the screens as they are now (room about 30) -->
+    <string name="scr_sec_now">Screens now</string>
+    <!-- the foot line of a screen's row (room about 60) -->
+    <string name="scr_display_help">The Thor menu\'s Screens row turns a screen off; its Device tab has the refresh rate</string>
+    <!-- a screen that is a TV or a monitor on the USB-C port -->
+    <string name="scr_tv">TV or monitor</string>
+    <!-- a screen's size and refresh rate; %1$s width, %2$s height (pixels), %3$s the rate -->
+    <string name="scr_mode">%1$s x %2$s · %3$s Hz</string>
+    <!-- a screen's line when it is off; %1$s its size and rate -->
+    <string name="scr_mode_off">%1$s · off</string>
+
+    <!-- ==== HypnOS settings > Updates ==== -->
+    <!-- a row's label: this build's version at its right -->
+    <string name="upd_this_build">This build</string>
+    <!-- its foot line, and the About page's version row's (room about 60) -->
+    <string name="upd_version_help">The version this Thor runs</string>
+    <!-- an action's label: opens the over-the-air updater -->
+    <string name="upd_check">Check for updates</string>
+    <!-- its foot line (room about 60) -->
+    <string name="upd_check_help">Opens the updater: downloads and installs over the air</string>
+    <!-- a group heading over the four steps (room about 30) -->
+    <string name="upd_sec_how">How to update</string>
+    <!-- one of the four steps; %1$s its number, %2$s its words -->
+    <string name="upd_step">%1$s  %2$s</string>
+    <!-- the first step (room about 40) -->
+    <string name="upd_step1">Get the new release\'s zip on a computer</string>
+    <!-- its foot line (room about 60) -->
+    <string name="upd_step1_help">This build has no over-the-air updates: a new release is installed from a computer</string>
+    <!-- the second step (room about 40) -->
+    <string name="upd_step2">Start the Thor in recovery</string>
+    <!-- its foot line (room about 60) -->
+    <string name="upd_step2_help">Connect it to the computer with a USB cable</string>
+    <!-- the third step (room about 40): the words of the recovery's menu -->
+    <string name="upd_step3">Apply update, then Apply from ADB</string>
+    <!-- its foot line (room about 60): adb sideload is a command, not translated -->
+    <string name="upd_step3_help">On the computer: adb sideload &lt;the zip&gt;</string>
+    <!-- the fourth step (room about 40) -->
+    <string name="upd_step4">Do not format</string>
+    <!-- its foot line (room about 60) -->
+    <string name="upd_step4_help">Games, saves and settings are kept. Going back to an older release needs a format</string>
+
+    <!-- ==== HypnOS settings > About (labels room about 22, values at the right) ==== -->
+    <!-- a row's label: lite or full -->
+    <string name="about_edition">Edition</string>
+    <!-- its foot line (room about 60): lite and full are the editions' names -->
+    <string name="about_edition_help">lite: no Google apps, the least memory. full: with Google\'s apps and store</string>
+    <!-- a row's label: the Android release -->
+    <string name="about_android" translatable="false">Android</string>
+    <!-- its foot line (room about 60) -->
+    <string name="about_android_help">The Android release HypnOS is built on</string>
+    <!-- a row's label: the device's model -->
+    <string name="about_device">Device</string>
+    <!-- a row's label: the pad's firmware version -->
+    <string name="about_pad_firmware">Controller firmware</string>
+    <!-- its foot line (room about 60) -->
+    <string name="about_pad_firmware_help">The built-in pad\'s own firmware</string>
+    <!-- a group heading (room about 30) -->
+    <string name="about_sec_storage">Storage and memory</string>
+    <!-- a row's label: RAM -->
+    <string name="about_memory">Memory</string>
+    <!-- a row's label: the built-in storage -->
+    <string name="about_storage">Internal storage</string>
+    <!-- its foot line (room about 60) -->
+    <string name="about_storage_help">Apps, saves and settings</string>
+    <!-- a row's label: the memory card -->
+    <string name="about_card">SD card</string>
+    <!-- its foot line (room about 60) -->
+    <string name="about_card_help">Where the games folder is when the card has one</string>
+    <!-- storage and memory: what is free of what; %1$s "91 GB", %2$s "235 GB" -->
+    <string name="about_free_of">%1$s free of %2$s</string>
+    <!-- a size in gigabytes; %1$s the number -->
+    <string name="about_gb">%1$s GB</string>
+
+    <!-- ==== Help: the button guide (labels round a drawing of the pad: title room about 16, second line 22) ==== -->
+    <!-- Help's tabs (room about 16 each) -->
+    <string name="guide_tab_home">At Home</string>
+    <!-- Help's tabs -->
+    <string name="guide_tab_game">In a game</string>
+    <!-- Help's tabs -->
+    <string name="guide_tab_menu">In the Thor menu</string>
+    <!-- the chip under the At Home tab (room about 60) -->
+    <string name="guide_note_home">Power or lid: sleep · Hold Power: the power menu</string>
+    <!-- the chip under the In a game tab (room about 60) -->
+    <string name="guide_note_game">HypnOS never takes Start or Select in a game</string>
+    <!-- the chip under the In the Thor menu tab (room about 60) -->
+    <string name="guide_note_menu">The Thor button opens it over anything, on this screen</string>
+    <!-- a button's job: the previous page of the games -->
+    <string name="guide_page_back">Page back</string>
+    <!-- a button's job -->
+    <string name="guide_previous_tab">Previous tab</string>
+    <!-- a button's job: move the focus -->
+    <string name="guide_move">Move</string>
+    <!-- the D-pad's second line at Home: up and down jump by first letter -->
+    <string name="guide_by_letter">Up, down: by letter</string>
+    <!-- a button's job: the focus to the other screen -->
+    <string name="guide_other_screen">Other screen</string>
+    <!-- a button's job -->
+    <string name="guide_back_to_game">Back to the game</string>
+    <!-- Home's second line: held, the app used before -->
+    <string name="guide_hold_app_before">Hold: the app before</string>
+    <!-- the Thor button's job -->
+    <string name="guide_quick_menu">Quick menu</string>
+    <!-- the Thor button's second line -->
+    <string name="guide_hold_screen_off">Hold: this screen off</string>
+    <!-- a button's job -->
+    <string name="guide_page_forward">Page forward</string>
+    <!-- a button's job -->
+    <string name="guide_next_tab">Next tab</string>
+    <!-- a button's job: mark the game a favourite -->
+    <string name="guide_favourite">Favourite</string>
+    <!-- Y's second line: on the Apps tab it searches -->
+    <string name="guide_apps_search">Apps: search</string>
+    <!-- a button's job: the game's details -->
+    <string name="guide_details">Details</string>
+    <!-- X's second line -->
+    <string name="guide_pin_close">Pin app · close task</string>
+    <!-- a button's job -->
+    <string name="guide_back">Back</string>
+    <!-- A's job at Home -->
+    <string name="guide_play_open">Play or open</string>
+    <!-- Start's job at Home -->
+    <string name="guide_options">Options</string>
+    <!-- Start's second line -->
+    <string name="guide_running_close_all">Running: close all</string>
+    <!-- in a game every button but Home and Thor is the game's own: said once beside a bracket (room about 16) -->
+    <string name="guide_games">The game\'s</string>
+    <!-- Home's job in a game -->
+    <string name="guide_home">Home</string>
+    <!-- Home's second line in a game -->
+    <string name="guide_again_back">Again: back to it</string>
+    <!-- the D-pad in the Thor menu -->
+    <string name="guide_up_down_move">Up, down: move</string>
+    <!-- the D-pad's second line in the Thor menu -->
+    <string name="guide_left_right_change">Left, right: change</string>
+    <!-- the left stick in the Thor menu -->
+    <string name="guide_as_dpad">As the D-pad</string>
+    <!-- Home's second line in the Thor menu -->
+    <string name="guide_game_stays">The game stays open</string>
+    <!-- the Thor button in the Thor menu -->
+    <string name="guide_close_menu">Close the menu</string>
+    <!-- Y in the Thor menu -->
+    <string name="guide_screenshot">Screenshot</string>
+    <!-- X in the Thor menu -->
+    <string name="guide_close_game">Close game</string>
+    <!-- X's second line -->
+    <string name="guide_asks_once">Asks once</string>
+    <!-- A in the Thor menu -->
+    <string name="guide_select_on_off">Select, on or off</string>
+
+    <!-- ==== the Thor menu: the foot's four buttons (a pill each, room about 12) ==== -->
+    <!-- foot button: back to the game -->
+    <string name="menu_resume">Resume</string>
+    <!-- foot button: to the launcher -->
+    <string name="menu_home">Home</string>
+    <!-- foot button: a screenshot of the game -->
+    <string name="menu_screenshot">Screenshot</string>
+    <!-- foot button: close the game (asks once) -->
+    <string name="menu_close_game">Close game</string>
+    <!-- the foot's sentence for Resume (room about 60) -->
+    <string name="menu_resume_help">Back to the game</string>
+    <!-- the foot's sentence for Home (room about 60) -->
+    <string name="menu_home_help">The game keeps running behind Home</string>
+    <!-- the foot's sentence for Screenshot (room about 60) -->
+    <string name="menu_screenshot_help">A picture of the game, without this menu</string>
+    <!-- the foot's sentence for Close game (room about 60) -->
+    <string name="menu_close_game_help">Unsaved progress is lost</string>
+    <!-- the first foot button with no game behind the menu (room about 12) -->
+    <string name="menu_no_game">Close menu</string>
+    <!-- its sentence (room about 60) -->
+    <string name="menu_no_game_help">Nothing is running behind this menu</string>
+    <!-- Close game's button while it asks to be pressed again (room about 12) -->
+    <string name="menu_confirm">Press again</string>
+    <!-- its sentence; X and A are the pad's buttons (room about 60) -->
+    <string name="menu_confirm_help">Press X or A once more to close the game</string>
+    <!-- TalkBack: the menu's window title -->
+    <string name="menu_pane">Thor menu</string>
+    <!-- an app's row in the Apps tab while X asks to be pressed again (room about 16) -->
+    <string name="menu_ask_row">Press X again</string>
+    <!-- its sentence at the foot: %1$s is the app's name (room about 60) -->
+    <string name="menu_ask_row_help">Press X once more to close %1$s (unsaved progress is lost)</string>
+    <!-- the menu's title with no game behind it (room about 30) -->
+    <string name="menu_no_game_title">No game running</string>
+
+    <!-- ==== the foot's button hints (beside a button badge, room about 10) ==== -->
+    <!-- left and right change a slider -->
+    <string name="hint_adjust">Adjust</string>
+    <!-- left and right change a choice -->
+    <string name="hint_change">Change</string>
+    <!-- A turns a switch on or off -->
+    <string name="hint_switch">On / off</string>
+    <!-- A opens or does the row -->
+    <string name="hint_select">Select</string>
+    <!-- B closes the menu -->
+    <string name="hint_close">Close</string>
+
+    <!-- ==== the Thor menu's tabs (room about 10) ==== -->
+    <!-- tab: what changes in the middle of a game -->
+    <string name="menu_tab_quick">Quick</string>
+    <!-- tab: the apps running -->
+    <string name="menu_tab_apps">Apps</string>
+    <!-- tab: everything set once -->
+    <string name="menu_tab_device">Device</string>
+
+    <!-- ==== the Thor menu's rows: label (room about 24), help under it when focused (room about 60) ==== -->
+    <!-- row: the power profile -->
+    <string name="menu_perf">Performance</string>
+    <!-- help of Performance -->
+    <string name="menu_perf_help">More speed uses more battery and fan</string>
+    <!-- row: a slider -->
+    <string name="menu_top_brightness">Top screen brightness</string>
+    <!-- row: a slider -->
+    <string name="menu_bottom_brightness">Bottom screen brightness</string>
+    <!-- row: the fan's mode -->
+    <string name="menu_fan">Fan</string>
+    <!-- help of Fan -->
+    <string name="menu_fan_help">Quiet runs warmer; Max is loud</string>
+    <!-- row: a slider -->
+    <string name="menu_volume">Volume</string>
+    <!-- row: which screens are on -->
+    <string name="menu_screens">Screens</string>
+    <!-- help of Screens; Thor is the button's name -->
+    <string name="menu_screens_help">Hold the Thor button to turn the bottom screen off or on</string>
+    <!-- row: a video of the screen -->
+    <string name="menu_record">Screen recording</string>
+    <!-- its value while not recording (room about 16) -->
+    <string name="menu_record_start">Start</string>
+    <!-- its value while recording: %1$s minutes, %2$s seconds (two digits), then Stop (room about 16) -->
+    <string name="menu_record_stop">%1$s:%2$s · Stop</string>
+    <!-- help of Screen recording; the folder's name is Android's own -->
+    <string name="menu_record_help">Video only, saved to Movies/ThorMenu</string>
+    <!-- row: the in-game strip's mode -->
+    <string name="menu_hud">In-game display</string>
+    <!-- help of In-game display -->
+    <string name="menu_hud_help">A small strip at the top right of the game</string>
+    <!-- section heading in the Device tab (room about 30) -->
+    <string name="menu_sec_controller">Controller</string>
+    <!-- section heading -->
+    <string name="menu_sec_display">Display</string>
+    <!-- section heading -->
+    <string name="menu_sec_power">Power</string>
+    <!-- section heading -->
+    <string name="menu_sec_connections">Connections</string>
+    <!-- section heading -->
+    <string name="menu_sec_system">System</string>
+    <!-- section heading in the Apps tab -->
+    <string name="menu_sec_running">Running</string>
+    <!-- section heading in the Apps tab -->
+    <string name="menu_sec_memory">Memory</string>
+    <!-- row: the face buttons' layout -->
+    <string name="menu_pad">Face buttons</string>
+    <!-- help of Face buttons; A, B, X, Y are the buttons' names -->
+    <string name="menu_pad_help">Where A and B, X and Y sit</string>
+    <!-- row; L2/R2 are the triggers' names -->
+    <string name="menu_triggers">Triggers (L2/R2)</string>
+    <!-- help of Triggers -->
+    <string name="menu_triggers_help">Analog for racing games, digital for old systems</string>
+    <!-- row: which screen the pad acts on -->
+    <string name="menu_autolock">Controller plays on</string>
+    <!-- help of Controller plays on -->
+    <string name="menu_autolock_help">The screen the buttons act on</string>
+    <!-- row: the sticks' lights -->
+    <string name="menu_leds">Stick lights</string>
+    <!-- row -->
+    <string name="menu_led_level">Stick light brightness</string>
+    <!-- Stick light brightness: a choice (room about 16) -->
+    <string name="led_low">Low</string>
+    <!-- Stick light brightness: a choice -->
+    <string name="led_medium">Medium</string>
+    <!-- Stick light brightness: a choice -->
+    <string name="led_high">High</string>
+    <!-- row: a switch -->
+    <string name="menu_haptics">Vibration</string>
+    <!-- row: a switch that makes the pad do nothing -->
+    <string name="menu_padlock">Lock controller</string>
+    <!-- help of Lock controller -->
+    <string name="menu_padlock_help">Buttons and sticks do nothing. Touch this switch to unlock</string>
+    <!-- row: opens HypnOS settings' Controller page -->
+    <string name="menu_more_controller">More controller settings</string>
+    <!-- help of More controller settings -->
+    <string name="menu_more_controller_help">Back buttons, dead zones, mouse mode, remap a button</string>
+    <!-- row -->
+    <string name="menu_rate">Refresh rate (top screen)</string>
+    <!-- help of Refresh rate -->
+    <string name="menu_rate_help">Higher is smoother and uses more battery</string>
+    <!-- a refresh rate: %1$s is the number (room about 16) -->
+    <string name="value_hz">%1$s Hz</string>
+    <!-- row: a switch -->
+    <string name="menu_landscape">Force landscape</string>
+    <!-- help of Force landscape -->
+    <string name="menu_landscape_help">For apps that insist on portrait</string>
+    <!-- row: a switch -->
+    <string name="menu_bypass">Charge bypass</string>
+    <!-- help of Charge bypass -->
+    <string name="menu_bypass_help">Plugged in, the charger runs the Thor and the battery rests</string>
+    <!-- row: a switch -->
+    <string name="menu_deep_sleep">Deep sleep</string>
+    <!-- help of Deep sleep -->
+    <string name="menu_deep_sleep_help">Risky: messages and downloads wait until wake</string>
+    <!-- a small note beside Deep sleep's label (room about 10) -->
+    <string name="menu_deep_sleep_hint">Risky</string>
+    <!-- row: a switch; Android's own name for it -->
+    <string name="menu_wifi">Wi-Fi</string>
+    <!-- row: a switch -->
+    <string name="menu_bluetooth">Bluetooth</string>
+    <!-- row: what the USB port does -->
+    <string name="menu_usb">USB</string>
+    <!-- USB: a choice (room about 16) -->
+    <string name="usb_charging">Charging only</string>
+    <!-- USB: a choice -->
+    <string name="usb_files">File transfer</string>
+    <!-- row: closes the apps behind the game -->
+    <string name="menu_clean">Close background apps</string>
+    <!-- help of Close background apps (and of the Apps tab's Close all with a game) -->
+    <string name="menu_clean_help">Frees memory; the game keeps running</string>
+    <!-- help of the row that opens HypnOS settings -->
+    <string name="menu_hub_help">Library, emulators, controller, updates, the button guide</string>
+    <!-- row: Android's Settings -->
+    <string name="menu_all_settings">All settings</string>
+    <!-- help of All settings -->
+    <string name="menu_all_settings_help">Language, accounts, storage, updates: Android\'s Settings</string>
+    <!-- a note under Performance while a game has its own profile (room about 20) -->
+    <string name="menu_this_game_only">this game only</string>
+    <!-- the Apps tab: an app on a TV (room about 20) -->
+    <string name="menu_external">External display</string>
+    <!-- the Apps tab: the game's row (room about 20) -->
+    <string name="menu_playing">Playing</string>
+    <!-- help of an app's row -->
+    <string name="menu_task_help">Go to this app, on the screen it is on</string>
+    <!-- the Apps tab's last row -->
+    <string name="menu_clean_all">Close all other apps</string>
+    <!-- its help with no game -->
+    <string name="menu_clean_all_help">Frees memory</string>
+    <!-- a row's value while it closes apps (room about 16) -->
+    <string name="menu_closing">Closing…</string>
+    <!-- a row's value: the app is still running (room about 16) -->
+    <string name="menu_didnt_close">Didn\'t close</string>
+    <!-- a row's value: %1$s megabytes of memory freed (room about 16) -->
+    <string name="menu_freed">%1$s MB freed</string>
+    <!-- a row's value: done, nothing measured (room about 16) -->
+    <string name="menu_done">Done</string>
+
+    <!-- ==== the statistics chip at the top (one line, room about 60: parts are left out when it is too long) ==== -->
+    <!-- CPU load: %1$s is a percent number -->
+    <string name="stats_cpu">CPU %1$s%%</string>
+    <!-- a temperature: %1$s degrees Celsius -->
+    <string name="stats_temp">%1$s°C</string>
+    <!-- the CPU's load and its temperature together: %1$s stats_cpu, %2$s stats_temp -->
+    <string name="stats_cpu_temp">%1$s %2$s</string>
+    <!-- GPU load: %1$s is a percent number -->
+    <string name="stats_gpu">GPU %1$s%%</string>
+    <!-- memory used: %1$s gigabytes -->
+    <string name="stats_ram">RAM %1$s GB</string>
+    <!-- memory used of all: %1$s used, %2$s all, in gigabytes -->
+    <string name="stats_ram_of">RAM %1$s/%2$s GB</string>
+    <!-- the fan's speed: %1$s percent -->
+    <string name="stats_fan">Fan %1$s%%</string>
+    <!-- the power drawn: %1$s watts with its sign (+ charging, - draining) -->
+    <string name="stats_power">%1$s W</string>
+    <!-- the battery's charge: %1$s percent -->
+    <string name="stats_battery">Battery %1$s%%</string>
+
+    <!-- ==== TalkBack (spoken, no room limit) ==== -->
+    <!-- an action on an app's row: close the app -->
+    <string name="a11y_close_app">Close app</string>
+    <!-- a row whose value is still being read -->
+    <string name="a11y_loading">Loading</string>
+    <!-- the pad's drawing in HypnOS settings -->
+    <string name="a11y_drawing">Drawing of the controller</string>
+    <!-- a button in the button guide: %1$s the button's name, %2$s what it does -->
+    <string name="a11y_guide_label">%1$s: %2$s</string>
+    <!-- two sentences read one after the other -->
+    <string name="a11y_sentences">%1$s. %2$s</string>
+
+    <!-- ==== the in-game strip (one line at the top of the game, room about 8 each) ==== -->
+    <!-- In-game display: a choice (room about 16) -->
+    <string name="hud_off">Off</string>
+    <!-- In-game display: a choice -->
+    <string name="hud_basic">Battery and time</string>
+    <!-- In-game display: a choice -->
+    <string name="hud_full">Full</string>
+    <!-- the frame rate: %1$s frames per second (room about 8) -->
+    <string name="hud_fps">%1$s FPS</string>
+    <!-- the chip's temperature: %1$s degrees Celsius (room about 6) -->
+    <string name="hud_temp">%1$s°C</string>
+    <!-- the battery: %1$s percent (room about 5) -->
+    <string name="hud_battery">%1$s%%</string>
+    <!-- the clock's shape when the locale gives none (ICU pattern, 24 hours) -->
+    <string name="hud_time_24" translatable="false">HH:mm</string>
+    <!-- the clock's shape when the locale gives none (ICU pattern, 12 hours, no AM/PM) -->
+    <string name="hud_time_12" translatable="false">h:mm</string>
+    <!-- TalkBack: the battery field: %1$s its percent as shown -->
+    <string name="hud_spoken_battery">battery %1$s</string>
+    <!-- TalkBack: after the battery -->
+    <string name="hud_spoken_charging">charging</string>
+    <!-- TalkBack: after the battery -->
+    <string name="hud_spoken_low">low</string>
+
+    <!-- ==== the screen recording's notification ==== -->
+    <!-- the notification channel's name in Android's Settings -->
+    <string name="rec_channel">Screen recording</string>
+    <!-- the notification's title -->
+    <string name="rec_title">Recording the screen</string>
+    <!-- the notification's text; the folder's name is Android's own -->
+    <string name="rec_text">Saved to Movies/ThorMenu when stopped</string>
+    <!-- the notification's button -->
+    <string name="rec_stop">Stop</string>
+    <!-- row: Android's Extra dim (Settings > Accessibility > Extra dim: use Android's own name in the language) -->
+    <string name="menu_extra_dim">Extra dim</string>
+    <!-- help of Extra dim; %1$s: a brightness in percent (20%) -->
+    <string name="menu_extra_dim_help">Darker than the lowest brightness, with less flicker. Auto: on under %1$s brightness</string>
+    <!-- row: a slider, how strong Extra dim is (Android calls it Intensity) -->
+    <string name="menu_extra_dim_level">Extra dim strength</string>
+    <!-- help of Extra dim strength -->
+    <string name="menu_extra_dim_level_help">How much darker Extra dim makes both screens</string>
+    <!-- Extra dim row's choice: on by itself while the brightness is low -->
+    <string name="extra_dim_auto">Auto</string>
+    <!-- a keyboard key's name as printed on the key (the foot's hint while a keyboard is used); room about 6 -->
+    <string name="key_enter">Enter</string>
+    <!-- a keyboard key's name as printed on the key: Delete (forward delete); room about 6 -->
+    <string name="key_del">Del</string>
+
+    <!-- ==== fail soft: safe mode, a part that didn\'t start, a recording that can\'t start ==== -->
+    <!-- the first row of the menu's Quick tab after the menu restarted twice in a minute (a notice, room about 24): the menu runs in a safe mode with only its essentials -->
+    <string name="notice_safe">Safe mode</string>
+    <!-- second line under notice_safe (room about 28) -->
+    <string name="notice_safe_note">Restarted after a problem</string>
+    <!-- the sentence at the foot while the safe mode notice has the focus (room about 60) -->
+    <string name="notice_safe_help">Only the essentials run until the Thor restarts</string>
+    <!-- why a row is dimmed in safe mode (the foot, room about 60) -->
+    <string name="off_safe">Off in safe mode, until the Thor restarts</string>
+    <!-- short form of off_safe, under the dimmed row's label (room about 28) -->
+    <string name="short_safe">Off in safe mode</string>
+    <!-- the first row of the Quick tab when part of the menu didn't start (a notice, room about 24) -->
+    <string name="notice_partial">Some features are off</string>
+    <!-- second line under notice_partial (room about 28) -->
+    <string name="notice_partial_note">Part of the menu didn\'t start</string>
+    <!-- the foot while that notice has the focus; %1$s: the parts, as a list (In-game display · Extra dim); room about 60 -->
+    <string name="notice_partial_help">Didn\'t start: %1$s. Everything else works</string>
+    <!-- a part that didn't start: the Thor button's handling (in notice_partial_help's list) -->
+    <string name="notice_part_key">Thor button</string>
+    <!-- a part that didn't start: per-game profiles (in notice_partial_help's list) -->
+    <string name="notice_part_profiles">Per-game profiles</string>
+    <!-- a part that didn't start: the settings applied at start-up (in notice_partial_help's list) -->
+    <string name="notice_part_startup">Start-up settings</string>
+    <!-- a part that didn't start: the hardware service's events (in notice_partial_help's list) -->
+    <string name="notice_part_hwd">Hardware events</string>
+    <!-- a part that didn't start, anything else (in notice_partial_help's list) -->
+    <string name="notice_part_other">Background tasks</string>
+    <!-- Screen recording row's value: it can't start, the storage is full (room about 16) -->
+    <string name="rec_full">Storage full</string>
+    <!-- Screen recording row's value: it can't start before the device is unlocked once (room about 16) -->
+    <string name="rec_locked">Unlock first</string>
+    <!-- Screen recording row's value: it didn't start (room about 16) -->
+    <string name="rec_failed">Didn\'t start</string>
+    <!-- a notification's title: the screen recording didn't start -->
+    <string name="rec_failed_title">Screen recording didn\'t start</string>
+    <!-- that notification's text -->
+    <string name="rec_failed_text">The storage may be full, or this screen can\'t be recorded</string>
+
+    <!-- ==== round 10: per-game profiles, Do not disturb while playing, the battery's time left, the charge limit ==== -->
+    <!-- Quick tab: Do not disturb while playing, a choice (Off / On / Auto); room about 20 -->
+    <string name="menu_dnd">Do not disturb</string>
+    <!-- help of Do not disturb -->
+    <string name="menu_dnd_help">Notifications stay silent and don\'t pop up while you play. Auto: whenever a game is in front</string>
+    <!-- the name of ThorMenu\'s Do Not Disturb mode in Android\'s Settings > Modes (room about 24) -->
+    <string name="dnd_rule_name">Playing games</string>
+    <!-- what turns that mode on, shown under its name in Android\'s Settings > Modes -->
+    <string name="dnd_rule_trigger">While a game is in front, as the Thor menu says</string>
+    <!-- why Do not disturb is dimmed: Android hasn\'t given the Thor menu Do Not Disturb access -->
+    <string name="off_dnd">Android hasn\'t allowed the Thor menu to change Do Not Disturb</string>
+    <!-- short form of off_dnd, under the dimmed row\'s label (room about 28) -->
+    <string name="short_dnd">Not allowed by Android</string>
+    <!-- Quick tab: an action that keeps the rows\' values for the game in front (room about 24) -->
+    <string name="menu_save_profile">Save for this game</string>
+    <!-- help of Save for this game, before a game is known -->
+    <string name="menu_save_profile_help">Keeps performance, fan, frame rate, Extra dim, the in-game display and button remaps for the game</string>
+    <!-- help of Save for this game; %1$s: the game\'s name -->
+    <string name="menu_save_profile_help_game">Keeps performance, fan, frame rate, Extra dim, the in-game display and button remaps for %1$s, put back each time it is in front</string>
+    <!-- Save for this game\'s value once the game has a profile (room about 12) -->
+    <string name="menu_profile_saved">Saved</string>
+    <!-- Save for this game\'s value when saving failed (room about 16) -->
+    <string name="menu_profile_didnt_save">Didn\'t save</string>
+    <!-- a small tag beside the statistics while the game in front has its own profile (room about 14) -->
+    <string name="menu_profile_tag">Game profile</string>
+    <!-- why Save for this game is dimmed: no game behind the menu -->
+    <string name="off_save_no_game">Needs a game running: open a game first, then the Thor menu</string>
+    <!-- short form of off_save_no_game (room about 28) -->
+    <string name="short_no_game">No game running</string>
+    <!-- Device tab, Power: the battery\'s charge limit, a choice (Off / 80% / 85% / 90%); room about 20 -->
+    <string name="menu_charge_limit">Charge limit</string>
+    <!-- help of Charge limit -->
+    <string name="menu_charge_limit_help">Stops charging at this level, kinder to the battery when the Thor stays plugged in</string>
+    <!-- the statistics: how long the battery lasts at the current draw; %1$s hours, %2$s minutes -->
+    <string name="stats_left">%1$s h %2$s min left</string>
+    <!-- the same under an hour; %1$s minutes -->
+    <string name="stats_left_min">%1$s min left</string>
+    <!-- the in-game strip, Full mode: the battery\'s time left; %1$s: hours and minutes as 3:05 (room about 9) -->
+    <string name="hud_left">%1$s left</string>
+    <!-- HypnOS settings: the Game profiles page (room about 20) -->
+    <string name="hub_profiles">Game profiles</string>
+    <!-- help of the Game profiles page -->
+    <string name="hub_profiles_help">Each game\'s own performance, fan, frame rate, Extra dim, display and buttons</string>
+    <!-- the Game profiles page\'s chip under its title (room about 40) -->
+    <string name="hub_profiles_chip">Saved with the Thor menu\'s Save for this game</string>
+    <!-- Game profiles with none saved yet (room about 30) -->
+    <string name="prof_none">No game has a profile yet</string>
+    <!-- help under prof_none -->
+    <string name="prof_none_help">Open a game, press the Thor button and choose Save for this game</string>
+    <!-- help of a profile\'s row; %1$s: the game\'s name -->
+    <string name="prof_row_help">For %1$s. Not set: your own setting is used</string>
+    <!-- a profile\'s row: the top screen\'s refresh rate (room about 20) -->
+    <string name="prof_rate">Frame rate</string>
+    <!-- a profile\'s choice: the game doesn\'t set this, the owner\'s own setting is used (room about 12) -->
+    <string name="value_not_set">Not set</string>
+    <!-- a profile\'s row: the button remaps (room about 20) -->
+    <string name="prof_buttons">Button remaps</string>
+    <!-- Button remaps\' choice: take the remaps as they are now for this game (room about 16) -->
+    <string name="prof_buttons_take">Use current</string>
+    <!-- help of Button remaps; %1$s: the game\'s name -->
+    <string name="prof_buttons_help">The remaps, A/B X/Y swap and d-pad for %1$s: change them on the Controller page while it plays</string>
+    <!-- a profile\'s last row: delete it (room about 20) -->
+    <string name="prof_delete">Delete profile</string>
+    <!-- help of Delete profile; %1$s: the game\'s name -->
+    <string name="prof_delete_help">%1$s goes back to your own settings</string>
+    <!-- Delete profile asks once: the row\'s value (room about 16) -->
+    <string name="prof_ask_delete">Press A again</string>
+    <!-- the foot while it asks; %1$s: the game\'s name -->
+    <string name="prof_ask_delete_help">Press A again within 3 seconds to delete the profile of %1$s</string>
+    <!-- round 10: HypnOS's backup from HypnOS settings (the launcher makes the file: docs/gaming-lineage/backup.md) -->
+    <!-- section heading on the Updates page of HypnOS settings (room about 30) -->
+    <string name="hub_sec_backup">Backup</string>
+    <!-- Updates page: a row that makes HypnOS\'s backup file (room about 28) -->
+    <string name="hub_backup">Back up HypnOS</string>
+    <!-- help of Back up HypnOS -->
+    <string name="hub_backup_help">Settings, game profiles, favourites and play times, saved to HypnOS-backup.json in the games folder</string>
+    <!-- Updates page: a row that restores HypnOS\'s backup file (room about 28) -->
+    <string name="hub_restore">Restore HypnOS</string>
+    <!-- help of Restore HypnOS -->
+    <string name="hub_restore_help">Puts back what HypnOS-backup.json in the games folder holds. Settings it doesn\'t name stay as they are</string>
+    <!-- shown while Restore HypnOS asks to be pressed again -->
+    <string name="hub_restore_ask_help">Press again to restore: the backup\'s settings replace the ones here</string>
+    <!-- a row\'s value: backing up or restoring didn\'t work (room about 16) -->
+    <string name="hub_backup_failed">Didn\'t work</string>
+    <!-- help after a backup or restore didn\'t work -->
+    <string name="hub_backup_failed_help">The launcher didn\'t answer. The top screen\'s options (START) also back up and restore</string>
+</resources>

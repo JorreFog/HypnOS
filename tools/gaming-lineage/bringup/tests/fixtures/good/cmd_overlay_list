@@ -1,0 +1,9 @@
+android
+[x] org.hypnos.overlay.launcher.frameworks
+[x] org.hypnos.overlay.homeboot.frameworks
+com.android.providers.settings
+[x] org.hypnos.overlay.homeboot.settingsprovider
+lineageos.platform
+[x] org.hypnos.overlay.homeboot.lineagesdk
+org.lineageos.lineagesettings
+[x] org.hypnos.overlay.homeboot.lineagesettings

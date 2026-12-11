@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The bottom screen's own words (BottomView, BottomActivity: the Apps and Running tabs) and the window gestures' (the
+  tray of minimized apps, the card thrown between the screens: GestureView, Gestures): names prefixed bottom_.
+  strings.xml says how. The bottom screen is 620 dp wide (1240 px at density 2); room is given at font scale 1.
+-->
+<resources>
+    <!-- The bottom screen's second tab: the games and apps that are open. One word, ~12 characters (a pill with a glyph and a count beside it). -->
+    <string name="bottom_tab_running">Running</string>
+    <!-- TalkBack: the name of the row that holds the two tabs (Apps and Running). -->
+    <string name="bottom_tabs">Tabs</string>
+    <!-- TalkBack: said after the Running tab's name, how many games and apps are open ("3 running"). %1$s: the count, already formatted. -->
+    <string name="bottom_running_count">%1$s running</string>
+
+    <!-- The search pill's placeholder, before anything is typed. Cut with an ellipsis past ~40 characters. -->
+    <string name="bottom_search_placeholder">Search games and apps</string>
+    <!-- Hint bar (beside Y) and TalkBack action: opens the search. One word, ~10 characters. -->
+    <string name="bottom_search">Search</string>
+    <!-- TalkBack: the grid's name while a search shows what it found. One word, ~12 characters. -->
+    <string name="bottom_found">Found</string>
+    <!-- The Apps grid empty while the apps are still being read: title. ~30 characters, one line. -->
+    <string name="bottom_apps_loading">Loading apps…</string>
+    <!-- The Apps grid empty while the apps are still being read: the line under the title. ~40 characters. -->
+    <string name="bottom_apps_loading_more">One moment</string>
+    <!-- A search that found nothing: title. ~30 characters, one line. -->
+    <string name="bottom_search_none">Nothing matches</string>
+    <!-- A search that found nothing: what to do, under the title. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_search_none_more">Try another name, or clear the search</string>
+    <!-- The Running tab with nothing open: title. ~30 characters, one line. -->
+    <string name="bottom_running_none">Nothing running</string>
+    <!-- The Running tab with nothing open: what shows up there, under the title. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_running_none_more">Games and apps you open show up here, ready to go back to</string>
+    <!-- TalkBack: an empty state's title and the line under it said together ("Nothing matches. Try another name, or clear the search"). -->
+    <string name="bottom_title_and_more">%1$s. %2$s</string>
+
+    <!-- The large card's badge (drawn in capitals where the script has them) on the game being played. ~16 characters. -->
+    <string name="bottom_now_playing">Now playing</string>
+    <!-- The large card's badge (drawn in capitals where the script has them) on the app used last. ~16 characters. -->
+    <string name="bottom_last_opened">Last opened</string>
+    <!-- TalkBack: the large card, a game being played. %1$s: its name, its system and its play time (bottom_three). -->
+    <string name="bottom_now_playing_said">Now playing: %1$s</string>
+    <!-- TalkBack: the large card, the app used last. %1$s: its name. -->
+    <string name="bottom_last_opened_said">Last opened: %1$s</string>
+    <!-- TalkBack: two parts of what is said about one thing ("Mango Kart, Pocket Dual"): a name and what it is. -->
+    <string name="bottom_two">%1$s, %2$s</string>
+    <!-- TalkBack: three parts of what is said about one thing ("Mango Kart, Pocket Dual, 12 h played"). -->
+    <string name="bottom_three">%1$s, %2$s, %3$s</string>
+    <!-- Over the small cards under the large one: the other open apps. ~24 characters. -->
+    <string name="bottom_also_running">Also running</string>
+    <!-- A pill at the end of "Also running", in the hint bar and TalkBack: closes every open game and app. ~14 characters. -->
+    <string name="bottom_close_all">Close all</string>
+
+    <!-- TalkBack action on a game the search found: it starts on the top screen. -->
+    <string name="bottom_play_on_top">Play on the top screen</string>
+    <!-- TalkBack action (a long press) on an app: adds it to the top screen's dock, or takes it off. -->
+    <string name="bottom_pin_said">Pin to the dock, or take it off</string>
+    <!-- Hint bar beside X on an app: pins it to the dock. ~14 characters. -->
+    <string name="bottom_pin">Pin to dock</string>
+    <!-- A short message (toast): the dock has no room. %1$s: how many apps it holds, already formatted. -->
+    <string name="bottom_dock_full">The dock is full (%1$s apps): take one off first</string>
+    <!-- A short message (toast): an app was added to the dock. %1$s: its name. -->
+    <string name="bottom_pinned">%1$s pinned to the dock</string>
+    <!-- A short message (toast): an app was taken off the dock. %1$s: its name. -->
+    <string name="bottom_unpinned">%1$s taken off the dock</string>
+
+    <!-- TalkBack: the status row ("9:41, battery 82%, charging, Wi-Fi 3 of 4"). %1$s: the percentage, already formatted. -->
+    <string name="bottom_status_battery">battery %1$s</string>
+    <!-- TalkBack: in the status row, the battery is charging. -->
+    <string name="bottom_status_charging">charging</string>
+    <!-- TalkBack: in the status row, Wi-Fi is off or not joined. -->
+    <string name="bottom_status_no_wifi">no Wi-Fi</string>
+    <!-- TalkBack: in the status row, Wi-Fi's signal. %1$s: bars, %2$s: the most (4), both already formatted. -->
+    <string name="bottom_status_wifi">Wi-Fi %1$s of %2$s</string>
+
+    <!-- The tray of minimized apps (a sheet on the bottom screen): its title and TalkBack's name for it. ~20 characters. -->
+    <string name="bottom_tray_title">Minimized</string>
+    <!-- TalkBack action on a chip of the tray: the app opens on the screen the tray is on. -->
+    <string name="bottom_tray_open_here">Open here</string>
+    <!-- TalkBack action on a chip of the tray: the app opens on the other screen. -->
+    <string name="bottom_tray_open_other">Open on the other screen</string>
+    <!-- The tray's key line: R1 moves to the next chip. One word, ~8 characters. -->
+    <string name="bottom_tray_next">Next</string>
+    <!-- The tray's key line: B puts the tray away and keeps the apps minimized. One word, ~8 characters. -->
+    <string name="bottom_tray_keep">Keep</string>
+    <!-- A pill shown while a card is dragged to the screen's side that sends it to a connected TV. ~16 characters. -->
+    <string name="bottom_to_tv">To the TV</string>
+    <!-- A short message (toast): a window could not be moved to the other screen. %1$s: the app's name. -->
+    <string name="bottom_cant_move_other">%1$s can\'t move to the other screen</string>
+    <!-- A short message (toast): a window could not be moved to the TV. %1$s: the app's name. -->
+    <string name="bottom_cant_move_tv">%1$s can\'t move to the TV</string>
+    <!-- A short message (toast): a minimized app could not be brought back. %1$s: the app's name. -->
+    <string name="bottom_cant_restore">%1$s can\'t be brought back</string>
+    <!-- A short message (toast): a window could not be moved. %1$s: the app's name. -->
+    <string name="bottom_cant_move">%1$s can\'t be moved</string>
+    <!-- A short message (toast): the move to a TV was asked for with none connected. -->
+    <string name="bottom_no_tv">No TV connected</string>
+    <!-- A tray chip's second line and TalkBack: the screen the app was minimized from. ~14 characters. -->
+    <string name="bottom_screen_top">Top screen</string>
+    <!-- A tray chip's second line and TalkBack: the screen the app was minimized from. ~14 characters. -->
+    <string name="bottom_screen_bottom">Bottom screen</string>
+    <!-- A tray chip's second line and TalkBack: the app was minimized from a connected TV. ~14 characters. -->
+    <string name="bottom_screen_tv">TV</string>
+    <!-- The options of an app or a game on the bottom screen (a long press, START, a right click): TalkBack's name for the sheet, its long-press action and the hint beside START. One word, ~12 characters. -->
+    <string name="bottom_options">Options</string>
+    <!-- In an app's or a game's options: a switch; on, it opens by itself after each restart (only one app or game at a time). ~24 characters. -->
+    <string name="bottom_autostart">Open at startup</string>
+    <!-- Under "Open at startup", what it does. Wraps to two lines of ~44 characters. -->
+    <string name="bottom_autostart_more">Opens by itself after each restart. Hold B to stay on Home.</string>
+    <!-- In an app's options, when it is on the top screen's dock: takes it off. ~20 characters. -->
+    <string name="bottom_unpin">Take off dock</string>
+    <!-- In an app's options: opens Android's page about the app (storage, permissions, uninstall). ~20 characters. -->
+    <string name="bottom_app_info">App info</string>
+    <!-- A short message (toast) after a restart: the app or game chosen opens in 3 seconds unless B is held. %1$s: its name. -->
+    <string name="bottom_autostart_notice">Opening %1$s… Hold B to stay on Home</string>
+    <!-- A short message (toast): B was held, the app or game chosen doesn't open this time. ~30 characters. -->
+    <string name="bottom_autostart_kept">Staying on Home</string>
+    <!-- The Apps grid empty because no app is installed (the list was read, it has none): title. ~30 characters, one line. -->
+    <string name="bottom_apps_none">No apps yet</string>
+    <!-- The Apps grid with no app installed: the line under the title. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_apps_none_more">Apps you install show up here</string>
+    <!-- The Apps grid empty because the system would not list the apps (it is tried again by itself): title. ~30 characters, one line. -->
+    <string name="bottom_apps_failed">Apps can\'t be listed</string>
+    <!-- The Apps grid when the apps could not be listed: what happens and what still works. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_apps_failed_more">Trying again by itself. Games still start from the top screen</string>
+    <!-- The Running tab empty because the system did not let the launcher see the open games and apps: title. ~30 characters, one line. -->
+    <string name="bottom_running_unavailable">Can\'t see what\'s open</string>
+    <!-- The Running tab when the open apps can't be seen: why, and what still works (the Home button). Wraps to two lines of ~60 characters. -->
+    <string name="bottom_running_unavailable_more">Android didn\'t share the open apps. Home still goes back to a game</string>
+    <!-- A short message (toast), once after the launcher starts: the window gestures (pulling a window between the screens, the tray) can't work on this system. -->
+    <string name="bottom_gestures_off">Window gestures are off on this system</string>
+    <!-- A short message (toast): a choice (Open at startup) could not be written because the device storage is full. -->
+    <string name="bottom_not_saved">Couldn\'t save: the device storage is full</string>
+    <!-- Round 10: notifications, quick settings and the player on the bottom screen. -->
+    <!-- The sheet of quick settings (Wi-Fi, Bluetooth, brightness...) opened from the status row: its title. ~24 characters. -->
+    <string name="bottom_quick">Quick settings</string>
+    <!-- The list of the device's notifications on the bottom screen: its title, and its tile in the quick settings. ~24 characters. -->
+    <string name="bottom_notices">Notifications</string>
+    <!-- A quick setting's state under its name (Wi-Fi: On). ~10 characters. -->
+    <string name="bottom_on">On</string>
+    <!-- A quick setting's state under its name (Wi-Fi: Off). ~10 characters. -->
+    <string name="bottom_off">Off</string>
+    <!-- A quick setting the launcher can't change itself: pressing it opens Android's settings page for it (on the top screen). ~14 characters. -->
+    <string name="bottom_in_settings">In Settings</string>
+    <!-- The notifications list: removes every notification that can be removed. ~16 characters. -->
+    <string name="bottom_close_all_notices">Clear all</string>
+    <!-- The notifications list when there is none: title. ~30 characters, one line. -->
+    <string name="bottom_notices_none">No notifications</string>
+    <!-- The empty notifications list: the line under the title. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_notices_none_more">New ones show up here while you play</string>
+    <!-- The notifications list when Android hasn't given the launcher access to them: title. ~30 characters. -->
+    <string name="bottom_notices_off">Notifications are hidden</string>
+    <!-- Under "Notifications are hidden": what to do. Wraps to two lines of ~60 characters. -->
+    <string name="bottom_notices_off_more">Allow HypnOS to read notifications in Android\'s settings</string>
+    <!-- The button under "Notifications are hidden": opens Android's page that grants the access. ~16 characters. -->
+    <string name="bottom_notices_allow">Allow</string>
+    <!-- The foot's hint on a slider (brightness, volume): left and right move it. ~12 characters. -->
+    <string name="bottom_adjust">Adjust</string>
+    <!-- The foot's hint and TalkBack's action on a notification: removes it. ~12 characters. -->
+    <string name="bottom_dismiss">Dismiss</string>
+    <!-- A quick setting (a switch): Do Not Disturb by itself while a game is in front, and no notification count changes on the bottom screen. ~20 characters. -->
+    <string name="bottom_quiet">Quiet while playing</string>
+    <!-- What "Quiet while playing" does (TalkBack's hint). ~60 characters. -->
+    <string name="bottom_quiet_more">Do Not Disturb while a game is in front</string>
+    <!-- A quick setting (a switch tile): Bluetooth. ~14 characters. -->
+    <string name="bottom_bluetooth">Bluetooth</string>
+    <!-- A quick setting (a switch tile): airplane mode. ~14 characters. -->
+    <string name="bottom_airplane">Airplane mode</string>
+    <!-- A quick setting (a switch tile): the screen turns with the device. ~14 characters. -->
+    <string name="bottom_rotate">Auto-rotate</string>
+    <!-- A quick setting (a slider): the screen's brightness. ~16 characters. -->
+    <string name="bottom_brightness">Brightness</string>
+    <!-- A quick setting (a slider): the media volume. ~16 characters. -->
+    <string name="bottom_volume">Volume</string>
+    <!-- The status row's player (music or a video playing): goes to the track before. TalkBack's word. -->
+    <string name="bottom_media_previous">Previous</string>
+    <!-- The status row's player: plays. TalkBack's word and the foot's hint. ~12 characters. -->
+    <string name="bottom_media_play">Play</string>
+    <!-- The status row's player: pauses. TalkBack's word and the foot's hint. ~12 characters. -->
+    <string name="bottom_media_pause">Pause</string>
+    <!-- The status row's player: goes to the next track. TalkBack's word. -->
+    <string name="bottom_media_next">Next</string>
+    <!-- TalkBack: the status row's player. %1$s: what is playing (its title, and its artist). -->
+    <string name="bottom_media_said">Playing %1$s</string>
+    <!-- A short message (toast): a notification's app didn't open (the app is gone, or it said no). -->
+    <string name="bottom_notice_failed">That notification can\'t be opened</string>
+    <!-- A short message (toast): a quick setting Android didn't let the launcher change; its page opens on the top screen. %1$s: the setting's name. -->
+    <string name="bottom_setting_failed">%1$s: opened in Settings on the top screen</string>
+</resources>

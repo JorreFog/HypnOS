@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_firstrun.xml (ko): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="firstrun_title_language">언어</string>
+    <string name="firstrun_title_wifi">Wi-Fi</string>
+    <string name="firstrun_title_timezone">시간대</string>
+    <string name="firstrun_title_storage">게임 저장 위치</string>
+    <string name="firstrun_title_done">준비 완료</string>
+    <string name="firstrun_body_language">메뉴와 앱에 사용할 언어를 선택하세요.</string>
+    <string name="firstrun_body_wifi">연결하면 에뮬레이터를 다운로드하고 시계를 정확하게 맞출 수 있습니다. 나중에 Thor 메뉴에서 연결해도 됩니다.</string>
+    <string name="firstrun_body_timezone">시계와 플레이 시간이 정확하도록 현재 위치를 선택하세요.</string>
+    <string name="firstrun_body_done">%1$s 준비가 끝났습니다. 언제든 아래쪽 화면 밑의 Thor 버튼을 누르면 메뉴가 열립니다.</string>
+    <string name="firstrun_body_card_ready">게임을 %1$s에서 읽습니다. 각 시스템의 게임을 해당 폴더에 복사하세요.</string>
+    <string name="firstrun_body_card_plain">카드가 들어 있습니다. 카드에 게임 폴더를 만들거나 게임을 내부 저장소에 보관하세요.</string>
+    <string name="firstrun_body_card_unreadable">카드를 읽을 수 없습니다. 지우면 여기와 PC에서 쓸 수 있게 됩니다.</string>
+    <string name="firstrun_body_card_formatting">카드를 포맷하는 중입니다. 최대 1분 정도 걸립니다.</string>
+    <string name="firstrun_body_card_checking">카드를 확인하는 중입니다.</string>
+    <string name="firstrun_body_card_none">카드가 없습니다. 게임은 내부 저장소의 roms 폴더에 넣으세요. 나중에 넣은 카드는 자동으로 인식됩니다.</string>
+    <string name="firstrun_skip">건너뛰기</string>
+    <string name="firstrun_next">다음</string>
+    <string name="firstrun_finish">완료</string>
+    <string name="firstrun_step">%2$s단계 중 %1$s단계</string>
+    <string name="firstrun_step_done">완료</string>
+    <string name="firstrun_choose">선택</string>
+    <string name="firstrun_working">처리 중</string>
+    <string name="firstrun_signal">신호 %2$s칸 중 %1$s칸</string>
+    <string name="firstrun_state_and_signal">%1$s, %2$s</string>
+    <string name="firstrun_language_settings">언어 설정</string>
+    <string name="firstrun_wifi">Wi-Fi</string>
+    <string name="firstrun_connected">연결됨</string>
+    <string name="firstrun_connecting">연결 중</string>
+    <string name="firstrun_couldnt_connect">연결할 수 없음</string>
+    <string name="firstrun_open_network">개방형</string>
+    <string name="firstrun_password">비밀번호</string>
+    <string name="firstrun_other_network">다른 네트워크</string>
+    <string name="firstrun_some_network">Wi-Fi 네트워크</string>
+    <string name="firstrun_date_settings">날짜 및 시간 설정</string>
+    <string name="firstrun_auto_time">네트워크에서 시간 설정</string>
+    <string name="firstrun_gmt">GMT%1$s</string>
+    <string name="firstrun_size_gb">%1$sGB</string>
+    <string name="firstrun_size_mb">%1$sMB</string>
+    <string name="firstrun_the_card">카드</string>
+    <string name="firstrun_use_card">게임에 %1$s 사용</string>
+    <string name="firstrun_keep_internal">게임을 내부 저장소에 보관</string>
+    <string name="firstrun_erase">%1$s 지우고 포맷</string>
+    <string name="firstrun_erase_again">지우려면 A를 다시 누르세요</string>
+    <string name="firstrun_erase_warning">모든 데이터가 삭제됩니다</string>
+    <string name="firstrun_erase_elsewhere">설정 > 저장소</string>
+    <string name="firstrun_formatting">%1$s 포맷 중</string>
+    <string name="firstrun_checking">카드 확인 중</string>
+    <string name="firstrun_continue_waiting">기다리지 않고 계속</string>
+    <string name="firstrun_continue_no_card">카드 없이 계속</string>
+    <string name="firstrun_continue">계속</string>
+    <string name="firstrun_guide">버튼 가이드 보기</string>
+    <string name="firstrun_start">플레이 시작</string>
+    <string name="firstrun_autostart">시작할 때 열기</string>
+    <string name="firstrun_autostart_body">다시 시작할 때마다 자동으로 열립니다. 홈에 머무르려면 B를 길게 누르세요.</string>
+    <string name="firstrun_autostart_none">없음: 홈에 머무르기</string>
+</resources>

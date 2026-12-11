@@ -1,0 +1,7 @@
+--------- beginning of main
+I/hypnos  ( 2211): games in /storage/9C33-6BBD/roms, data in /storage/9C33-6BBD/banana
+I/hypnos  ( 2211): hwd: subscribed to the Thor button
+I/hypnos  ( 2211): library: 14 systems, 812 games in 431 ms
+I/hypnos  ( 2211): Home made in 118 ms on the main thread
+--------- beginning of system
+I/ActivityTaskManager(  987): Displayed org.hypnos.launcher/.HomeActivity for user 0: +612ms

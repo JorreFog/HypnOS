@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (pt-rBR): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">Tela inicial</string>
+    <string name="action_resume">Retomar</string>
+    <string name="action_play">Jogar</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_back">Voltar</string>
+    <string name="action_select">Selecionar</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_page">Página</string>
+    <string name="state_on">Sim</string>
+    <string name="state_off">Não</string>
+    <string name="games">Jogos</string>
+    <string name="apps">Apps</string>
+    <plurals name="count_games">
+        <item quantity="one">%1$s jogo</item>
+        <item quantity="many">%1$s de jogos</item>
+        <item quantity="other">%1$s jogos</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="one">%1$s app</item>
+        <item quantity="many">%1$s de apps</item>
+        <item quantity="other">%1$s apps</item>
+    </plurals>
+    <!-- a keyboard's keys (keycaps as this language's keyboards print them) -->
+    <string name="key_enter">Enter</string>
+    <string name="key_esc">Esc</string>
+    <string name="key_shift_f10">Shift+F10</string>
+    <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_s">Ctrl+S</string>
+    <string name="key_ctrl_r">Ctrl+R</string>
+    <string name="key_ctrl_tab">Ctrl+Tab</string>
+    <string name="key_ctrl_shift_tab">Ctrl+Shift+Tab</string>
+    <string name="key_menu">Menu</string>
+    <string name="key_page_up">PgUp</string>
+    <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">Modo de segurança</string>
+    <string name="safe_mode_body">Reiniciado após um problema: alguns extras estão desativados</string>
+    <string name="safe_mode_restart">Reiniciar normalmente</string>
+</resources>

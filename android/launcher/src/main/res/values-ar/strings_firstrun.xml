@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_firstrun.xml (ar): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="firstrun_title_language">اللغة</string>
+    <string name="firstrun_title_wifi">Wi-Fi</string>
+    <string name="firstrun_title_timezone">المنطقة الزمنية</string>
+    <string name="firstrun_title_storage">مكان الألعاب</string>
+    <string name="firstrun_title_done">كل شيء جاهز</string>
+    <string name="firstrun_body_language">اختر لغة القوائم والتطبيقات.</string>
+    <string name="firstrun_body_wifi">اتصل لتنزيل المحاكيات وضبط الساعة. يمكنك فعل ذلك لاحقًا من قائمة Thor.</string>
+    <string name="firstrun_body_timezone">اختر مكانك لتكون الساعة وأوقات اللعب صحيحة.</string>
+    <string name="firstrun_body_done">‏%1$s جاهز. اضغط زر Thor أسفل الشاشة السفلية في أي وقت لفتح القائمة.</string>
+    <string name="firstrun_body_card_ready">تُقرأ الألعاب من %1$s. انسخ ألعاب كل نظام إلى مجلده هناك.</string>
+    <string name="firstrun_body_card_plain">توجد بطاقة. أنشئ مجلد الألعاب عليها أو أبقِ الألعاب في مساحة التخزين الداخلية.</string>
+    <string name="firstrun_body_card_unreadable">تتعذّر قراءة البطاقة. يؤدي مسحها إلى جعلها قابلة للاستخدام هنا وعلى الكمبيوتر.</string>
+    <string name="firstrun_body_card_formatting">تتم تهيئة البطاقة. يستغرق ذلك دقيقة على الأكثر.</string>
+    <string name="firstrun_body_card_checking">جارٍ فحص البطاقة.</string>
+    <string name="firstrun_body_card_none">لم يتم العثور على بطاقة. توضع الألعاب في مجلد roms في مساحة التخزين الداخلية، ويتم العثور على أي بطاقة تُدخلها لاحقًا تلقائيًا.</string>
+    <string name="firstrun_skip">تخطٍّ</string>
+    <string name="firstrun_next">التالي</string>
+    <string name="firstrun_finish">إنهاء</string>
+    <string name="firstrun_step">الخطوة %1$s من %2$s</string>
+    <string name="firstrun_step_done">تمّ</string>
+    <string name="firstrun_choose">اختيار</string>
+    <string name="firstrun_working">جارٍ العمل</string>
+    <string name="firstrun_signal">الإشارة %1$s من %2$s</string>
+    <string name="firstrun_state_and_signal">%1$s، %2$s</string>
+    <string name="firstrun_language_settings">إعدادات اللغة</string>
+    <string name="firstrun_wifi">Wi-Fi</string>
+    <string name="firstrun_connected">متصل</string>
+    <string name="firstrun_connecting">جارٍ الاتصال</string>
+    <string name="firstrun_couldnt_connect">تعذّر الاتصال</string>
+    <string name="firstrun_open_network">مفتوحة</string>
+    <string name="firstrun_password">كلمة المرور</string>
+    <string name="firstrun_other_network">شبكة أخرى</string>
+    <string name="firstrun_some_network">شبكة Wi-Fi</string>
+    <string name="firstrun_date_settings">إعدادات التاريخ والوقت</string>
+    <string name="firstrun_auto_time">ضبط الوقت من الشبكة</string>
+    <string name="firstrun_gmt">GMT%1$s</string>
+    <string name="firstrun_size_gb">%1$s غيغابايت</string>
+    <string name="firstrun_size_mb">%1$s ميغابايت</string>
+    <string name="firstrun_the_card">البطاقة</string>
+    <string name="firstrun_use_card">استخدام %1$s للألعاب</string>
+    <string name="firstrun_keep_internal">الألعاب في الذاكرة الداخلية</string>
+    <string name="firstrun_erase">مسح %1$s وتهيئتها</string>
+    <string name="firstrun_erase_again">اضغط A مرة أخرى للمسح</string>
+    <string name="firstrun_erase_warning">سيُفقد كل ما عليها</string>
+    <string name="firstrun_erase_elsewhere">الإعدادات > مساحة التخزين</string>
+    <string name="firstrun_formatting">جارٍ تهيئة %1$s</string>
+    <string name="firstrun_checking">جارٍ فحص البطاقة</string>
+    <string name="firstrun_continue_waiting">المتابعة بدون انتظار</string>
+    <string name="firstrun_continue_no_card">المتابعة بدون بطاقة</string>
+    <string name="firstrun_continue">متابعة</string>
+    <string name="firstrun_guide">عرض دليل الأزرار</string>
+    <string name="firstrun_start">بدء اللعب</string>
+    <string name="firstrun_autostart">الفتح عند التشغيل</string>
+    <string name="firstrun_autostart_body">يُفتح تلقائيًا بعد كل إعادة تشغيل. اضغط مطولًا على B للبقاء في الشاشة الرئيسية.</string>
+    <string name="firstrun_autostart_none">لا شيء: البقاء في الشاشة الرئيسية</string>
+</resources>

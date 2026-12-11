@@ -1,0 +1,15 @@
+WINDOW MANAGER WINDOWS (dumpsys window windows)
+  Window #3 Window{5e6f7a8 u0 hypnos-gesture-hinge}:
+    mDisplayId=0 rootTaskId=1 mSession=Session{a1 1234:u0a10123} mClient=android.os.BinderProxy@b2
+    mAttrs={(0,0)(fillxfill) sim={adjust=pan} ty=APPLICATION_OVERLAY fmt=TRANSLUCENT
+  Window #6 Window{5e6f7a8 u0 hypnos-gesture-hinge}:
+    mDisplayId=1 rootTaskId=1 mSession=Session{a1 1234:u0a10123} mClient=android.os.BinderProxy@b2
+    mAttrs={(0,0)(fillxfill) sim={adjust=pan} ty=APPLICATION_OVERLAY fmt=TRANSLUCENT
+  Window #0 Window{5e6f7a8 u0 hypnos-gesture-left}:
+    mDisplayId=1 rootTaskId=1 mSession=Session{a1 1234:u0a10123} mClient=android.os.BinderProxy@b2
+    mAttrs={(0,0)(fillxfill) sim={adjust=pan} ty=APPLICATION_OVERLAY fmt=TRANSLUCENT
+  Window #2 Window{5e6f7a8 u0 hypnos-gesture-right}:
+    mDisplayId=1 rootTaskId=1 mSession=Session{a1 1234:u0a10123} mClient=android.os.BinderProxy@b2
+    mAttrs={(0,0)(fillxfill) sim={adjust=pan} ty=APPLICATION_OVERLAY fmt=TRANSLUCENT
+  Window #9 Window{7c8d9e0 u0 org.hypnos.launcher/org.hypnos.launcher.HomeActivity}:
+    mDisplayId=0

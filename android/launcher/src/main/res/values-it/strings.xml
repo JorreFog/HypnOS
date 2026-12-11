@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (it): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">Home</string>
+    <string name="action_resume">Riprendi</string>
+    <string name="action_play">Gioca</string>
+    <string name="action_open">Apri</string>
+    <string name="action_back">Indietro</string>
+    <string name="action_select">Seleziona</string>
+    <string name="action_close">Chiudi</string>
+    <string name="action_cancel">Annulla</string>
+    <string name="action_page">Pagina</string>
+    <string name="state_on">Sì</string>
+    <string name="state_off">No</string>
+    <string name="games">Giochi</string>
+    <string name="apps">App</string>
+    <plurals name="count_games">
+        <item quantity="one">%1$s gioco</item>
+        <item quantity="many">%1$s di giochi</item>
+        <item quantity="other">%1$s giochi</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="one">%1$s app</item>
+        <item quantity="many">%1$s di app</item>
+        <item quantity="other">%1$s app</item>
+    </plurals>
+    <!-- a keyboard's keys (keycaps as this language's keyboards print them) -->
+    <string name="key_enter">Invio</string>
+    <string name="key_esc">Esc</string>
+    <string name="key_shift_f10">Maiusc+F10</string>
+    <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_s">Ctrl+S</string>
+    <string name="key_ctrl_r">Ctrl+R</string>
+    <string name="key_ctrl_tab">Ctrl+Tab</string>
+    <string name="key_ctrl_shift_tab">Ctrl+Maiusc+Tab</string>
+    <string name="key_menu">Menu</string>
+    <string name="key_page_up">PagSu</string>
+    <string name="key_page_down">PagGiù</string>
+    <string name="safe_mode">Modalità provvisoria</string>
+    <string name="safe_mode_body">Riavviato dopo un problema: alcuni extra sono disattivati</string>
+    <string name="safe_mode_restart">Riavvia normalmente</string>
+</resources>

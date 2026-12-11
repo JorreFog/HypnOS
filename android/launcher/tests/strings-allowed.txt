@@ -1,0 +1,21 @@
+# Literals (tests/java/Literals.java): string literals in the launcher's Java that are never translated, one per line.
+# Only what isn't a word for people: class names TalkBack reads a role from, family names of fonts, formats with no
+# words. Product, button and system names are in res/values as translatable="false", not here.
+# the roles TalkBack says ("Button", "Switch") come from these class names (Nodes)
+android.widget.Button
+android.widget.TextView
+android.widget.ImageView
+android.widget.CheckBox
+android.widget.RadioButton
+android.widget.Switch
+android.widget.SeekBar
+android.widget.ProgressBar
+android.app.ActionBar$Tab
+android.widget.TabWidget
+android.widget.ListView
+android.widget.HorizontalScrollView
+android.widget.GridView
+android.widget.EditText
+android.view.ViewGroup
+# the medium weight's family (Draw)
+sans-serif-medium

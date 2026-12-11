@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_firstrun.xml (tr): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="firstrun_title_language">Dil</string>
+    <string name="firstrun_title_wifi">Wi-Fi</string>
+    <string name="firstrun_title_timezone">Saat dilimi</string>
+    <string name="firstrun_title_storage">Oyun deposu</string>
+    <string name="firstrun_title_done">Hazırsınız</string>
+    <string name="firstrun_body_language">Menüler ve uygulamalar için dili seçin.</string>
+    <string name="firstrun_body_wifi">Emülatörleri indirmek ve saati doğru tutmak için bağlanın. Bunu daha sonra Thor menüsünden de yapabilirsiniz.</string>
+    <string name="firstrun_body_timezone">Saatin ve oyun sürelerinizin doğru olması için nerede olduğunuzu seçin.</string>
+    <string name="firstrun_body_done">%1$s hazır. Menü için istediğiniz zaman alt ekranın altındaki Thor düğmesine basın.</string>
+    <string name="firstrun_body_card_ready">Oyunlar şuradan okunur: %1$s. Her sistemin oyunlarını oradaki klasörüne kopyalayın.</string>
+    <string name="firstrun_body_card_plain">Bir kart takılı. Üzerinde oyun klasörünü oluşturun veya oyunları dahili depolamada tutun.</string>
+    <string name="firstrun_body_card_unreadable">Kart okunamıyor. Silinirse burada ve bilgisayarda kullanılabilir.</string>
+    <string name="firstrun_body_card_formatting">Kart biçimlendiriliyor. Bu en fazla bir dakika sürer.</string>
+    <string name="firstrun_body_card_checking">Kart kontrol ediliyor.</string>
+    <string name="firstrun_body_card_none">Kart bulunamadı. Oyunlar dahili depolamadaki roms klasörüne konur; sonradan takılan kart kendiliğinden bulunur.</string>
+    <string name="firstrun_skip">Atla</string>
+    <string name="firstrun_next">Sonraki</string>
+    <string name="firstrun_finish">Bitir</string>
+    <string name="firstrun_step">Adım %1$s / %2$s</string>
+    <string name="firstrun_step_done">Bitti</string>
+    <string name="firstrun_choose">Seç</string>
+    <string name="firstrun_working">İşleniyor</string>
+    <string name="firstrun_signal">sinyal %1$s / %2$s</string>
+    <string name="firstrun_state_and_signal">%1$s, %2$s</string>
+    <string name="firstrun_language_settings">Dil ayarları</string>
+    <string name="firstrun_wifi">Wi-Fi</string>
+    <string name="firstrun_connected">Bağlandı</string>
+    <string name="firstrun_connecting">Bağlanıyor</string>
+    <string name="firstrun_couldnt_connect">Bağlanamadı</string>
+    <string name="firstrun_open_network">Açık</string>
+    <string name="firstrun_password">Şifre</string>
+    <string name="firstrun_other_network">Diğer ağ</string>
+    <string name="firstrun_some_network">Wi-Fi ağı</string>
+    <string name="firstrun_date_settings">Tarih ve saat</string>
+    <string name="firstrun_auto_time">Saati ağdan al</string>
+    <string name="firstrun_gmt">GMT%1$s</string>
+    <string name="firstrun_size_gb">%1$s GB</string>
+    <string name="firstrun_size_mb">%1$s MB</string>
+    <string name="firstrun_the_card">kart</string>
+    <string name="firstrun_use_card">Oyunlar için kullan: %1$s</string>
+    <string name="firstrun_keep_internal">Oyunları dahili depolamada tut</string>
+    <string name="firstrun_erase">Sil ve biçimlendir: %1$s</string>
+    <string name="firstrun_erase_again">Silmek için tekrar A\'ya basın</string>
+    <string name="firstrun_erase_warning">Üzerindeki her şey silinir</string>
+    <string name="firstrun_erase_elsewhere">Ayarlar > Depolama</string>
+    <string name="firstrun_formatting">Biçimlendiriliyor: %1$s</string>
+    <string name="firstrun_checking">Kart kontrol ediliyor</string>
+    <string name="firstrun_continue_waiting">Beklemeden devam et</string>
+    <string name="firstrun_continue_no_card">Kart olmadan devam et</string>
+    <string name="firstrun_continue">Devam</string>
+    <string name="firstrun_guide">Düğme kılavuzunu göster</string>
+    <string name="firstrun_start">Oynamaya başla</string>
+    <string name="firstrun_autostart">Açılışta aç</string>
+    <string name="firstrun_autostart_body">Her yeniden başlatmadan sonra kendiliğinden açılır. Ana ekranda kalmak için B\'yi basılı tutun.</string>
+    <string name="firstrun_autostart_none">Hiçbiri: ana ekranda kal</string>
+</resources>

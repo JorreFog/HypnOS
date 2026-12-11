@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ThorMenu's runtime permissions, granted at first boot (/system_ext/etc/default-permissions, read by
+     DefaultPermissionGrantPolicy). POST_NOTIFICATIONS: the "Recording the screen" notification with its Stop button,
+     ThorMenu's own indicator while it records (Recorder.java; no system privacy chip shows for this capture path).
+     BLUETOOTH_CONNECT (dangerous): the Device tab's Bluetooth switch (BluetoothAdapter.enable/disable); ThorMenu is
+     persistent with no screen to ask on, so without it here the switch did nothing (round 9). -->
+<exceptions>
+    <exception package="org.hypnos.thormenu">
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="true" />
+        <permission name="android.permission.BLUETOOTH_CONNECT" fixed="true" />
+    </exception>
+</exceptions>

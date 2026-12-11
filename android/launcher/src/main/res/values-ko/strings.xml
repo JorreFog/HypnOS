@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (ko): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">홈</string>
+    <string name="action_resume">계속</string>
+    <string name="action_play">플레이</string>
+    <string name="action_open">열기</string>
+    <string name="action_back">뒤로</string>
+    <string name="action_select">선택</string>
+    <string name="action_close">닫기</string>
+    <string name="action_cancel">취소</string>
+    <string name="action_page">페이지</string>
+    <string name="state_on">켜짐</string>
+    <string name="state_off">꺼짐</string>
+    <string name="games">게임</string>
+    <string name="apps">앱</string>
+    <plurals name="count_games">
+        <item quantity="other">게임 %1$s개</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="other">앱 %1$s개</item>
+    </plurals>
+    <!-- a keyboard's keys (keycaps as this language's keyboards print them) -->
+    <string name="key_enter">Enter</string>
+    <string name="key_esc">Esc</string>
+    <string name="key_shift_f10">Shift+F10</string>
+    <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_s">Ctrl+S</string>
+    <string name="key_ctrl_r">Ctrl+R</string>
+    <string name="key_ctrl_tab">Ctrl+Tab</string>
+    <string name="key_ctrl_shift_tab">Ctrl+Shift+Tab</string>
+    <string name="key_menu">메뉴</string>
+    <string name="key_page_up">PgUp</string>
+    <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">안전 모드</string>
+    <string name="safe_mode_body">문제가 발생해 다시 시작했습니다: 일부 부가 기능이 꺼져 있습니다</string>
+    <string name="safe_mode_restart">정상적으로 다시 시작</string>
+</resources>

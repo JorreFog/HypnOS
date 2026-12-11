@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The top screen's own words (TopView, HomeActivity, the game page): names prefixed top_. strings.xml says how.
+     The top screen is 1920x1080 at density 2 (960x540 dp); the hero's words sit in the left 60% of it. -->
+<resources>
+    <!-- ==== the tabs (the strip along the top; each tab ~200 dp at most, cut with an ellipsis) ==== -->
+    <!-- Tab: the games played last, most recent first. -->
+    <string name="top_row_recents">Jump back in</string>
+    <!-- Tab: the games marked as favourites (Y). -->
+    <string name="top_row_favourites">Favourites</string>
+    <!-- Tab: the games that came onto the card in the last week. -->
+    <string name="top_row_added">Recently added</string>
+    <!-- Tab: the one tab when there are no games yet. -->
+    <string name="top_row_games">Games</string>
+    <!-- Tab: the apps pinned to the dock. -->
+    <string name="top_row_dock">Dock</string>
+    <!-- TalkBack: the strip of tabs, said before the tab's name. -->
+    <string name="top_tabs">Tabs</string>
+
+    <!-- ==== the hero (the focused game's name, its system, what A does) ==== -->
+    <!-- The action pill's word after a failed start: A opens the way to install the emulator. ~12 characters. -->
+    <string name="top_action_setup">Set up</string>
+    <!-- Chip under the game's name, and its state for TalkBack: the game is a favourite. ~14 characters. -->
+    <string name="top_favourite">Favourite</string>
+    <!-- Hint (Y) and TalkBack action: takes the game out of the favourites. ~14 characters. -->
+    <string name="top_unfavourite">Unfavourite</string>
+    <!-- TalkBack: said after a game's name when it is a favourite ("Celeste, favourite"). -->
+    <string name="top_state_favourite">favourite</string>
+    <!-- Under an app's name in the dock tab, where a game shows its system. ~30 characters. -->
+    <string name="top_pinned">Pinned to the dock</string>
+    <!-- Badge before an app's name (where a game shows its system's short code, "SNES"): very short, 3-4 letters. -->
+    <string name="top_badge_app">APP</string>
+    <!-- The focused game's place in its tab: "3 / 12" (position, then how many). -->
+    <string name="top_place">%1$s / %2$s</string>
+    <!-- A long A to Z tab: the focused game's first letter before its place ("C · 3 / 120"). -->
+    <string name="top_place_letter">%1$s  ·  %2$s</string>
+
+    <!-- TalkBack: a game's name and its system, or an app's name and where it is ("Celeste, SNES"). -->
+    <string name="top_spoken_name">%1$s, %2$s</string>
+    <!-- TalkBack: the focused game's place in its tab ("3 of 12"). -->
+    <string name="top_spoken_place">%1$s of %2$s</string>
+
+    <!-- ==== the status (TalkBack reads the clock, Wi-Fi and the battery as one) ==== -->
+    <string name="top_status_no_wifi">no Wi-Fi</string>
+    <!-- Wi-Fi's signal in bars ("Wi-Fi signal 3 of 4"). -->
+    <string name="top_status_wifi">Wi-Fi signal %1$s of %2$s</string>
+    <!-- The battery's charge (%1$s: "80%", formatted for the language). -->
+    <string name="top_status_battery">battery %1$s</string>
+    <string name="top_status_charging">charging</string>
+
+    <!-- ==== play facts (a chip under the name: ~20 characters) ==== -->
+    <!-- How long a game was played, in hours ("12 h played"). -->
+    <plurals name="top_played_hours">
+        <item quantity="one">%1$s h played</item>
+        <item quantity="other">%1$s h played</item>
+    </plurals>
+    <!-- How long a game was played, in minutes ("40 min played"). -->
+    <plurals name="top_played_minutes">
+        <item quantity="one">%1$s min played</item>
+        <item quantity="other">%1$s min played</item>
+    </plurals>
+    <!-- How many times a game was started, under a minute in all ("Played 3 times"; one: "Played once"). -->
+    <plurals name="top_played_times">
+        <item quantity="one">Played once</item>
+        <item quantity="other">Played %1$s times</item>
+    </plurals>
+    <!-- A game never started. -->
+    <string name="top_not_played">Not played yet</string>
+
+    <!-- ==== the foot (button hints: each word ~12 characters; the foot is one line) ==== -->
+    <!-- X: opens the game's page. -->
+    <string name="top_hint_details">Details</string>
+    <!-- START: opens the options sheet. -->
+    <string name="top_hint_options">Options</string>
+    <!-- L1 / R1: the tab before or after (another system). -->
+    <string name="top_hint_system">System</string>
+    <!-- Up / down on the D-pad: the next or last first letter in an A to Z tab. -->
+    <string name="top_hint_letter">Letter</string>
+    <!-- TalkBack: the foot read aloud, a button's name and what it does ("A Play"). -->
+    <string name="top_hint_pair">%1$s %2$s</string>
+    <!-- TalkBack: the foot read aloud, two buttons that go together and what they do ("L1 R1 System"). -->
+    <string name="top_hint_pair2">%1$s %2$s %3$s</string>
+    <!-- TalkBack: the D-pad's up and down, in the foot read aloud ("UP DOWN Letter"). -->
+    <string name="top_hint_updown">UP DOWN</string>
+    <!-- Between the items of a list said by TalkBack ("A Play, X Details"). -->
+    <string name="top_list_separator">", "</string>
+
+    <!-- ==== no games yet (a panel in the middle of the screen, ~600 dp wide, wraps) ==== -->
+    <!-- The panel's heading. -->
+    <string name="top_empty_title">No games yet</string>
+    <!-- The panel's words, under the heading; wraps on up to 3 lines. -->
+    <string name="top_empty_body">Copy games to the roms folder on the SD card or the internal storage: one folder per system.</string>
+    <!-- TalkBack: the heading and the words said together. -->
+    <string name="top_empty_spoken">%1$s. %2$s</string>
+    <!-- The panel's button: reads the games folder again. One word, ~12 characters. -->
+    <string name="top_rescan">Rescan</string>
+    <!-- Under the panel's words: where the games are looked for ("Games folder: SD card/roms"). -->
+    <string name="top_games_folder">Games folder: %1$s</string>
+    <!-- The games folder on a memory card ("SD card/roms"). -->
+    <string name="top_storage_card">SD card</string>
+    <!-- The games folder on the device itself ("Internal storage/roms"). -->
+    <string name="top_storage_internal">Internal storage</string>
+
+    <!-- ==== a failed start (an error chip under the game's name for 5 s: ~32 characters) ==== -->
+    <string name="top_error_start">Didn\'t start</string>
+    <!-- The game closed at once: the emulator gave up on it. -->
+    <string name="top_error_closed">Closed as it started</string>
+    <!-- No emulator for the game's system (%1$s: the system, "Dreamcast"). -->
+    <string name="top_error_no_emulator">No emulator for %1$s</string>
+    <string name="top_error_file_gone">The game\'s file is gone</string>
+    <string name="top_error_no_browser">No web browser</string>
+    <string name="top_error_cant_open">The emulator can\'t open it</string>
+    <!-- The game's system needs an emulator that isn't on Android (%1$s: the system, "Xbox"). -->
+    <string name="top_error_not_on_android">%1$s isn\'t on Android yet</string>
+    <!-- A toast: an app didn't open (%1$s: the app's name). -->
+    <string name="top_error_app_start">%1$s didn\'t start</string>
+    <!-- A toast: a running game or app couldn't be brought back to the front (%1$s: its name). -->
+    <string name="top_error_cant_resume">%1$s can\'t be brought back</string>
+
+    <!-- ==== the game page (X on a game: pills along the foot of a panel, ~140 dp each) ==== -->
+    <!-- TalkBack: the page's title. -->
+    <string name="top_details">Details</string>
+    <!-- Pill: the per-game performance profile. -->
+    <string name="top_performance">Performance</string>
+    <!-- Pill: the performance profile and its value ("Performance · Balanced"). -->
+    <string name="top_performance_value">Performance · %1$s</string>
+    <!-- Pill: the emulator the game starts with. -->
+    <string name="top_emulator">Emulator</string>
+    <!-- Pill: the emulator and its name ("Emulator · RetroArch"). -->
+    <string name="top_emulator_value">Emulator · %1$s</string>
+    <!-- Pill: hides the game from the rows (Options shows hidden games again). -->
+    <string name="top_hide">Hide</string>
+    <!-- Under the name: when the game was played last (%1$s: "2 days ago", "Yesterday", from the system). -->
+    <string name="top_last_played">Last played %1$s</string>
+    <string name="top_never_played">Never played</string>
+    <!-- Between two facts under the name ("12 h played · Last played yesterday"). -->
+    <string name="top_facts">%1$s  ·  %2$s</string>
+    <!-- Performance profile values, lowest to highest (the Thor menu's names). ~12 characters. -->
+    <string name="top_perf_default">Default</string>
+    <string name="top_perf_powersave">Power saving</string>
+    <string name="top_perf_balanced">Balanced</string>
+    <string name="top_perf_high">High</string>
+    <string name="top_perf_max">Max</string>
+
+    <!-- ==== the options sheet (Start: a sheet at the right, ~400 dp wide) ==== -->
+    <!-- The sheet's heading. -->
+    <string name="top_options">Options</string>
+    <!-- Reads the games folder again. -->
+    <string name="top_option_rescan">Rescan games</string>
+    <!-- A switch: the focused game's screenshot behind the screen. -->
+    <string name="top_option_backdrops">Game backdrops</string>
+    <!-- A switch: screen care for the OLED panels (the bar and the foot move a few pixels while Home sits still,
+         and Home dims after two idle minutes), against burn-in. -->
+    <string name="top_option_screen_care">Screen care</string>
+    <!-- A switch and its state ("Game backdrops: On"). -->
+    <string name="top_option_state">%1$s: %2$s</string>
+    <!-- Shows the games hidden from their pages again (%1$s: how many). -->
+    <plurals name="top_option_show_hidden">
+        <item quantity="one">Show hidden games (%1$s)</item>
+        <item quantity="other">Show hidden games (%1$s)</item>
+    </plurals>
+    <!-- Opens HypnOS's own settings (%1$s: HypnOS). -->
+    <string name="top_option_hub">%1$s settings</string>
+    <!-- Opens the system's Settings app. -->
+    <string name="top_option_android">Android settings</string>
+
+    <!-- The empty panel's heading when the launcher may not read the storage yet (all-files access not given): calm, not an error. ~32 characters. -->
+    <string name="top_empty_access_title">No access to the games</string>
+    <!-- Under it: what to do. Wraps on up to 2 lines. "roms" is the folder's name: not translated. -->
+    <string name="top_empty_access_body">Allow access to all files so the launcher can read the roms folder.</string>
+    <!-- Its button: opens the system's page that gives the launcher all-files access. One word, ~12 characters. -->
+    <string name="top_empty_access_action">Allow</string>
+    <!-- The empty panel's heading when reading the games failed (something on the card the launcher couldn't read). ~32 characters. -->
+    <string name="top_empty_failed_title">Couldn\'t read the games</string>
+    <!-- Under it: what to do. Wraps on up to 2 lines. -->
+    <string name="top_empty_failed_body">Something on the storage couldn\'t be read. Try again, or check the card.</string>
+    <!-- Its button: reads the games again. ~12 characters. -->
+    <string name="top_empty_failed_action">Try again</string>
+    <!-- A notice under the status while the storage is full (nothing more can be saved). ~20 characters. -->
+    <string name="top_notice_full">Storage full</string>
+    <!-- Under the notice: what that means. Up to 2 lines of ~45 characters. -->
+    <string name="top_notice_full_body">Play times and favourites can\'t be saved until there\'s room</string>
+
+    <!-- ==== round 10: a shelf's sort and filter (L3), the player's collections, the backup, the last game (R3) ==== -->
+    <!-- Hint bar: what L3 does on a shelf of games (opens how it is sorted and filtered). One word, ~10 characters. -->
+    <string name="top_hint_sort">Sort</string>
+    <!-- Hint bar: what R3 does from any tab (starts the game played last). ~12 characters. -->
+    <string name="top_hint_last">Last game</string>
+    <!-- The sort and filter sheet's heading (L3, or the options' row). ~24 characters. -->
+    <string name="top_sort_title">Sort and filter</string>
+    <!-- A sort: by the games' names, A to Z. ~20 characters. -->
+    <string name="top_sort_name">Name</string>
+    <!-- A sort: the games played last first. ~20 characters. -->
+    <string name="top_sort_recent">Recently played</string>
+    <!-- A sort: the games played longest first. ~20 characters. -->
+    <string name="top_sort_most">Most played</string>
+    <!-- A sort: the newest games on the card first. ~20 characters. -->
+    <string name="top_sort_added">Recently added</string>
+    <!-- A sort: by system, then by name (on a shelf of several systems). ~20 characters. -->
+    <string name="top_sort_system">System</string>
+    <!-- A switch: only the favourite games on this shelf. ~20 characters. -->
+    <string name="top_filter_favourites">Favourites only</string>
+    <string name="top_filter_empty">None of this shelf’s games is a favourite yet, so all are shown.</string>
+    <!-- A row: which system's games the shelf shows ("Show: All systems"). One word, ~10 characters. -->
+    <string name="top_filter_system">Show</string>
+    <!-- That row's value when no system is picked. ~16 characters. -->
+    <string name="top_filter_all">All systems</string>
+    <!-- The player's own shelves of games: the game page's pill, the options' row, the sheet's heading. ~16 characters. -->
+    <string name="top_collections">Collections</string>
+    <!-- Makes a new collection (with the game the page is open on). ~20 characters. -->
+    <string name="top_collection_new">New collection</string>
+    <!-- A new collection's name until the player renames it (%1$s: its number). ~20 characters. -->
+    <string name="top_collection_named">Collection %1$s</string>
+    <!-- The sheet's heading on a game's page: the collections it is in, to tick. ~24 characters. -->
+    <string name="top_collection_add">Add to a collection</string>
+    <!-- Under that heading when there are none yet. Up to 3 lines of ~40 characters. -->
+    <string name="top_collection_none">No collections yet. A new one starts with this game.</string>
+    <!-- The Collections sheet with none yet: how to make one. Up to 3 lines of ~40 characters. -->
+    <string name="top_collections_none">No collections yet. Make one from a game’s page.</string>
+    <!-- Renames the collection. ~20 characters. -->
+    <string name="top_collection_rename">Rename</string>
+    <!-- Moves the collection's tab one place to the left (earlier). ~20 characters. -->
+    <string name="top_collection_earlier">Move earlier</string>
+    <!-- Moves the collection's tab one place to the right (later). ~20 characters. -->
+    <string name="top_collection_later">Move later</string>
+    <!-- Deletes the collection (not its games). ~20 characters. -->
+    <string name="top_collection_delete">Delete</string>
+    <!-- The question before a collection is deleted (%1$s: its name). ~24 characters. -->
+    <string name="top_collection_delete_title">Delete %1$s?</string>
+    <!-- Under it: what deleting does not do. Up to 2 lines. -->
+    <string name="top_collection_delete_note">Its games stay in your library.</string>
+    <!-- The rename window's heading. ~24 characters. -->
+    <string name="top_collection_rename_title">Rename collection</string>
+    <!-- A window's button: keeps what was typed. One word. -->
+    <string name="top_save">Save</string>
+    <!-- A button: changes nothing and goes back. One word. -->
+    <string name="top_cancel">Cancel</string>
+    <!-- A button: closes a result. One word. -->
+    <string name="top_ok">OK</string>
+    <!-- The options' row: HypnOS's own data to a file and back. ~24 characters. -->
+    <string name="top_option_backup">Backup and restore</string>
+    <!-- Writes the backup file now. ~24 characters. -->
+    <string name="top_backup_now">Back up now</string>
+    <!-- Restores the backup into what is here (favourites and collections joined). ~24 characters. -->
+    <string name="top_restore_merge">Restore and add</string>
+    <!-- Restores the backup in place of what is here. ~24 characters. -->
+    <string name="top_restore_replace">Restore and replace</string>
+    <!-- When the last backup was made (%1$s: a date and time). Up to 2 lines. -->
+    <string name="top_backup_last">Last backup: %1$s</string>
+    <!-- The heading once the backup is written. ~24 characters. -->
+    <string name="top_backup_done">Backed up</string>
+    <!-- Under it (%1$s: the file's name, %2$s: its folder, "SD card/roms"). Up to 3 lines. -->
+    <string name="top_backup_done_note">Saved as %1$s in %2$s.</string>
+    <!-- The heading when the backup couldn't be written. ~24 characters. -->
+    <string name="top_backup_failed">Couldn’t back up</string>
+    <!-- Under it: why, calmly. Up to 3 lines. -->
+    <string name="top_backup_failed_note">The games folder and Download couldn’t be written. Nothing was changed.</string>
+    <!-- The question before a restore. ~24 characters. -->
+    <string name="top_restore_title">Restore this backup?</string>
+    <!-- Under it: when the backup was made (%1$s: a date and time). ~32 characters. -->
+    <string name="top_restore_made">Made %1$s</string>
+    <!-- What a restore that adds does. Up to 3 lines. -->
+    <string name="top_restore_merge_note">Favourites, play times and collections are added to yours.</string>
+    <!-- What a restore that replaces does. Up to 3 lines. -->
+    <string name="top_restore_replace_note">What HypnOS keeps now is replaced by the backup.</string>
+    <!-- The button that restores. One word. -->
+    <string name="top_restore_do">Restore</string>
+    <!-- The heading once restored. ~24 characters. -->
+    <string name="top_restore_done">Restored</string>
+    <!-- Under it. Up to 3 lines. -->
+    <string name="top_restore_done_note">Favourites, play times, collections and settings are back.</string>
+    <string name="top_restore_part_note">Home’s part is back. Another app’s settings couldn’t be put back.</string>
+    <!-- No backup file found. ~24 characters. -->
+    <string name="top_restore_none">No backup found</string>
+    <!-- Under it: where it is looked for (%1$s: the file's name). Up to 3 lines. -->
+    <string name="top_restore_none_note">Put %1$s in the games folder or in Download, then try again.</string>
+    <!-- The backup was made by a newer version: calm, not an error. ~28 characters. -->
+    <string name="top_restore_newer">Made by a newer HypnOS</string>
+    <!-- Under it: what to do. Up to 3 lines. -->
+    <string name="top_restore_newer_note">Update HypnOS, then restore this backup. Nothing was changed.</string>
+    <!-- The file couldn't be read as a backup. ~28 characters. -->
+    <string name="top_restore_bad">Can’t read this backup</string>
+    <!-- Under it. Up to 3 lines. -->
+    <string name="top_restore_bad_note">The file is damaged or isn’t a HypnOS backup. Nothing was changed.</string>
+</resources>

@@ -1,0 +1,73 @@
+# Translations (tests/java/Translations.java) of strings_bottom.xml and strings_firstrun.xml: a translation word for
+# word the English, allowed. tests/translations-allowed.txt says how; this file is the bottom screen's and the first
+# run's, kept apart so the two screens' lists don't collide. Only words the language really says the same way.
+# the time zone's offset: "GMT" is written so in every language's Settings
+*:firstrun_gmt
+# Wi-Fi: the name Android's Settings use (German and Chinese say WLAN, and translate it)
+es:firstrun_title_wifi
+es:firstrun_wifi
+fr:firstrun_title_wifi
+fr:firstrun_wifi
+it:firstrun_title_wifi
+it:firstrun_wifi
+pt-rBR:firstrun_title_wifi
+pt-rBR:firstrun_wifi
+ru:firstrun_title_wifi
+ru:firstrun_wifi
+pl:firstrun_title_wifi
+pl:firstrun_wifi
+tr:firstrun_title_wifi
+tr:firstrun_wifi
+ja:firstrun_title_wifi
+ja:firstrun_wifi
+ko:firstrun_title_wifi
+ko:firstrun_wifi
+ar:firstrun_title_wifi
+ar:firstrun_wifi
+# a card's size: GB and MB as the languages write them (French says Go and Mo, Russian ГБ and МБ, Arabic in words)
+de:firstrun_size_gb
+de:firstrun_size_mb
+es:firstrun_size_gb
+es:firstrun_size_mb
+it:firstrun_size_gb
+it:firstrun_size_mb
+pt-rBR:firstrun_size_gb
+pt-rBR:firstrun_size_mb
+pl:firstrun_size_gb
+pl:firstrun_size_mb
+tr:firstrun_size_gb
+tr:firstrun_size_mb
+ja:firstrun_size_gb
+ja:firstrun_size_mb
+zh-rCN:firstrun_size_gb
+zh-rCN:firstrun_size_mb
+# TV: the word the languages take from English (German, Russian, Polish, Japanese, Chinese and Arabic translate it)
+es:bottom_screen_tv
+fr:bottom_screen_tv
+it:bottom_screen_tv
+pt-rBR:bottom_screen_tv
+tr:bottom_screen_tv
+ko:bottom_screen_tv
+# Password: "Password" in Italian Android
+it:firstrun_password
+# Options: French writes the word the same way (Android's own French says Options)
+fr:bottom_options
+# Bluetooth: a name, written the same in Android's own settings in these languages
+de:bottom_bluetooth
+es:bottom_bluetooth
+fr:bottom_bluetooth
+it:bottom_bluetooth
+pt-rBR:bottom_bluetooth
+ru:bottom_bluetooth
+pl:bottom_bluetooth
+tr:bottom_bluetooth
+ja:bottom_bluetooth
+# Pause: German and French media buttons say Pause
+de:bottom_media_pause
+fr:bottom_media_pause
+# Notifications: the same word in French (Android's own French says Notifications)
+fr:bottom_notices
+# Volume: the same word in French, Italian and Portuguese
+fr:bottom_volume
+it:bottom_volume
+pt-rBR:bottom_volume

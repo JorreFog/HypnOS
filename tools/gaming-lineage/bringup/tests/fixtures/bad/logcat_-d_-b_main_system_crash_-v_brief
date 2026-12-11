@@ -1,0 +1,25 @@
+--------- beginning of main
+W/PackageManager(  987): Privileged permission android.permission.MONITOR_INPUT for package org.hypnos.launcher (/system_ext/priv-app/HypnosLauncher) not in privapp-permissions allowlist
+I/hypnos  ( 2211): games in /storage/emulated/0/roms, data in /data/user/0/org.hypnos.launcher/files/banana
+I/hypnos  ( 2211): hwd: connect failed: No such file or directory (trying again every 10 s)
+E/hypnos  ( 2211): start: the window gestures failed; the launcher goes on without it
+E/hypnos  ( 2211): java.lang.SecurityException: Requires MONITOR_INPUT permission
+E/hypnos  ( 2211): 	at android.hardware.input.InputManagerGlobal.monitorGestureInput(InputManagerGlobal.java:1543)
+E/hypnos  ( 2211): reading the library failed: the last one stays
+E/hypnos  ( 2211): java.lang.IllegalStateException: systems.conf: line 12: bad extension list
+E/hypnos  ( 2211): 	at org.hypnos.launcher.Library.loadSystems(Library.java:88)
+E/hypnos-crash( 2211): CRASH in thread "main" (boot 4, 41230 ms after it)
+E/hypnos-crash( 2211): state: safe=false recent=0 home=true bottom=false library=0/0 roms=/storage/emulated/0/roms data=/data/user/0/org.hypnos.launcher/files/banana thorMenu=false game=false
+E/hypnos-crash( 2211): java.lang.ClassCastException: java.lang.String cannot be cast to java.util.Set
+E/hypnos-crash( 2211): 	at android.app.SharedPreferencesImpl.getStringSet(SharedPreferencesImpl.java:303)
+E/hypnos-crash( 2211): 	at org.hypnos.launcher.HomeActivity.favourites(HomeActivity.java:353)
+--------- beginning of crash
+E/AndroidRuntime( 2211): FATAL EXCEPTION: main
+E/AndroidRuntime( 2211): Process: org.hypnos.launcher, PID: 2211
+E/AndroidRuntime( 2211): java.lang.ClassCastException: java.lang.String cannot be cast to java.util.Set
+--------- beginning of main
+W/hypnos-crash( 2390): safe mode: 2 crashes within 60 s; the window gestures, Open at startup, the first run, the backdrops and the stick lights stay off (the last report: /data/user/0/org.hypnos.launcher/files/last-crash.txt)
+I/hypnos  ( 2390): library: 0 systems, 0 games in 12 ms
+I/hypnos  ( 2390): Home made in 712 ms on the main thread
+W/hypnos  ( 2390): storage nearly full: /data/user/0/org.hypnos.launcher/files/banana or the app's folder
+W/hypnos-hwd( 2390): type=1400 audit(0.0:812): avc:  denied  { connectto } for  path="/dev/socket/hypnos-hwd" scontext=u:r:platform_app:s0:c512,c768 tcontext=u:r:hypnos_hwd:s0 tclass=unix_stream_socket permissive=0 app=org.hypnos.launcher

@@ -1,0 +1,12 @@
+E/hypnos-crash( 2201): CRASH in thread "hypnos-apps" (boot 3, 41250 ms after it)
+E/hypnos-crash( 2201): state: safe=false recent=1 home=true bottom=true library=41/0 roms=null data=null thorMenu=true game=false
+E/hypnos-crash( 2201): java.lang.SecurityException: LauncherApps
+E/hypnos-crash( 2201): 	at android.content.pm.LauncherApps.getActivityList(LauncherApps.java:812)
+W/hypnos-crash( 2345): safe mode: 2 crashes within 60 s; the window gestures, Open at startup, the first run, the backdrops and the stick lights stay off (the last report: /data/user/0/org.hypnos.launcher/files/last-crash.txt)
+I/hypnos  ( 2345): library: 41 systems, 0 games in 230 ms
+E/HypnosGestures( 2345): window gestures off: no SYSTEM_ALERT_WINDOW
+I/hypnos  ( 2345): bottom screen on display 1
+W/HypnosTaskWatch( 2345): no task stack listener, the Running tab polls: java.lang.SecurityException: Requires permission android.permission.MANAGE_ACTIVITY_TASKS
+E/HypnosSwitcher( 2345): the recent tasks can't be listed, the Running tab says so: android.permission.REAL_GET_TASKS not granted
+W/HypnosSwitcher( 2345): no removeTask: java.lang.NoSuchMethodException: android.app.IActivityTaskManager.removeTask [int]
+E/HypnosApps( 2345): the apps could not be listed (getActivityList): the drawer says so and tries again

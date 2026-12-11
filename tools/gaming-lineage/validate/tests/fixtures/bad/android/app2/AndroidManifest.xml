@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fixture: no opt-out on the application; one activity opts out on its own -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.fixture.two">
+    <!-- capped below the platform: never requested on it (reported) -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <application android:label="Fixture two">
+        <activity android:name=".Covered" android:exported="false" />
+        <activity android:name=".Opted" android:exported="false" android:enableOnBackInvokedCallback="false" />
+        <activity android:name=".Forgot" android:exported="false" />
+    </application>
+</manifest>

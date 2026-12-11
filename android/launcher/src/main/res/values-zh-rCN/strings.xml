@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (zh-rCN): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">主屏幕</string>
+    <string name="action_resume">继续</string>
+    <string name="action_play">开始</string>
+    <string name="action_open">打开</string>
+    <string name="action_back">返回</string>
+    <string name="action_select">选择</string>
+    <string name="action_close">关闭</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_page">翻页</string>
+    <string name="state_on">开启</string>
+    <string name="state_off">关闭</string>
+    <string name="games">游戏</string>
+    <string name="apps">应用</string>
+    <plurals name="count_games">
+        <item quantity="other">%1$s 款游戏</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="other">%1$s 个应用</item>
+    </plurals>
+    <!-- a keyboard's keys (keycaps as this language's keyboards print them) -->
+    <string name="key_enter">Enter</string>
+    <string name="key_esc">Esc</string>
+    <string name="key_shift_f10">Shift+F10</string>
+    <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_s">Ctrl+S</string>
+    <string name="key_ctrl_r">Ctrl+R</string>
+    <string name="key_ctrl_tab">Ctrl+Tab</string>
+    <string name="key_ctrl_shift_tab">Ctrl+Shift+Tab</string>
+    <string name="key_menu">菜单</string>
+    <string name="key_page_up">PgUp</string>
+    <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">安全模式</string>
+    <string name="safe_mode_body">出现问题后已重新启动：部分附加功能已关闭</string>
+    <string name="safe_mode_restart">正常重新启动</string>
+</resources>

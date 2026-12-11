@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HypnosLauncher: HypnOS's own launcher for the AYN Thor, in the style of Android 17 (docs/gaming-lineage/launcher.md).
+     HomeActivity owns display 0 (the top screen), BottomActivity display 1 (the bottom screen, SECONDARY_HOME) and any
+     other display that asks for a secondary home (a TV when docked). Plain Java views: no native code. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- the games on the card, and the card's banana/ folder (settings.conf, playstats.tsv): all-files access
+         (signature|appop|preinstalled: granted by the platform signature; a sideloaded copy asks for it on the system's
+         page). No READ_EXTERNAL_STORAGE: it is a dangerous permission a persistent app has no screen to ask for, and from
+         API 33 it grants nothing (the media permissions replaced it, all-files access covers them); the launcher is
+         built for Android 17 only. The validator's bp check warns on a uses-permission capped below the platform. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- the switcher: the recent tasks (REAL_GET_TASKS), back to one as it was (START_TASKS_FROM_RECENTS,
+         REORDER_TASKS), closing one (REMOVE_TASKS), its last picture (READ_FRAME_BUFFER) -->
+    <uses-permission android:name="android.permission.REAL_GET_TASKS" />
+    <uses-permission android:name="android.permission.START_TASKS_FROM_RECENTS" />
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
+    <uses-permission android:name="android.permission.REMOVE_TASKS" />
+    <uses-permission android:name="android.permission.READ_FRAME_BUFFER" />
+    <!-- the launcher forward over a game from the background (the Home button, heard through hypnos-hwd) -->
+    <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND" />
+    <!-- window gestures (docs/gaming-lineage/gestures.md): the edge strips and the feedback as overlays on every display
+         (SYSTEM_ALERT_WINDOW), trusted so they never block a game's touches, and moving a task to a display
+         (INTERNAL_SYSTEM_WINDOW); strips that see a touch beside the game and take it once it is a gesture (MONITOR_INPUT:
+         spy windows, pilferPointers); the focused screen's task (MANAGE_ACTIVITY_TASKS). All signature-level: granted by
+         the platform certificate, no privapp entry. Unverified on a device: gestures.md lists each with its fallback. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.INTERNAL_SYSTEM_WINDOW" />
+    <uses-permission android:name="android.permission.MONITOR_INPUT" />
+    <uses-permission android:name="android.permission.MANAGE_ACTIVITY_TASKS" />
+    <!-- the app drawer and the emulators the launch table names -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- the status: Wi-Fi's signal -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- the bottom screen's quick settings (Quick; launcher.md "Notifications, quick settings and the player"): Wi-Fi
+         on and off (normal); airplane mode (ConnectivityManager.setAirplaneMode: NETWORK_SETTINGS, signature);
+         brightness and auto-rotate (WRITE_SETTINGS: the platform key); Bluetooth on and off in place
+         (BluetoothAdapter.enable/disable): BLUETOOTH_CONNECT (dangerous: granted at first boot by
+         default-permissions-org.hypnos.launcher.xml, as ThorMenu's Bluetooth switch is) and BLUETOOTH_PRIVILEGED
+         (signature|privileged: privapp-permissions; Android 13+ refuses enable/disable to an app that is neither
+         privileged nor a system app). Each one refused opens Android's page for it on the top screen. The
+         notifications' access given from the bottom screen's Allow (MANAGE_NOTIFICATION_LISTENERS, signature); a
+         HypnOS image grants it already (overlay: config_defaultListenerAccessPackages). -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.NETWORK_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.MANAGE_NOTIFICATION_LISTENERS" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_PRIVILEGED" />
+
+    <!-- HypnOS settings (ThorMenu's hub) reads the library and the launch table through HubBridge: only apps signed
+         with the same key (the platform's) -->
+    <permission android:name="org.hypnos.launcher.permission.HUB" android:protectionLevel="signature" />
+
+    <!-- HypnOS's backup (docs/gaming-lineage/backup.md): another HypnOS app's settings (the Thor menu's) asked for and
+         given back through its provider, content://<package>.backup, which only holders of this may call (signature:
+         the platform key). The launcher declares it and holds it. -->
+    <permission android:name="org.hypnos.permission.BACKUP" android:protectionLevel="signature" />
+    <uses-permission android:name="org.hypnos.permission.BACKUP" />
+
+    <!-- the first run's settings writes, done by HypnosFirstRun (android/homeboot/firstrun; signature: the platform key) -->
+    <uses-permission android:name="org.hypnos.permission.FIRSTRUN" />
+
+    <!-- enableOnBackInvokedCallback="false": Back stays a key. Built in the tree, the app targets the platform's API
+         level (37), and from 36 predictive back is on by default: KEYCODE_BACK is no longer dispatched and onBackPressed
+         no longer called, so the Thor's Back key (keylayout 158) and the bottom bar's Back would close no sheet or page,
+         go back to no game, and leave the first run (it ignores Back on purpose). The validator's bp check holds every
+         app to this (or an OnBackInvokedCallback). -->
+    <application
+        android:name=".App"
+        android:label="@string/app_label"
+        android:supportsRtl="true"
+        android:icon="@drawable/icon"
+        android:theme="@style/Hypnos"
+        android:persistent="true"
+        android:hasFragileUserData="false"
+        android:enableOnBackInvokedCallback="false">
+
+        <activity
+            android:name=".HomeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:clearTaskOnLaunch="true"
+            android:resumeWhilePausing="true"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+            <intent-filter android:priority="2">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- (no stateNotNeeded: the screen's tab, focus, scrolls and search come back after the process was killed in
+             the background: BottomActivity.onSaveInstanceState, a few numbers and words) -->
+        <!-- SECONDARY_HOME: MAIN + SECONDARY_HOME + DEFAULT, and not singleTask/singleInstance (the framework starts one
+             per display: ActivityTaskManagerService / RootWindowContainer.canStartHomeOnDisplayArea) -->
+        <activity
+            android:name=".BottomActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="org.hypnos.launcher.bottom"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustNothing"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|locale|layoutDirection">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.SECONDARY_HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- the first run's pages (FirstRunActivity: docs/gaming-lineage/firstrun.md): started by Home once it is up, in a
+             task of their own, never from outside -->
+        <activity
+            android:name=".FirstRunActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="org.hypnos.launcher.firstrun"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|locale|layoutDirection" />
+
+        <provider
+            android:name=".RomProvider"
+            android:authorities="org.hypnos.launcher.roms"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <provider
+            android:name=".HubBridge"
+            android:authorities="org.hypnos.launcher.hub"
+            android:exported="true"
+            android:permission="org.hypnos.launcher.permission.HUB" />
+
+        <!-- the bottom screen's notifications and player (Notices; MediaSessionManager hands the sessions to it): bound
+             by the system only, once the launcher has notification access -->
+        <service
+            android:name=".Notices"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

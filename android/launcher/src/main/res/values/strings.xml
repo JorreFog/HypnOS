@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HypnosLauncher's words both screens say (docs/gaming-lineage/launcher.md, Languages). Each screen keeps its own in a
+  file of its own, names prefixed with it: strings_top.xml (top_), strings_bottom.xml (bottom_), strings_firstrun.xml
+  (firstrun_). Code resolves them when a view is made and on a configuration change (never in onDraw), and Lang puts
+  them together the locale's way.
+
+  For translators: the launcher is read from a sofa on a 1080p handheld; room is given per string in dp at font
+  scale 1 (it grows with the font scale, and long words are cut with an ellipsis or wrapped where the comment says so).
+  Button names (A, B, L1, SELECT ...) and product names (HypnOS, Thor) are the hardware's and the product's: not
+  translated. Placeholders: %1$s a name, %1$d a count.
+-->
+<resources>
+    <!-- The launcher's name in Settings > Apps and the home app chooser. ~20 characters. -->
+    <string name="app_label">Home</string>
+    <string name="product_name" translatable="false">HypnOS</string>
+    <string name="device_name" translatable="false">Thor</string>
+
+    <!-- The pad's buttons, as printed on the Thor: drawn inside the round button glyphs of the hint bars. -->
+    <string name="button_a" translatable="false">A</string>
+    <string name="button_b" translatable="false">B</string>
+    <string name="button_x" translatable="false">X</string>
+    <string name="button_y" translatable="false">Y</string>
+    <string name="button_l1" translatable="false">L1</string>
+    <string name="button_r1" translatable="false">R1</string>
+    <string name="button_l2" translatable="false">L2</string>
+    <string name="button_r2" translatable="false">R2</string>
+    <string name="button_select" translatable="false">SELECT</string>
+    <string name="button_start" translatable="false">START</string>
+    <!-- the sticks pressed in: L3 sorts a shelf, R3 starts the game played last (round 10) -->
+    <string name="button_l3" translatable="false">L3</string>
+    <string name="button_r3" translatable="false">R3</string>
+
+    <!-- A keyboard's keys, as the hint bars name them while a keyboard is in use (Input): the key printed on the
+         keyboard in the language's layout, short (a keycap, ~10 characters). -->
+    <string name="key_enter">Enter</string>
+    <string name="key_esc">Esc</string>
+    <!-- the keys held together, joined with + as the language's keyboards print them -->
+    <string name="key_shift_f10">Shift+F10</string>
+    <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_s">Ctrl+S</string>
+    <string name="key_ctrl_r">Ctrl+R</string>
+    <string name="key_ctrl_tab">Ctrl+Tab</string>
+    <string name="key_ctrl_shift_tab">Ctrl+Shift+Tab</string>
+    <!-- the menu (context menu) key -->
+    <string name="key_menu">Menu</string>
+    <string name="key_page_up">PgUp</string>
+    <string name="key_page_down">PgDn</string>
+    <string name="key_f6" translatable="false">F6</string>
+
+    <!-- Hint bar and TalkBack action: what A does on a game or an app that is running (brings it back). One word, ~10 characters. -->
+    <string name="action_resume">Resume</string>
+    <!-- Hint bar and TalkBack action: what A does on a game that isn't running. One word, ~10 characters. -->
+    <string name="action_play">Play</string>
+    <!-- Hint bar and TalkBack action: what A does on an app. One word, ~10 characters. -->
+    <string name="action_open">Open</string>
+    <!-- Hint bar: what B does (goes back a step or closes a sheet). One word, ~10 characters. -->
+    <string name="action_back">Back</string>
+    <!-- Hint bar: what A does in a list of options (picks the focused one). One word, ~10 characters. -->
+    <string name="action_select">Select</string>
+    <!-- Hint bar and buttons: closes a running game or app, or a sheet. One word, ~10 characters. -->
+    <string name="action_close">Close</string>
+    <!-- Buttons: takes a question back without doing anything. One word, ~10 characters. -->
+    <string name="action_cancel">Cancel</string>
+    <!-- Hint bar: what R2 / L2 do (a page of the row or grid further). One word, ~8 characters. -->
+    <string name="action_page">Page</string>
+
+    <!-- A switch's state, said after its name ("Game backdrops, On"). ~6 characters. -->
+    <string name="state_on">On</string>
+    <!-- A switch's state, said after its name ("Game backdrops, Off"). ~6 characters. -->
+    <string name="state_off">Off</string>
+
+    <!-- What the launcher holds: the games tab or the games in a search. One word, ~12 characters. -->
+    <string name="games">Games</string>
+    <!-- The apps: the bottom screen's tab, the hint for SELECT. One word, ~12 characters. -->
+    <string name="apps">Apps</string>
+
+    <!-- TalkBack: how many games a tab or a list holds ("8 games"). -->
+    <plurals name="count_games">
+        <item quantity="one">%1$s game</item>
+        <item quantity="other">%1$s games</item>
+    </plurals>
+    <!-- TalkBack: how many apps a tab or a list holds ("8 apps"). -->
+    <plurals name="count_apps">
+        <item quantity="one">%1$s app</item>
+        <item quantity="other">%1$s apps</item>
+    </plurals>
+
+    <!-- Safe mode (the launcher started again after crashing twice within a minute: docs/gaming-lineage/launcher.md,
+         Fail soft). Its name, on a small chip on each screen. ~20 characters. -->
+    <string name="safe_mode">Safe mode</string>
+    <!-- What safe mode means, beside or under its name: calm, no blame. One line, ~60 characters. -->
+    <string name="safe_mode_body">Restarted after a problem: some extras are off</string>
+    <!-- The options' row that leaves safe mode (the launcher starts again as usual). ~28 characters. -->
+    <string name="safe_mode_restart">Restart normally</string>
+</resources>

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The first run's words (FirstRun, FirstRunView, FirstRunActivity: the pages after the first boot): names prefixed
+  firstrun_. strings.xml says how. The pages are drawn on the top screen (1920 x 1080 px, density 2): the title and
+  the words beside the list in a column ~380 dp wide, the rows ~520 dp wide with a value at their right.
+-->
+<resources>
+    <!-- A page's title: the language of menus and apps. ~16 characters: the title is large, and grows with the font (cut with an ellipsis past the column). -->
+    <string name="firstrun_title_language">Language</string>
+    <!-- A page's title: joining a Wi-Fi network. ~16 characters: the title is large, and grows with the font. -->
+    <string name="firstrun_title_wifi">Wi-Fi</string>
+    <!-- A page's title: where the player is, for the clock. ~16 characters: the title is large, and grows with the font. -->
+    <string name="firstrun_title_timezone">Time zone</string>
+    <!-- A page's title: where the games are kept (the internal storage or a card). ~16 characters: the title is large, and grows with the font. -->
+    <string name="firstrun_title_storage">Games storage</string>
+    <!-- The last page's title: everything is ready. ~16 characters: the title is large, and grows with the font. -->
+    <string name="firstrun_title_done">You\'re set</string>
+
+    <!-- The language page's words under its title. Wraps in the ~380 dp column, up to ~6 lines. -->
+    <string name="firstrun_body_language">Choose the language for menus and apps.</string>
+    <!-- The Wi-Fi page's words under its title. Wraps in the ~380 dp column, up to ~6 lines. "Thor menu": the menu the Thor button opens. -->
+    <string name="firstrun_body_wifi">Connect to download emulators and keep the clock right. You can do it later from the Thor menu.</string>
+    <!-- The time zone page's words under its title. Wraps in the ~380 dp column, up to ~6 lines. -->
+    <string name="firstrun_body_timezone">Pick where you are, so the clock and your play times are right.</string>
+    <!-- The last page's words under its title. Wraps in the ~380 dp column, up to ~6 lines. %1$s: the product's name (HypnOS). -->
+    <string name="firstrun_body_done">%1$s is ready. Press the Thor button under the bottom screen at any time for the menu.</string>
+    <!-- The games storage page, a card ready: where the games are read from. %1$s: a folder ("SanDisk SD card > roms"). Wraps, ~6 lines. -->
+    <string name="firstrun_body_card_ready">Games are read from %1$s. Copy each system\'s games into its folder there.</string>
+    <!-- The games storage page, a card that has no games folder yet. Wraps, ~6 lines. -->
+    <string name="firstrun_body_card_plain">A card is in. Make the games folder on it, or keep games on the internal storage.</string>
+    <!-- The games storage page, a card that can't be read. Wraps, ~6 lines. -->
+    <string name="firstrun_body_card_unreadable">The card can\'t be read. Erasing it makes it usable here and on a PC.</string>
+    <!-- The games storage page, while the card is being erased. Wraps, ~6 lines. -->
+    <string name="firstrun_body_card_formatting">Formatting the card. This takes up to a minute.</string>
+    <!-- The games storage page, while the card is being looked at. Wraps, ~6 lines. -->
+    <string name="firstrun_body_card_checking">Looking at the card.</string>
+    <!-- The games storage page, no card in. "roms": the folder's name, not translated. Wraps, ~6 lines. -->
+    <string name="firstrun_body_card_none">No card found. Games go in the internal storage\'s roms folder; a card put in later is found by itself.</string>
+
+    <!-- The button every page has (beside Y): the next page, nothing changed. One word, ~10 characters. -->
+    <string name="firstrun_skip">Skip</string>
+    <!-- The same button once the page's own thing is done (connected, the games folder there). One word, ~10 characters. -->
+    <string name="firstrun_next">Next</string>
+    <!-- The same button on the last page: the first run ends. One word, ~10 characters. -->
+    <string name="firstrun_finish">Finish</string>
+    <!-- Above the title: which page this is ("Step 2 of 4") and TalkBack. %1$s: this page, %2$s: how many, both already formatted. ~16 characters. -->
+    <string name="firstrun_step">Step %1$s of %2$s</string>
+    <!-- Above the last page's title, instead of the step. One word, ~16 characters. -->
+    <string name="firstrun_step_done">Done</string>
+    <!-- The foot: what the pad's up and down do (beside their glyph). One word, ~10 characters. -->
+    <string name="firstrun_choose">Choose</string>
+    <!-- TalkBack: a row that is working on something without words of its own. One word. -->
+    <string name="firstrun_working">Working</string>
+    <!-- TalkBack: a Wi-Fi network's signal ("signal 3 of 4"). %1$s: bars, %2$s: the most, both already formatted. -->
+    <string name="firstrun_signal">signal %1$s of %2$s</string>
+    <!-- TalkBack: a row's state and its network's signal said together ("Password, signal 3 of 4"). -->
+    <string name="firstrun_state_and_signal">%1$s, %2$s</string>
+
+    <!-- A row (the language page, when the languages could not be listed): opens the system's language settings. ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_language_settings">Language settings</string>
+    <!-- The Wi-Fi page's first row: Wi-Fi on or off (its value is On or Off). ~30 characters. -->
+    <string name="firstrun_wifi">Wi-Fi</string>
+    <!-- A network's value at the row's right: joined. ~16 characters. -->
+    <string name="firstrun_connected">Connected</string>
+    <!-- A network's value at the row's right: being joined. ~16 characters. -->
+    <string name="firstrun_connecting">Connecting</string>
+    <!-- A network's value at the row's right: joining failed (A tries again). ~16 characters. -->
+    <string name="firstrun_couldnt_connect">Couldn\'t connect</string>
+    <!-- A network's value at the row's right: no password needed. ~16 characters. -->
+    <string name="firstrun_open_network">Open</string>
+    <!-- A network's value at the row's right: a password is needed (the system's Wi-Fi panel asks it). ~16 characters. -->
+    <string name="firstrun_password">Password</string>
+    <!-- The last row of the Wi-Fi page: the system's Wi-Fi panel, for hidden networks and passwords. ~40 characters. -->
+    <string name="firstrun_other_network">Other network</string>
+    <!-- The name of the network joined, when the launcher may not read it. ~30 characters. -->
+    <string name="firstrun_some_network">Wi-Fi network</string>
+    <!-- A row (the time zone page, when the zones could not be listed): opens the system's date and time settings. ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_date_settings">Date and time settings</string>
+    <!-- The time zone page's first row: the clock set from the network (its value is On or Off). ~40 characters. -->
+    <string name="firstrun_auto_time">Set the time from the network</string>
+    <!-- A time zone's offset at the end of its row ("Berlin  ·  GMT+1"). %1$s: the offset ("+1", "-9:30"). -->
+    <string name="firstrun_gmt">GMT%1$s</string>
+    <!-- A card's size at the row's right, decimal as cards are sold. %1$s: the number, already formatted. -->
+    <string name="firstrun_size_gb">%1$s GB</string>
+    <!-- A card's size at the row's right, decimal as cards are sold. %1$s: the number, already formatted. -->
+    <string name="firstrun_size_mb">%1$s MB</string>
+    <!-- What a card is called when it has no name of its own ("Use the card for games"). -->
+    <string name="firstrun_the_card">the card</string>
+
+    <!-- A row: the games folder made on the card. %1$s: the card's name ("SanDisk SD card"). ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_use_card">Use %1$s for games</string>
+    <!-- A row: the card's games stay on the internal storage instead. ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_keep_internal">Keep games on the internal storage</string>
+    <!-- A row on an unreadable card: erase it. %1$s: the card's name. ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_erase">Erase and format %1$s</string>
+    <!-- The same row after A was pressed once: A again erases. ~40 characters. -->
+    <string name="firstrun_erase_again">Press A again to erase it</string>
+    <!-- The same row's value after A was pressed once: a warning. ~24 characters. -->
+    <string name="firstrun_erase_warning">Everything on it is lost</string>
+    <!-- The erase row's value when the launcher can't erase cards: where to do it instead. ~24 characters. -->
+    <string name="firstrun_erase_elsewhere">In Settings > Storage</string>
+    <!-- A row while the card is erased. %1$s: the card's name. ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_formatting">Formatting %1$s</string>
+    <!-- A row while the card is looked at. ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_checking">Checking the card</string>
+    <!-- A row: the next page without waiting for the card. ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_continue_waiting">Continue without waiting</string>
+    <!-- A row: the next page with no card in. ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_continue_no_card">Continue without a card</string>
+    <!-- A row: the next page (the card is ready). ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_continue">Continue</string>
+    <!-- A row on the last page: the Thor menu's button guide. ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_guide">Show the button guide</string>
+    <!-- A row on the last page: the first run ends and the launcher shows. ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_start">Start playing</string>
+    <!-- A row on the last page (optional): the app that opens by itself at each start; its value is the app's name or Off.
+         ~30 characters (at font scale 1.3 a row holds no more). -->
+    <string name="firstrun_autostart">Open at startup</string>
+    <!-- Open at startup's list: what it does, under its title (two lines of ~60 characters). -->
+    <string name="firstrun_autostart_body">Opens by itself after each restart. Hold B to stay on Home.</string>
+    <!-- Open at startup's list: its first row, nothing opens by itself (the default). ~30 characters. -->
+    <string name="firstrun_autostart_none">Nothing: stay on Home</string>
+</resources>

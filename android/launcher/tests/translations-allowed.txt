@@ -1,0 +1,144 @@
+# Translations (tests/java/Translations.java): a translation word for word the English, allowed. lang:name or *:name,
+# one per line; # starts a comment. Only words the language really says the same way (taken from English, or the
+# same word), never an untranslated string.
+# the apps: "Apps" in German and Brazilian Portuguese Android
+de:apps
+pt-rBR:apps
+de:count_apps
+it:count_apps
+pt-rBR:count_apps
+# the dock: the word the languages take from English
+de:top_row_dock
+es:top_row_dock
+fr:top_row_dock
+it:top_row_dock
+pt-rBR:top_row_dock
+tr:top_row_dock
+# the app badge's three letters, where a game shows its system's short code
+*:top_badge_app
+# Home is "Home" in Italian Android
+it:app_label
+# the same word in the language
+de:top_hint_details
+de:top_details
+de:top_hint_system
+pl:top_hint_system
+de:top_emulator
+de:top_emulator_value
+pl:top_emulator
+pl:top_emulator_value
+fr:action_page
+fr:top_hint_options
+fr:top_options
+de:top_perf_max
+fr:top_perf_max
+# a keyboard's keys: the keycaps most layouts print in English (Esc, Ctrl, Shift, PgUp...)
+de:key_esc
+es:key_esc
+es:key_ctrl_d
+es:key_ctrl_tab
+fr:key_ctrl_d
+fr:key_ctrl_tab
+fr:key_menu
+it:key_esc
+it:key_ctrl_d
+it:key_ctrl_tab
+it:key_menu
+pt-rBR:key_enter
+pt-rBR:key_esc
+pt-rBR:key_shift_f10
+pt-rBR:key_ctrl_d
+pt-rBR:key_ctrl_tab
+pt-rBR:key_ctrl_shift_tab
+pt-rBR:key_menu
+pt-rBR:key_page_up
+pt-rBR:key_page_down
+ru:key_enter
+ru:key_esc
+ru:key_shift_f10
+ru:key_ctrl_d
+ru:key_ctrl_tab
+ru:key_ctrl_shift_tab
+ru:key_page_up
+ru:key_page_down
+pl:key_enter
+pl:key_esc
+pl:key_shift_f10
+pl:key_ctrl_d
+pl:key_ctrl_tab
+pl:key_ctrl_shift_tab
+pl:key_menu
+pl:key_page_up
+pl:key_page_down
+tr:key_enter
+tr:key_esc
+tr:key_shift_f10
+tr:key_ctrl_d
+tr:key_ctrl_tab
+tr:key_ctrl_shift_tab
+tr:key_page_up
+tr:key_page_down
+ja:key_enter
+ja:key_esc
+ja:key_shift_f10
+ja:key_ctrl_d
+ja:key_ctrl_tab
+ja:key_ctrl_shift_tab
+ja:key_page_up
+ja:key_page_down
+ko:key_enter
+ko:key_esc
+ko:key_shift_f10
+ko:key_ctrl_d
+ko:key_ctrl_tab
+ko:key_ctrl_shift_tab
+ko:key_page_up
+ko:key_page_down
+zh-rCN:key_enter
+zh-rCN:key_esc
+zh-rCN:key_shift_f10
+zh-rCN:key_ctrl_d
+zh-rCN:key_ctrl_tab
+zh-rCN:key_ctrl_shift_tab
+zh-rCN:key_page_up
+zh-rCN:key_page_down
+ar:key_enter
+ar:key_esc
+ar:key_shift_f10
+ar:key_ctrl_d
+ar:key_ctrl_tab
+ar:key_ctrl_shift_tab
+ar:key_page_up
+ar:key_page_down
+# round 10: Ctrl+S and Ctrl+R, the keys' names as the keyboards print them (German says Strg+)
+es:key_ctrl_s
+es:key_ctrl_r
+fr:key_ctrl_s
+fr:key_ctrl_r
+it:key_ctrl_s
+it:key_ctrl_r
+pt-rBR:key_ctrl_s
+pt-rBR:key_ctrl_r
+ru:key_ctrl_s
+ru:key_ctrl_r
+pl:key_ctrl_s
+pl:key_ctrl_r
+tr:key_ctrl_s
+tr:key_ctrl_r
+ja:key_ctrl_s
+ja:key_ctrl_r
+ko:key_ctrl_s
+ko:key_ctrl_r
+zh-rCN:key_ctrl_s
+zh-rCN:key_ctrl_r
+ar:key_ctrl_s
+ar:key_ctrl_r
+# the sort's words the languages say the same: Name (German), System (German, Polish)
+de:top_sort_name
+de:top_sort_system
+pl:top_sort_system
+# Collections and Collection n are French words too
+fr:top_collections
+fr:top_collection_named
+# OK, as the languages' Android buttons say it
+*:top_ok

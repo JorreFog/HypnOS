@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_firstrun.xml (pl): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="firstrun_title_language">Język</string>
+    <string name="firstrun_title_wifi">Wi-Fi</string>
+    <string name="firstrun_title_timezone">Strefa czasowa</string>
+    <string name="firstrun_title_storage">Miejsce na gry</string>
+    <string name="firstrun_title_done">Wszystko gotowe</string>
+    <string name="firstrun_body_language">Wybierz język menu i aplikacji.</string>
+    <string name="firstrun_body_wifi">Połącz się, aby pobrać emulatory i mieć dokładny zegar. Możesz to zrobić później w menu Thor.</string>
+    <string name="firstrun_body_timezone">Wybierz, gdzie jesteś, aby zegar i czas gry były prawidłowe.</string>
+    <string name="firstrun_body_done">%1$s jest gotowy. W każdej chwili naciśnij przycisk Thor pod dolnym ekranem, aby otworzyć menu.</string>
+    <string name="firstrun_body_card_ready">Gry są wczytywane z: %1$s. Skopiuj gry każdego systemu do jego folderu.</string>
+    <string name="firstrun_body_card_plain">Karta jest włożona. Utwórz na niej folder na gry albo trzymaj gry w pamięci wewnętrznej.</string>
+    <string name="firstrun_body_card_unreadable">Nie można odczytać karty. Po wymazaniu będzie działać tutaj i na komputerze.</string>
+    <string name="firstrun_body_card_formatting">Formatowanie karty. Potrwa to do minuty.</string>
+    <string name="firstrun_body_card_checking">Sprawdzanie karty.</string>
+    <string name="firstrun_body_card_none">Nie znaleziono karty. Gry trafiają do folderu roms w pamięci wewnętrznej; karta włożona później zostanie wykryta sama.</string>
+    <string name="firstrun_skip">Pomiń</string>
+    <string name="firstrun_next">Dalej</string>
+    <string name="firstrun_finish">Zakończ</string>
+    <string name="firstrun_step">Krok %1$s z %2$s</string>
+    <string name="firstrun_step_done">Gotowe</string>
+    <string name="firstrun_choose">Wybierz</string>
+    <string name="firstrun_working">Trwa działanie</string>
+    <string name="firstrun_signal">sygnał %1$s z %2$s</string>
+    <string name="firstrun_state_and_signal">%1$s, %2$s</string>
+    <string name="firstrun_language_settings">Ustawienia języka</string>
+    <string name="firstrun_wifi">Wi-Fi</string>
+    <string name="firstrun_connected">Połączono</string>
+    <string name="firstrun_connecting">Łączenie</string>
+    <string name="firstrun_couldnt_connect">Nie udało się połączyć</string>
+    <string name="firstrun_open_network">Otwarta</string>
+    <string name="firstrun_password">Hasło</string>
+    <string name="firstrun_other_network">Inna sieć</string>
+    <string name="firstrun_some_network">Sieć Wi-Fi</string>
+    <string name="firstrun_date_settings">Data i godzina</string>
+    <string name="firstrun_auto_time">Czas z sieci</string>
+    <string name="firstrun_gmt">GMT%1$s</string>
+    <string name="firstrun_size_gb">%1$s GB</string>
+    <string name="firstrun_size_mb">%1$s MB</string>
+    <string name="firstrun_the_card">karta</string>
+    <string name="firstrun_use_card">Gry na karcie: %1$s</string>
+    <string name="firstrun_keep_internal">Gry w pamięci wewnętrznej</string>
+    <string name="firstrun_erase">Wymaż i sformatuj: %1$s</string>
+    <string name="firstrun_erase_again">Naciśnij A ponownie, aby wymazać</string>
+    <string name="firstrun_erase_warning">Wszystkie dane zostaną utracone</string>
+    <string name="firstrun_erase_elsewhere">Ustawienia > Pamięć</string>
+    <string name="firstrun_formatting">Formatowanie: %1$s</string>
+    <string name="firstrun_checking">Sprawdzanie karty</string>
+    <string name="firstrun_continue_waiting">Dalej bez czekania</string>
+    <string name="firstrun_continue_no_card">Dalej bez karty</string>
+    <string name="firstrun_continue">Dalej</string>
+    <string name="firstrun_guide">Pokaż przewodnik po przyciskach</string>
+    <string name="firstrun_start">Zacznij grać</string>
+    <string name="firstrun_autostart">Otwieraj przy starcie</string>
+    <string name="firstrun_autostart_body">Otwiera się sama po każdym restarcie. Przytrzymaj B, aby zostać na ekranie głównym.</string>
+    <string name="firstrun_autostart_none">Nic: zostań na ekranie głównym</string>
+</resources>

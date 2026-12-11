@@ -1,0 +1,44 @@
+// HypnosLauncher with Gradle, for a sideloaded copy (the ROM builds it with Soong: Android.bp). Plain Java, no native
+// code, no libraries. Its two data files (the Thor's systems list, the launch table) are copied to the assets' top,
+// where Core.reload reads them. See docs/gaming-lineage/launcher.md.
+plugins {
+    id 'com.android.application' version '8.13.0'
+}
+
+def repo = file('../..')
+def hypnosVersion = new File(repo, 'VERSION').text.trim()
+
+android {
+    namespace 'org.hypnos.launcher'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'org.hypnos.launcher'
+        minSdk 31
+        targetSdk 35
+        versionCode 1
+        versionName hypnosVersion
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main { assets.srcDirs += layout.buildDirectory.dir('generated/hypnos-assets') }
+    }
+}
+
+def hypnosAssets = tasks.register('hypnosAssets', Sync) {
+    into layout.buildDirectory.dir('generated/hypnos-assets')
+    from(new File(repo, 'buildroot/board/thor/systems.conf'))
+    from(new File(repo, 'android/system')) { include 'launch.conf' }
+}
+tasks.named('preBuild') { dependsOn hypnosAssets }

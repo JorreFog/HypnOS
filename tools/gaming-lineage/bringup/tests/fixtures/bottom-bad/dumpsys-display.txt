@@ -1,0 +1,11 @@
+DISPLAY MANAGER (dumpsys display)
+  mOnlyCode=false
+Logical Displays: size=2
+  Display 0:
+  mDisplayId=0
+    mLayerStack=0
+    mPrimaryDisplayDevice=Built-in Screen
+  Display 1:
+  mDisplayId=1
+    mLayerStack=1
+    mPrimaryDisplayDevice=Built-in Screen

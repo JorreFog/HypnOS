@@ -1,0 +1,44 @@
+From: HypnOS <noreply@hypnos.invalid>
+Subject: [PATCH] bootanimation: a part played once holds its last frame while its fade runs on
+
+A part with a fade ("f") keeps playing after its count while it fades out
+(playAnimation: the loop goes on while fadedFramesCount > 0). A part played once
+(count 1) then starts again from its first frame and binds frame.tid, but its
+frames have no texture of their own: Frame::tid is generated only for parts whose
+count is not 1, and is never initialised otherwise. So an exit asked for in such a
+part's last framesToFadeCount - 1 frames finishes its fade on an undefined texture
+(nothing, or another texture's picture), and the fade looks cut short.
+
+Hold the part's last frame instead: texture 0, which a part played once uploads
+every frame into, still holds it; draw it at that frame's place (its trim) until
+the fade is done.
+
+The HypnOS boot animation lists its loop as parts played once (so it holds one
+frame's texture, not 195), so this happens when boot completes in a loop's last
+7 frames (android/homeboot/bootanimation/make-bootanimation.py).
+
+Base: LineageOS android_frameworks_base lineage-24.0 a50a09ec6066424694cad43a9c7d091fc5a140b8.
+---
+diff --git a/cmds/bootanimation/BootAnimation.cpp b/cmds/bootanimation/BootAnimation.cpp
+--- a/cmds/bootanimation/BootAnimation.cpp
++++ b/cmds/bootanimation/BootAnimation.cpp
+@@ -1595,10 +1595,17 @@
+                     : (part.postDynamicColoring ? 1 : 0);
+                 processDisplayEvents();
+
+-                const Animation::Frame& frame(part.frames[frameIdxInPart]);
++                // A part played once still fading after its last frame: its frames have no texture of
++                // their own (tid is made only for parts that loop), so it holds its last frame, which
++                // texture 0 still holds.
++                const bool holdLast = frameIdx > 0 && part.count == 1;
++                const Animation::Frame& frame(
++                        part.frames[holdLast ? numFramesInPart - 1 : frameIdxInPart]);
+                 nsecs_t lastFrame = systemTime();
+
+-                if (frameIdx > 0) {
++                if (holdLast) {
++                    glBindTexture(GL_TEXTURE_2D, 0);
++                } else if (frameIdx > 0) {
+                     glBindTexture(GL_TEXTURE_2D, frame.tid);
+                 } else {
+                     if (part.count != 1) {

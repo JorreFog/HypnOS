@@ -1,0 +1,9 @@
+ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)
+Display #0 (activities from top to bottom):
+  * Task{8d3f2a1 #12 type=home A=10123:org.hypnos.launcher}
+    * ActivityRecord{1f2e3d4 u0 org.hypnos.launcher/.HomeActivity t12}
+      packageName=org.hypnos.launcher processName=org.hypnos.launcher
+Display #1 (activities from top to bottom):
+  * Task{4b5c6d7 #13 type=home A=10123:org.hypnos.launcher.bottom}
+    * ActivityRecord{9a8b7c6 u0 org.hypnos.launcher/.BottomActivity t13}
+      packageName=org.hypnos.launcher processName=org.hypnos.launcher

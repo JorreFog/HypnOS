@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (ru): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">Главный экран</string>
+    <string name="action_resume">Продолжить</string>
+    <string name="action_play">Играть</string>
+    <string name="action_open">Открыть</string>
+    <string name="action_back">Назад</string>
+    <string name="action_select">Выбрать</string>
+    <string name="action_close">Закрыть</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_page">Страница</string>
+    <string name="state_on">Вкл.</string>
+    <string name="state_off">Выкл.</string>
+    <string name="games">Игры</string>
+    <string name="apps">Приложения</string>
+    <plurals name="count_games">
+        <item quantity="one">%1$s игра</item>
+        <item quantity="few">%1$s игры</item>
+        <item quantity="many">%1$s игр</item>
+        <item quantity="other">%1$s игры</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="one">%1$s приложение</item>
+        <item quantity="few">%1$s приложения</item>
+        <item quantity="many">%1$s приложений</item>
+        <item quantity="other">%1$s приложения</item>
+    </plurals>
+    <!-- a keyboard's keys (keycaps as this language's keyboards print them) -->
+    <string name="key_enter">Enter</string>
+    <string name="key_esc">Esc</string>
+    <string name="key_shift_f10">Shift+F10</string>
+    <string name="key_ctrl_d">Ctrl+D</string>
+    <string name="key_ctrl_s">Ctrl+S</string>
+    <string name="key_ctrl_r">Ctrl+R</string>
+    <string name="key_ctrl_tab">Ctrl+Tab</string>
+    <string name="key_ctrl_shift_tab">Ctrl+Shift+Tab</string>
+    <string name="key_menu">Меню</string>
+    <string name="key_page_up">PgUp</string>
+    <string name="key_page_down">PgDn</string>
+    <string name="safe_mode">Безопасный режим</string>
+    <string name="safe_mode_body">Перезапуск после сбоя: некоторые дополнения отключены</string>
+    <string name="safe_mode_restart">Перезапустить в обычном режиме</string>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings.xml (de): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="app_label">Startbildschirm</string>
+    <string name="action_resume">Fortsetzen</string>
+    <string name="action_play">Spielen</string>
+    <string name="action_open">Öffnen</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_select">Auswählen</string>
+    <string name="action_close">Schließen</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_page">Seite</string>
+    <string name="state_on">An</string>
+    <string name="state_off">Aus</string>
+    <string name="games">Spiele</string>
+    <string name="apps">Apps</string>
+    <plurals name="count_games">
+        <item quantity="one">%1$s Spiel</item>
+        <item quantity="other">%1$s Spiele</item>
+    </plurals>
+    <plurals name="count_apps">
+        <item quantity="one">%1$s App</item>
+        <item quantity="other">%1$s Apps</item>
+    </plurals>
+    <!-- a keyboard's keys (keycaps as this language's keyboards print them) -->
+    <string name="key_enter">Eingabe</string>
+    <string name="key_esc">Esc</string>
+    <string name="key_shift_f10">Umschalt+F10</string>
+    <string name="key_ctrl_d">Strg+D</string>
+    <string name="key_ctrl_s">Strg+S</string>
+    <string name="key_ctrl_r">Strg+R</string>
+    <string name="key_ctrl_tab">Strg+Tab</string>
+    <string name="key_ctrl_shift_tab">Strg+Umschalt+Tab</string>
+    <string name="key_menu">Menü</string>
+    <string name="key_page_up">Bild↑</string>
+    <string name="key_page_down">Bild↓</string>
+    <string name="safe_mode">Abgesicherter Modus</string>
+    <string name="safe_mode_body">Nach einem Problem neu gestartet: einige Extras sind aus</string>
+    <string name="safe_mode_restart">Normal neu starten</string>
+</resources>

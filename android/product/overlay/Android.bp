@@ -1,0 +1,33 @@
+//
+// HypnOS on LineageOS: static resource overlays (installed on /product, so they take precedence over the
+// device's and hardware/ayn's overlays on /vendor for the few values both set).
+//
+
+runtime_resource_overlay {
+    name: "HypnosFrameworksOverlay",
+    product_specific: true,
+    resource_dirs: ["HypnosFrameworks/res"],
+    manifest: "HypnosFrameworks/AndroidManifest.xml",
+}
+
+// Only with HYPNOS_STRIP_AGGRESSIVE=true (hypnos.mk).
+runtime_resource_overlay {
+    name: "HypnosFrameworksOverlayAggressive",
+    product_specific: true,
+    resource_dirs: ["HypnosFrameworksAggressive/res"],
+    manifest: "HypnosFrameworksAggressive/AndroidManifest.xml",
+}
+
+runtime_resource_overlay {
+    name: "HypnosSettingsProviderOverlay",
+    product_specific: true,
+    resource_dirs: ["HypnosSettingsProvider/res"],
+    manifest: "HypnosSettingsProvider/AndroidManifest.xml",
+}
+
+runtime_resource_overlay {
+    name: "HypnosSystemUIOverlay",
+    product_specific: true,
+    resource_dirs: ["HypnosSystemUI/res"],
+    manifest: "HypnosSystemUI/AndroidManifest.xml",
+}

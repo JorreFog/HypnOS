@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_firstrun.xml (it): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="firstrun_title_language">Lingua</string>
+    <string name="firstrun_title_wifi">Wi-Fi</string>
+    <string name="firstrun_title_timezone">Fuso orario</string>
+    <string name="firstrun_title_storage">Memoria giochi</string>
+    <string name="firstrun_title_done">Tutto pronto</string>
+    <string name="firstrun_body_language">Scegli la lingua di menu e app.</string>
+    <string name="firstrun_body_wifi">Connettiti per scaricare gli emulatori e tenere l\'orologio giusto. Puoi farlo anche dopo dal menu Thor.</string>
+    <string name="firstrun_body_timezone">Scegli dove ti trovi, così l\'orologio e i tempi di gioco sono corretti.</string>
+    <string name="firstrun_body_done">%1$s è pronto. Premi il pulsante Thor sotto lo schermo inferiore in qualsiasi momento per aprire il menu.</string>
+    <string name="firstrun_body_card_ready">I giochi vengono letti da %1$s. Copia i giochi di ogni sistema nella sua cartella.</string>
+    <string name="firstrun_body_card_plain">È inserita una scheda. Crea la cartella dei giochi sulla scheda o tieni i giochi nella memoria interna.</string>
+    <string name="firstrun_body_card_unreadable">Impossibile leggere la scheda. Cancellandola diventa utilizzabile qui e su un PC.</string>
+    <string name="firstrun_body_card_formatting">Formattazione della scheda. Ci vuole al massimo un minuto.</string>
+    <string name="firstrun_body_card_checking">Controllo della scheda.</string>
+    <string name="firstrun_body_card_none">Nessuna scheda trovata. I giochi vanno nella cartella roms della memoria interna; una scheda inserita dopo viene trovata da sola.</string>
+    <string name="firstrun_skip">Salta</string>
+    <string name="firstrun_next">Avanti</string>
+    <string name="firstrun_finish">Fine</string>
+    <string name="firstrun_step">Passaggio %1$s di %2$s</string>
+    <string name="firstrun_step_done">Fatto</string>
+    <string name="firstrun_choose">Scegli</string>
+    <string name="firstrun_working">In corso</string>
+    <string name="firstrun_signal">segnale %1$s di %2$s</string>
+    <string name="firstrun_state_and_signal">%1$s, %2$s</string>
+    <string name="firstrun_language_settings">Impostazioni lingua</string>
+    <string name="firstrun_wifi">Wi-Fi</string>
+    <string name="firstrun_connected">Connessa</string>
+    <string name="firstrun_connecting">Connessione…</string>
+    <string name="firstrun_couldnt_connect">Connessione non riuscita</string>
+    <string name="firstrun_open_network">Aperta</string>
+    <string name="firstrun_password">Password</string>
+    <string name="firstrun_other_network">Altra rete</string>
+    <string name="firstrun_some_network">Rete Wi-Fi</string>
+    <string name="firstrun_date_settings">Data e ora</string>
+    <string name="firstrun_auto_time">Usa l\'ora fornita dalla rete</string>
+    <string name="firstrun_gmt">GMT%1$s</string>
+    <string name="firstrun_size_gb">%1$s GB</string>
+    <string name="firstrun_size_mb">%1$s MB</string>
+    <string name="firstrun_the_card">la scheda</string>
+    <string name="firstrun_use_card">Usa %1$s per i giochi</string>
+    <string name="firstrun_keep_internal">Giochi nella memoria interna</string>
+    <string name="firstrun_erase">Cancella e formatta %1$s</string>
+    <string name="firstrun_erase_again">Premi di nuovo A per cancellare</string>
+    <string name="firstrun_erase_warning">Tutti i dati andranno persi</string>
+    <string name="firstrun_erase_elsewhere">Impostazioni > Memoria</string>
+    <string name="firstrun_formatting">Formattazione: %1$s</string>
+    <string name="firstrun_checking">Controllo della scheda</string>
+    <string name="firstrun_continue_waiting">Continua senza aspettare</string>
+    <string name="firstrun_continue_no_card">Continua senza scheda</string>
+    <string name="firstrun_continue">Continua</string>
+    <string name="firstrun_guide">Mostra la guida ai pulsanti</string>
+    <string name="firstrun_start">Inizia a giocare</string>
+    <string name="firstrun_autostart">Apri all\'avvio</string>
+    <string name="firstrun_autostart_body">Si apre da sola dopo ogni riavvio. Tieni premuto B per restare nella Home.</string>
+    <string name="firstrun_autostart_none">Niente: resta nella Home</string>
+</resources>

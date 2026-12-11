@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-made translation of values/strings_firstrun.xml (zh-rCN): needs a native speaker's review before a release.
+     docs/gaming-lineage/launcher.md, Languages, says how. -->
+<resources>
+    <string name="firstrun_title_language">语言</string>
+    <string name="firstrun_title_wifi">WLAN</string>
+    <string name="firstrun_title_timezone">时区</string>
+    <string name="firstrun_title_storage">游戏存储位置</string>
+    <string name="firstrun_title_done">一切就绪</string>
+    <string name="firstrun_body_language">选择菜单和应用使用的语言。</string>
+    <string name="firstrun_body_wifi">连接后可以下载模拟器并校准时钟。也可以稍后在 Thor 菜单中连接。</string>
+    <string name="firstrun_body_timezone">选择你所在的位置，让时钟和游戏时长保持准确。</string>
+    <string name="firstrun_body_done">%1$s 已准备就绪。随时按位于下屏下方的 Thor 按钮即可打开菜单。</string>
+    <string name="firstrun_body_card_ready">游戏将从%1$s读取。请将各系统的游戏复制到对应的文件夹中。</string>
+    <string name="firstrun_body_card_plain">已插入存储卡。请在卡上创建游戏文件夹，或将游戏保留在内部存储中。</string>
+    <string name="firstrun_body_card_unreadable">无法读取存储卡。清空后即可在本机和电脑上使用。</string>
+    <string name="firstrun_body_card_formatting">正在格式化存储卡，最多需要一分钟。</string>
+    <string name="firstrun_body_card_checking">正在检查存储卡。</string>
+    <string name="firstrun_body_card_none">未找到存储卡。游戏放在内部存储的 roms 文件夹中；之后插入的存储卡会被自动识别。</string>
+    <string name="firstrun_skip">跳过</string>
+    <string name="firstrun_next">下一步</string>
+    <string name="firstrun_finish">完成</string>
+    <string name="firstrun_step">第 %1$s 步，共 %2$s 步</string>
+    <string name="firstrun_step_done">完成</string>
+    <string name="firstrun_choose">选择</string>
+    <string name="firstrun_working">正在处理</string>
+    <string name="firstrun_signal">信号 %1$s/%2$s 格</string>
+    <string name="firstrun_state_and_signal">%1$s，%2$s</string>
+    <string name="firstrun_language_settings">语言设置</string>
+    <string name="firstrun_wifi">WLAN</string>
+    <string name="firstrun_connected">已连接</string>
+    <string name="firstrun_connecting">正在连接</string>
+    <string name="firstrun_couldnt_connect">无法连接</string>
+    <string name="firstrun_open_network">开放</string>
+    <string name="firstrun_password">需要密码</string>
+    <string name="firstrun_other_network">其他网络</string>
+    <string name="firstrun_some_network">WLAN 网络</string>
+    <string name="firstrun_date_settings">日期和时间设置</string>
+    <string name="firstrun_auto_time">自动获取网络时间</string>
+    <string name="firstrun_gmt">GMT%1$s</string>
+    <string name="firstrun_size_gb">%1$s GB</string>
+    <string name="firstrun_size_mb">%1$s MB</string>
+    <string name="firstrun_the_card">存储卡</string>
+    <string name="firstrun_use_card">将%1$s用于游戏</string>
+    <string name="firstrun_keep_internal">将游戏保留在内部存储中</string>
+    <string name="firstrun_erase">清空并格式化%1$s</string>
+    <string name="firstrun_erase_again">再按一次 A 即可清空</string>
+    <string name="firstrun_erase_warning">卡上的所有内容都将丢失</string>
+    <string name="firstrun_erase_elsewhere">设置 > 存储</string>
+    <string name="firstrun_formatting">正在格式化%1$s</string>
+    <string name="firstrun_checking">正在检查存储卡</string>
+    <string name="firstrun_continue_waiting">不再等待，继续</string>
+    <string name="firstrun_continue_no_card">不使用存储卡，继续</string>
+    <string name="firstrun_continue">继续</string>
+    <string name="firstrun_guide">显示按键指南</string>
+    <string name="firstrun_start">开始游戏</string>
+    <string name="firstrun_autostart">开机时打开</string>
+    <string name="firstrun_autostart_body">每次重启后自动打开。按住 B 可留在主屏幕。</string>
+    <string name="firstrun_autostart_none">无:留在主屏幕</string>
+</resources>
