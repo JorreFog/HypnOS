@@ -76,7 +76,6 @@ Run `claude` once and sign in. See Anthropic's Claude Code documentation if the 
 mkdir -p ~/src && cd ~/src
 git clone https://github.com/JorreFog/HypnOS.git
 cd HypnOS
-git checkout claude/keen-tesla-06awx9    # until pull request #1 is merged; after that, stay on main
 ```
 
 The build tree goes **outside** this checkout, in `~/android/hypnos-thor`. The build script links this checkout
